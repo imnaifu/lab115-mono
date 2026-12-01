@@ -23,6 +23,12 @@
 html { scroll-behavior: smooth; -webkit-text-size-adjust: 100%; }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
 body { font-size: 15px; line-height: 26px; }
+/* Short pages (support, privacy, uninstall): main takes the height left over so
+   the footer sits at the bottom of the screen instead of mid-page. width keeps
+   centred .sk-container mains full-width, since a flex item with auto margins
+   would otherwise shrink to its content. */
+body { min-height: 100vh; min-height: 100dvh; display: flex; flex-direction: column; }
+body > main { flex: 1 0 auto; width: 100%; }
 img { max-width: 100%; height: auto; }
 [id] { scroll-margin-top: calc(var(--header-h) + var(--space-3)); }
 
@@ -182,6 +188,8 @@ html:not(.js) .pv-panel + .pv-panel { margin-top: var(--space-7); }
 .closing img { width: 72px; height: 72px; margin: 0 auto var(--space-4); display: block; }
 .closing .sk-h2-wrap { margin-bottom: var(--space-3); }
 .closing p { color: var(--ink-muted); margin: 0 0 var(--space-5); }
+.closing p.closing-tip { margin: var(--space-4) 0 0; font-size: 14px; }
+.closing-tip a { color: var(--link); }
 
 /* ── Footer (sk-footer) ─────────────────────────────────────────────────── */
 
@@ -201,9 +209,9 @@ html:not(.js) .pv-panel + .pv-panel { margin-top: var(--space-7); }
 .prose li { margin-top: var(--space-2); }
 .prose code { font-size: 0.92em; background: var(--paper-sunk); padding: 1px 6px; border-radius: var(--radius-sm); }
 .prose a { color: var(--link); }
-/* the support page's Ko-fi button: keep the button's own text colour over .prose a */
-.prose a.sk-btn--primary { color: var(--on-brand); }
-.prose .support-cta { margin-top: var(--space-5); }
+/* the support page's embedded Ko-fi tip panel (Ko-fi draws a ~400px card) */
+.kofi-panel { display: block; width: 100%; max-width: 440px; margin-top: var(--space-5); border: none; border-radius: var(--radius-md); background: var(--paper-soft); }
+.prose .kofi-open { font-size: 14px; color: var(--ink-muted); }
 .prose .summary { background: var(--brand-soft); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); margin-top: var(--space-5); }
 .prose .summary p { margin: 0; }
 

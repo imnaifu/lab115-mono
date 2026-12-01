@@ -892,49 +892,56 @@ BYE = {
 
 # /<lang>/support/: the "Buy me a coffee" page. The popup's ⋯ menu and its
 # finished-download / finished-export screens link here with ?from=menu /
-# download / export (links built in src/popup/site.js); the footer links it too.
+# download / export (links built in src/popup/site.js); the footer and the home
+# page's closing section (`closing`, ?from=home) link it too.
 # Every feature stays free, so the page must never suggest a tip unlocks one.
 SUPPORT = {
     "en": {
         "title": "Support RedNote Exporter", "foot": "Buy me a coffee", "h1": "Buy me a coffee",
+        "closing": ("Already using it?", "Buy me a coffee"),
         "description": "RedNote Exporter is free. If it saved you time, you can buy the developer a coffee on Ko-fi.",
-        "lead": "RedNote Exporter is free: no paid features, no account. If it saved you some time, you can leave a tip of any amount on Ko-fi.",
-        "button": "Support on Ko-fi",
-        "note": "A tip doesn’t unlock anything — every feature works the same with or without one. Payment happens on Ko-fi, under Ko-fi’s terms and privacy policy.",
+        "lead": "RedNote Exporter is free: no paid features, no account. If it saved you some time, you can leave a tip below through Ko-fi.",
+        "fallback": ("Panel not showing?", "Open it on Ko-fi"),
+        "note": "A tip doesn’t unlock anything — every feature works the same with or without one. The panel is Ko-fi’s, priced in US dollars; payment happens on Ko-fi, under Ko-fi’s terms and privacy policy.",
     },
     "zh": {
         "title": "支持小红书导出工具", "foot": "请作者喝杯咖啡", "h1": "请作者喝杯咖啡",
+        "closing": ("已经在用了？", "请作者喝杯咖啡"),
         "description": "小红书导出工具是免费的。如果它帮你省了时间，可以在 Ko-fi 上请作者喝杯咖啡。",
-        "lead": "小红书导出工具是免费的：没有付费功能，也不用注册。如果它帮你省了时间，可以在 Ko-fi 上打赏，金额随意。",
-        "button": "去 Ko-fi 支持",
-        "note": "打赏不会解锁任何功能，打不打赏都能用全部功能。付款在 Ko-fi 上完成，适用 Ko-fi 的条款和隐私政策。",
+        "lead": "小红书导出工具是免费的：没有付费功能，也不用注册。如果它帮你省了时间，可以在下面通过 Ko-fi 打赏。",
+        "fallback": ("面板没显示？", "去 Ko-fi 打开"),
+        "note": "打赏不会解锁任何功能，打不打赏都能用全部功能。打赏面板由 Ko-fi 提供（英文界面、美元计价），付款在 Ko-fi 上完成，适用 Ko-fi 的条款和隐私政策。",
     },
     "zh-tw": {
         "title": "支持小紅書匯出工具", "foot": "請作者喝杯咖啡", "h1": "請作者喝杯咖啡",
+        "closing": ("已經在用了？", "請作者喝杯咖啡"),
         "description": "小紅書匯出工具是免費的。如果它幫你省了時間，可以在 Ko-fi 上請作者喝杯咖啡。",
-        "lead": "小紅書匯出工具是免費的：沒有付費功能，也不用註冊。如果它幫你省了時間，可以在 Ko-fi 上贊助，金額隨意。",
-        "button": "前往 Ko-fi 支持",
-        "note": "贊助不會解鎖任何功能，有沒有贊助都能使用全部功能。付款在 Ko-fi 上完成，適用 Ko-fi 的條款和隱私權政策。",
+        "lead": "小紅書匯出工具是免費的：沒有付費功能，也不用註冊。如果它幫你省了時間，可以在下面透過 Ko-fi 贊助。",
+        "fallback": ("面板沒顯示？", "到 Ko-fi 開啟"),
+        "note": "贊助不會解鎖任何功能，有沒有贊助都能使用全部功能。贊助面板由 Ko-fi 提供（英文介面、美元計價），付款在 Ko-fi 上完成，適用 Ko-fi 的條款和隱私權政策。",
     },
     "ko": {
         "title": "RedNote Exporter 후원하기", "foot": "커피 한 잔 사주기", "h1": "개발자에게 커피 한 잔 사주기",
+        "closing": ("이미 쓰고 계신가요?", "개발자에게 커피 한 잔 사주기"),
         "description": "RedNote Exporter는 무료입니다. 시간을 아껴 드렸다면 Ko-fi에서 개발자에게 커피 한 잔을 사주실 수 있습니다.",
-        "lead": "RedNote Exporter는 무료입니다. 유료 기능도, 가입도 없습니다. 시간을 아껴 드렸다면 Ko-fi에서 원하는 만큼 후원하실 수 있습니다.",
-        "button": "Ko-fi에서 후원하기",
-        "note": "후원해도 열리는 기능은 없습니다. 후원 여부와 관계없이 모든 기능을 똑같이 쓸 수 있습니다. 결제는 Ko-fi에서 이루어지며 Ko-fi의 약관과 개인정보처리방침이 적용됩니다.",
+        "lead": "RedNote Exporter는 무료입니다. 유료 기능도, 가입도 없습니다. 시간을 아껴 드렸다면 아래에서 Ko-fi로 후원하실 수 있습니다.",
+        "fallback": ("패널이 안 보이나요?", "Ko-fi에서 열기"),
+        "note": "후원해도 열리는 기능은 없습니다. 후원 여부와 관계없이 모든 기능을 똑같이 쓸 수 있습니다. 후원 패널은 Ko-fi가 제공하며(영어 화면, 미국 달러), 결제는 Ko-fi에서 이루어지고 Ko-fi의 약관과 개인정보처리방침이 적용됩니다.",
     },
     "ja": {
         "title": "RedNote Exporter を応援する", "foot": "コーヒーをおごる", "h1": "作者にコーヒーをおごる",
+        "closing": ("もう使っていますか？", "作者にコーヒーをおごる"),
         "description": "RedNote Exporter は無料です。時間の節約になったら、Ko-fi で作者にコーヒーを一杯おごれます。",
-        "lead": "RedNote Exporter は無料です。有料機能も登録もありません。時間の節約になったら、Ko-fi で好きな金額のチップを送れます。",
-        "button": "Ko-fi で応援する",
-        "note": "チップで使える機能が増えることはありません。チップの有無にかかわらず、すべての機能を同じように使えます。お支払いは Ko-fi 上で行われ、Ko-fi の規約とプライバシーポリシーが適用されます。",
+        "lead": "RedNote Exporter は無料です。有料機能も登録もありません。時間の節約になったら、下のパネルから Ko-fi でチップを送れます。",
+        "fallback": ("パネルが表示されない場合は", "Ko-fi で開く"),
+        "note": "チップで使える機能が増えることはありません。チップの有無にかかわらず、すべての機能を同じように使えます。パネルは Ko-fi が提供しています（英語表示・米ドル建て）。お支払いは Ko-fi 上で行われ、Ko-fi の規約とプライバシーポリシーが適用されます。",
     },
     "vi": {
         "title": "Ủng hộ RedNote Exporter", "foot": "Mời tác giả một ly cà phê", "h1": "Mời tác giả một ly cà phê",
+        "closing": ("Bạn đang dùng rồi?", "Mời tác giả một ly cà phê"),
         "description": "RedNote Exporter miễn phí. Nếu tiện ích giúp bạn tiết kiệm thời gian, bạn có thể mời tác giả một ly cà phê trên Ko-fi.",
-        "lead": "RedNote Exporter miễn phí: không có tính năng trả phí, không cần tài khoản. Nếu tiện ích giúp bạn tiết kiệm thời gian, bạn có thể ủng hộ bao nhiêu tùy ý trên Ko-fi.",
-        "button": "Ủng hộ trên Ko-fi",
-        "note": "Ủng hộ không mở khóa tính năng nào — có ủng hộ hay không, mọi tính năng vẫn dùng như nhau. Việc thanh toán diễn ra trên Ko-fi và theo điều khoản, chính sách quyền riêng tư của Ko-fi.",
+        "lead": "RedNote Exporter miễn phí: không có tính năng trả phí, không cần tài khoản. Nếu tiện ích giúp bạn tiết kiệm thời gian, bạn có thể ủng hộ ngay bên dưới qua Ko-fi.",
+        "fallback": ("Không thấy khung ủng hộ?", "Mở trên Ko-fi"),
+        "note": "Ủng hộ không mở khóa tính năng nào — có ủng hộ hay không, mọi tính năng vẫn dùng như nhau. Khung ủng hộ do Ko-fi cung cấp (giao diện tiếng Anh, tính bằng đô la Mỹ); việc thanh toán diễn ra trên Ko-fi và theo điều khoản, chính sách quyền riêng tư của Ko-fi.",
     },
 }
