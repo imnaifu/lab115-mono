@@ -213,9 +213,8 @@ html:not(.js) .pv-panel + .pv-panel { margin-top: var(--space-7); }
 /* The support page is one centred column around the embedded Ko-fi tip panel
    (Ko-fi draws a ~400px card on its own grey page; we can't restyle inside). */
 .prose.support { max-width: 560px; text-align: center; }
-/* Rounded so Ko-fi's grey margin reads as a card; 640px fits the panel and
-   "Powered by Ko-fi" without the grey strip below (a taller checkout step
-   scrolls inside the frame). */
+/* Rounded so Ko-fi's grey margin reads as a card. Height (build.py) is Ko-fi's
+   own embed-code 712px: 640 cut the panel off and made it scroll inside. */
 .kofi-panel { display: block; width: 100%; max-width: 440px; margin: var(--space-5) auto 0; border: none; border-radius: var(--radius-lg); }
 .prose .kofi-open { font-size: 14px; color: var(--ink-muted); }
 .prose .summary { background: var(--brand-soft); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); margin-top: var(--space-5); }
