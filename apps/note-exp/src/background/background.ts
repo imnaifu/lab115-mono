@@ -9,12 +9,19 @@
  * chrome.downloads.onDeterminingFilename event has the final say on the target
  * path, so we force our intended path there.
  *
- * (CSV export still happens in the popup via a Blob + <a download>, which names
- * its file reliably and doesn't need this path.)
+ * (CSV export still happens in the side panel via a Blob + <a download>, which
+ * names its file reliably and doesn't need this path.)
  *
  * It also sends the anonymous usage stats (see "Usage stats" below), so an
- * event the popup reports still goes out after the popup has closed.
+ * event the side panel reports still goes out after the panel has closed.
  */
+
+// Clicking the toolbar icon opens the side panel (manifest `side_panel`); there
+// is no popup since 1.5.0. Called on every service-worker start: it is cheap,
+// and the behaviour then never depends on an install event having run.
+chrome.sidePanel
+  .setPanelBehavior({ openPanelOnActionClick: true })
+  .catch((error) => console.warn("[rednote-exporter] setPanelBehavior failed:", error));
 
 // Maps a download URL to the relative path we want Chrome to save it under.
 // Populated just before download() is called and consumed by the listener.
@@ -77,8 +84,10 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
 // until the user re-approves it.
 const STATS_ENDPOINT = "https://stats.lab115.com/api/send";
 const STATS_WEBSITE_ID = "af0cd472-303b-4978-b936-b1703ae500bf";
-// Written by the popup's settings menu; anything but `false` means on.
-const STATS_ENABLED_KEY = "statsEnabled";
+// Up to 1.4.3 the popup had a switch stored under this key. Since 1.5.0 stats
+// are always on for everyone, as the privacy policy says, so the stored
+// choice is ignored and removed on update.
+const LEGACY_STATS_ENABLED_KEY = "statsEnabled";
 const INSTALL_ID_KEY = "installId";
 const SITE_ORIGIN = "https://rednote.lab115.com";
 
@@ -98,16 +107,10 @@ function getInstallId(): Promise<string> {
   return installIdPromise;
 }
 
-async function statsEnabled(): Promise<boolean> {
-  const stored = await chrome.storage.local.get(STATS_ENABLED_KEY);
-  return stored[STATS_ENABLED_KEY] !== false;
-}
-
 type StatsData = Record<string, string | number>;
 
 async function track(name: string, data: StatsData = {}): Promise<void> {
   try {
-    if (!(await statsEnabled())) return;
     const install = await getInstallId();
     const version = chrome.runtime.getManifest().version;
     await fetch(STATS_ENDPOINT, {
@@ -142,13 +145,13 @@ function sitePathForBrowser(): string {
 
 /**
  * Chrome opens this page after the extension is removed: it asks why, and the
- * site's own stats count the visit. It carries the version, plus the install id
- * while stats are on, so a reason can be matched to what that install used.
+ * site's own stats count the visit. It carries the version and the install id,
+ * so a reason can be matched to what that install used.
  */
 async function setUninstallPage(): Promise<void> {
   try {
     const params = new URLSearchParams({ v: chrome.runtime.getManifest().version });
-    if (await statsEnabled()) params.set("i", await getInstallId());
+    params.set("i", await getInstallId());
     await chrome.runtime.setUninstallURL(`${SITE_ORIGIN}${sitePathForBrowser()}bye/?${params}`);
   } catch {
     // ignore: the uninstall page is a nicety
@@ -207,14 +210,11 @@ chrome.runtime.onInstalled.addListener((details) => {
     const version = chrome.runtime.getManifest().version;
     // Chrome also fires "update" on a reload with the same version (development).
     if (details.previousVersion !== version) track("update", { from: details.previousVersion ?? "" });
+    // Drop the old switch so storage holds only what the privacy policy lists.
+    chrome.storage.local.remove(LEGACY_STATS_ENABLED_KEY).catch(() => {});
   }
   if (details.reason === "install" || details.reason === "update") attachToOpenTabs();
   setUninstallPage();
-});
-
-// Turning stats off in the popup drops the install id from the uninstall page.
-chrome.storage.onChanged.addListener((changes, area) => {
-  if (area === "local" && STATS_ENABLED_KEY in changes) setUninstallPage();
 });
 
 export {};

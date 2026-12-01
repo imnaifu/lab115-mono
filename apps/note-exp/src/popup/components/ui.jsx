@@ -30,7 +30,7 @@ export function Btn({ kind = 'primary', icon, children, onClick, disabled, class
     <button
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex items-center justify-center gap-1.5 font-bold text-[13px] tracking-[0.04em] h-9 px-4 rounded-full border-2 transition-colors duration-[120ms] disabled:bg-paper-sunk disabled:text-ink-muted disabled:border-transparent disabled:pointer-events-none ${KINDS[kind]} ${className}`}
+      className={`inline-flex items-center justify-center gap-1.5 whitespace-nowrap font-bold text-[13px] tracking-[0.04em] h-9 px-4 rounded-full border-2 transition-colors duration-[120ms] disabled:bg-paper-sunk disabled:text-ink-muted disabled:border-transparent disabled:pointer-events-none ${KINDS[kind]} ${className}`}
     >
       {icon && <Icon name={icon} size={16} />}
       {children}
@@ -74,7 +74,8 @@ export function SheetIcon({ ok }) {
 }
 
 // Empty / not-on-the-right-page state (Sokosoko EmptyState): a 120px well with an
-// illustration, a short title, one way out.
+// illustration, a short title, and a button only when there is something to do
+// here (reload). Waiting for a page needs none: the panel polls every second.
 export function EmptyState({ art, title, sub, btn, onBtn }) {
   return (
     <div className="flex flex-col items-center justify-center text-center px-7 py-10 h-full gap-2">
@@ -83,9 +84,11 @@ export function EmptyState({ art, title, sub, btn, onBtn }) {
       </span>
       <div className="font-bold text-[17px] leading-[26px] text-ink">{title}</div>
       <div className="text-[14px] leading-[22px] text-ink-muted mb-3 max-w-[280px] [text-wrap:pretty]">{sub}</div>
-      <Btn kind="secondary" onClick={onBtn}>
-        {btn}
-      </Btn>
+      {btn && (
+        <Btn kind="secondary" onClick={onBtn}>
+          {btn}
+        </Btn>
+      )}
     </div>
   );
 }

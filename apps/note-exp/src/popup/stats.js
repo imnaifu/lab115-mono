@@ -1,34 +1,14 @@
-// Anonymous usage stats from the popup. The background worker does the
-// sending (and skips it when the user turned stats off), so an event fired just
-// before the popup closes still goes out. Every event and field is listed in
+// Anonymous usage stats from the side panel. The background worker does the
+// sending, so an event fired just before the panel closes still goes out.
+// There is no off switch since 1.5.0. Every event and field is listed in
 // the privacy policy (site/strings.py); keep the two in step.
 
-export const STATS_ENABLED_KEY = "statsEnabled";
-
-/** Fire-and-forget: a lost stat must never get in the way of the popup. */
+/** Fire-and-forget: a lost stat must never get in the way of the panel. */
 export function track(name, data = {}) {
   try {
     chrome.runtime.sendMessage({ action: "track", name, data }).catch(() => {});
   } catch {
     // runtime unavailable (e.g. the popup previewed outside the extension)
-  }
-}
-
-/** Whether stats are on; anything but an explicit `false` means on. */
-export async function readStatsEnabled() {
-  try {
-    const stored = await chrome.storage.local.get(STATS_ENABLED_KEY);
-    return stored[STATS_ENABLED_KEY] !== false;
-  } catch {
-    return true;
-  }
-}
-
-export async function writeStatsEnabled(enabled) {
-  try {
-    await chrome.storage.local.set({ [STATS_ENABLED_KEY]: enabled });
-  } catch {
-    // storage unavailable: the toggle just won't stick
   }
 }
 

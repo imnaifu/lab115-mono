@@ -1,10 +1,11 @@
 {
   "manifest_version": 3,
   "name": "__MSG_appName__",
-  "version": "1.4.3",
+  "version": "1.5.0",
   "description": "__MSG_appDesc__",
   "default_locale": "en",
-  "permissions": ["downloads", "storage", "scripting"],
+  "minimum_chrome_version": "116",
+  "permissions": ["downloads", "storage", "scripting", "sidePanel"],
   "host_permissions": [
     "https://www.xiaohongshu.com/*",
     "https://edith.xiaohongshu.com/*",
@@ -30,8 +31,10 @@
       "matches": ["https://www.xiaohongshu.com/*", "https://www.rednote.com/*"]
     }
   ],
+  "side_panel": {
+    "default_path": "sidepanel.html"
+  },
   "action": {
-    "default_popup": "popup.html",
     "default_icon": {
       "16": "icons/icon16.png",
       "48": "icons/icon48.png",

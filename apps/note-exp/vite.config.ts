@@ -9,7 +9,7 @@ export default defineConfig({
     outDir: "dist",
     rollupOptions: {
       input: {
-        popup: resolve(__dirname, "src/popup/popup.html"),
+        sidepanel: resolve(__dirname, "src/popup/sidepanel.html"),
         background: resolve(__dirname, "src/background/background.ts"),
         content: resolve(__dirname, "src/content/content.ts"),
         injected: resolve(__dirname, "src/content/injected.ts"),
@@ -26,14 +26,14 @@ export default defineConfig({
           if (chunkInfo.name === "injected") {
             return "injected.js";
           }
-          // Popup script goes to root (popup.html is also at root)
-          return "popup.js";
+          // Side panel script goes to root (sidepanel.html is also at root)
+          return "sidepanel.js";
         },
         chunkFileNames: "chunks/[name]-[hash].js",
         assetFileNames: (assetInfo) => {
-          // Ensure popup.html goes to root of dist
-          if (assetInfo.name && assetInfo.name.endsWith("popup.html")) {
-            return "popup.html";
+          // Ensure sidepanel.html goes to root of dist
+          if (assetInfo.name && assetInfo.name.endsWith("sidepanel.html")) {
+            return "sidepanel.html";
           }
           return "assets/[name]-[hash][extname]";
         },
@@ -43,7 +43,7 @@ export default defineConfig({
     cssCodeSplit: false,
   },
   plugins: [
-    // React only powers the popup UI; the content/injected/background entries
+    // React only powers the side panel UI; the content/injected/background entries
     // are plain TS and are unaffected by this plugin.
     react(),
     {
@@ -63,9 +63,9 @@ export default defineConfig({
         if (existsSync("_locales")) {
           cpSync("_locales", "dist/_locales", { recursive: true });
         }
-        // Move popup.html from nested location to root if it exists
-        const nestedHtml = "dist/src/popup/popup.html";
-        const rootHtml = "dist/popup.html";
+        // Move sidepanel.html from nested location to root if it exists
+        const nestedHtml = "dist/src/popup/sidepanel.html";
+        const rootHtml = "dist/sidepanel.html";
         if (existsSync(nestedHtml)) {
           copyFileSync(nestedHtml, rootHtml);
           // Clean up nested directory structure

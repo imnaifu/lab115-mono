@@ -41,7 +41,7 @@ Quyền riêng tư & Bảo mật
 ────────────────────
 • Ghi chú, ảnh, video và văn bản bạn thu thập hoặc tải xuống không bao giờ rời khỏi trình duyệt
 
-• Để cải thiện tiện ích, nó gửi số lần sử dụng ẩn danh (tính năng nào được dùng, bao nhiêu lần) đến máy chủ thống kê do chúng tôi tự vận hành. Không gồm nội dung ghi chú, liên kết hay tài khoản, và có thể tắt trong menu ⋯
+• Để cải thiện tiện ích, nó gửi số lần sử dụng ẩn danh (tính năng nào được dùng, bao nhiêu lần) đến máy chủ thống kê do chúng tôi tự vận hành. Không gồm nội dung ghi chú, liên kết hay tài khoản
 
 • Chính sách quyền riêng tư đầy đủ: https://rednote.lab115.com/vi/privacy/
 

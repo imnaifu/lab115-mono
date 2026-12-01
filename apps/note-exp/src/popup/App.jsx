@@ -12,7 +12,7 @@ function Popup() {
   const s = usePopup(lang);
 
   return (
-    <div className="w-[400px] h-[600px] flex flex-col bg-paper text-ink text-[13px] font-sans overflow-hidden relative antialiased">
+    <div className="w-full h-full flex flex-col bg-paper text-ink text-[13px] font-sans overflow-hidden relative antialiased">
       <Header L={L} lang={lang} setLang={setLang} />
       <Tabs L={L} tab={s.tab} setTab={s.setTab} />
 
@@ -23,9 +23,11 @@ function Popup() {
       {/* list footer — only while capturing and there is something to export */}
       {s.tab === 'list' && s.sPhase === 'capturing' && s.total > 0 && (
         <footer className="flex items-center gap-2 px-4 py-2.5 shrink-0 border-t border-line bg-paper">
-          <div className="flex items-center gap-1.5 text-[13px] text-ink-muted font-bold">
+          <div className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-muted font-bold">
             <Icon name="file" size={15} />
-            <b className="font-display font-extrabold text-ink">{s.total}</b> {L.unit}
+            <b className="font-display font-extrabold text-ink">{s.total}</b>
+            {/* Below 360px the unit gives way so Clear and Export CSV still fit one row. */}
+            <span className="hidden min-[360px]:inline">{L.unit}</span>
           </div>
           <Btn kind="secondary" icon="x" className="ml-auto" onClick={s.runClear}>
             {L.clear}

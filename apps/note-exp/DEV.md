@@ -37,7 +37,7 @@ npm run dev
 页面 (xiaohongshu.com / rednote.com)
   injected.ts  →  hook XHR,拦截 note-list 接口、按 id 去重累积
   content.ts   →  在隔离上下文与页面上下文间转发消息
-  popup.ts     →  显示计数 / 解析 / 触发导出 / Clear
+  src/popup/   →  侧边栏：显示计数 / 解析 / 触发导出 / Clear
   background.ts→  生成 CSV 并通过 chrome.downloads 下载
 ```
 

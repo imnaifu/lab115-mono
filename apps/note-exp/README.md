@@ -60,11 +60,11 @@ Relative publish times (e.g. `昨天 22:33`, `5天前`, `09-20`) are normalized 
 │   ├── background/        # Service worker: CSV conversion + download
 │   │   └── background.ts
 │   ├── content/           # Content script + injected page-context hook
-│   │   ├── content.ts      # Relays messages between popup and injected script
+│   │   ├── content.ts      # Relays messages between side panel and injected script
 │   │   └── injected.ts     # Hooks XHR to capture note-list API responses
-│   ├── popup/             # Extension popup UI
-│   │   ├── popup.html
-│   │   └── popup.ts
+│   ├── popup/             # Side panel UI (React; dir name predates the side panel)
+│   │   ├── sidepanel.html
+│   │   └── App.jsx, usePopup.js, components/
 │   └── utils/             # Pure helpers
 │       ├── csv.ts          # CSV conversion + data URL
 │       ├── datetime.ts     # publish_time normalization
@@ -111,7 +111,7 @@ Relative publish times (e.g. `昨天 22:33`, `5天前`, `09-20`) are normalized 
 
 1. Open a Xiaohongshu / RED search results page.
 2. Scroll down so the page loads more notes (each page is captured automatically).
-3. Click the extension icon — the popup shows how many notes were captured.
+3. Click the extension icon — the side panel opens on the right and shows how many notes were captured; it stays open, so you can keep scrolling and watch the count grow.
 4. Click "Export CSV" to download the collected notes.
 5. Use "Clear" before starting a new search to reset the captured notes.
 
@@ -123,10 +123,10 @@ Relative publish times (e.g. `昨天 22:33`, `5天前`, `09-20`) are normalized 
    many raw items were received.
 
 2. **Content Script** (`content.ts`): Bridges the isolated content-script
-   context and the page context, relaying messages between the popup and the
+   context and the page context, relaying messages between the side panel and the
    injected script.
 
-3. **Popup** (`popup.html` + `popup.ts`): Shows the live capture count, parses
+3. **Side panel** (`sidepanel.html` + `src/popup/`): Shows the live capture count, parses
    the captured items into rows (building the author URL for the current
    site), and on export sends the rows to the background script.
 

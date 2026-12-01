@@ -39,7 +39,7 @@ export default function PostTab({ L, s }) {
 
   // No video note captured yet (or not on a post page).
   if (s.pPhase === 'error' || !post) {
-    return <EmptyState art="post" title={L.errT} sub={L.errS} btn={L.errBtn} onBtn={() => s.setPPhase('ready')} />;
+    return <EmptyState art="post" title={L.errT} sub={L.errS} />;
   }
 
   // Use the first image (the cover frame) as the video poster when available.
@@ -127,7 +127,7 @@ export default function PostTab({ L, s }) {
       {post.images.length > 0 && (
         <>
           <Label className="mt-4 mb-2">{L.imagesWord}</Label>
-          <div className="grid grid-cols-3 gap-2">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(88px,1fr))] gap-2">
             {post.images.map((im, i) => (
               <Asset
                 key={i}

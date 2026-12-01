@@ -4,7 +4,7 @@ import { convertToCSV } from "../utils/csv";
 import { formatNoteText, parseNoteDetail } from "../utils/video";
 import { pageKind, track } from "./stats.js";
 
-// All popup state + actions in one hook. Real data is pulled from the content
+// All side panel state + actions in one hook. Real data is pulled from the content
 // script (which relays the page's intercepted API responses); there is no mock
 // simulation. List data comes from the note-list endpoints (search, homefeed,
 // user_posted) plus the homepage's server-rendered first screen; post data
@@ -81,7 +81,7 @@ function originOf(tab) {
   return "https://www.xiaohongshu.com";
 }
 
-// `lang` is the popup's UI language, only read for the popup_open stat.
+// `lang` is the panel's UI language, only read for the popup_open stat.
 export default function usePopup(lang) {
   const [tab, setTabState] = useState("list");
   function setTab(key) {
@@ -131,6 +131,8 @@ export default function usePopup(lang) {
   pPhaseRef.current = pPhase;
   // Track which note the selection belongs to, to reset it when the post changes.
   const postIdRef = useRef(null);
+  // Tab the last poll read, to notice the user switching tabs under the panel.
+  const tabIdRef = useRef(null);
   // Pending timeouts, cleared on unmount.
   const timers = useRef([]);
   const after = (ms, fn) => {
@@ -144,6 +146,9 @@ export default function usePopup(lang) {
     let alive = true;
     // popup_open goes out once, after the first poll, so it can say what the
     // user found: how many notes were captured and whether a post was open.
+    // Since 1.5.0 this is the side panel opening (name kept so the numbers stay
+    // in one series); the panel then stays open across tabs and pages, so it
+    // fires far less often than the old popup did.
     let openReported = false;
 
     async function refresh() {
@@ -151,6 +156,23 @@ export default function usePopup(lang) {
       if (!alive || !activeTab?.id) return;
       const base = originOf(activeTab);
       pageRef.current = pageKind(activeTab.url);
+      // Unlike the popup, the panel stays open when the user switches tabs, so
+      // a finished export/download sheet would linger over a page it says
+      // nothing about: drop it. The refs are set too, so the phase updates
+      // below already see the idle phase in this same poll.
+      if (activeTab.id !== tabIdRef.current) {
+        if (tabIdRef.current !== null) {
+          if (sPhaseRef.current === "exported") {
+            sPhaseRef.current = "capturing";
+            setSPhase("capturing");
+          }
+          if (pPhaseRef.current === "done") {
+            pPhaseRef.current = "error";
+            setPPhase("error");
+          }
+        }
+        tabIdRef.current = activeTab.id;
+      }
       // -1: the content script didn't answer (not a RedNote page, or opened
       // before the extension was installed/updated and not reloaded since).
       let noteCount = -1;
@@ -227,6 +249,9 @@ export default function usePopup(lang) {
         if (latest && latest.noteId !== postIdRef.current) {
           postIdRef.current = latest.noteId;
           setSel(new Set(allKeys(latest)));
+          // A finished download belongs to the previous note; the update just
+          // below then shows the new one.
+          if (pPhaseRef.current === "done") pPhaseRef.current = "error";
         }
         if (pPhaseRef.current === "ready" || pPhaseRef.current === "error") {
           setPPhase(latest ? "ready" : "error");
@@ -302,7 +327,7 @@ export default function usePopup(lang) {
   // --- reload the active tab, for a page open since before install/update ---
   async function reloadPage() {
     const activeTab = await getActiveTab();
-    // The popup stays open; its 1s poll picks the page up once it has loaded.
+    // The panel stays open; its 1s poll picks the page up once it has loaded.
     if (activeTab?.id) chrome.tabs.reload(activeTab.id);
   }
 
@@ -317,7 +342,7 @@ export default function usePopup(lang) {
         await chrome.tabs.sendMessage(activeTab.id, { action: "clearData" });
       }
     } catch {
-      // content script unreachable — still clear the popup's local view
+      // content script unreachable — still clear the panel's local view
     }
     parsedRef.current = [];
     setItems([]);

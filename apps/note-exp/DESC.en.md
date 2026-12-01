@@ -41,7 +41,7 @@ Privacy & Security
 ────────────────────
 • Notes, images, videos and text you capture or download never leave your browser
 
-• To improve the extension, it sends anonymous usage counts (which features are used, how often) to our own statistics server. No note content, links or account details, and you can turn it off in the ⋯ menu
+• To improve the extension, it sends anonymous usage counts (which features are used, how often) to our own statistics server. No note content, links or account details
 
 • Full privacy policy: https://rednote.lab115.com/privacy/
 

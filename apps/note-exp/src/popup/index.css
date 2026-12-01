@@ -58,10 +58,10 @@ html,
 body {
   margin: 0;
 }
-/* Chrome sizes the popup to its content; lock to a comfortable popup frame. */
+/* The side panel is as wide as the user drags it and as tall as the window:
+   fill it, and let only the panel body scroll. */
 body {
-  width: 400px;
-  height: 600px;
+  height: 100vh;
   background: var(--paper);
   color: var(--ink);
 }

@@ -13,17 +13,14 @@ export const LANGS = [
 ];
 
 // UI strings. Functions take args; components apply emphasis. zh_CN and en are
-// complete; the other languages only translate keys the popup renders, and
+// complete; the other languages only translate keys the panel renders, and
 // anything missing (the demo-only keys) falls back to English.
 export const STR = {
   zh_CN: {
-    menu: "更多设置",
-    statsT: "匿名使用统计",
-    statsS: "帮我们了解哪些功能常用。只统计操作次数，不含笔记内容、链接和账号。",
+    menu: "更多",
     privacy: "隐私政策",
     tip: "请作者喝杯咖啡",
     tipDone: "好用的话，请作者喝杯咖啡",
-    brand: "小红书导出工具",
     tabList: "导出笔记列表",
     tabPost: "下载单帖资源",
     openNote: "打开原帖",
@@ -50,8 +47,7 @@ export const STR = {
     pageEnd: (t) => `页面已到底 · 共 ${t} 条`,
     nopageT: "未检测到笔记列表",
     nopageS:
-      "请先打开小红书的首页推荐、搜索结果、用户主页或收藏页，等笔记加载出来后再打开本插件。",
-    nopageBtn: "我已打开列表页",
+      "打开小红书的首页推荐、搜索结果、用户主页或收藏页，笔记加载出来后会自动显示在这里。",
     back: "返回",
     footRows: (t, p) => `${t} 条 · ${p} 页`,
     exportCsv: "导出 CSV",
@@ -78,8 +74,7 @@ export const STR = {
     savedPath: (name) => `下载/${name}`,
     dedup: (r, d) => (d > 0 ? `已接收 ${r} · 跳过 ${d} 条重复` : `已接收 ${r}`),
     errT: "当前不是笔记详情页",
-    errS: "请先打开一篇小红书笔记，再点击插件下载其视频与图片。",
-    errBtn: "我已打开笔记",
+    errS: "打开一篇小红书笔记，它的视频、图片和正文会自动显示在这里。",
     // A RedNote tab opened before install/update whose script couldn't be attached.
     reloadT: "刷新一下页面就能用",
     reloadS:
@@ -106,13 +101,10 @@ export const STR = {
           : "" + n,
   },
   en: {
-    menu: "Settings",
-    statsT: "Anonymous usage stats",
-    statsS: "Helps us see which features get used. Only counts actions: no note content, links or accounts.",
+    menu: "More",
     privacy: "Privacy policy",
     tip: "Buy me a coffee",
     tipDone: "Found it useful? Buy me a coffee",
-    brand: "RedNote Exporter",
     tabList: "Export Note List",
     tabPost: "Download Single Post",
     openNote: "Open the post",
@@ -140,8 +132,7 @@ export const STR = {
     pageEnd: (t) => `end of page · ${t} items total`,
     nopageT: "No note list detected",
     nopageS:
-      "Open RedNote's home feed, a search results page, a user profile or a Collections tab and let notes load, then open this extension.",
-    nopageBtn: "I've opened a list page",
+      "Open RedNote's home feed, a search results page, a user profile or a Collections tab. Notes show up here as soon as they load.",
     back: "Back",
     footRows: (t, p) => `${t} items · ${p} ${p > 1 ? "pages" : "page"}`,
     exportCsv: "Export CSV",
@@ -169,8 +160,7 @@ export const STR = {
     dedup: (r, d) =>
       d > 0 ? `${r} received · ${d} duplicate(s) skipped` : `${r} received`,
     errT: "Not a post detail page",
-    errS: "Open a Xiaohongshu post first, then click the extension to download its video and images.",
-    errBtn: "I've opened a post",
+    errS: "Open a Xiaohongshu post and its video, images and text show up here automatically.",
     reloadT: "Reload this page",
     reloadS:
       "This page was open before the extension was installed or updated, so the extension can't read it yet. Reload it and it will work.",
@@ -195,13 +185,10 @@ export const STR = {
           : "" + n,
   },
   zh_TW: {
-    menu: "更多設定",
-    statsT: "匿名使用統計",
-    statsS: "幫我們了解哪些功能常用。只統計操作次數，不含筆記內容、連結和帳號。",
+    menu: "更多",
     privacy: "隱私權政策",
     tip: "請作者喝杯咖啡",
     tipDone: "好用的話，請作者喝杯咖啡",
-    brand: "小紅書匯出工具",
     tabList: "匯出筆記列表",
     tabPost: "下載單篇資源",
     openNote: "開啟原貼文",
@@ -212,8 +199,7 @@ export const STR = {
     pageHint: "在網頁上繼續往下捲動，新載入的筆記會自動收集",
     nopageT: "未偵測到筆記列表",
     nopageS:
-      "請先開啟小紅書的首頁推薦、搜尋結果、使用者主頁或收藏頁，等筆記載入後再開啟本擴充功能。",
-    nopageBtn: "我已開啟列表頁",
+      "開啟小紅書的首頁推薦、搜尋結果、使用者主頁或收藏頁，筆記載入後會自動顯示在這裡。",
     exportCsv: "匯出 CSV",
     clear: "清空",
     exporting: (t) => `正在匯出 ${t} 則資料…`,
@@ -237,8 +223,7 @@ export const STR = {
     savedPath: (name) => `下載/${name}`,
     dedup: (r, d) => (d > 0 ? `已接收 ${r} · 略過 ${d} 則重複` : `已接收 ${r}`),
     errT: "目前不是筆記頁面",
-    errS: "請先開啟一篇小紅書筆記，再點擊擴充功能下載其影片與圖片。",
-    errBtn: "我已開啟筆記",
+    errS: "開啟一篇小紅書筆記，它的影片、圖片和內文會自動顯示在這裡。",
     reloadT: "重新整理一下頁面就能用",
     reloadS:
       "這個頁面是在擴充功能安裝或更新之前開啟的，擴充功能還讀不到它，重新整理一下就好。",
@@ -265,9 +250,7 @@ export const STR = {
   // Counts render as "<number> <unit>", so units are worded to read naturally
   // after the number in each language.
   ko: {
-    menu: "설정",
-    statsT: "익명 사용 통계",
-    statsS: "어떤 기능이 많이 쓰이는지 파악하는 데 도움이 됩니다. 사용 횟수만 집계하며 노트 내용, 링크, 계정 정보는 포함하지 않습니다.",
+    menu: "더 보기",
     privacy: "개인정보처리방침",
     tip: "커피 한 잔 사주기",
     tipDone: "유용했다면 개발자에게 커피 한 잔 사주세요",
@@ -282,8 +265,7 @@ export const STR = {
       "페이지를 계속 아래로 스크롤하면 새로 불러온 노트가 자동으로 수집됩니다",
     nopageT: "노트 목록을 찾을 수 없습니다",
     nopageS:
-      "샤오홍슈 홈 피드, 검색 결과, 프로필 또는 저장 탭을 열고 노트가 보이면 다시 열어 주세요.",
-    nopageBtn: "목록 페이지를 열었어요",
+      "샤오홍슈 홈 피드, 검색 결과, 프로필 또는 저장 탭을 열면 노트가 불러와지는 대로 여기에 자동으로 표시됩니다.",
     exportCsv: "CSV 내보내기",
     clear: "지우기",
     exporting: (t) => `${t}개 항목 내보내는 중…`,
@@ -308,8 +290,7 @@ export const STR = {
     dedup: (r, d) =>
       d > 0 ? `${r}개 받음 · 중복 ${d}개 건너뜀` : `${r}개 받음`,
     errT: "게시물 페이지가 아닙니다",
-    errS: "먼저 샤오홍슈 게시물을 연 다음, 확장 프로그램을 클릭해 동영상과 이미지를 다운로드하세요.",
-    errBtn: "게시물을 열었어요",
+    errS: "샤오홍슈 게시물을 열면 동영상, 이미지, 본문이 여기에 자동으로 표시됩니다.",
     reloadT: "페이지를 새로고침해 주세요",
     reloadS:
       "이 페이지는 확장 프로그램을 설치하거나 업데이트하기 전에 열려 있어서 아직 읽을 수 없습니다. 새로고침하면 바로 사용할 수 있어요.",
@@ -334,9 +315,7 @@ export const STR = {
           : "" + n,
   },
   ja: {
-    menu: "設定",
-    statsT: "匿名の利用統計",
-    statsS: "よく使われる機能を把握するために使います。操作の回数だけを集計し、ノートの内容・リンク・アカウントは含みません。",
+    menu: "その他",
     privacy: "プライバシーポリシー",
     tip: "コーヒーをおごる",
     tipDone: "役に立ったら、作者にコーヒーをおごってください",
@@ -351,8 +330,7 @@ export const STR = {
       "ページを下にスクロールすると、新しく読み込まれたノートが自動で収集されます",
     nopageT: "ノート一覧が見つかりません",
     nopageS:
-      "小紅書のフィード、検索結果、プロフィール、またはコレクションを開き、ノートが表示されてから開いてください。",
-    nopageBtn: "一覧ページを開きました",
+      "小紅書のフィード、検索結果、プロフィール、またはコレクションを開くと、読み込まれたノートが自動でここに表示されます。",
     exportCsv: "CSV を出力",
     clear: "クリア",
     exporting: (t) => `${t} 件を出力中…`,
@@ -377,8 +355,7 @@ export const STR = {
     dedup: (r, d) =>
       d > 0 ? `${r} 件受信 · 重複 ${d} 件をスキップ` : `${r} 件受信`,
     errT: "投稿ページではありません",
-    errS: "先に小紅書の投稿を開いてから、拡張機能をクリックして動画と画像をダウンロードしてください。",
-    errBtn: "投稿を開きました",
+    errS: "小紅書の投稿を開くと、動画・画像・本文が自動でここに表示されます。",
     reloadT: "ページを再読み込みしてください",
     reloadS:
       "このページは拡張機能をインストールまたは更新する前に開かれていたため、まだ読み取れません。再読み込みすると使えるようになります。",
@@ -401,9 +378,7 @@ export const STR = {
         : n.toLocaleString("ja-JP"),
   },
   vi: {
-    menu: "Cài đặt",
-    statsT: "Thống kê sử dụng ẩn danh",
-    statsS: "Giúp chúng tôi biết tính năng nào được dùng nhiều. Chỉ đếm số lần thao tác, không gồm nội dung ghi chú, liên kết hay tài khoản.",
+    menu: "Thêm",
     privacy: "Chính sách quyền riêng tư",
     tip: "Mời tác giả cà phê",
     tipDone: "Thấy hữu ích? Mời tác giả một ly cà phê",
@@ -418,8 +393,7 @@ export const STR = {
       "Tiếp tục cuộn trang xuống — ghi chú mới tải sẽ được thu thập tự động",
     nopageT: "Không tìm thấy danh sách ghi chú",
     nopageS:
-      "Hãy mở trang chủ, kết quả tìm kiếm, trang cá nhân hoặc mục đã lưu trên Xiaohongshu, chờ ghi chú tải xong rồi mở lại tiện ích này.",
-    nopageBtn: "Tôi đã mở trang danh sách",
+      "Hãy mở trang chủ, kết quả tìm kiếm, trang cá nhân hoặc mục đã lưu trên Xiaohongshu. Ghi chú sẽ tự hiện ở đây ngay khi tải xong.",
     exportCsv: "Xuất CSV",
     clear: "Xóa",
     exporting: (t) => `Đang xuất ${t} mục…`,
@@ -445,8 +419,7 @@ export const STR = {
     dedup: (r, d) =>
       d > 0 ? `Đã nhận ${r} · bỏ qua ${d} trùng lặp` : `Đã nhận ${r}`,
     errT: "Đây không phải trang bài viết",
-    errS: "Hãy mở một bài viết Xiaohongshu trước, rồi nhấp vào tiện ích để tải video và ảnh.",
-    errBtn: "Tôi đã mở bài viết",
+    errS: "Mở một bài viết Xiaohongshu là video, ảnh và nội dung của bài sẽ tự hiện ở đây.",
     reloadT: "Hãy tải lại trang",
     reloadS:
       "Trang này được mở trước khi cài đặt hoặc cập nhật tiện ích nên tiện ích chưa đọc được. Tải lại trang là dùng được ngay.",

@@ -5,21 +5,13 @@ import { Spinner, Btn, Progress, Overlay, Sheet, SheetIcon, EmptyState, Notice }
 
 export default function ListTab({ L, s }) {
   // A RedNote page the extension can't read until it is reloaded. Not while an
-  // export is on screen: that runs from data already in the popup.
+  // export is on screen: that runs from data already in the panel.
   if (s.pageStale && (s.sPhase === 'nopage' || s.sPhase === 'capturing')) {
     return <EmptyState art="browser" title={L.reloadT} sub={L.reloadS} btn={L.reloadBtn} onBtn={s.reloadPage} />;
   }
 
   if (s.sPhase === 'nopage') {
-    return (
-      <EmptyState
-        art="browser"
-        title={L.nopageT}
-        sub={L.nopageS}
-        btn={L.nopageBtn}
-        onBtn={() => s.setSPhase('capturing')}
-      />
-    );
+    return <EmptyState art="browser" title={L.nopageT} sub={L.nopageS} />;
   }
 
   return (
