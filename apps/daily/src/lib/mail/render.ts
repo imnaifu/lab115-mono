@@ -68,7 +68,7 @@ const INK = "#2f3542";
 const INK_MID = "#4a4f5c";
 const INK_SOFT = "#666b7a";
 /** `--color-brand`: the yellow. A FILL, never a text colour (1.6:1 on white) —
- *  the button, the round arrow and the 「今日长文」 badge, always with ink on it. */
+ *  the button and the round arrow, always with ink on it. */
 const BRAND = "#f7c948";
 /** `--color-page`: the ground the whole message sits on. */
 const PAGE = "#ffffff";
@@ -519,19 +519,17 @@ export function digestEmail(
       const url = tagged(href(lang, articlePath(digest.date, article)));
       /* `source.accent` READ DIRECTLY, not through `themedAccent`: that helper
          returns a `light-dark()` pair, which needs a `color-scheme` no inbox
-         provides. See the note at the top of lib/accent.ts. */
+         provides. See the note at the top of lib/accent.ts.
+
+         The 「今日长文」 badge used to follow the source name on the day's one
+         `form: "long"` card. It went with the long read on 2026-12-01, as on the
+         page. */
       return `
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background:${CARD};border-radius:${RADIUS};margin:0 0 14px;">
 <tr><td style="padding:18px 20px;">
 <div style="${type(700, 12, "1.4")}color:${escapeHtml(source.accent)};">${escapeHtml(
         source.name,
-      )}${
-        /* The one card that is a door rather than the thing itself says so —
-           the same 「今日长文」 the day's list prints on that row. */
-        article.form === "long"
-          ? `&nbsp;&nbsp;<span style="background:${BRAND};color:${INK};border-radius:999px;padding:1px 8px;">${escapeHtml(t.longRead)}</span>`
-          : ""
-      }</div>
+      )}</div>
 <a href="${escapeHtml(
         url,
       )}" style="display:block;padding-top:6px;${type(700, 18, "1.4")}color:${INK};text-decoration:none;">${escapeHtml(
@@ -603,7 +601,8 @@ ${endLink(dayUrl, t.wholeDay, t.wholeDaySub(digest.date, digest.stats.shown))}
         ]
       : []),
     ...picked.flatMap((article) => [
-      `— ${headline(article)}${article.form === "long" ? ` (${t.longRead})` : ""}`,
+      // No 「(今日长文)」 suffix any more — see the badge note in the HTML card.
+      `— ${headline(article)}`,
       ...bodyOf(article),
       `${sourceOf(article.sourceId).name} · ${tagged(
         href(lang, articlePath(digest.date, article)),

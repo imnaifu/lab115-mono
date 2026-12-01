@@ -35,33 +35,14 @@ export interface SummaryText {
    */
   text: string;
   /**
-   * ONE SENTENCE ON WHY THIS PIECE WAS WORTH THE SLOT — rendered under 「为什么
-   * 值得读」 / "Why it matters", and the only line on the site that is OUR
-   * JUDGEMENT rather than a restatement of somebody else's article.
+   * LEGACY, no longer generated AND NO LONGER RENDERED. The 「为什么值得读」 /
+   * "Why it matters" line: one sentence of our own judgement under the take.
    *
-   * IT IS NOT A SECOND THESIS. `thesis` says what the article argues; this says
-   * why that argument earned a place in the day's twenty when several hundred
-   * did not — what it changes, who it contradicts, what it is evidence for. The
-   * two are easy to collapse into each other, and a `whyItMatters` that merely
-   * paraphrases the thesis is worse than none: it is the same sentence charging
-   * the reader twice.
-   *
-   * WRITTEN FOR THE LONG READ ONLY. The plumbing landed before the prompt asked
-   * for it; the prompt then asked for it on every take; since the long/short
-   * split (`Article.form`) only the day's long read gets one — a short take is
-   * itself the reason to read, and a second block saying why would be the same
-   * sentence twice. Archived takes from the in-between period carry it.
-   *
-   * NOTHING GENERATES A FALLBACK. Absent means absent: the renderer draws no
-   * heading, no rule and no empty block, so an archived take and a take whose
-   * model skipped the field look identical to a reader, which is correct — in
-   * both cases nobody wrote one. Inventing a sentence here would be inventing
-   * exactly the editorial value this field exists to make visible.
-   *
-   * PER LANGUAGE, like everything else on `SummaryText`: it lives on the take,
-   * not on the article, so the Chinese and English halves each carry their own
-   * and `summaryFor` picks one. A shared field would put one language's sentence
-   * on the other language's page.
+   * Asked for on every take for a while, then (from the long/short split) on the
+   * day's long read only, and dropped with the long read on 2026-12-01 — along
+   * with its block on the article page, its poster heading and its i18n label.
+   * Archived digests still carry it; it stays on the type so they are described
+   * truthfully, and nothing reads it.
    */
   whyItMatters?: string;
   /**
@@ -257,9 +238,14 @@ export interface Article {
    */
   rank: number;
   /**
-   * Which of the two takes this article got: `"long"` for the day's one long
-   * read (headings, 「为什么值得读」, read on its own page), `"short"` for the
-   * rest (a recommendation of a paragraph or two, shown whole in the day's list).
+   * The SHAPE of this article's take, which is what decides how a list draws it:
+   * `"short"` is a recommendation shown whole in the day's list; `"long"` is a
+   * retelling with headings, shown as a one-line dek and read on its own page.
+   *
+   * EVERY NEW ARTICLE IS `"short"` since 2026-12-01 — there is one take now
+   * (TAKE_SYSTEM in lib/summarize), longer than the old short one. `"long"` was
+   * the day's one long read, badged 「今日长文」, from the long/short split until
+   * then; it survives in archived digests only, and draws without the badge.
    *
    * Absent on every digest written before the split, and on articles that did
    * not publish. Renderers treat absent as the old shape — a long take behind a

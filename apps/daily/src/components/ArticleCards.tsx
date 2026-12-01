@@ -5,7 +5,6 @@ import { Cover } from "./Cover";
 import { TopicIcon } from "./TopicIcon";
 import { sourceOf } from "@/lib/sources";
 import { href, type Lang } from "@/lib/lang";
-import { strings } from "@/lib/i18n";
 import { articlePath, topicPath } from "@/lib/links";
 import { paragraphsOf } from "@/lib/paragraphs";
 import { summaryFor } from "@/lib/take";
@@ -233,7 +232,7 @@ export function ArticleBrief({
   const thesis = take.thesis;
   /**
    * A SHORT TAKE IS SHOWN WHOLE, in place of the dek — see `Article.form`.
-   * It is 80–200 characters written to be read right here, the way an item in a
+   * It is 250–350 characters written to be read right here, the way an item in a
    * weekly newsletter is, so making the reader click through for it would put
    * the whole day behind ten taps. The dek is still on the article page above
    * the same text.
@@ -276,16 +275,9 @@ export function ArticleBrief({
           <Meta article={article} lang={lang} from="archive" />
         </div>
 
-        {/* The one card that still needs a click to be read, so the one card
-            that says so — as a yellow badge, the design system's mark for
-            "this one is different". */}
-        {article.form === "long" ? (
-          <p className="mt-2">
-            <span className="inline-flex rounded-button bg-brand px-2 py-0.5 text-[11px] leading-4 font-bold tracking-wider text-ink-fixed">
-              {strings(lang).longRead}
-            </span>
-          </p>
-        ) : null}
+        {/* THE 「今日长文」 BADGE WAS HERE, on the day's one `form: "long"` card —
+            the one that still needed a click to be read. The long read went on
+            2026-12-01; archived long reads draw as an ordinary card with a dek. */}
 
         <h3 className="mt-2 font-display text-lg leading-snug font-bold text-ink">
           {/* THE STRETCHED LINK — see the long note on this in the article

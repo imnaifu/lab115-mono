@@ -1,4 +1,3 @@
-import { strings } from "./i18n";
 import type { Lang } from "./lang";
 import { blocksOf } from "./paragraphs";
 // Pure: it imports nothing but types, so the rule below still holds with it here.
@@ -235,21 +234,9 @@ export const POSTER = {
   /** Between two paragraphs, and above a section heading — the heading gets the
    *  taller one, exactly as `Summary` gives it `-mb-1` against the page's gap. */
   paraGap: 20,
-  /**
-   * The opening indent: two characters in, ONCE PER ARTICLE.
-   *
-   * Not once per paragraph — the full 段首缩进 convention indents every one, and
-   * here the paragraphs are already separated by a gap, so indenting each marks
-   * the same break twice. Not once per image either, which was tried: the indent
-   * says where the writing starts, and it starts once.
-   *
-   * Two full-width characters, so it is `paraSize * 2` rather than a number of its
-   * own. INDENT_UNITS is this in the line breaker's units and has to stay in step
-   * with it, and the page's `indent-[2em]` is the same measure in the unit a
-   * browser has — see `opening` in Summary.tsx, which picks the same paragraph the
-   * same way.
-   */
-  indent: 64,
+  /* `indent` LIVED HERE — the opening paragraph's first line, two characters
+     (64) in, matching the page's `indent-[2em]`. Both went on 2026-12-01:
+     paragraphs are told apart by the gap alone, on the page and here. */
   headingGap: 26,
   /** The `2/4` in the bottom corner. Its row is part of the frame whether or not
    *  it is drawn, so a one-image share and a four-image one put the card in the
@@ -488,9 +475,6 @@ export function posterAuthor(author: string, source: string): string {
   return `${kept.trimEnd()}…`;
 }
 
-/** `POSTER.indent` in those same units — two full-width characters. */
-const INDENT_UNITS = POSTER.indent / POSTER.paraSize;
-
 /**
  * One paragraph, broken into lines HERE rather than by Satori.
  *
@@ -510,13 +494,9 @@ const INDENT_UNITS = POSTER.indent / POSTER.paraSize;
  * everything else here — accurate for Chinese, approximate for Latin, hence the
  * conservative LINE_BUDGET.
  *
- * `indent` is the FIRST LINE's handicap, in the same units — two for a Chinese
- * paragraph, which is drawn 2em in from the margin. It has to be a parameter of
- * the line breaker rather than a style applied afterwards: an indented first line
- * holds two characters fewer, so styling it after the fact would push its last
- * two characters past the column, and Satori would wrap them into a second visual
- * line inside a row sized for one — which also puts the page height the caller
- * counted out of step with the page it drew.
+ * THERE WAS AN `indent` PARAMETER, the first line's handicap for the opening
+ * indent — it had to live in the line breaker, because an indented first line
+ * holds two characters fewer. It went with the indent on 2026-12-01.
  *
  * `lineBudget` is the column in those units, and it defaults to the prose page's.
  * The one caller that passes its own is a short take drawn on the identity card,
@@ -525,7 +505,6 @@ const INDENT_UNITS = POSTER.indent / POSTER.paraSize;
  */
 export function layoutParagraph(
   text: string,
-  indent = 0,
   lineBudget = LINE_BUDGET,
 ): string[] {
   const lines: string[] = [];
@@ -534,8 +513,7 @@ export function layoutParagraph(
   while (start < text.length) {
     let units = 0;
     let at = start;
-    // Only the line that is actually drawn indented pays for it.
-    const budget = lines.length === 0 ? lineBudget - indent : lineBudget;
+    const budget = lineBudget;
     // The last index a line could end at, so a long word is not cut mid-way.
     let candidate = -1;
 
@@ -581,10 +559,8 @@ export interface PosterRow {
   text: string;
   heading: boolean;
   gap: number;
-  /** Drawn 2em in from the margin. True on EXACTLY ONE row per article — the
-   *  first line of its opening paragraph — so it is false on every row of every
-   *  page after the one that carries it. See POSTER.indent. */
-  indent: boolean;
+  /* `indent` was a field here — true on the one row that opened the prose. It
+     went with the opening indent; see the note where POSTER.indent was. */
 }
 
 /**
@@ -602,18 +578,15 @@ export interface PosterRow {
  * thought. When a heading's rows fit but the first row of what follows does not,
  * the heading travels to the next page with it.
  */
-export function posterPages(summary: SummaryText, lang: Lang): PosterRow[][] {
-  const take = takeBlocks(summary, lang);
+export function posterPages(summary: SummaryText): PosterRow[][] {
+  const take = takeBlocks(summary);
   const blocks = take.blocks.map((block, i) => {
     const heading = block.kind === "heading";
-    const indented = i === take.opening;
     return {
       heading,
-      indented,
       // The very first block of the summary has nothing above it anywhere.
       gap: i === 0 ? 0 : heading ? POSTER.headingGap : POSTER.paraGap,
-      // Only the line that is drawn indented is broken against a narrower column.
-      lines: layoutParagraph(block.text, indented ? INDENT_UNITS : 0),
+      lines: layoutParagraph(block.text),
     };
   });
 
@@ -654,63 +627,20 @@ export function posterPages(summary: SummaryText, lang: Lang): PosterRow[][] {
 }
 
 /**
- * The take's blocks in drawing order, and which one opens the prose.
+ * The take's blocks in drawing order.
  *
  * SPLIT OUT OF `posterPages` so the short take on the identity card is drawn from
- * exactly the same blocks a page of prose would be — cleaned the same way, with
- * 「为什么值得读」 appended the same way if a take carries one. The notes below are
- * the ones that lived inline there; nothing about them changed.
+ * exactly the same blocks a page of prose would be — cleaned the same way.
+ *
+ * IT USED TO RETURN TWO MORE THINGS, both gone on 2026-12-01: `opening`, the
+ * first prose block, which got the two-character indent; and a 「为什么值得读」
+ * heading plus `summary.whyItMatters` appended after the prose. Archived takes
+ * that carry the field no longer draw it, on the poster or the page.
  */
-function takeBlocks(
-  summary: SummaryText,
-  lang: Lang,
-): { blocks: Array<{ kind: "heading" | "body"; text: string }>; opening: number } {
-  const body = blocksOf(posterClean(summary.text ?? ""));
-  /**
-   * The one block that gets the indent: the first one that is PROSE.
-   *
-   * ONCE PER ARTICLE. Once per IMAGE was tried — every page of a share opening
-   * with the mark, on the argument that each image is seen alone — and it is not
-   * what this wants: the indent says "the writing starts here", and it starts
-   * once. A page that happens to be second is not a second beginning.
-   *
-   * Not simply block 0 either. A summary can open on a `## heading`, and a heading
-   * is a label rather than the start of the writing, so indenting it would put the
-   * mark on something that is not the opening sentence.
-   *
-   * Being per-article rather than per-page is also what keeps this out of `pack`:
-   * the decision depends only on the text, so line breaking can apply the exact
-   * handicap below instead of applying it to every paragraph in case.
-   */
-  const opening = body.findIndex((block) => block.kind !== "heading");
-  /**
-   * 「为什么值得读」 / "Why it matters", AFTER THE PROSE — the same place the page
-   * puts it, under the last paragraph. Its label is a heading row, which buys the
-   * orphan rule for free: the label can never sit alone at the foot of a page.
-   *
-   * Appended AFTER `opening` is found, so a summary with no prose of its own
-   * does not hand the indent to this block — it is not where the writing starts.
-   *
-   * NEVER ON THE IDENTITY CARD. Part 1 stays the thesis alone, for the reason on
-   * the thesis block in lib/poster: whoever sees the first image has read
-   * nothing. A reader who swiped to the last page has. Absent or empty adds
-   * nothing, so a take without the field paginates exactly as it did before.
-   *
-   * The one way it CAN reach part 1 is a short take that carries one anyway — the
-   * short prompt says not to write it — because a short take's whole body is
-   * drawn there (see `posterCardTake`), and the label then sits under the take
-   * just as it would sit under the prose on a last page. It also counts against
-   * the card's room, so a short take with a why mostly falls back to two images.
-   */
-  const why = posterClean(summary.whyItMatters ?? "").trim();
-  const parsed = why
-    ? [
-        ...body,
-        { kind: "heading" as const, text: strings(lang).whyItMatters },
-        { kind: "body" as const, text: why },
-      ]
-    : body;
-  return { blocks: parsed, opening };
+function takeBlocks(summary: SummaryText): {
+  blocks: Array<{ kind: "heading" | "body"; text: string }>;
+} {
+  return { blocks: blocksOf(posterClean(summary.text ?? "")) };
 }
 
 /** The drawn height of one page's rows: every row is a line, plus its own gap. */
@@ -730,7 +660,6 @@ function heightOf(page: PosterRow[]): number {
 function pack(
   blocks: Array<{
     heading: boolean;
-    indented: boolean;
     gap: number;
     lines: string[];
   }>,
@@ -770,10 +699,6 @@ function pack(
         text,
         heading: block.heading,
         gap: page.length ? gap : 0,
-        // The opening paragraph's first line and nothing else. A paragraph that
-        // spills onto the next page resumes flush either way: the indent marks
-        // where the prose STARTS, not the top of a column.
-        indent: row === 0 && block.indented,
       });
       used += gap + PARA_LINE;
     });
@@ -1065,7 +990,7 @@ export function posterCardTake(
   lang: Lang,
 ): PosterCardTake | null {
   if (article.form !== "short") return null;
-  const take = takeBlocks(summaryFor(article, lang), lang);
+  const take = takeBlocks(summaryFor(article, lang));
   if (!take.blocks.length) return null;
 
   // BODY_SLACK for the same reason a page of prose holds it back: an integer
@@ -1083,7 +1008,7 @@ export function posterCardTake(
     const rows: PosterRow[] = [];
     take.blocks.forEach((block, at) => {
       const heading = block.kind === "heading";
-      layoutParagraph(block.text, 0, budget).forEach((text, row) => {
+      layoutParagraph(block.text, budget).forEach((text, row) => {
         rows.push({
           text,
           heading,
@@ -1093,7 +1018,6 @@ export function posterCardTake(
                 ? POSTER.headingGap
                 : POSTER.paraGap
               : 0,
-          indent: false,
         });
       });
     });
@@ -1120,5 +1044,5 @@ export function posterCardTake(
  */
 export function posterParts(article: PublishedArticle, lang: Lang): number {
   if (posterCardTake(article, lang)) return 1;
-  return 1 + posterPages(summaryFor(article, lang), lang).length;
+  return 1 + posterPages(summaryFor(article, lang)).length;
 }

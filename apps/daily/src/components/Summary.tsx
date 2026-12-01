@@ -1,7 +1,5 @@
 import type { ReactNode } from "react";
 import { blocksOf } from "@/lib/paragraphs";
-import { strings } from "@/lib/i18n";
-import type { Lang } from "@/lib/lang";
 import type { SummaryText } from "@/lib/types";
 
 /**
@@ -92,20 +90,13 @@ const SIZE = {
 export function Summary({
   summary,
   variant,
-  lang,
   lede,
 }: {
   summary: SummaryText;
   variant: "hero" | "card";
-  /**
-   * Only the LEAD'S LABEL needs it — everything else this component draws is
-   * the take's own prose, already in one language by the time it gets here. The
-   * prop is required rather than optional so that a future caller cannot
-   * silently get a Chinese label over an English take; this component stays
-   * language-BLIND about the body, which is the property the note above is
-   * about, and language-aware about the one word it prints.
-   */
-  lang: Lang;
+  /* `lang` WAS A PROP — it existed only for the 「为什么值得读」 label, the one
+     word this component printed itself. With that block gone the component is
+     language-blind throughout: everything it draws is the take's own prose. */
   /**
    * SOMETHING TO DRAW BETWEEN THE DEK AND THE PROSE — the article page passes
    * its hero band here.
@@ -123,14 +114,9 @@ export function Summary({
   const text = summary;
   const size = SIZE[variant];
   const blocks = blocksOf(text.text ?? "");
-  /**
-   * The block the opening indent goes on: the first one that is PROSE.
-   *
-   * Not simply block 0 — a summary can open on a `## heading`, which is a label
-   * rather than the start of the writing. `posterPages` in lib/share.ts picks the
-   * same block the same way, so the page and the poster indent the same sentence.
-   */
-  const opening = blocks.findIndex((block) => block.kind !== "heading");
+  /* `opening` LIVED HERE — the first prose block, which started two characters
+     in (`indent-[2em]`). The indent went on 2026-12-01, on the page and on the
+     poster together; paragraphs are told apart by the gap alone. */
 
   return (
     <div className="mt-4 flex flex-col gap-3">
@@ -212,16 +198,9 @@ export function Summary({
           className={
             block.kind === "heading"
               ? `-mb-1 font-bold text-ink ${size.heading}`
-              : // The OPENING paragraph starts two characters in, and only it —
-                // `i === opening`. The paragraphs here are already separated by
-                // `gap-3`, so indenting each one marks the same break twice; what
-                // a gap cannot say is where the prose begins.
-                //
-                // `2em`, not the `rem` a Tailwind `indent-8` would give, so it
-                // stays two CHARACTERS at whichever size the variant sets. The
-                // poster draws the same measure from POSTER.indent — change one,
-                // change both.
-                `${i === opening ? "indent-[2em]" : ""} leading-[1.85] font-normal text-ink-mid ${size.para}`
+              : // No first-line indent, on any paragraph — see the note where
+                // `opening` used to be. The poster matches.
+                `leading-[1.85] font-normal text-ink-mid ${size.para}`
           }
           key={i}
         >
@@ -229,68 +208,10 @@ export function Summary({
         </p>
       ))}
 
-      {/**
-       * 「为什么值得读」 — THE SECOND READING LAYER, and the only labelled
-       * block left on the page.
-       *
-       * THE LABEL STAYS HERE while every other one went, and that asymmetry is
-       * the decision rather than an oversight. A dek needs no name because it is
-       * obviously the piece's own opening; this block is NOT the piece. It is
-       * our judgement about it, and without a word saying so it reads as a third
-       * paragraph of summary — which is exactly what it must not be mistaken for.
-       * The label is what turns it from repetition into a different voice.
-       *
-       * LAST, UNDER THE PROSE, so the page runs claim → evidence → implication.
-       * An implication offered before the evidence is a verdict.
-       *
-       * A QUIET WELL WITH A RULE DOWN ITS LEFT EDGE. `bg-page-deep` is one step
-       * off the column's own ground, so the block reads as something cut into
-       * the page rather than stuck onto it, and the rule is what makes it a
-       * pull-quote rather than a panel. The yellow is the site's accent and this
-       * is the second of the two places it rules a block — the dek above is the
-       * other; see the note there for what keeps them from reading as the same
-       * kind of thing. No accent FILL, no yellow, no icon: this is an editorial
-       * publication, and a tip-box with a lightbulb in it is a different
-       * product.
-       *
-       * NOTHING AT ALL WHEN THE FIELD IS EMPTY — no heading, no rule, no box.
-       * An absent field is the whole signal (see `SummaryText.whyItMatters`), so
-       * a take without one renders byte-identically to a take written before the
-       * field existed. 347 of the 369 archived takes are in exactly that state.
-       */}
-      {summary.whyItMatters ? (
-        <>
-          {/**
-           * `· · ·` — a section break, and the only ornament on the page.
-           *
-           * It is here because the block under it is a CHANGE OF VOICE, not the
-           * next paragraph, and a gap alone does not say that: the prose above
-           * is already separated by `gap-3`, so one more gap reads as one more
-           * paragraph boundary. Three dots is the oldest mark in publishing for
-           * "the piece pauses here", and it costs one line.
-           *
-           * `aria-hidden` and `select-none`: it is punctuation between sections.
-           * Read aloud it is "middle dot middle dot middle dot", and copied with
-           * the article it is debris.
-           */}
-          <div
-            aria-hidden
-            className="mt-3 mb-1 flex select-none justify-center gap-2 text-sm text-ink-soft"
-          >
-            <span>·</span>
-            <span>·</span>
-            <span>·</span>
-          </div>
-          <div className="rounded-card border-l-[3px] border-brand bg-page-deep px-4 py-3.5">
-            <p className="text-[11px] font-bold tracking-[0.08em] text-ink-soft">
-              {strings(lang).whyItMatters}
-            </p>
-            <p className={`mt-1.5 font-normal text-ink ${size.para}`}>
-              {summary.whyItMatters}
-            </p>
-          </div>
-        </>
-      ) : null}
+      {/* 「为什么值得读」 WAS HERE — `summary.whyItMatters` in a quiet well under the
+          prose, after a `· · ·` break. It went on 2026-12-01 with the long read,
+          the last thing that wrote it; archived takes that carry the field no
+          longer show it. See `SummaryText.whyItMatters`. */}
     </div>
   );
 }

@@ -186,19 +186,17 @@ interface RawConfig {
    * flag means. See `publishable` in summarize.ts.
    */
   publishPerDay: number;
-  /** Bounds for one article's Chinese summary, in characters. */
-  summaryMinChars: number;
-  summaryMaxChars: number;
-  /** Ceiling on ONE paragraph. Deliberately not derived from summaryMaxChars —
-   *  see PARA_MAX in summarize.ts for why the two move independently. */
-  summaryParaMaxChars: number;
   /**
-   * Bounds for a SHORT take, in characters — every published article except the
-   * day's one long read. The three `summary*` keys above now apply to that long
-   * read only. See SHORT_SYSTEM in summarize.ts.
+   * Bounds for one article's take (the 推荐语 under its headline), in Chinese
+   * characters. Every published article gets the same band — see TAKE_MIN and
+   * TAKE_SYSTEM in summarize.ts.
+   *
+   * They replaced five keys on 2026-12-01: `summaryMinChars`, `summaryMaxChars`
+   * and `summaryParaMaxChars` (the day's long read, which is gone) and
+   * `shortMinChars` / `shortMaxChars` (every other article's short take).
    */
-  shortMinChars: number;
-  shortMaxChars: number;
+  takeMinChars: number;
+  takeMaxChars: number;
   /**
    * Whether the day page opens on a photograph — Wikimedia's picture of the day.
    *
@@ -290,43 +288,31 @@ function validate(config: RawConfig): RawConfig {
         `(how many of those reach the page)`,
     );
   }
-  if (
-    !Number.isFinite(config.summaryMinChars) ||
-    !Number.isFinite(config.summaryMaxChars) ||
-    config.summaryMinChars < 20 ||
-    config.summaryMaxChars <= config.summaryMinChars
-  ) {
-    fail(
-      "summaryMinChars/summaryMaxChars must be numbers with min >= 20 and " +
-        "max greater than min",
-    );
+  // Named, like `maxPerRun` above, so a config written for the two-take days
+  // fails with the new key's name instead of an unexplained NaN band.
+  for (const gone of [
+    "summaryMinChars",
+    "summaryMaxChars",
+    "summaryParaMaxChars",
+    "shortMinChars",
+    "shortMaxChars",
+  ]) {
+    if ((config as unknown as Record<string, unknown>)[gone] !== undefined) {
+      fail(
+        `${gone} is gone — there is one take per article now, bounded by ` +
+          `"takeMinChars" and "takeMaxChars"`,
+      );
+    }
   }
-  // A paragraph ceiling at or above the whole-summary ceiling constrains
-  // nothing, and the per-paragraph budget is the one the model actually obeys.
   if (
-    !Number.isFinite(config.summaryParaMaxChars) ||
-    config.summaryParaMaxChars < 20 ||
-    config.summaryParaMaxChars >= config.summaryMaxChars
+    !Number.isFinite(config.takeMinChars) ||
+    !Number.isFinite(config.takeMaxChars) ||
+    config.takeMinChars < 20 ||
+    config.takeMaxChars <= config.takeMinChars
   ) {
     fail(
-      `summaryParaMaxChars must be a number of at least 20 and below ` +
-        `summaryMaxChars (${config.summaryMaxChars}) — at or above it the ` +
-        `per-paragraph budget stops constraining anything`,
-    );
-  }
-  // A short take above the long read's floor would make the "short" form the
-  // longer of the two on some days, which is the one thing the split is for.
-  if (
-    !Number.isFinite(config.shortMinChars) ||
-    !Number.isFinite(config.shortMaxChars) ||
-    config.shortMinChars < 20 ||
-    config.shortMaxChars <= config.shortMinChars ||
-    config.shortMaxChars > config.summaryMaxChars
-  ) {
-    fail(
-      "shortMinChars/shortMaxChars must be numbers with min >= 20, max " +
-        `greater than min, and max no higher than summaryMaxChars ` +
-        `(${config.summaryMaxChars})`,
+      "takeMinChars/takeMaxChars must be numbers with min >= 20 and max " +
+        "greater than min",
     );
   }
   if (typeof config.photoEnabled !== "boolean") {

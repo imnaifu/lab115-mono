@@ -162,113 +162,30 @@ async function mapLimited<In>(
  * AFTER the repair. That is the whole safety net.
  */
 
-/**
- * The CEILING of the per-article curve below, from config.json — summary
- * length is an editorial call, not an operational one.
- *
- * It is no longer the budget every article gets. Measured over 14 days (63
- * summaries) a flat budget correlated with nothing: a 1-minute link post came
- * back at a median of 254 characters and a 65-minute essay at 279. The short
- * pieces were padded up to it and the long ones compressed down to it, and
- * compression is what makes a summary unreadable — three separate topics
- * squeezed into five 80-character paragraphs is a telegram, not prose.
- *
- * So this is now only the top of `budgetFor`, reached by anything past
- * roughly a 14-minute read and by nothing shorter.
- *
- * It went 500 → 650 with the move to the teacher voice below. That voice costs
- * words by construction — a modern analogy, a scenario, a question asked before
- * it is answered — and none of them are padding, they are the mechanism that
- * makes the piece land.
- *
- * It is now the ONLY number sent to the model. How that budget gets broken into
- * paragraphs is the model's call; see `budgetFor`.
- */
-const ZH_MAX = USER_CONFIG.summaryMaxChars;
+/* ZH_MAX, ZH_MIN AND PARA_MAX LIVED HERE — the long read's ceiling, floor and
+   per-paragraph cap (config.json's `summaryMaxChars` / `summaryMinChars` /
+   `summaryParaMaxChars`). They went with the long read itself on 2026-12-01:
+   every article now gets the one take below, in one flat band. */
 
 /**
- * The floor, stated to the model AND counted by `report`.
+ * The band for a take — EVERY published article, in Chinese characters.
  *
- * The comment here used to say no floor was stated any more — that had stopped
- * being true: SUMMARY_SYSTEM carries 「但下限是 ${ZH_MIN} 字」 next to the budget,
- * and it is deliberate. A minimum on its own is a padding instruction, and
- * paired with "cover the article" it made compression the one move that
- * satisfied both. What it sits next to now is 「装不下就少讲一层」 — the floor says
- * an empty summary is a failure, and the sentence after it says the way out is
- * fewer points, not denser ones.
+ * ONE BAND FOR THE WHOLE DAY since 2026-12-01. There used to be two takes: the
+ * day's top article got a long read (a 450–740 character retelling with headings
+ * and a 「为什么值得读」, sized by `budgetFor` from the article's length) and the
+ * rest a short recommendation of 80–160 characters. The long read and its
+ * label are gone, and the band moved up to sit between the two — 250–350,
+ * against a measured median of 183 for the short takes (10 days to 11-30) and
+ * 509 for the long reads.
  *
- * The 106-character all-platitudes reply recorded in the prompt is what a run
- * with no floor at all looks like.
+ * A FLAT BAND, NOT A CURVE. A take is not a compression of the article, so the
+ * article's length has nothing to say about it: it is a reason to open the piece
+ * plus the two or three details that make the reason stick, and that is the same
+ * size whether the original is a link post or a 60-minute essay.
  */
-const ZH_MIN = USER_CONFIG.summaryMinChars;
+const TAKE_MIN = USER_CONFIG.takeMinChars;
+const TAKE_MAX = USER_CONFIG.takeMaxChars;
 
-/**
- * Ceiling on ONE paragraph. THIS IS THE THIRD TIME IT HAS BEEN HERE, and the
- * measurements are why it keeps coming back.
- *
- * It was removed once for being an arithmetic rule in a prompt that had just been
- * simplified to five style bullets. What followed, run by run: paragraphs of 251
- * characters, then 319, then 424 — each time the longest paragraph in the digest
- * grew, and each time the article it appeared in was a listicle whose body had
- * been translated rather than summarised.
- *
- * IT IS THE ONLY RULE THAT CLOSES BOTH EXITS. The constraints added instead were
- * "at most three points" and then "at most 3 headings", and each worked on the
- * thing it named while the overflow moved somewhere else: capping points moved it
- * into headings, capping headings moved it into paragraph length. A 21-rule
- * listicle came back at 1,757 characters under a 590 budget with a compliant 4
- * headings and one 424-character block. Length has to be capped where the text
- * actually is.
- *
- * PARAGRAPH COUNT IS STILL THE MODEL'S. The `分 N~M 段` range is gone for good — a
- * stated count is a target and the model parks on it. A ceiling is not a target:
- * nothing rewards writing up to it, and it is checkable by looking at one
- * paragraph, which is the only class of rule this model has been observed to
- * keep (third person held 19/20; the soft character budget held 3/20).
- */
-const PARA_MAX = USER_CONFIG.summaryParaMaxChars;
-
-/**
- * The band for a SHORT take — every published article except the day's one long
- * read. ZH_MAX / ZH_MIN / PARA_MAX above now describe that long read only.
- *
- * A FLAT BAND, NOT A CURVE like `budgetFor`. A short take is not a compression
- * of the article, so the article's length has nothing to say about it: it is a
- * reason to open the piece plus the one detail that makes the reason stick, and
- * that is the same size whether the original is a link post or a 60-minute
- * essay. The model for it is a weekly newsletter's item — two to four sentences
- * under a headline — not a summary.
- */
-const SHORT_MIN = USER_CONFIG.shortMinChars;
-const SHORT_MAX = USER_CONFIG.shortMaxChars;
-
-/**
- * The recommended span of "zh_why", in Chinese characters.
- *
- * A RANGE RATHER THAN A CEILING, which is the opposite of every other length
- * rule in this file — and the reason is that this field's failure mode is the
- * opposite too. `zh_text` fails by running long: it is asked to cover an
- * article, and a ceiling is what stops it translating one. `zh_why` fails by
- * being SHORT AND EMPTY OF CONTENT — 「这项研究值得关注」 is nine characters, it
- * satisfies any ceiling, and it is exactly the shape the prompt is written to
- * keep out. A floor is what says "one clause of praise is not an answer".
- *
- * 65–110, TIGHTENED FROM 50–120 once there were 22 real ones to measure. They
- * came in at a mean of 91 and a range of 72–113, so the old bounds were not
- * binding in either direction — the floor was 22 characters below anything the
- * model actually wrote, and the ceiling admitted a 113. The new pair brackets
- * what the good ones already do: the floor is about where a sentence stops
- * being able to name a consequence and starts being able only to gesture at
- * one, and the ceiling is two ordinary sentences, past which this stops being a
- * note in the margin and starts being a second summary — which is the one thing
- * it must never become. The thesis has its own, tighter band; see below.
- *
- * NOT IN config.json, unlike the summary bounds. Those three are tuned against
- * the length of the writing and are argued about; this pair describes the SHAPE
- * of a field rather than a budget, and moving it would mean a maintainer can
- * change 50 to 300 without reading the paragraph above that says why they
- * should not. `TITLE_MAX` below is hardcoded for the same reason.
- */
 /**
  * The dek's band, in Chinese characters.
  *
@@ -282,9 +199,6 @@ const SHORT_MAX = USER_CONFIG.shortMaxChars;
  */
 const THESIS_MIN = 35;
 const THESIS_MAX = 65;
-
-const WHY_MIN = 65;
-const WHY_MAX = 110;
 
 /**
  * Ceiling on "zh_title", in characters.
@@ -336,63 +250,8 @@ const TITLE_MAX = 24;
 const TITLE_MAX_EN = 10;
 
 
-/**
- * What ONE article is allowed, derived from how long that article is.
- *
- * A CHARACTER TOTAL AND NOTHING ELSE. The paragraph COUNT used to be computed
- * here too and stated in the request as a `分 N~M 段` range; that is gone, and
- * how many paragraphs the budget becomes is entirely the model's call. The
- * The per-paragraph ceiling is back (PARA_MAX, stated in `longBudgetLine`); the
- * history below is why it left twice and why it returned.
- *
- * WHAT THAT ARITHMETIC COST, kept because it is the reason not to reintroduce
- * it casually. There were three rules — total, count range, per-paragraph
- * ceiling — and count times ceiling did not equal the total, so a reply could
- * obey two of them and overrun the third by a third (661 characters against
- * 474, seven paragraphs against a range of 5-7). Three rules of which two
- * contradict give the model no reason to take any of them seriously. Deriving
- * the count from the ceiling fixed the contradiction but not the underlying
- * problem: a stated count is a target, and the model parks it at six whatever
- * the budget says. The measured tradeoff was 12 of 14 over budget without a
- * count against 11 of 15 with one — near enough identical, and the version
- * without it reads better, because a paragraph break landing where the argument
- * turns beats one landing where the character count runs out.
- *
- * The 90-character per-paragraph ceiling went with it, came back when one run
- * measured 45% of paragraphs over it and the longest at 251, went again, and is
- * now back for the third time — see PARA_MAX for the measurements that keep
- * returning it. `summaryParaMaxChars` is its config key.
- *
- * This curve is the LONG READ's budget only. A short take gets one flat band
- * (SHORT_MIN..SHORT_MAX) whatever the article's length — see SHORT_BUDGET_LINE.
- *
- * Driven by `readingMinutes` rather than a raw character count because
- * `reading.ts` already normalises the two alphabets the feeds mix — CJK
- * codepoints at 400/min, everything else at 230 wpm — so a Chinese post and an
- * English one of the same substance land on the same number.
- *
- * Logarithmic, not proportional: the compression ratio should RISE with
- * length. A 1-minute link post has one thing to say and 250 characters is
- * already generous; a 60-minute essay has a dozen and still cannot have
- * 12,000. The constants fit two points picked editorially — ~250 characters at
- * 1 minute, ~590 at 10 — and the ZH_MAX clamp bites from ~14 minutes up,
- * which is where the ceiling stops being decorative and starts holding the
- * long essays to the same 650 characters.
- *
- * The curve was 90 + 160·ln and is now 110 + 200·ln: the same shape lifted
- * ~24% for the teacher voice. Against the 14-day sample the median budget goes
- * 377 → 468. Nothing about the ORDER changed — short pieces still get far less
- * room than long ones, which is the whole point of having a curve.
- *
- * Nothing enforces any of this: it is written into the request and the model
- * obeys it or does not. The flat 450 was broken by 13% of summaries, and there
- * is no truncation or retry here to change that — a summary that runs long is
- * published long, and `report` counts it.
- */
-function budgetFor(readingMinutes: number): number {
-  const minutes = Math.max(1, readingMinutes);
-  return Math.min(ZH_MAX, Math.round(110 + 200 * Math.log(minutes + 1)));
-}
+/* `budgetFor` LIVED HERE — the long read's length curve, 110 + 200·ln(minutes + 1)
+   characters capped at ZH_MAX. It went with the long read; see TAKE_MIN. */
 
 /**
  * DeepSeek's v4 models run in thinking mode by default, at effort `high`. It is
@@ -878,17 +737,21 @@ const REPAIR_PASS = "repair";
  */
 const EN_RULES = `"en_thesis" 和 "en_text" 是**同一篇概要**的英文：同一个论点、同样的证据、同样的段落断点。中文那边的硬要求这边同样有效 —— 人称规则（中文用「我」的地方英文就用 I，同样只能是判断、不能有经历）、不分点、段落写长了就拆。
 
-**结构跟着中文走。** 中文几个小标题英文就几个、位置一一对应，中文几段英文就几段。不许英文这边自己长出中文没有的标题、编号或分点。
+**结构跟着中文走。** 中文几段英文就几段，断在同一个地方。不许英文这边自己长出中文没有的标题、编号或分点。
 
 **写地道英文，不是逐词换。** 现代类比要**重新本地化，不是翻译**：「拼团买大件」是 chipping in with the neighbours，不是 group-buying；「C 位」是 centre stage，不是 the C position；「KPI」「打卡」这类已经进入英文办公语汇的词照用。直译过来的中文梗，英文读者读到的是一句不知所云的话。
 
 英文里不许出现「」『』和中文标点，引话用单引号 —— 直双引号在这边同样会让整条 JSON 失效。
 
-**两边的读者不会同时看到两种语言**，英文必须自己站得住：只读英文的人，最后知道的东西要和只读中文的人一样多。产品名、公司名、人名、模型名两边都照原样。
-
-**"en_why" 是 "zh_why" 的同一个判断，不是它的译文。** 同一件事、同一个角度，用英文自己的说法讲一遍 —— 1 到 2 句，简短，说的是这件事的分量，不是概要的复述。上面「重新本地化，不是翻译」那条在这里最要紧：中文那句里的比方直译过去多半不成立，换掉比方，别换掉那个点。**"zh_why" 空着的时候 "en_why" 也空着** —— 那是同一个判断说「这篇没有」，一种语言有一种语言没有就是两套编辑立场。`;
+**两边的读者不会同时看到两种语言**，英文必须自己站得住：只读英文的人，最后知道的东西要和只读中文的人一样多。产品名、公司名、人名、模型名两边都照原样。`;
 
 /**
+ * THE LONG READ'S STYLE GUIDE — SUMMARY_SYSTEM, deleted on 2026-12-01 with the
+ * long read itself. Its history stays below because several of its rules live on
+ * in the shared fragments (FACTS_RULE, VOICE_RULES, TITLE_RULES, THESIS_RULES),
+ * and these are the measurements that put them there. Mentions of `zh_why`,
+ * PARA_MAX and `budgetFor` describe things that no longer exist.
+ *
  * The style guide. CUT BY A FIFTH, from ~5,100 characters to ~4,000, and what
  * went was duplication rather than rules: every rule that was here is still here,
  * stated once. What it had accumulated instead was the same rule argued three
@@ -953,17 +816,17 @@ const EN_RULES = `"en_thesis" 和 "en_text" 是**同一篇概要**的英文：�
  * an HTML comment, which the model was sent every time.
  */
 /**
- * THE RULES BOTH TAKES SHARE, stated once and interpolated into each prompt —
- * the same reasoning as EN_RULES: the long read and the short takes sit on the
- * same page under the same headline style, so neither may have its own idea of
- * what a fact, a title or a 「我」 is allowed to be.
+ * THE NO-INVENTION RULE, stated once and interpolated into the prompt. It was
+ * shared by two prompts while there was a long read beside the short takes;
+ * there is one prompt now (TAKE_SYSTEM), and it stays a fragment so the rule
+ * reads as one unit wherever it is quoted.
  *
- * The 「限定词不许丢」 clause is from the first trial of SHORT_SYSTEM (2026-10-23,
- * flash): a Fed figure the article gave as 「the highest since Q4 2000」 came back
- * as 「有记录以来最高」. A short take compresses harder than the long one did, and
- * the qualifier is the first thing compression drops.
+ * The 「限定词不许丢」 clause is from the first trial of the short-take prompt
+ * (2026-10-23, flash): a Fed figure the article gave as 「the highest since Q4
+ * 2000」 came back as 「有记录以来最高」. A take compresses hard, and the
+ * qualifier is the first thing compression drops.
  */
-const FACTS_RULE = `**每个字段里的每个事实都要在原文里找得到。** 标题、导语、正文、"zh_why" 都一样：人名、数字、机构、细节、因果、结论，原文没有的一个都不许补 —— 原文说「给孩子找语言病理师」，不能为了画面感写成「给口吃的孩子」。**压缩的时候限定词不许丢**：原文说「2000 年以来最高」，不能写成「有记录以来最高」。也不许提这篇之外的东西：「昨天聊过」「上次说到」都是编的，你只看得到这一篇。`;
+const FACTS_RULE = `**每个字段里的每个事实都要在原文里找得到。** 标题、导语、正文都一样：人名、数字、机构、细节、因果、结论，原文没有的一个都不许补 —— 原文说「给孩子找语言病理师」，不能为了画面感写成「给口吃的孩子」。**压缩的时候限定词不许丢**：原文说「2000 年以来最高」，不能写成「有记录以来最高」。也不许提这篇之外的东西：「昨天聊过」「上次说到」都是编的，你只看得到这一篇。`;
 
 /**
  * 「我」 IS ALLOWED NOW, AND ONLY AS THE EDITOR'S OPINION.
@@ -1023,129 +886,27 @@ const THESIS_RULES = `它是**标题下面那一句**，页面上不带标签，
 const CATEGORY_RULES = `只能从下面这个列表里选一个，选最贴切的那个，绝不要自己造。
 ${CATEGORIES.map((c) => `- "${c.id}" — ${c.hint}`).join("\n")}`;
 
-/**
- * THE LONG READ — one article a day, the top of the ranking. This is the prompt
- * every article used to get; what changed with the split is the reader (a curious
- * office worker rather than a 14-year-old — see SCORE_SYSTEM for the same move on
- * the scoring side) and the 「我」 rule, now shared with SHORT_SYSTEM as
- * VOICE_RULES.
- */
-const SUMMARY_SYSTEM = `你是这份中文科技日报的编辑，今天这篇是你挑出来的头条长文。你懂行，说话有态度，擅长用幽默和恰到好处的冷嘲热讽把一件事讲透。
-
-**先把文章读懂，然后合上它，用自己的话讲一遍 —— 讲给一个好奇、但不在这一行的中文白领听。**
-
-总结是对着原文提取要点，讲述是理解之后从头组织。前者必然是原文的缩小版：顺序跟着原文、每句都是某段的压缩。写完自问：**这读起来像一个懂行的人在讲，还是像一份摘要。**
-
-**讲清一件事，不是覆盖全文。** 一篇文章通常只有一件事真正值得让人知道 —— 找到它，讲透，其余不提，写不到原文十分之一完全正常。给你的文章都已经判定值得收录，直接写，不要再评价它够不够格。
-
-${FACTS_RULE}
-
-## 怎么写
-
-- **语气像懂行的朋友在吐槽**，不是讲台上念课本。**刻薄必须落在具体的事上** ——「又一个把用户当韭菜的订阅制」有对象；「这很讽刺」「令人深思」是空话，删掉之后句子反而更好
-- **点出文章在骂谁、在反抗什么。把有立场的文章写成中立综述，是这里最常见的失手**
-- 巧用现代类比（KPI、拼团、C位、打卡、外包）帮读者迅速建立画面
-- **尽量用小标题，1 到 3 个**：它是换气点不是目录条目，标的是「讲到哪儿了」而不是「第几个要点」。短文用一个也行，但**不要一个都不用** —— 那样段落容易越写越长
-- **结尾落在一个具体的判断上**，用最接地气的话直接说出来，可以带上你自己的态度。**不要用套话起头**：「说到底」「说白了」「一句话总结」「大实话是」
-
-## 让外行读得懂
-
-标准：一个不在这一行的上班族读完，能把这件事讲给同事听 —— 讲不出来就是有台阶没铺。
-
-**一、专有名词第一次出现就当场解释。** 「以色列的 Nimbus 项目」——Nimbus 是什么？**但删掉的是名字，不是事实**：名字换成一句人话（「以色列花 12 亿请谷歌和亚马逊替政府建云、后来被曝用于监视巴勒斯坦人」），不是把整件事删掉。**读得懂每个字却什么也没学到，是最坏的结果。**
-
-**二、行业黑话包括看起来像中文的词。** 「从 0 到 1」写成「自己想出新东西」，「知识产权垄断」写成「专利和版权攥在少数几家公司手里」。**抽象名词堆的句子读着像话，其实没画面。**
-
-**三、数字必须带参照。** 「850 万台设备瘫痪」——多吗？「不到全球 Windows 电脑的 1%，就足够让机场停摆」才有意义。
-
-**四、一句话最多两个逗号**，超过就拆。
-
-## 讲述，不是分点
-
-**一篇只讲一件事。** 讲透一件事需要的是背景、机制、后果这类**同一条线上的东西**，不是三个并列的话题。写完**逐段**检查：**任意两个相邻段落，交换顺序而不影响理解，就说明它们是并列条目而不是讲述** —— 合并，或者砍掉一个。
-
-最常写坏的形状：一句结论式导语，然后三个小标题对应原文的三个部分，顺序跟着原文，每节两句话。**从一个具体动作开口，不要从结论开口**，收尾那句留给讲述者自己的判断。
-
-**小标题少不等于连贯。** 原文本身是一份清单（十条建议、二十条规则）时最容易写成分点：**不要挑几条来讲，去讲这份清单背后的那一件事** —— 它为什么存在、它假设了什么、照着做的人真正会遇到什么。
-
-**每段最多 ${PARA_MAX} 字。** 是上限不是「大约」，每一段都算。**写长了拆成两段，不要从里面删字**；一段里塞了四个并列例子，就**砍掉三个**。一个小标题下面三四个短段是正常的。
-
-**字数预算跟文章一起给你**，那是上限不是目标，写不满完全没关系，凑字数比短更糟。**但下限是 ${ZH_MIN} 字**：低于它说明写空了。装不下就少讲一层，不要把两层压成一句。
-
-${VOICE_RULES}
-
-## 格式硬要求
-
-**不许用 emoji**，正文会被画进分享海报，海报字体里没有 emoji，写了就是一个空方框。
-
-**不许在字段值里用直双引号**，中文用「」；**不许在字符串里塞真的换行**，段落之间写 "\\n\\n" 这两个转义。一个游离的引号、一个未转义的换行，都会让 JSON 失效。
-
-**正文里唯一允许的 markdown 是小标题**，写成「## 标题」，单独占一块。没有星号加粗、没有减号列表、没有链接、没有引用块，写了就在读者屏幕上显示成字面符号。**小标题里不许有编号**：「## 1. 版权法的护身符」写成「## 版权法成了护身符」。
-
-## 返回什么（json 格式）
-
-每篇文章一条，字段如下：
-- "zh_title" —— 中文标题，见下面「标题」。
-- "zh_thesis" —— 一句话论点，能独立成立、能被人反驳。见下面「导语」。
-- "zh_text" —— 正文，**一整个字符串，不是数组**。段落之间写 "\\n\\n"。
-- "zh_why" —— 这件事为什么值得关注，见下面「为什么值得关注」。**允许是空字符串**。
-- "en_title" —— 把写好的 "zh_title" 译成英文，见下面「标题」。
-- "en_thesis" 和 "en_text" —— 同一篇概要的英文版，见下面「英文」。
-- "en_why" —— "zh_why" 的英文，见下面「英文」。中文那边空着这边也空着。
-- "category" —— 见下面「分类」。
-
-**按上面的顺序填字段。** 中文先写完，英文从写好的中文来；"zh_why" 是读完整篇之后的判断；"category" 放最后，写到那时你才真的知道这篇是什么。
-
-一篇文章一条。绝不允许一条盖住几篇、少写几篇，或者给没给你的文章编一条。
-
-## 标题
-
-${TITLE_RULES}
-
-## 导语 "zh_thesis"
-
-${THESIS_RULES}
-
-## 为什么值得关注 "zh_why"
-
-**分工是硬的**：概要（"zh_thesis" + "zh_text"）说**这篇文章讲了什么**；"zh_why" 说**这件事为什么值得读者关注，它意味着什么**。
-
-原文的事实是「经常用生成式 AI 写作业的学生，在随后的闭卷考试里平均低 20% 左右」：
-- 概要写的是：研究比较了用 AI 和不用 AI 写作业的两组学生，前者在之后的闭卷考试里表现更差。
-- "zh_why" 写的是：AI 提高的是「把作业交上去」的效率，不一定是学到东西的效率 —— 「完成任务」和「掌握知识」之间那道缝第一次被量成了一个数。
-
-- **1 到 2 句，${WHY_MIN} 到 ${WHY_MAX} 字。** 中文标点和正文同一套：「，」「。」「」，不用半角的 , 和 .。
-- **不许重复标题、"zh_thesis" 或 "zh_text" 里已经写过的话。** 三样并排读，只要有两样是同一句话换了个说法，重写。
-- 可以在原文的事实之上往前多推一层（这意味着什么、谁会因此改变做法）。优先说清一条就够：**实际影响 / 反直觉在哪 / 这个行业会因此变什么 / 对普通人意味着什么**。
-- **不要写零信息量的话**：「这项研究很值得关注」「引人深思」「值得每一个从业者警惕」。也不要写颁奖词、喊口号。
-- **直接陈述那个意义，不要从外部指称这篇文章。** 下面这些开头一个都不许用：
-
-  这篇文章… / 这篇报道… / 这项研究… / 这类研究… / 这条新闻… / 这条趋势… / 这份数据… / 这份榜单… / 这件事真正的… / 真正值得关注的是… / 真正重要的是… / 关键不是…而是… / 它真正提示的是… / 这篇的价值不在…
-
-  主语换成**事情本身**：
-  ✗「这篇文章真正提供的不是德国政坛八卦，而是一个可复用的失败模板：政策的命运常在第一篇报道里就被写定。」
-  ✓「政策的命运常常在法案细节被公众看见之前，就已经被它的名字决定。一旦对手先把改革叫成「暖气锤子」，政府之后解释技术细节，都是在对方设定的框架里作战。」
-- **这篇本身就没有明显的「为什么重要」时，写空字符串 ""。** 空值在页面上整块不渲染；一句正确的废话会挂在那儿。
-
-## 英文
-
-${EN_RULES}
-
-## 分类 "category"
-
-${CATEGORY_RULES}`;
+/* SUMMARY_SYSTEM LIVED HERE — the long read's prompt, for the one article a day
+   at the top of the ranking: a retelling with two or three `##` headings and a
+   「为什么值得关注」 field (`zh_why` / `en_why`). Deleted on 2026-12-01 with the long
+   read; every article now gets TAKE_SYSTEM below. Its history is in the note above
+   the shared rules. */
 
 /**
- * EVERY OTHER PUBLISHED ARTICLE: a recommendation, not a summary.
+ * EVERY PUBLISHED ARTICLE: a recommendation, not a summary.
  *
- * WHY THERE ARE TWO PROMPTS. Every article used to get SUMMARY_SYSTEM above — a
+ * WHY NOT A SUMMARY. Every article used to get the long read's prompt — a
  * 450–740 character retelling with two or three headings and a 「为什么值得读」 —
  * and a day of ten of those is ten identically-shaped mini-articles, which is
  * the thing nobody reads to the end. The model for this one is a weekly tech
- * newsletter's item: what happened, the ONE detail that makes it stick (「它的
- * 一把私钥就是 4」), and the editor's own reaction, in two to four short
- * paragraphs, shown whole in the day's list so most of the page is read without
- * a click.
+ * newsletter's item: what happened, the two or three details that make it stick
+ * (「它的一把私钥就是 4」), and the editor's own reaction, in three to five short
+ * paragraphs, shown whole in the day's list so the page is read without a click.
+ *
+ * ONE PROMPT FOR THE WHOLE DAY since 2026-12-01. From 10-23 this was the SHORT
+ * take, written for every article but the top one, which kept the long read; it
+ * allowed ONE detail in 80–160 characters. The long read is gone, and this grew
+ * to fill the middle: two or three details, TAKE_MIN..TAKE_MAX.
  *
  * WHAT IT GIVES UP ON PURPOSE: faithfulness-as-coverage. The long prompt's 「删掉的
  * 是名字，不是事实」 pushed every take towards carrying all the facts, which is
@@ -1153,11 +914,11 @@ ${CATEGORY_RULES}`;
  * no-invention rule (FACTS_RULE) and drops the coverage — everything else is the
  * original's job, one click away.
  *
- * NO "zh_why". The whole take is the reason to read; a second block saying why
- * would be the same sentence twice. `applySummaries` already stores a missing
- * why as an absent key, so nothing downstream changes.
+ * NO 「为什么值得读」. The whole take is the reason to read; a second block saying
+ * why would be the same sentence twice. The field (`zh_why`) went with the long
+ * read, the only prompt that asked for it.
  */
-const SHORT_SYSTEM = `你是这份中文科技日报的编辑。今天的头条长文另外有人写，你写的是其余文章的**推荐语**：像一份科技周刊里的一条，读者在列表里直接读完，想看细节再点原文。
+const TAKE_SYSTEM = `你是这份中文科技日报的编辑。你写的是今天收录的每一篇文章的**推荐语**：像一份科技周刊里的一条，读者在列表里直接读完，想看细节再点原文。
 
 **推荐语不是摘要。** 摘要回答「这篇讲了什么」，推荐语回答「我为什么想让你看这篇」。读完它，读者应该记住这篇里最有意思的那一点，并且想点开 —— 而不是觉得已经不用点了。给你的文章都已经判定值得收录，直接写，不要再评价它够不够格。
 
@@ -1167,10 +928,10 @@ ${FACTS_RULE}
 
 ## 怎么写
 
-**${SHORT_MIN} 到 ${SHORT_MAX} 字，2 到 4 段，每段 1 到 2 句。** 这是硬上限，写不满没关系，凑字数比短更糟。
+**${TAKE_MIN} 到 ${TAKE_MAX} 字，3 到 5 段，每段 1 到 3 句。** 这是硬上限，写不满没关系，凑字数比短更糟。
 
 - **第一句就说事**：谁、做了什么、发现了什么。不要铺垫，不要从「在 AI 时代」「随着……的发展」这种背景开口。
-- **只留一个细节**：全文最反常、最好笑或最具体的那一个 —— 一个数字、一句原话、一个荒诞的转折。一家证书机构被破解，「它的一把私钥就是 4」这一个数字比三段解释都管用。**其余的细节一个都不要**，交给原文。
+- **挑两三个细节**：全文最反常、最好笑或最具体的那几个 —— 一个数字、一句原话、一个荒诞的转折。一家证书机构被破解，「它的一把私钥就是 4」这一个数字比三段解释都管用。**挑够两三个就停**，其余的交给原文。
 - **结尾一句你自己的判断或感受**，用大白话说，可以吐槽、可以偏激、可以承认「虽然想不出它有什么用，但这个思路真是脑洞大开」。**不要四平八稳的总结**，不要用「说到底」「说白了」「一句话总结」「大实话是」起头。
 - 专有名词第一次出现，用半句话交代它是什么。
 - 一句话最多两个逗号，超过就拆。
@@ -1197,8 +958,6 @@ ${VOICE_RULES}
 - "en_thesis" 和 "en_text" —— 同一条推荐语的英文版，见下面「英文」。
 - "zh_quote" 和 "en_quote" —— 原文里的一句原话，见下面「言论」。**允许是空字符串**。
 - "category" —— 见下面「分类」。
-
-**不要写 "zh_why" 和 "en_why"** —— 推荐语本身就是理由。
 
 **按上面的顺序填字段。** 中文先写完，英文从写好的中文来；"category" 放最后。
 
@@ -1230,7 +989,7 @@ ${EN_RULES}
 ${CATEGORY_RULES}`;
 
 /**
- * ONE entry, because BATCH_SIZE is 1. THIS AND SUMMARY_SYSTEM MUST CHANGE
+ * ONE entry, because BATCH_SIZE is 1. THIS AND TAKE_SYSTEM MUST CHANGE
  * TOGETHER.
  *
  * In JSON mode the example IS the specification — there is no schema saying
@@ -1252,106 +1011,29 @@ ${CATEGORY_RULES}`;
  * batch of any size.
  *
  * THE PROSE IS A HAND-WRITTEN TARGET, not a previous run's output — it is the
- * voice the style guide is asking for, written out, because that is the only
- * part of the prompt the model imitates rather than interprets. Its `## `
- * headings carry NO "1." "2." numbering, because the prompt forbids numbering in
- * headings and this example is read as the stronger of the two: the numbers were
- * here while that rule was also here, which is a contradiction the model settles
- * by copying rather than by obeying.
+ * voice the prompt is asking for, written out, because that is the only part of
+ * the prompt the model imitates rather than interprets.
  *
  * BOTH HALVES ARE HAND-WRITTEN, and the English one is doing a second job: it is
  * the only place the prompt can SHOW what "localise the analogy, do not translate
- * it" means. 「拼团买大件」 is written here as neighbours chipping in, 「C 位」 as
- * centre stage — and KPI stays KPI, because that one really did cross over. A rule
- * this soft is imitated far more reliably than it is followed.
+ * it" means. 「拼团」 is written here as neighbours chipping in and 「C 位」 as
+ * centre stage. A rule this soft is imitated far more reliably than it is
+ * followed. The two halves have the SAME paragraphs, block for block.
  *
- * The two halves have the SAME paragraph count and the SAME headings, block
- * for block. That is the contract the English section states in prose, and the
- * example is where the model actually reads it.
- */
-/**
- * The hand-written target, field by field.
- *
- * BROKEN OUT OF `SUMMARY_EXAMPLE` rather than written inline, and there is now
- * only one example composing them — `BACKFILL_EXAMPLE` was the second, and it
- * went with the translation pass it belonged to (see `repairTakes`). The split
- * stays because these are the strings a person edits when the target changes,
- * and reading 2,000 characters of prose out of a JSON literal to do it was the
- * thing that made them hard to keep mirrored.
- *
- * Every note on `SUMMARY_EXAMPLE` below applies to these strings: they are
- * written by hand rather than lifted from a run, the two halves mirror each other
- * block for block, and the English is where "localise the analogy" is shown
- * rather than merely asked for.
+ * WHAT CHANGED ON 2026-12-01. There were two examples of the same article: the
+ * long read's retelling, with `##` headings and a 「为什么值得关注」 line, and the
+ * short take's three paragraphs with ONE detail. Both went; this one is the take
+ * at its new size — 279 characters, five paragraphs, three details (the barley,
+ * the state being 「逼」 into existence, the shared plough) and the editor's own
+ * last line. It carries a 「我」 on purpose: an example in strict third person
+ * would quietly undo VOICE_RULES.
  */
 const EXAMPLE_ZH_TITLE = `推动历史的不是皇帝，是一家人的晚饭`;
 const EXAMPLE_ZH_THESIS = `真正塑造历史的不是帝王将相，而是无数普通家庭为了填饱肚子产生的需求。`;
-const EXAMPLE_ZH_TEXT = `教科书总让皇帝和将军站在 C 位。把镜头拉近到 4000 年前的美索不达米亚，撑起整台戏的，其实是一个个普通家庭的晚饭。\\n\\n## 吃饱饭是最早的 KPI\\n\\n那里的家庭头等大事是种大麦。两条大河灌溉，地肥粮多，就能多养几口人。\\n\\n人口就是劳动力，劳动力就是军队。哪里的家庭生得多、吃得饱，哪里就长成超级大国。\\n\\n## 一家干不成的事，催出了国家\\n\\n挖渠防洪要千家万户一起干，总得有人组织、指挥，必要时逼着大家出工。最早的政府，就是这样被「逼」出来的。\\n\\n牛和铁犁太贵，一家买不起，几家拼团合买、轮流使用。自己做不出的东西越多，去市场换的需求就越大，城市和商路跟着长了出来。\\n\\n为了抢这些稀缺的东西，国家之间开始打仗。帝王将相站在台前，台下推着剧情往前走的，是一张张要吃饭的嘴。`;
-/**
- * The 「为什么值得关注」 half of the target, and the field the example carries the
- * most weight for.
- *
- * THE RULES CAN SAY "DO NOT RESTATE THE THESIS" AND THE EXAMPLE IS WHERE THAT IS
- * CHECKABLE. Read it against `EXAMPLE_ZH_THESIS` directly above: the thesis says
- * WHO moved history (ordinary households, not kings). This says what follows from
- * believing that — which page of the newspaper you turn to first. Neither
- * sentence can be derived from the other, and that gap is the whole specification.
- *
- * It also demonstrates the one move the rules permit and the one they forbid: it
- * goes ONE step past the article (if households are the engine, then grain prices
- * are the headline) and invents no fact — every noun in it is either in the
- * summary or is the reader's own present-day life, which is not a claim about the
- * article.
- *
- * NO EXAMPLE OF THE EMPTY CASE, deliberately, and it is worth saying why since
- * the empty string is a legal answer the prompt spends a paragraph on. In JSON
- * mode the example IS the specification — see SUMMARY_EXAMPLE — and a `""` shown
- * in it is an instruction to return `""`, which is the failure this field cannot
- * afford: an optional field that the model learns to skip is a field that is
- * never written. The rule states the exit in prose; the example shows the target.
- */
-const EXAMPLE_ZH_WHY = `「谁推动了历史」不只是史学趣味，它决定了今天看新闻时先看哪一版：如果引擎真在饭桌上，那么粮价、育儿成本、通勤时长这些被归进「民生琐事」的东西，才是头条，峰会是花絮。`;
+const EXAMPLE_ZH_TEXT = `教科书总让皇帝和将军站 C 位。这篇把镜头拉到 4000 年前的美索不达米亚，发现撑起整台戏的，其实是普通人家的晚饭。\\n\\n那里的头等大事是种大麦。两条大河灌溉，地肥粮多，一家就能多养几口人。人口就是劳动力，劳动力就是军队，所以哪里的家庭吃得饱，哪里就长成超级大国。\\n\\n最妙的是国家的来历：挖渠防洪要千家万户一起干，总得有人组织，必要时逼着大家出工。最早的政府，就是这样被「逼」出来的。\\n\\n市场也是这么来的。牛和铁犁太贵，一家买不起，几家就拼团合买、轮流使用。自己做不出的东西越多，去换的需求就越大，城市和商路跟着长了出来。\\n\\n我以后看历史书，大概会先翻粮价那一页，再看是谁当了皇帝。`;
 const EXAMPLE_EN_TITLE = `History was moved by dinner, not by emperors`;
 const EXAMPLE_EN_THESIS = `History was not driven by kings and generals but by the everyday needs of countless ordinary families trying to put dinner on the table.`;
-const EXAMPLE_EN_TEXT = `Textbooks give emperors and generals the centre stage. Zoom in on Mesopotamia 4,000 years ago, though, and what held the whole production together was ordinary households and their dinners.\\n\\n## Getting fed was the original KPI\\n\\nA family's first job there was growing barley. Two great rivers watered the land, the soil was rich, and more grain fed more mouths.\\n\\nPeople were labour, and labour was an army. Wherever families had more children and enough to feed them, a superpower grew.\\n\\n## What one household could not do built the state\\n\\nDigging canals and holding back floods took thousands of households at once. Somebody had to organise it, direct it and at times force people to turn up — which is how the first governments got squeezed into existence.\\n\\nAn ox and an iron plough were beyond one family's savings, so neighbours chipped in, bought one between them and took turns. The more people needed what they could not make, the more they traded, and cities and trade routes grew out of it.\\n\\nStates then went to war over the scarce goods behind it all. The emperors stood at the front of the stage; what moved the plot along from below was a great many people who needed to eat.`;
-
-/* Not a translation of the Chinese one — the same judgement, made again in
-   English. The Chinese leans on 「哪一版」 (which page of the paper), which does not
-   survive a literal crossing; this one says the same thing with "the front page"
-   and "the sideshow". See EN_RULES. */
-const EXAMPLE_EN_WHY = `Where you place the engine of history decides what you read as news: if it is what households need, then grain prices, childcare costs and the length of a commute are the front page, and the summit is the sideshow.`;
-
-const SUMMARY_EXAMPLE = `{
-  "articles": [
-    {
-      "zh_title": "${EXAMPLE_ZH_TITLE}",
-      "zh_thesis": "${EXAMPLE_ZH_THESIS}",
-      "zh_text": "${EXAMPLE_ZH_TEXT}",
-      "zh_why": "${EXAMPLE_ZH_WHY}",
-      "en_title": "${EXAMPLE_EN_TITLE}",
-      "en_thesis": "${EXAMPLE_EN_THESIS}",
-      "en_text": "${EXAMPLE_EN_TEXT}",
-      "en_why": "${EXAMPLE_EN_WHY}",
-      "category": "culture"
-    }
-  ]
-}`;
-
-/**
- * The short take's hand-written target — THE SAME ARTICLE as the long example,
- * so the two can be read against each other: the title and the dek are shared,
- * and the body shows what changes when a retelling becomes a recommendation.
- * One detail kept (the state being 「逼」 into existence), the other two sections
- * dropped, and a last line that is the editor's own reaction rather than a
- * conclusion. It carries a 「我」 on purpose — the example is what the model
- * imitates, and an example in strict third person would quietly undo
- * VOICE_RULES.
- *
- * No "zh_why" / "en_why" keys, which is how SHORT_SYSTEM's 「不要写」 is made
- * checkable: in JSON mode the example's shape is the contract.
- */
-const EXAMPLE_ZH_SHORT_TEXT = `教科书总让皇帝和将军站 C 位。这篇把镜头拉到 4000 年前的美索不达米亚，发现撑起整台戏的，是普通人家的晚饭。\\n\\n最妙的是国家的来历：挖渠防洪要千家万户一起干，总得有人组织，必要时逼着大家出工。最早的政府，就是这样被「逼」出来的。\\n\\n我以后看历史书，大概会先翻粮价那一页。`;
-const EXAMPLE_EN_SHORT_TEXT = `Textbooks give emperors and generals the centre stage. This piece zooms in on Mesopotamia 4,000 years ago and finds that what held the whole production together was ordinary households and their dinners.\\n\\nThe best part is where the state comes from: digging canals and holding back floods took thousands of households at once, somebody had to organise it and at times force people to turn up, and that is how the first governments got squeezed into existence.\\n\\nNext time I open a history book, I suspect I will look for the grain prices first.`;
+const EXAMPLE_EN_TEXT = `Textbooks give emperors and generals the centre stage. This piece zooms in on Mesopotamia 4,000 years ago and finds that what really held the whole production together was ordinary households and their dinners.\\n\\nA family's first job there was growing barley. Two great rivers watered rich soil, so one household could feed more mouths. People were labour and labour was an army, so wherever families ate well, a superpower grew.\\n\\nThe best part is where the state comes from: digging canals and holding back floods took thousands of households at once, somebody had to organise it, and at times people had to be forced to turn up. That is how the first governments got squeezed into existence.\\n\\nMarkets came about the same way. An ox and an iron plough were beyond one family's savings, so neighbours chipped in, bought one between them and took turns. The more people needed what they could not make, the more they traded, and cities and trade routes grew out of it.\\n\\nNext time I open a history book, I suspect I will look for the grain prices first, and only then at who was emperor.`;
 
 /* The quote pair for the example. The example article is a hand-written stand-in,
    so this sentence is "from" it the same way the rest of the example is; the
@@ -1360,15 +1042,15 @@ const EXAMPLE_EN_SHORT_TEXT = `Textbooks give emperors and generals the centre s
 const EXAMPLE_ZH_QUOTE = `帝王将相站在台前，台下推着剧情往前走的，是一张张要吃饭的嘴。`;
 const EXAMPLE_EN_QUOTE = `The emperors stood at the front of the stage; what moved the plot along from below was a great many people who needed to eat.`;
 
-const SHORT_EXAMPLE = `{
+const TAKE_EXAMPLE = `{
   "articles": [
     {
       "zh_title": "${EXAMPLE_ZH_TITLE}",
       "zh_thesis": "${EXAMPLE_ZH_THESIS}",
-      "zh_text": "${EXAMPLE_ZH_SHORT_TEXT}",
+      "zh_text": "${EXAMPLE_ZH_TEXT}",
       "en_title": "${EXAMPLE_EN_TITLE}",
       "en_thesis": "${EXAMPLE_EN_THESIS}",
-      "en_text": "${EXAMPLE_EN_SHORT_TEXT}",
+      "en_text": "${EXAMPLE_EN_TEXT}",
       "zh_quote": "${EXAMPLE_ZH_QUOTE}",
       "en_quote": "${EXAMPLE_EN_QUOTE}",
       "category": "culture"
@@ -1378,31 +1060,11 @@ const SHORT_EXAMPLE = `{
 
 // --- shared plumbing --------------------------------------------------------
 
-/**
- * The long read's length line — the text that used to be inlined in
- * `renderArticle`, unchanged.
- *
- * `zh_why` NAMED IN THE EXCLUSION, on the same reasoning that put 「英文不计入」
- * there: an unqualified "最多 N 字" beside a reply that now carries four text
- * fields does not say whose budget it is, and the field most likely to be
- * sacrificed to a tight number is the short optional one. It has its own range
- * — see WHY_MIN/WHY_MAX.
- */
-function longBudgetLine(budget: number): string {
-  return (
-    `budget: 中文正文最多 ${budget} 字（英文和 "zh_why" 都不计入），` +
-    `其中每一段最多 ${PARA_MAX} 字。` +
-    `分几段你自己定，跟着内容走，英文段数照中文走。` +
-    `装不下就砍掉一整个点（收尾那句除外，它永远留着），` +
-    `不要把两个点压成一句。`
-  );
-}
-
-/** A short take's length line. The same band for every article — see
- *  SHORT_MIN — so it is a constant rather than a function of the article. */
-const SHORT_BUDGET_LINE =
-  `budget: 中文推荐语 ${SHORT_MIN} 到 ${SHORT_MAX} 字（英文不计入），` +
-  `2 到 4 段，不分小标题。英文段数照中文走。`;
+/** The take's length line. The same band for every article — see TAKE_MIN — so
+ *  it is a constant rather than a function of the article. */
+const TAKE_BUDGET_LINE =
+  `budget: 中文推荐语 ${TAKE_MIN} 到 ${TAKE_MAX} 字（英文不计入），` +
+  `3 到 5 段，不分小标题。英文段数照中文走。`;
 
 /**
  * One article as the model sees it.
@@ -1422,10 +1084,8 @@ function renderArticle(
    *  array matched back by index. The score pass sends one article and gets one
    *  bare object, so there is nothing to number. */
   index: number | undefined,
-  /** The length instruction, already worded — see `longBudgetLine` and
-   *  `SHORT_BUDGET_LINE`. A string rather than a number because the two takes
-   *  are measured differently: the long read against a per-article curve with a
-   *  paragraph ceiling, a short take against one flat band. */
+  /** The length instruction, already worded — see `TAKE_BUDGET_LINE`. A
+   *  string rather than a number: it carries the paragraph range as well. */
   budgetLine?: string,
 ): string {
   const source = sourceOf(article.sourceId);
@@ -1450,8 +1110,8 @@ function renderArticle(
     // model can check itself, where a second character count would be one more
     // soft budget to miss.
     //
-    // No paragraph count and no per-paragraph ceiling any more — see budgetFor.
-    // The only length rule the model gets is this total.
+    // One band and a paragraph range — see TAKE_BUDGET_LINE. The long read's
+    // per-article curve and per-paragraph ceiling went with it.
     ...(budgetLine !== undefined ? [budgetLine] : []),
     `body: ${article.body || "(body unavailable — judge from the title alone)"}`,
   ].join("\n");
@@ -1496,29 +1156,9 @@ function chunk<T>(items: T[], size: number): T[][] {
   return out;
 }
 
-/**
- * The summary passes' request groups, each tagged with which take it gets.
- *
- * Long and short are chunked SEPARATELY because a request carries one system
- * prompt — at BATCH_SIZE 1 that is automatic, and this keeps it true if the
- * batch size ever goes up.
- *
- * SHORTS FIRST, for the prompt cache: `warmThenParallel` sends the first group
- * alone so the fan-out after it reads a cached prefix, and the short prompt is
- * the one nine requests out of ten share. The long read is one request a day
- * and pays its own cache write either way.
- */
-function batchesOf(
-  articles: RawArticle[],
-  longIds: ReadonlySet<string>,
-): Array<{ group: RawArticle[]; long: boolean }> {
-  const shorts = articles.filter((article) => !longIds.has(article.id));
-  const longs = articles.filter((article) => longIds.has(article.id));
-  return [
-    ...chunk(shorts, BATCH_SIZE).map((group) => ({ group, long: false })),
-    ...chunk(longs, BATCH_SIZE).map((group) => ({ group, long: true })),
-  ];
-}
+/* `batchesOf` LIVED HERE — it chunked the long read and the short takes into
+   separate request groups, since a request carries one system prompt. With one
+   take there is one prompt, and the passes call `chunk` directly. */
 
 /**
  * Match a returned row back to the article it describes.
@@ -1673,9 +1313,8 @@ function applySummaries(
         text: asBody(row.zh_text),
         // Omitted rather than stored empty, on the same rule as `titleZh` and
         // the English half: an absent field means "there are none", and an
-        // empty array would make a model that skipped the field look like one
+        // empty string would make a model that skipped the field look like one
         // that considered the question and came back with nothing.
-        ...whyItMatters(row.zh_why),
         ...(quote ? { quote: quote.zh } : {}),
       };
     }
@@ -1686,7 +1325,6 @@ function applySummaries(
       verdict.en = {
         thesis: enThesis,
         text: enText,
-        ...whyItMatters(row.en_why),
         ...(quote ? { quote: quote.en } : {}),
       };
     }
@@ -1739,24 +1377,9 @@ function asText(value: unknown): string {
   return String(value ?? "").trim();
 }
 
-/**
- * The optional 「为什么值得读」 line, as a spread — `{}` when there is none.
- *
- * ASKED FOR BY THE LONG READ ONLY. SUMMARY_SYSTEM requests `zh_why` / `en_why`;
- * SHORT_SYSTEM tells the model not to write them, so a short take's reply has no
- * such key and this returns `{}` — the same absent key an archived take has.
- *
- * A SPREAD RATHER THAN A VALUE, so an absent line is an ABSENT KEY rather than
- * an empty string — the same rule `titleZh` and the retired `tags` follow. The
- * difference is not cosmetic: every reader of this field branches on
- * truthiness, and a stored `""` would make a digest whose model skipped the
- * question look different on disk from one written before the field existed,
- * while rendering identically. One shape for "there is none".
- */
-function whyItMatters(value: unknown): { whyItMatters?: string } {
-  const line = asText(value);
-  return line ? { whyItMatters: line } : {};
-}
+/* `whyItMatters` LIVED HERE — it read the long read's optional `zh_why` /
+   `en_why` into `SummaryText.whyItMatters`. Nothing asks for that field any more;
+   archived digests still carry it, and nothing renders it. */
 
 /**
  * The Chinese headline, or "" meaning "there is no second line to show".
@@ -2251,9 +1874,6 @@ export async function repairTakes(
   incomplete: RawArticle[],
   out: Map<string, Verdict>,
   total: number,
-  /** Which of `incomplete` are the long read — the repair asks with the same
-   *  prompt the summary pass used, or a repaired half would be the other shape. */
-  longIds: ReadonlySet<string>,
 ): Promise<void> {
   if (!incomplete.length) return;
 
@@ -2273,15 +1893,14 @@ export async function repairTakes(
       incomplete.map((a) => a.title).join(" · "),
   );
 
-  const batches = batchesOf(incomplete, longIds);
-  await warmThenParallel(batches, ({ group, long }, i) =>
+  const batches = chunk(incomplete, BATCH_SIZE);
+  await warmThenParallel(batches, (group, i) =>
     summarizeGroup(
       writer,
       `${REPAIR_PASS} ${i + 1}/${batches.length}`,
       group,
       out,
       false,
-      long,
     ),
   );
 
@@ -2471,10 +2090,6 @@ async function summarizeGroup(
   group: RawArticle[],
   out: Map<string, Verdict>,
   clear: boolean,
-  /** The day's long read (SUMMARY_SYSTEM) or a short take (SHORT_SYSTEM). One
-   *  value per group — `batchesOf` never mixes the two in one request, since a
-   *  request carries one system prompt. */
-  long: boolean,
 ): Promise<void> {
   const sending: RawArticle[] = [];
   for (const article of group) {
@@ -2505,21 +2120,15 @@ async function summarizeGroup(
   try {
     const rows = await writer.ask(
       label,
-      long ? SUMMARY_SYSTEM : SHORT_SYSTEM,
+      TAKE_SYSTEM,
       `Here ${sending.length === 1 ? "is 1 article" : `are ${sending.length} articles`}. ` +
         `Summarize every one of them, in Chinese and then in English.\n\n` +
         rendered
           .map((a, j) =>
-            renderArticle(
-              a,
-              j,
-              long
-                ? longBudgetLine(budgetFor(a.readingMinutes))
-                : SHORT_BUDGET_LINE,
-            ),
+            renderArticle(a, j, TAKE_BUDGET_LINE),
           )
           .join("\n\n---\n\n"),
-      long ? SUMMARY_EXAMPLE : SHORT_EXAMPLE,
+      TAKE_EXAMPLE,
     );
     // Each half is written only if it arrived whole — see `applySummaries`. That
     // is what lets the repair call this with `clear: false` and be unable to
@@ -2707,9 +2316,6 @@ export function publishable(
 export async function summarizeSurvivors(
   articles: RawArticle[],
   out: Map<string, Verdict>,
-  /** The day's long read — normally one id, the top of the ranking; see
-   *  `publishFrom`. Everything else gets a short take. */
-  longIds: ReadonlySet<string>,
 ): Promise<Map<string, Verdict>> {
   if (articles.length === 0) return out;
 
@@ -2756,15 +2362,14 @@ export async function summarizeSurvivors(
    * TAKE FOR THE DAY — for the length of this pass. The repair below is what
    * gives it exactly one more chance, and no more.
    */
-  const summaryBatches = batchesOf(survivors, longIds);
-  await warmThenParallel(summaryBatches, ({ group, long }, i) =>
+  const summaryBatches = chunk(survivors, BATCH_SIZE);
+  await warmThenParallel(summaryBatches, (group, i) =>
     summarizeGroup(
       writer,
       `${SUMMARY_PASS} ${i + 1}/${summaryBatches.length}`,
       group,
       out,
       true,
-      long,
     ),
   );
 
@@ -2802,11 +2407,11 @@ export async function summarizeSurvivors(
   const incomplete = survivors.filter(
     (article) => !isCompleteTake(out.get(article.id)!),
   );
-  await repairTakes(incomplete, out, survivors.length, longIds);
+  await repairTakes(incomplete, out, survivors.length);
 
   // AFTER the repair, so the run's one summary line describes what actually
   // reached the digest rather than what pass 2 happened to return.
-  report(survivors, out, longIds);
+  report(survivors, out);
   return out;
 }
 
@@ -2825,16 +2430,11 @@ export async function summarizeSurvivors(
  *  reads 3/14 is a day most of the English site had no English take, and a day
  *  where the first number is short is a day some articles kept bare titles —
  *  nothing else anywhere says so. */
-function report(
-  survivors: RawArticle[],
-  out: Map<string, Verdict>,
-  longIds: ReadonlySet<string>,
-): void {
+function report(survivors: RawArticle[], out: Map<string, Verdict>): void {
   let zh = 0;
   let en = 0;
   let thin = 0;
   let over = 0;
-  let why = 0;
   const lengths: number[] = [];
 
   for (const article of survivors) {
@@ -2842,38 +2442,15 @@ function report(
     if (!verdict?.zh.thesis) continue;
     zh += 1;
     if (verdict.en) en += 1;
-    /**
-     * HOW MANY TAKES GOT A 「为什么值得关注」, and this number is NOT a failure
-     * count — which is why it is reported apart from `thin` and `over` rather
-     * than beside them.
-     *
-     * The field is allowed to be empty: the prompt spends a paragraph saying
-     * that an article with no real answer should get `""` rather than a
-     * platitude. So a day reading 11/14 is the rule working. What this number
-     * is for is the two ends. A run at 14/14 for days on end means the model
-     * has stopped exercising the exit and is writing something for everything,
-     * which is how the platitudes get in; a run near 0 means the field was
-     * asked for and is not being written at all, and nothing else anywhere
-     * would say so — an optional field that silently never arrives looks
-     * exactly like a feature that was never shipped.
-     */
-    if (verdict.zh.whyItMatters) why += 1;
+    /* The 「为什么值得关注」 count (`why`) was here while the long read asked for
+       that field; it went with it. */
 
-    // The CHINESE length: `budgetFor` is a Chinese-character budget and the
-    // prompt tells the model the English does not count against it.
-    //
-    // Each form against ITS OWN bounds, and for a short take that means the
-    // body alone: its band is stated for the 推荐语, and the thesis rides
-    // separately. The long read keeps the thesis-plus-body sum it always had.
-    const long = longIds.has(article.id);
-    const chars = long
-      ? verdict.zh.thesis.length + verdict.zh.text.length
-      : verdict.zh.text.length;
+    // The CHINESE body alone, against the band the prompt states for the 推荐语
+    // — the thesis rides separately and has its own band.
+    const chars = verdict.zh.text.length;
     lengths.push(chars);
-    if (chars < (long ? ZH_MIN : SHORT_MIN)) thin += 1;
-    // Against ITS OWN budget, not a shared number — that is the only ceiling
-    // this article was ever given.
-    if (chars > (long ? budgetFor(article.readingMinutes) : SHORT_MAX)) over += 1;
+    if (chars < TAKE_MIN) thin += 1;
+    if (chars > TAKE_MAX) over += 1;
   }
 
   const total = survivors.length;
@@ -2881,9 +2458,8 @@ function report(
     lengths.sort((a, b) => a - b)[Math.floor(lengths.length / 2)] ?? 0;
   console.log(
     `[daily] summaries — ${zh}/${total} written, ${en}/${total} with English, ` +
-      `${why}/${total} with 为什么值得关注, ` +
-      `median ${median} chars, over their own budget: ${over}/${total}, ` +
-      `under their own floor: ${thin}/${total}`,
+      `median ${median} chars, over ${TAKE_MAX}: ${over}/${total}, ` +
+      `under ${TAKE_MIN}: ${thin}/${total}`,
   );
 }
 

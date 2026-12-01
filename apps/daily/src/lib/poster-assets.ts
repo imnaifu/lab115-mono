@@ -201,9 +201,7 @@ export function posterText(article: Article, summary: SummaryText, extra: string
     // a short take's thesis, which part 1 then does not draw, stays in the subset
     // because one string per article is one cache entry for every part.
     ...paragraphsOf(summary.text ?? ""),
-    // Drawn on the last page of prose when present — see `posterPages`. Its
-    // label is not here: it differs by language, so it comes in via `extra`.
-    summary.whyItMatters ?? "",
+    // `summary.whyItMatters` was listed here while the poster drew it.
     extra,
     // Punctuation and digits the layout adds on its own. The slash is the page
     // counter's — `2/4` — and a glyph Google was not asked for renders as nothing

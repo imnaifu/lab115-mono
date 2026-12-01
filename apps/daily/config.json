@@ -5,11 +5,8 @@
   "publishPerSource": 1,
   "publishPerDay": 10,
   "bodyMinChars": 300,
-  "summaryMinChars": 150,
-  "summaryMaxChars": 650,
-  "summaryParaMaxChars": 90,
-  "shortMinChars": 80,
-  "shortMaxChars": 160,
+  "takeMinChars": 250,
+  "takeMaxChars": 350,
   "photoEnabled": true,
   "categories": [
     {

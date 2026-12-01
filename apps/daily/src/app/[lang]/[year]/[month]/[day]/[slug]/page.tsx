@@ -501,7 +501,6 @@ export default async function ArticlePage({ params }: Params) {
         <Summary
           summary={summaryFor(article, lang)}
           variant="hero"
-          lang={lang}
           /**
            * THE HERO BAND, between the dek and the prose — which is where a
            * lede image goes in every publication and is why `Summary` takes a

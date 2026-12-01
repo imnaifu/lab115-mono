@@ -122,6 +122,10 @@ function writeBack(
       ...(fields.titleZh ? { titleZh: fields.titleZh } : { titleZh: undefined }),
       ...(fields.titleEn ? { titleEn: fields.titleEn } : { titleEn: undefined }),
       summary,
+      // The repair writes the one take now (see the note at `repairTakes` below),
+      // so the article is marked as that shape — shown whole in the day's list —
+      // whatever form it was first published in.
+      form: "short" as const,
     };
   });
 
@@ -222,13 +226,11 @@ export async function backfillSummaries(
     const verdicts = verdictsFrom(
       take.map((article) => ({ ...article, judged: true })),
     );
-    // Each article re-asked in the form it was published in. No `form` means a
-    // digest from before the split, whose takes are all the long shape — so
-    // only an explicit "short" gets the short prompt.
-    const longIds = new Set(
-      take.filter((article) => article.form !== "short").map((a) => a.id),
-    );
-    await repairTakes(sending, verdicts, eligible.length, longIds);
+    // Every article is re-asked with the one take prompt, whatever form it was
+    // published in — the long read's prompt is gone (2026-12-01). A repaired
+    // archived long read therefore comes back in the take's shape, and
+    // `writeBack` marks it so.
+    await repairTakes(sending, verdicts, eligible.length);
 
     const repaired = new Map<string, Article["summary"]>();
     const meta = new Map<string, { category: string; titleZh: string; titleEn: string }>();

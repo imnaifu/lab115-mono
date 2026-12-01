@@ -143,7 +143,7 @@ export async function renderPoster({
    * sheet never asks for a part this does not draw.
    */
   const cardTake = posterCardTake(article, lang);
-  const pages = cardTake ? [] : posterPages(summary, lang);
+  const pages = cardTake ? [] : posterPages(summary);
   const total = 1 + pages.length;
   if (part < 1 || part > total) return null;
   const rows: PosterRow[] = part === 1 ? [] : pages[part - 2];
@@ -201,15 +201,9 @@ export async function renderPoster({
       posterText(
         article,
         summary,
-        // ONE LABEL GLYPH SET IN HERE: 「为什么值得读」 / "Why it matters", the
-        // heading `posterPages` puts over that block on the last page. It is
-        // drawn by the layout and appears in no article, so it has to be in the
-        // subset or it renders as blank space — the same bill `TL;DR` paid when
-        // the thesis still had a label. Only when the field is present, so a
-        // take without it asks Google for exactly the subset it did before.
-        `${date}${brand}${tagline}${translated}${meta}${domain}${
-          summary.whyItMatters ? t.whyItMatters : ""
-        }`,
+        // The 「为什么值得读」 label's glyphs were added here when a take carried
+        // that block; the block is gone from the poster (2026-12-01).
+        `${date}${brand}${tagline}${translated}${meta}${domain}`,
       ),
     ),
     part === 1 ? posterCover(article.image) : Promise.resolve(null),
@@ -555,9 +549,9 @@ export async function renderPoster({
 
                   THE SENTENCE IS THE THESIS, never `whyItMatters`, because a
                   share image is a DISCOVERY surface — whoever sees it has read
-                  nothing. (`whyItMatters` is on the poster now, but on the LAST
-                  page of prose, after the reader has swiped through the piece —
-                  see `posterPages` in lib/share.) Same rule as the day cards; see the note on `leadOf`'s
+                  nothing. (`whyItMatters` was drawn on the LAST page of prose for
+                  a while; it left the poster on 2026-12-01 — see `takeBlocks` in
+                  lib/share.) Same rule as the day cards; see the note on `leadOf`'s
                   absence in lib/take. It is also the only sentence 94% of the
                   archive has.
 
@@ -656,12 +650,8 @@ export async function renderPoster({
                   style={{
                     display: "flex",
                     marginTop: row.gap,
-                    // The article's opening indent. A margin rather than
-                    // `textIndent`, which Satori does not implement — and the line
-                    // breaker already took these two characters out of this row's
-                    // budget, so the text fits the narrower space it is given.
-                    // True on one row per article; see PosterRow.
-                    marginLeft: row.indent ? POSTER.indent : 0,
+                    // No opening indent any more — see the note where
+                    // POSTER.indent was, in lib/share.
                     fontWeight: row.heading ? 700 : 500,
                   }}
                 >
