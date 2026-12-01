@@ -18,16 +18,16 @@
   <link rel="alternate" hreflang="ja" href="https://rednote.lab115.com/ja/privacy/">
   <link rel="alternate" hreflang="vi" href="https://rednote.lab115.com/vi/privacy/">
   <link rel="alternate" hreflang="x-default" href="https://rednote.lab115.com/privacy/">
-  <link rel="icon" href="/img/icon.svg?v=11" type="image/svg+xml">
-  <link rel="icon" href="/favicon.png?v=11" type="image/png" sizes="32x32">
+  <link rel="icon" href="/img/icon.svg?v=12" type="image/svg+xml">
+  <link rel="icon" href="/favicon.png?v=12" type="image/png" sizes="32x32">
   <meta name="theme-color" content="#ffffff">
-  <link rel="stylesheet" href="/sokosoko.css?v=11">
-  <link rel="stylesheet" href="/style.css?v=11">
+  <link rel="stylesheet" href="/sokosoko.css?v=12">
+  <link rel="stylesheet" href="/style.css?v=12">
   <script defer src="https://stats.lab115.com/script.js" data-website-id="1e8bb563-6b26-430c-90a2-e57b75549da7" data-domains="rednote.lab115.com"></script>
 </head>
 <body>
   <header class="sk-header">
-    <a class="sk-logo" href="/"><img src="/img/icon.svg?v=11" alt="" width="28" height="28">RedNote Exporter</a>
+    <a class="sk-logo" href="/"><img src="/img/icon.svg?v=12" alt="" width="28" height="28">RedNote Exporter</a>
     <nav aria-label="Page"><ul class="sk-nav"><li><a href="/#features">Features</a></li><li><a href="/#preview">Preview</a></li><li><a href="/#how">How it works</a></li><li><a href="/#faq">FAQ</a></li></ul></nav>
     <div class="hdr-actions">
       <details class="lang-menu">
@@ -58,8 +58,8 @@
       <h2>Anonymous usage statistics</h2>
       <p>To learn which features people actually use, the extension reports a few anonymous events to our self-hosted statistics server (Umami, at stats.lab115.com):</p>
       <ul>
-        <li><strong>When:</strong> the extension is installed or updated, and when you open its side panel, switch tabs, export a note list, download a post, clear the list, open the original post, change the interface language or click a “Buy me a coffee” link.</li>
-        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com; counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Buy me a coffee” link was clicked (the menu, or the screen after a download or export); the interface and browser language; the extension version; and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
+        <li><strong>When:</strong> the extension is installed or updated, and when you open its side panel, switch tabs, export a note list, download a post, clear the list, open the original post, change the interface language, click a “Buy me a coffee” or “Rate” link, and when it asks you to rate it.</li>
+        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com; counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Buy me a coffee” link was clicked (the menu, or the screen after a download or export); when it asks you for a rating, which time it is asking and whether you chose “Rate it” or “Later”; the interface and browser language; the extension version; and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
         <li><strong>What it never contains:</strong> note IDs, links, titles or text, author names, search words, file names, your RedNote account, cookies, or anything about other websites you visit.</li>
         <li><strong>Network details:</strong> like any web request, a report reaches the server with your IP address and browser user agent. The server uses them to work out the approximate country and the browser and operating system, and does not store the IP address.</li>
         <li><strong>No off switch:</strong> since version 1.5.0 the statistics are sent whenever the extension is installed and cannot be turned off; switching them off in an earlier version no longer applies. Removing the extension stops them.</li>
@@ -69,6 +69,9 @@
       <h2>When you uninstall</h2>
       <p>After the extension is removed, Chrome opens a short page on this website asking why. Its address carries the extension version and the install ID, so an answer can be matched to the features that install used. Answering is optional.</p>
 
+      <h2>Feedback</h2>
+      <p>The extension’s ⋯ menu links to a feedback page on this website. When you press Send there, what you entered — the kind of feedback, your message and, only if you fill it in, your contact details — goes to the same self-hosted Umami server. If you opened the page from the extension, the extension version and install ID go with it, so we can tell which version it is about. Contact details are used only to reply to you. To have your feedback deleted, email <a href="mailto:help@lab115.com">help@lab115.com</a>.</p>
+
       <h2>This website</h2>
       <p>rednote.lab115.com counts visits with the same self-hosted Umami: pages viewed, the referring site, approximate country, browser and device type, and clicks on the “Add to Chrome” and Ko-fi buttons. It sets no cookies and uses no third-party analytics.</p>
 
@@ -76,7 +79,7 @@
       <ul>
         <li>Captured notes live only in the memory of the current tab. Closing or reloading the tab, or clicking Clear, discards them.</li>
         <li>When you click Export CSV or Download, your browser saves the files straight to your Downloads folder. Images and video are fetched by your browser directly from RedNote's media servers, never through us.</li>
-        <li>The extension keeps two small things locally: the interface language you picked from its language menu, and the random install ID.</li>
+        <li>The extension keeps a few small things locally: the interface language you picked from its language menu, the random install ID, and — to decide when to ask for a rating — how many downloads and exports have succeeded and whether and when it has asked.</li>
       </ul>
 
       <h2>What we don't do</h2>
@@ -90,7 +93,7 @@
       <h2>Permissions</h2>
       <ul>
         <li><code>downloads</code> — saves the images and video you select to your Downloads folder, grouped into one sub-folder named after the time and post title.</li>
-        <li><code>storage</code> — remembers the random install ID.</li>
+        <li><code>storage</code> — remembers the random install ID, and the count of successful downloads and exports with whether it has asked you for a rating.</li>
         <li><code>scripting</code> — if a xiaohongshu.com or rednote.com tab was already open when the extension was installed or updated, puts the extension's page script into that tab so it works without a reload. It is used on those two sites only.</li>
         <li><code>sidePanel</code> — clicking the extension’s toolbar icon opens it in Chrome’s side panel, which stays open while you browse and scroll.</li>
         <li><strong>Access to xiaohongshu.com and rednote.com</strong> (including the edith and so subdomains) — lets the extension run on those pages and read the note data they load. It does not run on any other site.</li>
@@ -109,9 +112,9 @@
 
   <footer class="sk-footer">
     <div class="sk-footer__cols">
-      <div><a class="sk-logo" href="/"><img src="/img/icon.svg?v=11" alt="" width="28" height="28">RedNote Exporter</a><p class="foot-desc">A free Chrome extension that saves RedNote images and videos and exports note lists to CSV.</p><p class="foot-made"><a href="https://lab115.com">Made by LAB115</a></p></div>
+      <div><a class="sk-logo" href="/"><img src="/img/icon.svg?v=12" alt="" width="28" height="28">RedNote Exporter</a><p class="foot-desc">A free Chrome extension that saves RedNote images and videos and exports note lists to CSV.</p><p class="foot-made"><a href="https://lab115.com">Made by LAB115</a></p></div>
       <div><h4>Product</h4><ul><li><a href="/#features">Features</a></li><li><a href="/#preview">Preview</a></li><li><a href="/#how">How it works</a></li></ul></div>
-      <div><h4>Help</h4><ul><li><a href="/#faq">FAQ</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/support/">Buy me a coffee</a></li><li><a href="mailto:help@lab115.com">help@lab115.com</a></li></ul></div>
+      <div><h4>Help</h4><ul><li><a href="/#faq">FAQ</a></li><li><a href="/privacy/">Privacy policy</a></li><li><a href="/support/">Buy me a coffee</a></li><li><a href="/feedback/?from=footer">Send feedback</a></li><li><a href="mailto:help@lab115.com">help@lab115.com</a></li></ul></div>
       <div><h4>Language</h4><ul><li><a href="/privacy/" hreflang="en" lang="en">English</a></li><li><a href="/zh/privacy/" hreflang="zh-CN" lang="zh-CN">简体中文</a></li><li><a href="/zh-tw/privacy/" hreflang="zh-TW" lang="zh-TW">繁體中文</a></li><li><a href="/ko/privacy/" hreflang="ko" lang="ko">한국어</a></li><li><a href="/ja/privacy/" hreflang="ja" lang="ja">日本語</a></li><li><a href="/vi/privacy/" hreflang="vi" lang="vi">Tiếng Việt</a></li></ul></div>
     </div>
     <div class="sk-footer__base"><span>RedNote Exporter is not affiliated with, endorsed by or authorized by RedNote (Xiaohongshu). It only handles publicly visible content and is intended for personal and research use.</span><span>© 2026 LAB115</span></div>

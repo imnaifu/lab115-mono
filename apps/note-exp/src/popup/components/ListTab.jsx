@@ -1,6 +1,7 @@
 import Icon from './Icon.jsx';
 import NoteRow from './NoteRow.jsx';
 import TipLink from './TipLink.jsx';
+import RatePrompt from './RatePrompt.jsx';
 import { Spinner, Btn, Progress, Overlay, Sheet, SheetIcon, EmptyState, Notice } from './ui.jsx';
 
 export default function ListTab({ L, s }) {
@@ -79,7 +80,7 @@ export default function ListTab({ L, s }) {
                     {L.done}
                   </Btn>
                 </div>
-                <TipLink where="export" />
+                {s.rateAsk === 'export' ? <RatePrompt where="export" /> : <TipLink where="export" />}
               </>
             )}
           </Sheet>

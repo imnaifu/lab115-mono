@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { LANGS } from '../i18n.jsx';
-import { siteUrl } from '../site.js';
+import { feedbackUrl, siteUrl } from '../site.js';
+import { markRated, reviewsUrl } from '../rate.js';
+import useInstallId from '../useInstallId.js';
 import { track } from '../stats.js';
 
 // Six languages don't fit a segmented toggle, so this is a native <select>
@@ -28,10 +30,12 @@ function LangSelect({ lang, setLang }) {
   );
 }
 
-// "…" menu: the privacy policy and the tip link. (Up to 1.4.3 it also held an
-// anonymous-stats switch; since 1.5.0 stats are always on, see background.ts.)
+// "…" menu: feedback, store rating, the privacy policy and the tip link. (Up to
+// 1.4.3 it also held an anonymous-stats switch; since 1.5.0 stats are always
+// on, see background.ts.)
 function MoreMenu({ L, lang }) {
   const [open, setOpen] = useState(false);
+  const installId = useInstallId();
   const rootRef = useRef(null);
 
   // Close on a click outside or Escape, like the native menus around it.
@@ -65,6 +69,27 @@ function MoreMenu({ L, lang }) {
         <div className="absolute right-0 top-[36px] z-40 w-max max-w-[272px] bg-paper border border-line rounded-md shadow-pop text-left rx-fade">
           {/* one link per row with a hairline between; each has an icon so the
               labels line up */}
+          <a
+            href={feedbackUrl(lang, 'menu', installId)}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-link hover:underline"
+          >
+            <Icon name="comment" size={12} />
+            {L.feedback}
+          </a>
+          <div className="h-px bg-line" />
+          <a
+            href={reviewsUrl(lang)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => markRated('menu')}
+            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-link hover:underline"
+          >
+            <Icon name="star" size={12} />
+            {L.rateMenu}
+          </a>
+          <div className="h-px bg-line" />
           <a
             href={siteUrl(lang, 'privacy')}
             target="_blank"

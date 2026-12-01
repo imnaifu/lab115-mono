@@ -3,6 +3,7 @@ import { parseInterceptedDataLocal } from "../utils/note";
 import { convertToCSV } from "../utils/csv";
 import { formatNoteText, parseNoteDetail } from "../utils/video";
 import { pageKind, track } from "./stats.js";
+import { recordSuccess } from "./rate.js";
 
 // All side panel state + actions in one hook. Real data is pulled from the content
 // script (which relays the page's intercepted API responses); there is no mock
@@ -115,6 +116,10 @@ export default function usePopup(lang) {
   // helps, so both tabs say that instead of "not a post / list page". Cleared
   // as soon as a script answers.
   const [pageStale, setPageStale] = useState(false);
+
+  // "download" / "export" when the finished sheet should ask for a store
+  // rating instead of showing the tip line (rate.js decides); null otherwise.
+  const [rateAsk, setRateAsk] = useState(null);
 
   const bodyRef = useRef(null);
   // Kind of page the active tab shows ({ site, page }), for the stats.
@@ -292,6 +297,8 @@ export default function usePopup(lang) {
     if (!data.length) return;
 
     track("export", { ...pageRef.current, notes: data.length });
+    setRateAsk(null);
+    recordSuccess("export").then((ask) => ask && setRateAsk("export"));
     const csv = convertToCSV(data);
     // Filename: "yyyy-mm-dd hh-mm-ss rednote-notes.csv". Reuse nowStamp()
     // (local time, filename-safe dashes) so it matches the download-folder
@@ -378,6 +385,7 @@ export default function usePopup(lang) {
   // `labels` are the note.txt field labels in the UI language (L.txt).
   async function runDownload(labels) {
     if (!post || !selCount) return;
+    setRateAsk(null);
     setPPhase("downloading");
     setDlPct(0);
     setDlDone(0);
@@ -465,6 +473,10 @@ export default function usePopup(lang) {
       failed,
       video_source: videoSource,
     });
+    // At least one file started: that counts as the extension having worked.
+    if (failed < jobs.length) {
+      recordSuccess("download").then((ask) => ask && setRateAsk("download"));
+    }
     after(300, () => setPPhase("done"));
   }
 
@@ -485,6 +497,7 @@ export default function usePopup(lang) {
     bodyRef,
     pageStale,
     reloadPage,
+    rateAsk,
     // post
     pPhase,
     setPPhase,
