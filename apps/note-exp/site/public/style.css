@@ -210,7 +210,13 @@ html:not(.js) .pv-panel + .pv-panel { margin-top: var(--space-7); }
 .prose code { font-size: 0.92em; background: var(--paper-sunk); padding: 1px 6px; border-radius: var(--radius-sm); }
 .prose a { color: var(--link); }
 /* the support page's embedded Ko-fi tip panel (Ko-fi draws a ~400px card) */
-.kofi-panel { display: block; width: 100%; max-width: 440px; margin-top: var(--space-5); border: none; border-radius: var(--radius-md); background: var(--paper-soft); }
+/* The support page is one centred column around the embedded Ko-fi tip panel
+   (Ko-fi draws a ~400px card on its own grey page; we can't restyle inside). */
+.prose.support { max-width: 560px; text-align: center; }
+/* Rounded so Ko-fi's grey margin reads as a card; 640px fits the panel and
+   "Powered by Ko-fi" without the grey strip below (a taller checkout step
+   scrolls inside the frame). */
+.kofi-panel { display: block; width: 100%; max-width: 440px; margin: var(--space-5) auto 0; border: none; border-radius: var(--radius-lg); }
 .prose .kofi-open { font-size: 14px; color: var(--ink-muted); }
 .prose .summary { background: var(--brand-soft); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); margin-top: var(--space-5); }
 .prose .summary p { margin: 0; }

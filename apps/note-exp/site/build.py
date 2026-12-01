@@ -26,7 +26,7 @@ SHOTS = os.path.join(HERE, "..", "branding", "v2", "out")
 ORIGIN = "https://rednote.lab115.com"
 # Cache-busting query for every static asset: nginx and Cloudflare keep images
 # and CSS for a day, so bump this whenever a file keeps its name but changes.
-V = "v=10"
+V = "v=11"
 PREVIEWS = ["01-post-download", "02-one-folder", "03-note-list", "04-csv"]
 
 # ----------------------------------------------------------------- artwork
@@ -460,10 +460,10 @@ def support_page(code):
   {header(code, "support")}
 
   <main class="sk-container">
-    <article class="prose">
+    <article class="prose support">
       <h1>{sp["h1"]}</h1>
       <p>{sp["lead"]}</p>
-      <iframe class="kofi-panel" src="{KOFI}/?hidefeed=true&amp;widget=true&amp;embed=true&amp;preview=true" title="Ko-fi" height="712"></iframe>
+      <iframe class="kofi-panel" src="{KOFI}/?hidefeed=true&amp;widget=true&amp;embed=true&amp;preview=true" title="Ko-fi" height="640"></iframe>
       <p class="kofi-open">{ask} <a href="{KOFI}" rel="noopener" data-umami-event="tip_go">{open_label}</a></p>
       <p class="updated">{sp["note"]}</p>
     </article>
