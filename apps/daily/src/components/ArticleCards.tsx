@@ -268,6 +268,37 @@ export function ArticleBrief({
       </span>
 
       <div className="min-w-0 flex-1">
+        {/**
+         * The thumbnail, FLOATED INSIDE THE TEXT COLUMN so the headline and the
+         * take wrap around it and run the full width once they are past it.
+         *
+         * IT WAS A THIRD FLEX COLUMN, `flex-none` beside the text, and that was
+         * right while a row was a headline and a three-line dek — the row was
+         * about as tall as the image. With the take shown whole (250–350
+         * characters since 2026-12-01) the text ran a narrow column down past
+         * the image and left a tall empty strip under it, worst on a phone.
+         *
+         * First in the column so it floats from the top, level with the meta row.
+         * The column is a flex item, which makes it its own formatting context,
+         * so the float cannot escape the card. Before the headline's stretched
+         * link in the DOM, so the link's `::after` paints over it and a tap on
+         * the image opens the article like the rest of the card.
+         *
+         * THE CHEVRON THAT SAT AFTER IT IS GONE. It was a `›` saying "there is
+         * more this way" at the end of every row — twelve of them down the page,
+         * all saying the same thing about a row that is entirely clickable
+         * anyway. What it was really doing was standing in for a hover state the
+         * row did not have; the card has one now.
+         */}
+        <div className="float-right mb-2 ml-3 sm:ml-4">
+          <Cover
+            sourceId={article.sourceId}
+            category={article.category}
+            image={article.image}
+            variant="card"
+          />
+        </div>
+
         {/* `relative z-10` because the stretch below is an `::after` on an
             element that comes LATER in the DOM, so without a stacking context
             here it would paint over the topic link inside `Meta`. */}
@@ -333,24 +364,6 @@ export function ArticleBrief({
           </p>
         ) : null}
       </div>
-
-      {/* The thumbnail. `flex-none` and outside the text column, so a long
-          headline reflows without ever moving it. `self-start` rather than
-          centred: with a three-line dek the row is taller than the image, and an
-          image floating in the middle of that reads as unaligned rather than as
-          centred.
-
-          THE CHEVRON THAT SAT AFTER IT IS GONE. It was a `›` saying "there is
-          more this way" at the end of every row — twelve of them down the page,
-          all saying the same thing about a row that is entirely clickable
-          anyway. What it was really doing was standing in for a hover state the
-          row did not have; the card has one now. */}
-      <Cover
-        sourceId={article.sourceId}
-        category={article.category}
-        image={article.image}
-        variant="card"
-      />
     </div>
   );
 }

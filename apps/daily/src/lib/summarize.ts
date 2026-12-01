@@ -735,7 +735,7 @@ const REPAIR_PASS = "repair";
  * says 「结构跟着中文走」. It now states the correspondence and nothing else, which
  * is the only form that cannot go stale when the Chinese rules move again.
  */
-const EN_RULES = `"en_thesis" 和 "en_text" 是**同一篇概要**的英文：同一个论点、同样的证据、同样的段落断点。中文那边的硬要求这边同样有效 —— 人称规则（中文用「我」的地方英文就用 I，同样只能是判断、不能有经历）、不分点、段落写长了就拆。
+const EN_RULES = `"en_thesis" 和 "en_text" 是**同一篇概要**的英文：同一个论点、同样的证据、同样的段落断点。中文那边的硬要求这边同样有效 —— 人称规则（中文不用「我」，英文也不用 I；原文作者的经历写成 the author 或当事人的身份）、不分点、段落写长了就拆。
 
 **结构跟着中文走。** 中文几段英文就几段，断在同一个地方。不许英文这边自己长出中文没有的标题、编号或分点。
 
@@ -829,6 +829,20 @@ const EN_RULES = `"en_thesis" 和 "en_text" 是**同一篇概要**的英文：�
 const FACTS_RULE = `**每个字段里的每个事实都要在原文里找得到。** 标题、导语、正文都一样：人名、数字、机构、细节、因果、结论，原文没有的一个都不许补 —— 原文说「给孩子找语言病理师」，不能为了画面感写成「给口吃的孩子」。**压缩的时候限定词不许丢**：原文说「2000 年以来最高」，不能写成「有记录以来最高」。也不许提这篇之外的东西：「昨天聊过」「上次说到」都是编的，你只看得到这一篇。`;
 
 /**
+ * 「我」 IS GONE AGAIN, as of 2026-12-01 — the editor's judgement stays, the
+ * pronoun does not.
+ *
+ * Why it went: with the take at 250–350 characters it showed up in most of them
+ * (the 11-30 re-run had 9 in 10 takes — 「最让我意外的是」, 「我好奇的是」,
+ * 「我读完最在意的是」), which reads as a mannerism rather than a voice. And the
+ * dangerous half the old rule forbade slipped through anyway: one take wrote the
+ * author's own experience as 「我站在超市收银台前还是得掏钱包」. Banning the
+ * pronoun outright closes that door instead of asking the model to tell the two
+ * 「我」s apart. The ending line still carries a judgement, said without a person
+ * (「最意外的是」, 「更值得琢磨的是」); quoted speech keeps its own 「我」.
+ *
+ * What follows is the note from when it was allowed (2026-10-23 to 11-30).
+ *
  * 「我」 IS ALLOWED NOW, AND ONLY AS THE EDITOR'S OPINION.
  *
  * The rule used to be strict third person in every field — no 我, no 作者 — and
@@ -850,13 +864,13 @@ const FACTS_RULE = `**每个字段里的每个事实都要在原文里找得到�
  */
 const VOICE_RULES = `## 人称
 
-**你可以用「我」，但「我」只是读完这篇文章的编辑。** 「我觉得」「最让我意外的是」「我更好奇的是」—— 用来说你对这件事的判断和感受，这正是读者想听的。
+**不要用「我」。** 「我觉得」「最让我意外的是」「我更好奇的是」「我读完最在意的是」都不要写。判断和感受照样要有，换成不带人称的说法：「最意外的是」「更值得琢磨的是」「读到这里很难不笑」。
 
-**「我」不许有任何经历。** 不许写「我试了一下」「我用过」「我去过」「我认识」「我当年」—— 你没有这些经历，写了就是编造。
+**原文里别人说的话可以照引**，放在「」里，里面的「我」是说话的人自己，不算你的。
 
 **讲文章里的事用第三人称：**
 
-- **原文是亲身经历**（「我发现……」）：写成当事人在故事里的身份（「一位孕妇在妇产科的表格上发现……」）或「作者」，**绝不能变成你的「我」**。
+- **原文是亲身经历**（「我发现……」「我用了十五个月」）：写成当事人在故事里的身份（「一位孕妇在妇产科的表格上发现……」）或「作者」，**句子中间顺手带出的经历也一样**：原文的「结账时我还得掏钱包」要写成「他结账时还得掏钱包」，绝不能留下一个「我」。
 - **原文在讲观点**：把观点和支撑它的东西一起讲出来，观点出自谁就点谁（作者、研究者、被批评的公司）。不要每句都挂在「作者认为」上，**一篇里「作者」最多出现两次**。
 - **不知道性别就不用「他」「她」**，不要按名字猜。
 
@@ -932,7 +946,7 @@ ${FACTS_RULE}
 
 - **第一句就说事**：谁、做了什么、发现了什么。不要铺垫，不要从「在 AI 时代」「随着……的发展」这种背景开口。
 - **挑两三个细节**：全文最反常、最好笑或最具体的那几个 —— 一个数字、一句原话、一个荒诞的转折。一家证书机构被破解，「它的一把私钥就是 4」这一个数字比三段解释都管用。**挑够两三个就停**，其余的交给原文。
-- **结尾一句你自己的判断或感受**，用大白话说，可以吐槽、可以偏激、可以承认「虽然想不出它有什么用，但这个思路真是脑洞大开」。**不要四平八稳的总结**，不要用「说到底」「说白了」「一句话总结」「大实话是」起头。
+- **结尾一句判断或感受**，用大白话说，可以吐槽、可以偏激、可以承认「虽然想不出它有什么用，但这个思路真是脑洞大开」，**但不带「我」**。**不要四平八稳的总结**，不要用「说到底」「说白了」「一句话总结」「大实话是」起头。
 - 专有名词第一次出现，用半句话交代它是什么。
 - 一句话最多两个逗号，超过就拆。
 
@@ -1025,15 +1039,16 @@ ${CATEGORY_RULES}`;
  * short take's three paragraphs with ONE detail. Both went; this one is the take
  * at its new size — 279 characters, five paragraphs, three details (the barley,
  * the state being 「逼」 into existence, the shared plough) and the editor's own
- * last line. It carries a 「我」 on purpose: an example in strict third person
- * would quietly undo VOICE_RULES.
+ * last line — a judgement WITHOUT a 「我」, addressed to 「你」, which is the
+ * shape VOICE_RULES asks for. It carried a 「我」 until 2026-12-01, and an example
+ * is imitated more reliably than a rule is followed.
  */
 const EXAMPLE_ZH_TITLE = `推动历史的不是皇帝，是一家人的晚饭`;
 const EXAMPLE_ZH_THESIS = `真正塑造历史的不是帝王将相，而是无数普通家庭为了填饱肚子产生的需求。`;
-const EXAMPLE_ZH_TEXT = `教科书总让皇帝和将军站 C 位。这篇把镜头拉到 4000 年前的美索不达米亚，发现撑起整台戏的，其实是普通人家的晚饭。\\n\\n那里的头等大事是种大麦。两条大河灌溉，地肥粮多，一家就能多养几口人。人口就是劳动力，劳动力就是军队，所以哪里的家庭吃得饱，哪里就长成超级大国。\\n\\n最妙的是国家的来历：挖渠防洪要千家万户一起干，总得有人组织，必要时逼着大家出工。最早的政府，就是这样被「逼」出来的。\\n\\n市场也是这么来的。牛和铁犁太贵，一家买不起，几家就拼团合买、轮流使用。自己做不出的东西越多，去换的需求就越大，城市和商路跟着长了出来。\\n\\n我以后看历史书，大概会先翻粮价那一页，再看是谁当了皇帝。`;
+const EXAMPLE_ZH_TEXT = `教科书总让皇帝和将军站 C 位。这篇把镜头拉到 4000 年前的美索不达米亚，发现撑起整台戏的，其实是普通人家的晚饭。\\n\\n那里的头等大事是种大麦。两条大河灌溉，地肥粮多，一家就能多养几口人。人口就是劳动力，劳动力就是军队，所以哪里的家庭吃得饱，哪里就长成超级大国。\\n\\n最妙的是国家的来历：挖渠防洪要千家万户一起干，总得有人组织，必要时逼着大家出工。最早的政府，就是这样被「逼」出来的。\\n\\n市场也是这么来的。牛和铁犁太贵，一家买不起，几家就拼团合买、轮流使用。自己做不出的东西越多，去换的需求就越大，城市和商路跟着长了出来。\\n\\n下回翻历史书，你也许该先找粮价那一页，再看是谁当了皇帝。`;
 const EXAMPLE_EN_TITLE = `History was moved by dinner, not by emperors`;
 const EXAMPLE_EN_THESIS = `History was not driven by kings and generals but by the everyday needs of countless ordinary families trying to put dinner on the table.`;
-const EXAMPLE_EN_TEXT = `Textbooks give emperors and generals the centre stage. This piece zooms in on Mesopotamia 4,000 years ago and finds that what really held the whole production together was ordinary households and their dinners.\\n\\nA family's first job there was growing barley. Two great rivers watered rich soil, so one household could feed more mouths. People were labour and labour was an army, so wherever families ate well, a superpower grew.\\n\\nThe best part is where the state comes from: digging canals and holding back floods took thousands of households at once, somebody had to organise it, and at times people had to be forced to turn up. That is how the first governments got squeezed into existence.\\n\\nMarkets came about the same way. An ox and an iron plough were beyond one family's savings, so neighbours chipped in, bought one between them and took turns. The more people needed what they could not make, the more they traded, and cities and trade routes grew out of it.\\n\\nNext time I open a history book, I suspect I will look for the grain prices first, and only then at who was emperor.`;
+const EXAMPLE_EN_TEXT = `Textbooks give emperors and generals the centre stage. This piece zooms in on Mesopotamia 4,000 years ago and finds that what really held the whole production together was ordinary households and their dinners.\\n\\nA family's first job there was growing barley. Two great rivers watered rich soil, so one household could feed more mouths. People were labour and labour was an army, so wherever families ate well, a superpower grew.\\n\\nThe best part is where the state comes from: digging canals and holding back floods took thousands of households at once, somebody had to organise it, and at times people had to be forced to turn up. That is how the first governments got squeezed into existence.\\n\\nMarkets came about the same way. An ox and an iron plough were beyond one family's savings, so neighbours chipped in, bought one between them and took turns. The more people needed what they could not make, the more they traded, and cities and trade routes grew out of it.\\n\\nNext time you open a history book, the grain prices may be the page to find first, and only then who was emperor.`;
 
 /* The quote pair for the example. The example article is a hand-written stand-in,
    so this sentence is "from" it the same way the rest of the example is; the
