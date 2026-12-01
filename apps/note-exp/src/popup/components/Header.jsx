@@ -66,17 +66,18 @@ function MoreMenu({ L, lang }) {
         <Icon name="dots" size={16} />
       </button>
       {open && (
-        <div className="absolute right-0 top-[36px] z-40 w-max max-w-[272px] bg-paper border border-line rounded-md shadow-pop text-left rx-fade">
+        <div className="absolute right-0 top-[36px] z-40 w-max max-w-[272px] overflow-hidden bg-paper border border-line rounded-md shadow-pop text-left rx-fade">
           {/* one link per row with a hairline between; each has an icon so the
-              labels line up */}
+              labels line up. Plain ink, not link blue: these are menu items,
+              and overflow-hidden keeps the hover fill inside the corners */}
           <a
             href={feedbackUrl(lang, 'menu', installId)}
             target="_blank"
             rel="noreferrer"
             onClick={() => track('feedback_click', { where: 'menu' })}
-            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-link hover:underline"
+            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
           >
-            <Icon name="comment" size={12} />
+            <Icon name="comment" size={12} className="text-ink-muted" />
             {L.feedback}
           </a>
           <div className="h-px bg-line" />
@@ -85,9 +86,9 @@ function MoreMenu({ L, lang }) {
             target="_blank"
             rel="noreferrer"
             onClick={() => markRated('menu')}
-            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-link hover:underline"
+            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
           >
-            <Icon name="star" size={12} />
+            <Icon name="star" size={12} className="text-ink-muted" />
             {L.rateMenu}
           </a>
           <div className="h-px bg-line" />
@@ -95,9 +96,9 @@ function MoreMenu({ L, lang }) {
             href={siteUrl(lang, 'privacy')}
             target="_blank"
             rel="noreferrer"
-            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-link hover:underline"
+            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
           >
-            <Icon name="file" size={12} />
+            <Icon name="file" size={12} className="text-ink-muted" />
             {L.privacy}
           </a>
           <div className="h-px bg-line" />
@@ -106,9 +107,9 @@ function MoreMenu({ L, lang }) {
             target="_blank"
             rel="noreferrer"
             onClick={() => track('tip_click', { where: 'menu' })}
-            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-link hover:underline"
+            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
           >
-            <Icon name="heart" size={12} />
+            <Icon name="heart" size={12} className="text-ink-muted" />
             {L.tip}
           </a>
         </div>
