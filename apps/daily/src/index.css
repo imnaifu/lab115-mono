@@ -58,19 +58,22 @@
    */
 
   /* Surfaces, ground first. In the dark the same names mean "one step further
-     from the ground", so a dialog (`paper`) still lifts off the page. */
-  --color-page: light-dark(#ffffff, #1c1f26);
+     from the ground", so a dialog (`paper`) still lifts off the page.
+     The dark side is a blue-leaning slate (#19202d …), moved off the neutral
+     grey (#1c1f26 …) it started as; the Chrome extension (apps/daily-ext) still
+     draws in that grey, so the front page frames its screenshot in it. */
+  --color-page: light-dark(#ffffff, #19202d);
   /* Sokosoko's paper-soft: the warm cream band behind the hero, the footer
      and quiet panels. */
-  --color-page-deep: light-dark(#faf7f0, #22262e);
+  --color-page-deep: light-dark(#faf7f0, #1f2738);
   /* paper-sunk: chip fills, the sunk hover of a secondary pill. */
-  --color-card: light-dark(#f3efe6, #2a2f39);
+  --color-card: light-dark(#f3efe6, #283246);
   /* The light ground behind ink-line art — the empty state's disc. It stays
      light in the dark (9.2:1 for the ink on it), because art never inverts. */
   --color-well: light-dark(#f3efe6, #e4ded1);
   /* Dialogs and floating panels. White on the light side, like the page — a
      dialog is told apart by the scrim behind it and its shadow, not a tint. */
-  --color-paper: light-dark(#ffffff, #22262e);
+  --color-paper: light-dark(#ffffff, #1f2738);
 
   /**
    * Ink, three steps of emphasis. `ink` and `ink-soft` are the design system's
@@ -78,12 +81,12 @@
    * the article page needs a dek that is quieter than the headline and louder
    * than a caption, and Sokosoko only names the two ends.
    *
-   * Contrast, light on `page` (#fff) / dark on `paper` (#22262e), the worst
+   * Contrast, light on `page` (#fff) / dark on `paper` (#1f2738), the worst
    * surface each side sets body copy on:
    *
-   *   ink       12.3 / 14.3
-   *   ink-mid    8.3 / 11.0
-   *   ink-soft   5.3 /  7.0
+   *   ink       12.3 / 13.1
+   *   ink-mid    8.3 / 10.4
+   *   ink-soft   5.3 /  6.8
    *
    * `ink-soft` is the floor that matters: it sets the meta row on every card,
    * the date on every archive row and the label over 「为什么值得读」, all real
@@ -181,7 +184,7 @@
 
   /* Hairline rules and card borders — decorative, never the only edge of a
      control. */
-  --color-line: light-dark(#e6e0d4, #363c48);
+  --color-line: light-dark(#e6e0d4, #34405a);
   /* Control borders: a secondary button, an input. 3.2:1 on paper, which is
      what a control's edge needs and a hairline does not. */
   --color-line-strong: light-dark(#8a909c, #7d8494);

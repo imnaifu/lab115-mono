@@ -85,9 +85,23 @@ const STRINGS = {
     /** 大图上那两颗按钮。左边进当天，右边开订阅面板。 */
     homeSeeToday: "查看今日文章",
     homeSubscribe: "订阅更新",
-    /** 大图下面那一段的小标题和它右边的去处。 */
-    todayPicks: "今日精选",
-    seeAll: "查看全部",
+    /**
+     * 大图下面那一段：推 Chrome 扩展（apps/daily-ext）。原来这里是「今日精选」前
+     * 5 篇，首页不再列文章，进当天只走大图上那颗按钮。
+     *
+     * 三条卖点都要能在扩展里对上：侧边栏、图标上的篇数、中英开关、不收集数据 ——
+     * 和下面 `ext*` 隐私页文案说的是同一件事，扩展行为一变两处一起改。
+     */
+    homeExtTitle: "装上扩展，在侧边栏读每日严选",
+    homeExtPoints: [
+      "点工具栏图标，右侧打开最新一期，不用离开正在看的网页",
+      "出了新一期，图标上会显示篇数",
+      "中英随时切换，不收集任何个人信息",
+    ],
+    homeExtInstall: "添加到 Chrome",
+    homeExtMore: "了解扩展和隐私说明",
+    homeExtNote: "免费 · 适用于电脑上的 Chrome",
+    homeExtShotAlt: "扩展的侧边栏：最新一期的文章卡片，每张有栏目、来源、标题和一句话概要",
     readTime: (n: number) => `读完约 ${n} 分钟`,
     sectionCount: (n: number) => `${n} 篇`,
 
@@ -611,14 +625,25 @@ const STRINGS = {
     /* The count is MAIL_TOP_N — what the mail sends, not what the day holds.
        See the Chinese note for why the two numbers are different questions. */
     homeHeading: (n: number) => `${n} pieces a day, a bigger picture`,
-    /* NOT "Today's picks", which is what this said — the exact string
-       `todayPicks` uses for the heading two blocks below it, on a button that
-       goes somewhere else entirely. The Chinese side reads 查看今日文章 (see
-       today's articles) and this now says the same thing. */
+    /* NOT "Today's picks", which is what this said — the exact string the
+       front page's list of picks used as its heading, on a button that went
+       somewhere else entirely. The Chinese side reads 查看今日文章 (see today's
+       articles) and this now says the same thing. */
     homeSeeToday: "All of today",
     homeSubscribe: "Subscribe",
-    todayPicks: "Today's picks",
-    seeAll: "See all",
+    /* The block under the hero, promoting the Chrome extension. See the Chinese
+       side: every point has to be true of apps/daily-ext. */
+    homeExtTitle: "Read Daily Picks in your side panel",
+    homeExtPoints: [
+      "Click the toolbar icon to open the newest edition beside the page you're on",
+      "A count on the icon tells you a new edition is out",
+      "Switch between English and Chinese. No personal data collected",
+    ],
+    homeExtInstall: "Add to Chrome",
+    homeExtMore: "About the extension and privacy",
+    homeExtNote: "Free · for Chrome on desktop",
+    homeExtShotAlt:
+      "The extension's side panel: the newest edition as cards, each with its section, source, headline and one-sentence take",
     readTime: (n: number) => `about ${n} min to read`,
     sectionCount: (n: number) => `${n}`,
     readFull: "Read the original →",

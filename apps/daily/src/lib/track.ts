@@ -145,6 +145,12 @@ export type TrackEvent =
    *  page (`from` says which). */
   | "day_open"
   /**
+   * The front page's 「添加到 Chrome」 was pressed, on its way to the Chrome Web
+   * Store. A click, NOT an install — the store's own numbers are the installs,
+   * and the gap between the two is what the listing loses.
+   */
+  | "ext_install"
+  /**
    * The floating back-to-top button was pressed. Says whether the pages are long
    * enough that readers actually want the trip back — if this stays near zero the
    * button is furniture and can go.

@@ -1,8 +1,5 @@
 import { notFound } from "next/navigation";
 import type { Metadata } from "next";
-import { displayTitle } from "@/components/ArticleTitle";
-import { summaryFor } from "@/lib/take";
-import { ArticleBrief } from "@/components/ArticleCards";
 import { PageShell } from "@/components/PageShell";
 import { SubscribeDialog } from "@/components/SubscribeDialog";
 import { Footer, HEADING, PAD, SECTION } from "@/components/Shell";
@@ -10,9 +7,9 @@ import { MAIL_TOP_N, SITE } from "@/lib/config";
 import { strings } from "@/lib/i18n";
 import { signupOpen } from "@/lib/mail/resend";
 import { DEFAULT_LANG, href, isLang } from "@/lib/lang";
-import { articlePath, dayPath } from "@/lib/links";
+import { dayPath, EXTENSION_PATH, EXTENSION_STORE_URL } from "@/lib/links";
 import { JsonLd, publisher, website } from "@/lib/seo";
-import { listDates, readDigest, shownArticles } from "@/lib/store";
+import { listDates } from "@/lib/store";
 
 // Read from the git clone on every request — the cron rewrites those files
 // underneath a long-running server, so nothing here may be cached at build time.
@@ -65,26 +62,27 @@ function ArrowIcon() {
   );
 }
 
-/**
- * How many pieces the list under the teaser runs to.
- *
- * NOT IN lib/paging, unlike `FRONT_DAYS` and `ARCHIVE_PAGE_SIZE`. Those two live
- * there because three files have to agree about them — the front page, the
- * archive and the sitemap — and a disagreement means a sitemap pointing at a page
- * that does not exist. This number is read in one place and changes nothing
- * anywhere else, so it lives where it is used.
- *
- * FIVE, AND IT IS NOW A SLICE OF ONE DAY rather than a run across seven.
- *
- * It was seven, matching `FRONT_DAYS`, because the list under the teaser took
- * one piece from each of the last seven editions. The page leads with the newest
- * edition now, so this is "how much of today the front page shows" — and the
- * number that matters about it is that it is LESS THAN A DAY HOLDS. The front
- * page rendered the whole digest for most of this site's life and Google
- * clustered it with the day's permalink; five rows against twelve is a different
- * page, and the button under them is the way to the rest.
- */
-const FRONT_POSTS = 5;
+/* `FRONT_POSTS` LIVED HERE — how many of the newest edition's pieces the list
+   under the hero ran to (five, last). It went with that list: the front page
+   names no pieces now, so there is nothing left for it to count. */
+
+/** A tick for each of the extension block's selling points. */
+function CheckIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="mt-1 size-4 flex-none text-brand-deep"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2.5"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M5 12.5l4.5 4.5L19 7.5" />
+    </svg>
+  );
+}
 
 /* `POSTS_PER_DAY` LIVED HERE and is gone with the seven-day list it capped. It
    existed because without it `FRONT_POSTS` was filled entirely by the newest
@@ -113,6 +111,12 @@ const FRONT_POSTS = 5;
  * one of them is in the sitemap, and every article page's breadcrumb links back
  * to the day it ran on. What changed is which of the two a reader is offered
  * first, and a headline is the one they can decide about.
+ *
+ * AND NOW IT NAMES NO PIECES AT ALL. The list under the hero is gone and the
+ * block in its place sells the Chrome extension (apps/daily-ext): the page is the
+ * site's claim, the way into today (the hero's button) and the way to get today
+ * delivered (the subscribe sheet, and the extension). The day page is where the
+ * pieces are, and it is one press away.
  */
 export async function generateMetadata({
   params,
@@ -129,19 +133,11 @@ export async function generateMetadata({
    * than extend it, and the layout's is already right for this URL: it is the home
    * page it was written for. The canonical and the hreflang set come from there too.
    */
-  const dates = await listDates();
-  const digest = dates[0] ? await readDigest(dates[0]) : null;
-  const lead = digest ? shownArticles(digest)[0] : undefined;
-
-  /* THE LEAD PIECE'S HEADLINE, which is what this page leads with — a search
-     snippet that says what is on the page. It said "the last 7 days" back when
-     the page was a directory; that sentence describes a page that no longer
-     exists. Falls back to the tagline on an empty archive. */
-  return {
-    description: lead
-      ? `${displayTitle(lead, pageLang)} · ${t.tagline}`
-      : t.tagline,
-  };
+  /* THE TAGLINE, NOT THE LEAD PIECE'S HEADLINE. The headline was here while the
+     page led with that piece — a snippet should say what is on the page — and
+     the page no longer shows any piece at all, so a headline here would describe
+     a page that does not exist, the same mistake "the last 7 days" was before it. */
+  return { description: t.tagline };
 }
 
 export default async function Home({
@@ -159,30 +155,25 @@ export default async function Home({
   const latest = dates[0];
 
   /**
-   * ONE DAY, NOT SEVEN, and that is the whole of what this page reads now.
+   * NO DIGEST IS OPENED HERE ANY MORE — the list of dates is the whole of what
+   * this page reads.
    *
-   * It used to open `FRONT_DAYS` digests to build a seven-day run of headlines
-   * under the teaser. That list is gone: the page leads with the newest edition
-   * and hands the reader to `/archive` for the rest, so six of those seven file
-   * reads were paying for a block that no longer exists.
+   * It opened `FRONT_DAYS` digests once, for a seven-day run of headlines, and
+   * then one, for the newest edition's top five. Both lists are gone; the hero's
+   * button needs only the newest date, and that is the first entry of `dates`.
    */
-  const digest = latest ? await readDigest(latest) : null;
-  const shown = digest ? shownArticles(digest) : [];
-  const todays = shown.slice(0, FRONT_POSTS);
-  const lead = shown[0];
 
   const home = `${SITE}${href(lang, "/")}`;
 
   return (
     <PageShell lang={lang} path="/">
       {/**
-       * The site, and the one piece this page leads with.
+       * The site, and nothing else.
        *
-       * `mainEntity` IS THE LEAD ARTICLE, not a list of days and not a list of
-       * fifteen: structured data describing something the page does not show is
-       * the kind of mismatch a crawler is entitled to distrust, and the piece this
-       * page renders — headline and claim — is that one. The rows below are links,
-       * and the pages they lead to describe themselves.
+       * `mainEntity` WAS THE LEAD ARTICLE while the page showed one, and it is
+       * gone with it: structured data describing something the page does not
+       * show is the kind of mismatch a crawler is entitled to distrust, and the
+       * page no longer renders any piece. The day page describes its own.
        */}
       <JsonLd
         data={{
@@ -202,23 +193,6 @@ export default async function Home({
                 ? {
                     datePublished: dates[dates.length - 1],
                     dateModified: dates[0],
-                  }
-                : {}),
-              ...(lead && latest
-                ? {
-                    mainEntity: {
-                      "@type": "BlogPosting",
-                      "@id": `${SITE}${href(lang, articlePath(latest, lead))}`,
-                      headline: lead.title,
-                      ...(displayTitle(lead, lang) !== lead.title
-                        ? { alternativeHeadline: displayTitle(lead, lang) }
-                        : {}),
-                      description: summaryFor(lead, lang).thesis,
-                      datePublished: lead.publishedAt,
-                      dateModified: latest,
-                      author: publisher(t.brand),
-                      publisher: publisher(t.brand),
-                    },
                   }
                 : {}),
             },
@@ -313,65 +287,105 @@ export default async function Home({
       </section>
 
       {/**
-       * TODAY'S PICKS — the top few of the newest edition, in its own order.
+       * THE CHROME EXTENSION (apps/daily-ext) — where 「今日精选」 used to be.
        *
-       * FIVE, NOT THE WHOLE DAY. The front page rendered the entire digest for
-       * most of this site's life and that made it a byte-for-byte twin of the
-       * day's permalink: Google clustered the two and Search Console reported one
-       * as a duplicate whose canonical it had overridden. Five rows against
-       * twelve is a different page, and the button under them is the way to the
-       * rest.
+       * THAT LIST IS GONE: it showed the top five of the newest edition, and the
+       * front page names no pieces now (see the note on `generateMetadata`). The
+       * day page keeps its inbound link — the hero's 「查看今日文章」 still goes
+       * there.
        *
-       * THE SAME ROW COMPONENT THE DAY PAGE USES, numbered from 1. A front page
-       * that draws its own version of a row is a second place for the number's
-       * width, the thumbnail's side and the dek's clamp to drift.
+       * TEXT LEFT, PANEL RIGHT; stacked on a phone, text first. The extension is
+       * desktop-only, which the small print under the buttons says rather than
+       * the block hiding itself: a phone reader may still want to know it exists.
+       *
+       * THE PICTURE IS THE STORE'S OWN SCREENSHOT (apps/daily-ext/branding/shots),
+       * cropped to the first two cards — titles and claims are grey placeholder
+       * bars there, so this block cannot go stale when the day changes. One file
+       * per language and theme, switched with `dark:` the way the masthead's mark
+       * is; `loading="lazy"` so the hidden one is never fetched. The frame around
+       * it stands in for Chrome's side-panel header, drawn in the extension's
+       * colours: the site's light values, and in the dark the extension's grey
+       * rather than the site's blue (see the note on the frame).
        */}
-      {todays.length ? (
-        <section className={`${SECTION} ${PAD}`}>
-          <div className="flex items-baseline justify-between gap-3">
-            <h2 className={`${HEADING} inline-block text-xl`}>
-              {t.todayPicks}
+      <section className={`${SECTION} ${PAD}`}>
+        <div className="grid items-center gap-8 rounded-panel bg-page-deep px-6 py-8 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-10 sm:px-10 sm:py-10">
+          <div>
+            <h2 className="text-xl sm:text-2xl">
+              <span className={`${HEADING} inline-block`}>{t.homeExtTitle}</span>
             </h2>
-            {latest ? (
+            <ul className="mt-5 flex flex-col gap-2.5">
+              {t.homeExtPoints.map((point) => (
+                <li
+                  className="flex gap-2.5 text-base leading-relaxed font-normal text-ink-mid"
+                  key={point}
+                >
+                  <CheckIcon />
+                  {/* `text-pretty` so a point that wraps does not leave one
+                      character alone on its last line. */}
+                  <span className="text-pretty">{point}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="mt-6 flex flex-wrap items-center gap-x-5 gap-y-3">
               <a
-                className={`text-sm font-bold text-link${ACTION_TEXT}`}
-                href={href(lang, dayPath(latest))}
-                data-track="day_open"
+                /* `text-ink-fixed` on the yellow, as on the hero's pill. */
+                className="flex items-center gap-1.5 rounded-button bg-brand px-5 py-2.5 text-sm font-bold text-ink-fixed transition duration-150 ease-out hover:bg-brand-deep active:bg-brand-deep"
+                href={EXTENSION_STORE_URL}
+                target="_blank"
+                rel="noopener"
+                data-track="ext_install"
                 data-track-from="home"
               >
-                {t.seeAll} →
+                {t.homeExtInstall}
+                <ArrowIcon />
               </a>
-            ) : null}
+              <a
+                className={`text-sm font-bold text-link${ACTION_TEXT}`}
+                href={href(lang, EXTENSION_PATH)}
+              >
+                {t.homeExtMore} →
+              </a>
+            </div>
+            <p className="mt-3 text-xs font-normal text-ink-soft">
+              {t.homeExtNote}
+            </p>
           </div>
 
-          <div className="mt-4 flex flex-col gap-3">
-            {todays.map((article, at) => (
-              <ArticleBrief
-                article={article}
-                date={latest!}
-                key={article.id}
-                lang={lang}
-                index={at + 1}
+          {/* The dark side hard-codes the extension's own surface and line
+              (apps/daily-ext's sidepanel --page / --line): the site's dark ground
+              went blue and the extension's did not, and the screenshot inside
+              this frame is the extension's. */}
+          <figure className="mx-auto w-[250px] overflow-hidden rounded-card border border-line bg-page shadow-sm sm:w-[270px] dark:border-[#363c48] dark:bg-[#1c1f26]">
+            <div className="flex items-center gap-2 border-b border-line px-3.5 py-2.5 dark:border-[#363c48]">
+              <img src="/mark.svg" alt="" width={18} height={18} className="size-[18px] dark:hidden" />
+              <img
+                src="/mark-cream.svg"
+                alt=""
+                width={18}
+                height={18}
+                className="hidden size-[18px] dark:block"
               />
-            ))}
-          </div>
-
-          {/**
-           * THE WAY-ONWARD PILL WAS HERE. It read 「查看今日全部 12 篇 →」 and
-           * sat centred under the five rows, shown only when the day held more
-           * than five.
-           *
-           * IT WAS THE THIRD LINK TO ONE PAGE on one screen. The hero's
-           * 「查看今日精选」 and this section's own 「查看全部」 both already
-           * point at `dayPath(latest)`, so the day page keeps its inbound links
-           * and nothing is orphaned — what went is a reader being offered the
-           * same destination three times before the footer.
-           *
-           * `dayCount` WENT WITH IT. It existed only to fill this button's
-           * count and to decide whether the button drew at all.
-           */}
-        </section>
-      ) : null}
+              <span className="text-xs font-bold text-ink">{t.brand}</span>
+            </div>
+            <img
+              src={`/ext-panel-${lang}.webp`}
+              alt={t.homeExtShotAlt}
+              width={600}
+              height={584}
+              loading="lazy"
+              className="block h-auto w-full dark:hidden"
+            />
+            <img
+              src={`/ext-panel-${lang}-dark.webp`}
+              alt={t.homeExtShotAlt}
+              width={600}
+              height={584}
+              loading="lazy"
+              className="hidden h-auto w-full dark:block"
+            />
+          </figure>
+        </div>
+      </section>
 
       <Footer
         year={dates[0]?.slice(0, 4) ?? String(new Date().getUTCFullYear())}

@@ -198,7 +198,7 @@ export async function generateMetadata(): Promise<Metadata> {
      *
      * `default` STILL, now that there are two themes. It means "let the status
      * bar take the page's own colour", which is exactly right twice over: white
-     * on the light side, #1c1f26 on the dark one, with no third value to keep in
+     * on the light side, #19202d on the dark one, with no third value to keep in
      * step. `black-translucent` would have hardcoded one of them.
      */
     appleWebApp: { capable: true, title: t.brand, statusBarStyle: "default" },
@@ -212,7 +212,7 @@ export async function generateMetadata(): Promise<Metadata> {
  * a dark page by default. It does not any more — see the `color-scheme` note in
  * index.css — so a media query here would be the browser chrome answering a
  * question the page itself has stopped asking, and on a dark-mode machine it
- * would paint #1c1f26 around a white page.
+ * would paint #19202d around a white page.
  *
  * DARK IS STILL REACHED, just not from here: a reader who presses the switch has
  * their tags rewritten by `ThemeToggle`, and the pre-paint script below does the

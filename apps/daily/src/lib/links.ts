@@ -223,6 +223,17 @@ export const ABOUT_PATH = "/about";
 export const EXTENSION_PATH = "/extension";
 
 /**
+ * The extension's Chrome Web Store listing — where the front page's
+ * 「添加到 Chrome」 goes.
+ *
+ * THE BARE ITEM ID, without the name slug the store inserts into its own links
+ * (`/detail/daily-picks/<id>`): the store redirects the bare form to whatever
+ * the slug currently is, so renaming the listing cannot break this link.
+ */
+export const EXTENSION_STORE_URL =
+  "https://chromewebstore.google.com/detail/hahjgbfofnghofjobhapogbnkodkkdeo";
+
+/**
  * `/today` — AN ALIAS THAT RESOLVES TO THE NEWEST EDITION, not a page.
  *
  * WHY IT EXISTS. The bar's first item is 「今天列表」 and it has to lead to the
