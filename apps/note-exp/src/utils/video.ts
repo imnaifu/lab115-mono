@@ -8,16 +8,16 @@
  */
 
 export interface VideoInfo {
-  // The directly playable/downloadable .mp4 URL — the watermark-free original
-  // (built from consumer.origin_video_key) when available, otherwise the
-  // stream master_url.
+  // The directly playable/downloadable .mp4 URL — the original upload (built
+  // from consumer.origin_video_key) when available, otherwise the web
+  // player's stream master_url.
   url: string;
   // Fallback URLs tried in order when the primary url fails to download:
-  // remaining watermark-free CDN mirrors first, then the watermarked stream
+  // remaining original-upload CDN mirrors first, then the web player's stream
   // URLs (master_url + backup_urls) as a last resort.
   backupUrls: string[];
-  // How many of [url, ...backupUrls] are watermark-free originals (they come
-  // first), so a download can tell which kind it ended up with.
+  // How many of [url, ...backupUrls] are original uploads (they come first),
+  // so a download can tell which kind it ended up with.
   originalCount: number;
   duration: string; // "mm:ss"
   size: string; // human-readable, e.g. "38.2 MB"
@@ -122,19 +122,29 @@ function firstVariantWithUrl(variants: any): any | null {
  */
 function pickStreamVariant(stream: any): any | null {
   if (!stream || typeof stream !== "object") return null;
-  for (const codec of STREAM_CODEC_PREFERENCE) {
-    const variant = firstVariantWithUrl(stream[codec]);
-    if (variant) return variant;
-  }
-  // Live Photos key their variants with opaque names instead (EF4–EF7 seen in
-  // Nov 2026, only EF4 filled), and the SSR camel→snake conversion turns those
-  // into "_e_f4". So fall back to any key holding a playable variant, sorted so
-  // EF4 is tried before EF5.
-  for (const key of Object.keys(stream).sort()) {
-    const variant = firstVariantWithUrl(stream[key]);
-    if (variant) return variant;
-  }
-  return null;
+  // Named codecs first, then any other key. Since Nov 2026 both note videos and
+  // Live Photos key their variants with opaque names (EF4–EF7), which the SSR
+  // camel→snake conversion turns into "_e_f4"; sorting keeps EF4 ahead of EF5.
+  const keys = [
+    ...STREAM_CODEC_PREFERENCE,
+    ...Object.keys(stream)
+      .sort()
+      .filter((key) => !STREAM_CODEC_PREFERENCE.includes(key)),
+  ];
+  const candidates = keys
+    .map((key) => firstVariantWithUrl(stream[key]))
+    .filter(Boolean);
+  // Some note-video variants are video-only fragments for the web player,
+  // which fetches audio separately (EF5 "WEB_720P_3117": .m4s, empty
+  // audio_codec), so taking the first candidate blindly could save a silent
+  // clip. Prefer one that carries audio (EF4 "hd_258": .mp4 + aac); fall back
+  // to the first when none reports audio, e.g. Live Photo clips.
+  return candidates.find(hasAudio) ?? candidates[0] ?? null;
+}
+
+/** Whether a stream variant reports an audio track. */
+function hasAudio(variant: any): boolean {
+  return Boolean(variant.audio_codec) || Number(variant.audio_channels) > 0;
 }
 
 /** A stream variant's master_url followed by its backup_urls. */
@@ -152,28 +162,27 @@ function pickVideoInfo(note: any): VideoInfo | null {
   const variant = pickStreamVariant(note.video?.media?.stream);
   if (!variant) return null;
 
-  // The stream variants are watermarked encodes (stream_desc "WM_..."), while
-  // consumer.origin_video_key addresses the original watermark-free upload on
-  // the sns-video CDNs. Prefer the watermark-free file and keep the
-  // watermarked stream URLs as last-resort fallbacks so downloads still
-  // succeed if the key is missing or those CDNs reject the request.
+  // The stream variants are the web player's re-encodes, capped at its
+  // resolution (720p on the xiaohongshu.com post checked in Nov 2026, with no
+  // watermark), while consumer.origin_video_key addresses the original upload
+  // on the sns-video CDNs. Prefer the original and keep the stream URLs as
+  // fallbacks so downloads still succeed if the key is missing (xiaohongshu.com
+  // served no `consumer` in Nov 2026, neither in feed responses nor in the SSR
+  // state; rednote.com did) or those CDNs reject the request.
   const originVideoKey = note.video?.consumer?.origin_video_key;
-  const watermarkFreeUrls = originVideoKey
+  const originalUrls = originVideoKey
     ? NO_WATERMARK_CDN_HOSTS.map((host) => `${host}/${originVideoKey}`)
     : [];
-  const watermarkedStreamUrls = variantUrls(variant);
-  const [primaryUrl, ...fallbackUrls] = [
-    ...watermarkFreeUrls,
-    ...watermarkedStreamUrls,
-  ];
+  const streamUrls = variantUrls(variant);
+  const [primaryUrl, ...fallbackUrls] = [...originalUrls, ...streamUrls];
 
   return {
     url: primaryUrl,
     backupUrls: fallbackUrls,
-    originalCount: watermarkFreeUrls.length,
+    originalCount: originalUrls.length,
     duration: formatDuration(variant.duration ?? variant.video_duration ?? 0),
     // Size/resolution metadata only exists on the stream variant; the original
-    // file's size differs slightly from the watermarked encode's.
+    // file's size differs from the stream encode's.
     size: formatSize(variant.size ?? 0),
     resolution:
       variant.width && variant.height

@@ -1,10 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import { LANGS } from '../i18n.jsx';
-import { readStatsEnabled, writeStatsEnabled } from '../stats.js';
-
-// The site's privacy page for each UI language (paths match site/strings.py).
-const PRIVACY_PATHS = { zh_CN: '/zh/', zh_TW: '/zh-tw/', en: '/', ko: '/ko/', ja: '/ja/', vi: '/vi/' };
+import { siteUrl } from '../site.js';
+import { readStatsEnabled, track, writeStatsEnabled } from '../stats.js';
 
 // Six languages don't fit a segmented toggle, so this is a native <select>
 // styled as a pill: keyboard and screen-reader support come for free, and the
@@ -94,14 +92,27 @@ function SettingsMenu({ L, lang }) {
               />
             </span>
           </label>
-          <a
-            href={`https://rednote.lab115.com${PRIVACY_PATHS[lang] || '/'}privacy/`}
-            target="_blank"
-            rel="noreferrer"
-            className="inline-block mt-2.5 text-[12px] font-bold text-link hover:underline"
-          >
-            {L.privacy}
-          </a>
+          {/* wraps to two lines where both labels don't fit the 272px menu (Vietnamese) */}
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5 mt-2.5">
+            <a
+              href={siteUrl(lang, 'privacy')}
+              target="_blank"
+              rel="noreferrer"
+              className="text-[12px] font-bold text-link hover:underline"
+            >
+              {L.privacy}
+            </a>
+            <a
+              href={siteUrl(lang, 'support', 'menu')}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => track('tip_click', { where: 'menu' })}
+              className="flex items-center gap-1 text-[12px] font-bold text-link hover:underline"
+            >
+              <Icon name="heart" size={12} />
+              {L.tip}
+            </a>
+          </div>
         </div>
       )}
     </div>

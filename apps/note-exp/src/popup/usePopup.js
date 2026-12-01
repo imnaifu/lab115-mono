@@ -401,7 +401,9 @@ export default function usePopup(lang) {
 
     let done = 0;
     let failed = 0;
-    // Which video file we got: the watermark-free original or a fallback stream.
+    // Which video file we got: the original upload or the web player's stream
+    // ("stream"; it was "watermarked" up to 1.4.2, though that stream turned
+    // out to carry no watermark — only a lower resolution).
     let videoSource = "none";
     for (const job of jobs) {
       // Route through the background worker, which forces the target path via
@@ -417,7 +419,7 @@ export default function usePopup(lang) {
         });
         started = !!resp?.ok;
         if (started && job.kind === "video") {
-          videoSource = resp.index < post.video.originalCount ? "original" : "watermarked";
+          videoSource = resp.index < post.video.originalCount ? "original" : "stream";
         }
       } catch {
         // background unreachable — skip this job
