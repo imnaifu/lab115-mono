@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useLang } from '../i18n.jsx';
 import { markLater, markRated, reviewsUrl } from '../rate.js';
 import { feedbackUrl } from '../site.js';
+import { track } from '../stats.js';
 import useInstallId from '../useInstallId.js';
 import Icon from './Icon.jsx';
 
@@ -51,7 +52,13 @@ export default function RatePrompt({ where }) {
       )}
       <div className="mt-2 text-[12px] text-ink-muted">
         {L.rateIssue}{' '}
-        <a href={feedbackUrl(lang, where, installId)} target="_blank" rel="noreferrer" className="font-bold text-link hover:underline">
+        <a
+          href={feedbackUrl(lang, where, installId)}
+          target="_blank"
+          rel="noreferrer"
+          onClick={() => track('feedback_click', { where })}
+          className="font-bold text-link hover:underline"
+        >
           {L.feedback}
         </a>
       </div>

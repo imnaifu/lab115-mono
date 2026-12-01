@@ -103,8 +103,8 @@ S["en"] = {
       <h2>Anonymous usage statistics</h2>
       <p>To learn which features people actually use, the extension reports a few anonymous events to our self-hosted statistics server (Umami, at stats.lab115.com):</p>
       <ul>
-        <li><strong>When:</strong> the extension is installed or updated, and when you open its side panel, switch tabs, export a note list, download a post, clear the list, open the original post, change the interface language, click a “Buy me a coffee” or “Rate” link, and when it asks you to rate it.</li>
-        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com; counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Buy me a coffee” link was clicked (the menu, or the screen after a download or export); when it asks you for a rating, which time it is asking and whether you chose “Rate it” or “Later”; the interface and browser language; the extension version; and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
+        <li><strong>When:</strong> the extension is installed or updated, and when you open its side panel, switch tabs, export a note list, download a post, clear the list, open the original post, change the interface language, click a “Send feedback”, “Buy me a coffee” or “Rate” link, and when it asks you to rate it.</li>
+        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com; counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Send feedback” or “Buy me a coffee” link was clicked (the menu, or the screen after a download or export); when it asks you for a rating, which time it is asking and whether you chose “Rate it” or “Later”; the interface and browser language; the extension version; and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
         <li><strong>What it never contains:</strong> note IDs, links, titles or text, author names, search words, file names, your RedNote account, cookies, or anything about other websites you visit.</li>
         <li><strong>Network details:</strong> like any web request, a report reaches the server with your IP address and browser user agent. The server uses them to work out the approximate country and the browser and operating system, and does not store the IP address.</li>
         <li><strong>No off switch:</strong> since version 1.5.0 the statistics are sent whenever the extension is installed and cannot be turned off; switching them off in an earlier version no longer applies. Removing the extension stops them.</li>
@@ -242,8 +242,8 @@ S["zh"] = {
       <h2>匿名使用统计</h2>
       <p>为了了解大家实际在用哪些功能，扩展会向我们自建的统计服务器（Umami，地址 stats.lab115.com）发送少量匿名事件：</p>
       <ul>
-        <li><strong>什么时候发：</strong>安装或更新扩展时；打开扩展侧边栏、切换标签页、导出笔记列表、下载单帖、清空列表、打开原帖、切换界面语言、点击「请作者喝杯咖啡」或「去评价」时，以及扩展请你去商店评价时。</li>
-        <li><strong>包含什么：</strong>当前页面的类型（首页推荐、搜索、用户主页、单篇笔记或其他）以及是 xiaohongshu.com 还是 rednote.com；数量，例如导出了几条笔记，下载了几张图片、几个视频、几张实况图、几个文本文件，有几个没能开始下载；视频是原片还是网页播放用的视频流；「请作者喝杯咖啡」链接是在哪里点的（菜单，或下载、导出完成后的页面）；请你评价时是第几次问、你选了「去评价」还是「以后再说」；界面语言和浏览器语言；扩展版本；以及安装时随机生成的安装 ID，用来统计有多少人在用、有没有人回来继续用。</li>
+        <li><strong>什么时候发：</strong>安装或更新扩展时；打开扩展侧边栏、切换标签页、导出笔记列表、下载单帖、清空列表、打开原帖、切换界面语言、点击「意见反馈」「请作者喝杯咖啡」或「去评价」时，以及扩展请你去商店评价时。</li>
+        <li><strong>包含什么：</strong>当前页面的类型（首页推荐、搜索、用户主页、单篇笔记或其他）以及是 xiaohongshu.com 还是 rednote.com；数量，例如导出了几条笔记，下载了几张图片、几个视频、几张实况图、几个文本文件，有几个没能开始下载；视频是原片还是网页播放用的视频流；「意见反馈」「请作者喝杯咖啡」链接是在哪里点的（菜单，或下载、导出完成后的页面）；请你评价时是第几次问、你选了「去评价」还是「以后再说」；界面语言和浏览器语言；扩展版本；以及安装时随机生成的安装 ID，用来统计有多少人在用、有没有人回来继续用。</li>
         <li><strong>绝不包含：</strong>笔记 ID、链接、标题和正文，作者名，搜索词，文件名，你的小红书账号，Cookie，以及你访问其他网站的任何信息。</li>
         <li><strong>网络信息：</strong>和所有网络请求一样，统计服务器会收到你的 IP 地址和浏览器标识。服务器只用它们推断大致的国家和浏览器、操作系统类型，不保存 IP 地址。</li>
         <li><strong>不能关闭：</strong>从 1.5.0 版起，只要装着扩展就会发送这些统计，不能关闭；在旧版本里关掉的设置也不再生效。卸载扩展后就不再发送。</li>
@@ -382,8 +382,8 @@ S["zh-tw"] = {
       <h2>匿名使用統計</h2>
       <p>為了了解大家實際在用哪些功能，擴充功能會向我們自建的統計伺服器（Umami，位址 stats.lab115.com）傳送少量匿名事件：</p>
       <ul>
-        <li><strong>什麼時候傳：</strong>安裝或更新擴充功能時；開啟擴充功能側邊欄、切換分頁、匯出筆記列表、下載單篇筆記、清空列表、開啟原文、切換介面語言、點擊「請作者喝杯咖啡」或「去評價」時，以及擴充功能請你去商店評價時。</li>
-        <li><strong>包含什麼：</strong>目前頁面的類型（首頁推薦、搜尋、使用者主頁、單篇筆記或其他）以及是 xiaohongshu.com 還是 rednote.com；數量，例如匯出了幾則筆記，下載了幾張圖片、幾部影片、幾張實況照片、幾個文字檔，有幾個沒能開始下載；影片是原檔還是網頁播放用的影片串流；「請作者喝杯咖啡」連結是在哪裡點的（選單，或下載、匯出完成後的畫面）；請你評價時是第幾次問、你選了「去評價」還是「以後再說」；介面語言和瀏覽器語言；擴充功能版本；以及安裝時隨機產生的安裝 ID，用來統計有多少人在用、有沒有人回來繼續用。</li>
+        <li><strong>什麼時候傳：</strong>安裝或更新擴充功能時；開啟擴充功能側邊欄、切換分頁、匯出筆記列表、下載單篇筆記、清空列表、開啟原文、切換介面語言、點擊「意見回饋」「請作者喝杯咖啡」或「去評價」時，以及擴充功能請你去商店評價時。</li>
+        <li><strong>包含什麼：</strong>目前頁面的類型（首頁推薦、搜尋、使用者主頁、單篇筆記或其他）以及是 xiaohongshu.com 還是 rednote.com；數量，例如匯出了幾則筆記，下載了幾張圖片、幾部影片、幾張實況照片、幾個文字檔，有幾個沒能開始下載；影片是原檔還是網頁播放用的影片串流；「意見回饋」「請作者喝杯咖啡」連結是在哪裡點的（選單，或下載、匯出完成後的畫面）；請你評價時是第幾次問、你選了「去評價」還是「以後再說」；介面語言和瀏覽器語言；擴充功能版本；以及安裝時隨機產生的安裝 ID，用來統計有多少人在用、有沒有人回來繼續用。</li>
         <li><strong>絕不包含：</strong>筆記 ID、連結、標題和內文，作者名稱，搜尋關鍵字，檔名，你的小紅書帳號，Cookie，以及你造訪其他網站的任何資訊。</li>
         <li><strong>網路資訊：</strong>和所有網路請求一樣，統計伺服器會收到你的 IP 位址和瀏覽器識別資訊。伺服器只用它們推斷大致的國家和瀏覽器、作業系統類型，不儲存 IP 位址。</li>
         <li><strong>無法關閉：</strong>從 1.5.0 版起，只要裝著擴充功能就會傳送這些統計，無法關閉；在舊版本裡關掉的設定也不再生效。移除擴充功能後就不再傳送。</li>
@@ -522,8 +522,8 @@ S["ko"] = {
       <h2>익명 사용 통계</h2>
       <p>사용자들이 실제로 어떤 기능을 쓰는지 알기 위해, 확장 프로그램은 저희가 직접 운영하는 통계 서버(Umami, stats.lab115.com)로 몇 가지 익명 이벤트를 보냅니다.</p>
       <ul>
-        <li><strong>보내는 시점:</strong> 확장 프로그램을 설치하거나 업데이트할 때, 그리고 측면 패널을 열거나, 탭을 바꾸거나, 노트 목록을 내보내거나, 게시물을 다운로드하거나, 목록을 비우거나, 원본 게시물을 열거나, 인터페이스 언어를 바꾸거나, 「커피 한 잔 사주기」나 「평가하기」를 누를 때, 그리고 확장 프로그램이 스토어 평가를 요청할 때.</li>
-        <li><strong>포함되는 정보:</strong> 현재 페이지의 종류(홈 피드, 검색, 프로필, 게시물, 기타)와 xiaohongshu.com인지 rednote.com인지; 내보낸 노트 수, 다운로드한 이미지·동영상·라이브 포토·텍스트 파일 수와 다운로드를 시작하지 못한 수 같은 개수; 동영상이 원본이었는지, 웹 플레이어용 스트림이었는지; 「커피 한 잔 사주기」 링크를 어디서 눌렀는지(메뉴, 또는 다운로드·내보내기 완료 화면); 평가를 몇 번째로 요청했는지와 「평가하기」·「나중에」 중 무엇을 골랐는지; 인터페이스 언어와 브라우저 언어; 확장 프로그램 버전; 그리고 설치할 때 무작위로 만들어지는 설치 ID(사용자 수와 재방문 여부를 세는 데 사용).</li>
+        <li><strong>보내는 시점:</strong> 확장 프로그램을 설치하거나 업데이트할 때, 그리고 측면 패널을 열거나, 탭을 바꾸거나, 노트 목록을 내보내거나, 게시물을 다운로드하거나, 목록을 비우거나, 원본 게시물을 열거나, 인터페이스 언어를 바꾸거나, 「의견 보내기」, 「커피 한 잔 사주기」, 「평가하기」를 누를 때, 그리고 확장 프로그램이 스토어 평가를 요청할 때.</li>
+        <li><strong>포함되는 정보:</strong> 현재 페이지의 종류(홈 피드, 검색, 프로필, 게시물, 기타)와 xiaohongshu.com인지 rednote.com인지; 내보낸 노트 수, 다운로드한 이미지·동영상·라이브 포토·텍스트 파일 수와 다운로드를 시작하지 못한 수 같은 개수; 동영상이 원본이었는지, 웹 플레이어용 스트림이었는지; 「의견 보내기」·「커피 한 잔 사주기」 링크를 어디서 눌렀는지(메뉴, 또는 다운로드·내보내기 완료 화면); 평가를 몇 번째로 요청했는지와 「평가하기」·「나중에」 중 무엇을 골랐는지; 인터페이스 언어와 브라우저 언어; 확장 프로그램 버전; 그리고 설치할 때 무작위로 만들어지는 설치 ID(사용자 수와 재방문 여부를 세는 데 사용).</li>
         <li><strong>절대 포함하지 않는 정보:</strong> 노트 ID, 링크, 제목, 본문, 작성자 이름, 검색어, 파일 이름, 샤오홍슈 계정, 쿠키, 그리고 다른 웹사이트 방문에 관한 어떤 정보도.</li>
         <li><strong>네트워크 정보:</strong> 모든 웹 요청과 마찬가지로 통계 서버는 IP 주소와 브라우저 정보(User-Agent)를 받습니다. 서버는 이를 대략적인 국가와 브라우저·운영체제 종류를 파악하는 데만 쓰고, IP 주소는 저장하지 않습니다.</li>
         <li><strong>끌 수 없음:</strong> 1.5.0 버전부터는 확장 프로그램이 설치되어 있는 동안 항상 통계를 보내며 끌 수 없습니다. 이전 버전에서 끈 설정도 더 이상 적용되지 않습니다. 확장 프로그램을 제거하면 더 이상 보내지 않습니다.</li>
@@ -662,8 +662,8 @@ S["ja"] = {
       <h2>匿名の利用統計</h2>
       <p>実際にどの機能が使われているかを知るため、拡張機能は私たちが自前で運用する統計サーバー（Umami、stats.lab115.com）にいくつかの匿名イベントを送ります。</p>
       <ul>
-        <li><strong>送るタイミング：</strong>拡張機能のインストール時と更新時、そしてサイドパネルを開いたとき、タブを切り替えたとき、ノート一覧を出力したとき、投稿をダウンロードしたとき、一覧をクリアしたとき、元の投稿を開いたとき、表示言語を変えたとき、「コーヒーをおごる」や「評価する」を押したとき、そして拡張機能がストアでの評価をお願いしたとき。</li>
-        <li><strong>含まれるもの：</strong>今いるページの種類（ホームフィード、検索、プロフィール、投稿、その他）と、xiaohongshu.com か rednote.com か。出力したノートの件数、ダウンロードした画像・動画・Live Photos・テキストファイルの数と開始できなかった数などの件数。動画が元ファイルだったか、Web プレーヤー用のストリームだったか。「コーヒーをおごる」リンクをどこで押したか（メニュー、またはダウンロード・出力の完了画面）。評価のお願いが何回目か、「評価する」と「あとで」のどちらを選んだか。表示言語とブラウザの言語。拡張機能のバージョン。インストール時にランダムに作られるインストール ID（利用者数と再利用の有無を数えるため）。</li>
+        <li><strong>送るタイミング：</strong>拡張機能のインストール時と更新時、そしてサイドパネルを開いたとき、タブを切り替えたとき、ノート一覧を出力したとき、投稿をダウンロードしたとき、一覧をクリアしたとき、元の投稿を開いたとき、表示言語を変えたとき、「フィードバック」「コーヒーをおごる」「評価する」を押したとき、そして拡張機能がストアでの評価をお願いしたとき。</li>
+        <li><strong>含まれるもの：</strong>今いるページの種類（ホームフィード、検索、プロフィール、投稿、その他）と、xiaohongshu.com か rednote.com か。出力したノートの件数、ダウンロードした画像・動画・Live Photos・テキストファイルの数と開始できなかった数などの件数。動画が元ファイルだったか、Web プレーヤー用のストリームだったか。「フィードバック」「コーヒーをおごる」リンクをどこで押したか（メニュー、またはダウンロード・出力の完了画面）。評価のお願いが何回目か、「評価する」と「あとで」のどちらを選んだか。表示言語とブラウザの言語。拡張機能のバージョン。インストール時にランダムに作られるインストール ID（利用者数と再利用の有無を数えるため）。</li>
         <li><strong>決して含まないもの：</strong>ノートの ID、リンク、タイトルや本文、投稿者名、検索語、ファイル名、小紅書のアカウント、Cookie、ほかのウェブサイトの閲覧に関する情報。</li>
         <li><strong>通信に伴う情報：</strong>あらゆるウェブリクエストと同じく、統計サーバーには IP アドレスとブラウザの識別情報（User-Agent）が届きます。サーバーはこれらをおおよその国、ブラウザと OS の種類の判定にだけ使い、IP アドレスは保存しません。</li>
         <li><strong>オフにはできません：</strong>バージョン 1.5.0 以降、拡張機能がインストールされている間は常に統計を送信し、オフにすることはできません。以前のバージョンでオフにした設定も適用されなくなります。拡張機能を削除すると送信は止まります。</li>
@@ -802,8 +802,8 @@ S["vi"] = {
       <h2>Thống kê sử dụng ẩn danh</h2>
       <p>Để biết mọi người thực sự dùng những tính năng nào, tiện ích gửi một vài sự kiện ẩn danh đến máy chủ thống kê do chúng tôi tự vận hành (Umami, tại stats.lab115.com):</p>
       <ul>
-        <li><strong>Khi nào:</strong> khi cài đặt hoặc cập nhật tiện ích, và khi bạn mở bảng điều khiển bên của tiện ích, chuyển tab, xuất danh sách ghi chú, tải một bài viết, xóa danh sách, mở bài gốc, đổi ngôn ngữ giao diện, nhấn “Mời tác giả một ly cà phê” hoặc “Đánh giá”, và khi tiện ích mời bạn đánh giá trên cửa hàng.</li>
-        <li><strong>Một sự kiện gồm:</strong> loại trang bạn đang xem (trang chủ, tìm kiếm, trang cá nhân, một bài viết hoặc khác) và đó là xiaohongshu.com hay rednote.com; các con số như đã xuất bao nhiêu ghi chú, đã tải bao nhiêu ảnh, video, Live Photo và tệp văn bản và bao nhiêu tệp không bắt đầu tải được; video là bản gốc hay luồng của trình phát web; liên kết “Mời tác giả một ly cà phê” được nhấn ở đâu (menu, hoặc màn hình sau khi tải hoặc xuất xong); lời mời đánh giá là lần thứ mấy và bạn chọn “Đánh giá” hay “Để sau”; ngôn ngữ giao diện và ngôn ngữ trình duyệt; phiên bản tiện ích; và một mã cài đặt ngẫu nhiên tạo ra khi cài, dùng để đếm số người dùng và xem họ có quay lại không.</li>
+        <li><strong>Khi nào:</strong> khi cài đặt hoặc cập nhật tiện ích, và khi bạn mở bảng điều khiển bên của tiện ích, chuyển tab, xuất danh sách ghi chú, tải một bài viết, xóa danh sách, mở bài gốc, đổi ngôn ngữ giao diện, nhấn “Gửi góp ý”, “Mời tác giả một ly cà phê” hoặc “Đánh giá”, và khi tiện ích mời bạn đánh giá trên cửa hàng.</li>
+        <li><strong>Một sự kiện gồm:</strong> loại trang bạn đang xem (trang chủ, tìm kiếm, trang cá nhân, một bài viết hoặc khác) và đó là xiaohongshu.com hay rednote.com; các con số như đã xuất bao nhiêu ghi chú, đã tải bao nhiêu ảnh, video, Live Photo và tệp văn bản và bao nhiêu tệp không bắt đầu tải được; video là bản gốc hay luồng của trình phát web; liên kết “Gửi góp ý” hoặc “Mời tác giả một ly cà phê” được nhấn ở đâu (menu, hoặc màn hình sau khi tải hoặc xuất xong); lời mời đánh giá là lần thứ mấy và bạn chọn “Đánh giá” hay “Để sau”; ngôn ngữ giao diện và ngôn ngữ trình duyệt; phiên bản tiện ích; và một mã cài đặt ngẫu nhiên tạo ra khi cài, dùng để đếm số người dùng và xem họ có quay lại không.</li>
         <li><strong>Không bao giờ gồm:</strong> mã ghi chú, liên kết, tiêu đề hay nội dung, tên tác giả, từ khóa tìm kiếm, tên tệp, tài khoản Xiaohongshu của bạn, cookie, hay bất cứ điều gì về các trang web khác bạn truy cập.</li>
         <li><strong>Thông tin mạng:</strong> như mọi yêu cầu web, máy chủ thống kê nhận được địa chỉ IP và thông tin trình duyệt (user agent) của bạn. Máy chủ chỉ dùng chúng để suy ra quốc gia gần đúng, loại trình duyệt và hệ điều hành, và không lưu địa chỉ IP.</li>
         <li><strong>Không thể tắt:</strong> từ phiên bản 1.5.0, thống kê luôn được gửi khi tiện ích còn được cài đặt và không thể tắt; lựa chọn tắt ở phiên bản trước không còn hiệu lực. Gỡ tiện ích thì thống kê sẽ dừng.</li>

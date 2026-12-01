@@ -73,6 +73,7 @@ function MoreMenu({ L, lang }) {
             href={feedbackUrl(lang, 'menu', installId)}
             target="_blank"
             rel="noreferrer"
+            onClick={() => track('feedback_click', { where: 'menu' })}
             className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-link hover:underline"
           >
             <Icon name="comment" size={12} />
