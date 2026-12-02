@@ -223,8 +223,8 @@ export const ABOUT_PATH = "/about";
 export const EXTENSION_PATH = "/extension";
 
 /**
- * The extension's Chrome Web Store listing — where the front page's
- * 「添加到 Chrome」 goes.
+ * The extension's Chrome Web Store listing — where both 「添加到 Chrome」 go,
+ * the front page's and the bar's.
  *
  * THE BARE ITEM ID, without the name slug the store inserts into its own links
  * (`/detail/daily-picks/<id>`): the store redirects the bare form to whatever

@@ -145,9 +145,10 @@ export type TrackEvent =
    *  page (`from` says which). */
   | "day_open"
   /**
-   * The front page's 「添加到 Chrome」 was pressed, on its way to the Chrome Web
-   * Store. A click, NOT an install — the store's own numbers are the installs,
-   * and the gap between the two is what the listing loses.
+   * A 「添加到 Chrome」 was pressed — the front page's or the bar's, `from` says
+   * which — on its way to the Chrome Web Store. A click, NOT an install — the
+   * store's own numbers are the installs, and the gap between the two is what
+   * the listing loses.
    */
   | "ext_install"
   /**

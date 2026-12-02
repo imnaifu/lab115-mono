@@ -237,8 +237,15 @@ export function InstallApp({ lang }: { lang: Lang }) {
         /* Hidden once installed, in CSS: an installed app showing an install
            button is the same page telling the reader to do what they did. The
            `appinstalled` listener above covers the tab it was pressed in, which
-           this query cannot see. */
-        className="flex cursor-pointer items-center gap-1 rounded-button border-[1.5px] border-line-strong bg-paper px-3 py-1.5 text-xs font-bold whitespace-nowrap text-ink lg:gap-1.5 lg:px-3.5 lg:text-[13px] [@media(display-mode:standalone)]:hidden transition duration-150 ease-out hover:bg-card active:opacity-80"
+           this query cannot see.
+
+           `md:hidden`: from 768px up this slot in the bar is 「添加到 Chrome」
+           instead — see ExtensionLink in SiteHeader. The component stays
+           mounted there (only the button is hidden), so the dialog and the
+           `beforeinstallprompt` listener behave exactly as before. The `lg:`
+           sizes this button used to carry went with it: they could no longer
+           apply, and they live on in ExtensionLink, which copies this class. */
+        className="flex cursor-pointer items-center gap-1 rounded-button border-[1.5px] border-line-strong bg-paper px-3 py-1.5 text-xs font-bold whitespace-nowrap text-ink md:hidden [@media(display-mode:standalone)]:hidden transition duration-150 ease-out hover:bg-card active:opacity-80"
       >
         <PhoneIcon />
         <span>{t.saveApp}</span>

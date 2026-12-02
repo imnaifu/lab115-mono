@@ -5,7 +5,12 @@ import { ThemeToggle } from "./ThemeToggle";
 import { MAIL_TOP_N } from "@/lib/config";
 import { strings } from "@/lib/i18n";
 import { href, otherLang, type Lang } from "@/lib/lang";
-import { ABOUT_PATH, TODAY_PATH, TOPIC_PATH } from "@/lib/links";
+import {
+  ABOUT_PATH,
+  EXTENSION_STORE_URL,
+  TODAY_PATH,
+  TOPIC_PATH,
+} from "@/lib/links";
 
 /**
  * The translate mark: the glyph on the language switch.
@@ -82,6 +87,75 @@ export function LangSwitch({ lang, path }: { lang: Lang; path: string }) {
       className="flex size-9 cursor-pointer items-center justify-center rounded-full text-ink transition duration-150 ease-out hover:bg-card active:opacity-80 lg:size-10"
     >
       <TranslateIcon />
+    </a>
+  );
+}
+
+/**
+ * The mark on 「添加到 Chrome」: a puzzle piece, which is how Chrome itself draws
+ * extensions (the toolbar's extensions menu). Not Chrome's logo — the button is
+ * about what gets installed, and a browser's brand mark in this bar would read
+ * as the browser endorsing the site.
+ *
+ * FROM `lg:` ONLY, like the envelope on 订阅 and for the same reason: "Add to
+ * Chrome" is ~17px wider than the "Save as app" it replaces at `md:`, and at
+ * 768px the English wordmark was already being cut. Without the mark the pill
+ * is no wider than the one it took over from, so the swap costs the lockup
+ * nothing.
+ */
+function PuzzleIcon() {
+  return (
+    <svg
+      viewBox="0 0 24 24"
+      className="hidden size-4 flex-none lg:block"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      aria-hidden
+    >
+      <path d="M15.39 4.39a1 1 0 0 0 1.68-.474 2.5 2.5 0 1 1 3.014 3.015 1 1 0 0 0-.474 1.68l1.683 1.682a2.414 2.414 0 0 1 0 3.414L19.61 15.39a1 1 0 0 1-1.68-.474 2.5 2.5 0 1 0-3.014 3.015 1 1 0 0 1 .474 1.68l-1.683 1.682a2.414 2.414 0 0 1-3.414 0L8.61 19.61a1 1 0 0 0-1.68.474 2.5 2.5 0 1 1-3.014-3.015 1 1 0 0 0 .474-1.68l-1.683-1.682a2.414 2.414 0 0 1 0-3.414L4.39 8.61a1 1 0 0 1 1.68.474 2.5 2.5 0 1 0 3.014-3.015 1 1 0 0 1-.474-1.68l1.683-1.682a2.414 2.414 0 0 1 3.414 0z" />
+    </svg>
+  );
+}
+
+/**
+ * 「添加到 Chrome」: the bar's link to the extension's store listing, and the
+ * desktop half of a pair with `InstallApp`.
+ *
+ * ONE OR THE OTHER, NEVER BOTH, split at `md:` (768px — the width at which the
+ * rednote site's header shows its own 「添加到 Chrome」). The two are the same
+ * offer for two kinds of device: a phone can save the site to its home screen
+ * but cannot install a Chrome extension, and on a desktop the extension's side
+ * panel is the better "keep this around" than a PWA window. So the slot that
+ * held 「存成 App」 holds this from `md:` up, and the bar never carries three
+ * pills. Tablets at 768+ get this one too, which they cannot use — the same
+ * trade the rednote header makes, taken for a rule that is one breakpoint
+ * rather than a user-agent sniff.
+ *
+ * InstallApp's pill to the class, apart from the breakpoint: the two occupy the
+ * same slot, and a control that changed shape when the window crossed 768px
+ * would look like a different bar.
+ *
+ * A PLAIN LINK, so this stays a server component; `ClickTracking` in the root
+ * layout reads the `data-track` attributes. Same event as the front page's
+ * button, told apart by `from` — see TRACKING.md.
+ */
+function ExtensionLink({ lang }: { lang: Lang }) {
+  return (
+    <a
+      href={EXTENSION_STORE_URL}
+      target="_blank"
+      rel="noopener"
+      data-track="ext_install"
+      data-track-from="header"
+      className="hidden cursor-pointer items-center gap-1 rounded-button border-[1.5px] border-line-strong bg-paper px-3 py-1.5 text-xs font-bold whitespace-nowrap text-ink md:flex lg:gap-1.5 lg:px-3.5 lg:text-[13px] transition duration-150 ease-out hover:bg-card active:opacity-80"
+    >
+      <PuzzleIcon />
+      {/* The front page's string, reused: it is the same offer and the same
+          destination, and two keys for one label drift. */}
+      <span>{strings(lang).homeExtInstall}</span>
     </a>
   );
 }
@@ -488,7 +562,11 @@ export function SiteHeader({
 
           <LangSwitch lang={lang} path={path} />
           <ThemeToggle label={t.themeToggle} />
+          {/* ONE SLOT, TWO OCCUPANTS: 「存成 App」 below `md:`, 「添加到
+              Chrome」 from it up. See ExtensionLink above for why it is a swap
+              rather than a third pill. */}
           <InstallApp lang={lang} />
+          <ExtensionLink lang={lang} />
         </nav>
       </div>
     </header>

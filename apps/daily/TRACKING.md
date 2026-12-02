@@ -49,7 +49,7 @@ GA 自己的传输层处理 unload），而为了一个指标去延迟读者的�
 | `day_open` | `from`=`archive`\|`article`、`age` | 打开某一天 | archive 页、文章页 |
 | `topic_open` | `topic`、`from`=`homepage`\|`article`\|`archive`\|`topic_hub`\|`topic_page`\|`pager`\|`header`、`lang` | 打开某个话题。**反向指标，和 `source_open` 一个读法**：话题页是给搜索做的落地页，站内点击少而 `/topic*` 的自然流量在涨，就是它按设计工作。三个参数各回答一件事 —— `topic` 说哪个领域真的有人要（GA4 里可以直接按它拆），`from` 说哪个入口在起作用（首页那行 chips？还是读完一篇之后？），`lang` 说中英两侧的读者是不是同一种行为。**`from=article` 额外回答一件事**：读完一篇之后，读者想不想要同一话题的下一篇 —— 这和「你可能还想读」是同一个问题的两个方向。`data-track-topic` 在通往 `/topic` 本身的那两个入口上**故意缺席**（顶栏的「探索话题」、chips 行末尾的「更多」）：它们背后没有某一个话题，硬填 `all` 会造出一个别的 chip 从不发送的值 | 文章页、`ArticleCards.tsx`、`TopicChips.tsx`、`TopicHub.tsx`、`TopicView.tsx`、`SiteHeader.tsx` |
 | `source_open` | `from`=`sources`、`age` | 打开某个来源页。**订阅源整块目前是隐藏的**（见 `lib/sources.ts` 的 `SOURCE_PAGES_LIVE`）——`/s` 与 `/s/<id>` 都 404，顶栏和首页的两个入口已移除，所以这个事件当下不会有任何量。恢复后它仍是用来看它「没被本站读者用」的：来源页是给搜索和 AI 做的落地页，站内点击接近零而自然流量在涨，就是它按设计工作 | `SourcesView.tsx`（当前不可达） |
-| `ext_install` | `from`=`home` | 按了首页的「添加到 Chrome」，去商店。**只是点击、不是安装** —— 安装数看商店后台，两者之差是商店页流失的 | 首页 |
+| `ext_install` | `from`=`home`\|`header` | 按了「添加到 Chrome」，去商店。**只是点击、不是安装** —— 安装数看商店后台，两者之差是商店页流失的。`from` 分两个入口：首页大图下的扩展推广区、顶栏右上角（只在 768px 以上显示，和「存成 App」二选一） | 首页、`SiteHeader.tsx` |
 | `install_open` | `platform` `can_prompt` | 按了「存成 App」 | `InstallApp.tsx` |
 | `install_prompt` | `outcome`=`accepted`\|`dismissed`\|`failed`、`platform` | 浏览器自己那个安装弹窗的结局 | `InstallApp.tsx` |
 | `pull_refresh` | — | **下拉刷新真的被用了多少** | `PullToRefresh.tsx` |
