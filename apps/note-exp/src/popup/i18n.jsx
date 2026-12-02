@@ -90,8 +90,8 @@ export const STR = {
     liveBadge: "实况",
     liveCount: (n) => `${n} 张实况`,
     textWord: "正文",
-    textHint: "保存为 note.txt",
-    // note.txt field labels; each carries its own separator.
+    textHint: "保存为 .txt 文本文件",
+    // .txt field labels; each carries its own separator.
     txt: {
       author: "作者：",
       published: "发布时间：",
@@ -182,7 +182,7 @@ export const STR = {
     liveBadge: "LIVE",
     liveCount: (n) => `${n} Live`,
     textWord: "Text",
-    textHint: "Saved as note.txt",
+    textHint: "Saved as a .txt file",
     txt: {
       author: "Author: ",
       published: "Published: ",
@@ -252,7 +252,7 @@ export const STR = {
     liveBadge: "實況",
     liveCount: (n) => `${n} 張實況`,
     textWord: "內文",
-    textHint: "儲存為 note.txt",
+    textHint: "儲存為 .txt 文字檔",
     txt: {
       author: "作者：",
       published: "發布時間：",
@@ -326,7 +326,7 @@ export const STR = {
     liveBadge: "LIVE",
     liveCount: (n) => `라이브 ${n}장`,
     textWord: "본문",
-    textHint: "note.txt로 저장",
+    textHint: ".txt 파일로 저장",
     txt: {
       author: "작성자: ",
       published: "게시일: ",
@@ -398,7 +398,7 @@ export const STR = {
     liveBadge: "LIVE",
     liveCount: (n) => `ライブ ${n} 枚`,
     textWord: "本文",
-    textHint: "note.txt として保存",
+    textHint: ".txt ファイルとして保存",
     txt: {
       author: "投稿者：",
       published: "投稿日時：",
@@ -469,7 +469,7 @@ export const STR = {
     liveBadge: "LIVE",
     liveCount: (n) => `${n} ảnh Live`,
     textWord: "Nội dung",
-    textHint: "Lưu thành note.txt",
+    textHint: "Lưu thành tệp .txt",
     txt: {
       author: "Tác giả: ",
       published: "Ngày đăng: ",

@@ -80,7 +80,7 @@ export default function PostTab({ L, s }) {
         {liveCount > 0 && <> · {L.liveCount(liveCount)}</>}
       </div>
 
-      {/* note text → note.txt, first: it's the one thing every note has */}
+      {/* note text → .txt file, first: it's the one thing every note has */}
       <Label className="mb-2">{L.textWord}</Label>
       <Asset
         selected={s.sel.has('t')}

@@ -18,22 +18,39 @@ function toNum(value) {
 }
 
 /**
- * Sanitizes a download *folder* name. Chrome's downloads API drops the whole
- * relative path (files land flat in Downloads) when a directory segment
- * contains characters it can't handle — emoji, fullwidth punctuation, etc. So
- * we whitelist letters/numbers (incl. CJK), spaces and -_(), and replace
+ * Sanitizes text for use in a download folder or file name, cut to `maxLength`
+ * characters; may return "". Chrome's downloads API drops the whole relative
+ * path (files land flat in Downloads) when a directory segment contains
+ * characters it can't handle — emoji, fullwidth punctuation, etc. So we
+ * whitelist letters/numbers (incl. CJK), spaces and -_(), and replace
  * everything else, keeping the readable title while guaranteeing a path Chrome
  * will actually create as a subfolder.
  */
-function sanitizeFolder(name) {
+function sanitizeName(name, maxLength) {
+  const cleaned = (name || "")
+    .normalize("NFC")
+    .replace(/[^\p{L}\p{N}\-_() ]+/gu, "_") // non-whitelisted runs → '_'
+    .replace(/_+/g, "_") // collapse repeats
+    .replace(/\s+/g, " ")
+    .replace(/^[_\s.]+|[_\s.]+$/g, ""); // no leading/trailing _ . or space
+  // Cut by code point so a rare non-BMP character isn't split in half, then
+  // re-trim in case the cut lands right after a '_' or space.
+  return Array.from(cleaned).slice(0, maxLength).join("").replace(/[_\s.]+$/, "");
+}
+
+/**
+ * The name a post's download folder and files share: its title; else the
+ * start of its body (many notes have no title); else its note ID. Capped at
+ * 60 characters because every file repeats it ("<name>/<name>_1.webp"), and a
+ * long name would push paths toward Windows' 260-character limit and file
+ * names toward the 255-byte limit on macOS/Linux (a CJK character is 3 bytes).
+ */
+function postBaseName(post) {
   return (
-    (name || "")
-      .normalize("NFC")
-      .replace(/[^\p{L}\p{N}\-_() ]+/gu, "_") // non-whitelisted runs → '_'
-      .replace(/_+/g, "_") // collapse repeats
-      .replace(/\s+/g, " ")
-      .replace(/^[_\s.]+|[_\s.]+$/g, "") // no leading/trailing _ . or space
-      .slice(0, 80) || "rednote"
+    sanitizeName(post.title, 60) ||
+    sanitizeName(post.text?.desc, 20) ||
+    sanitizeName(post.noteId, 60) ||
+    "rednote"
   );
 }
 
@@ -44,7 +61,7 @@ function imageExt(url) {
   return "jpg";
 }
 
-// Selection keys: "v" = the video, "t" = note.txt, "i<index>" = an image
+// Selection keys: "v" = the video, "t" = the post text (.txt), "i<index>" = an image
 // (a Live Photo's motion clip rides along with its image).
 /** Every selection key a post offers, i.e. the select-all set. */
 function allKeys(post) {
@@ -57,7 +74,7 @@ function allKeys(post) {
 
 /**
  * Current local time as "YYYY-MM-DD HH-MM-SS". Colons are illegal in filenames,
- * so the time uses dashes — this stamps the download folder at download time.
+ * so the time uses dashes — this stamps the exported CSV's file name.
  */
 function nowStamp() {
   const now = new Date();
@@ -300,10 +317,10 @@ export default function usePopup(lang) {
     setRateAsk(null);
     recordSuccess("export").then((ask) => ask && setRateAsk("export"));
     const csv = convertToCSV(data);
-    // Filename: "yyyy-mm-dd hh-mm-ss rednote-notes.csv". Reuse nowStamp()
-    // (local time, filename-safe dashes) so it matches the download-folder
-    // naming. The list can mix sources (homefeed/search/profile), so there is
-    // no single keyword to name the file after.
+    // Filename: "yyyy-mm-dd hh-mm-ss rednote-notes.csv" (nowStamp(): local
+    // time, filename-safe dashes). The list can mix sources
+    // (homefeed/search/profile), so there is no single keyword to name the
+    // file after.
     const name = `${nowStamp()} rednote-notes.csv`;
 
     // UTF-8 BOM so Excel opens Chinese text correctly (matches the old popup).
@@ -382,7 +399,7 @@ export default function usePopup(lang) {
   }
 
   // --- download (real, via chrome.downloads) ---
-  // `labels` are the note.txt field labels in the UI language (L.txt).
+  // `labels` are the .txt field labels in the UI language (L.txt).
   async function runDownload(labels) {
     if (!post || !selCount) return;
     setRateAsk(null);
@@ -390,15 +407,20 @@ export default function usePopup(lang) {
     setDlPct(0);
     setDlDone(0);
 
-    // Folder name uses the download time (captured now), not the publish time.
-    const folder = sanitizeFolder(`${nowStamp()} ${post.title || post.noteId}`);
+    // The folder and every file carry the post's name, so a file moved out of
+    // the folder still says which post it came from. Each kind is numbered on
+    // its own ("<name>_1.mp4", "<name>_1.webp", "<name>_1.txt"). A second
+    // download of the same post reuses the folder; Chrome's "uniquify" then
+    // adds " (1)" to the new files instead of overwriting.
+    const base = postBaseName(post);
+    const folder = base;
     setDlFolder(folder);
     const jobs = [];
     if (selVideo && post.video) {
       jobs.push({
         kind: "video",
         urls: [post.video.url, ...post.video.backupUrls],
-        name: `${folder}/video-1.mp4`,
+        name: `${folder}/${base}_1.mp4`,
       });
     }
     // Number images by their position in the post (i + 1) so the filename
@@ -408,26 +430,26 @@ export default function usePopup(lang) {
         jobs.push({
           kind: "image",
           urls: [img.url],
-          name: `${folder}/image-${i + 1}.${imageExt(img.url)}`,
+          name: `${folder}/${base}_${i + 1}.${imageExt(img.url)}`,
         });
         if (img.liveUrls.length) {
           jobs.push({
             kind: "live",
             urls: img.liveUrls,
-            name: `${folder}/image-${i + 1}-live.mp4`,
+            name: `${folder}/${base}_${i + 1}_live.mp4`,
           });
         }
       }
     });
     if (selText) {
       // A data: URL goes through the same background download path as the
-      // media, so note.txt lands in the same folder. The BOM makes older
+      // media, so the .txt lands in the same folder. The BOM makes older
       // Windows Notepad read it as UTF-8.
       const body = "\uFEFF" + formatNoteText(post, labels);
       jobs.push({
         kind: "text",
         urls: [`data:text/plain;charset=utf-8,${encodeURIComponent(body)}`],
-        name: `${folder}/note.txt`,
+        name: `${folder}/${base}_1.txt`,
       });
     }
     setDlTotal(jobs.length);

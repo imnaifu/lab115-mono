@@ -5,7 +5,7 @@ Tính năng chính
 
 • Ưu tiên tải video gốc không logo; nếu không có, tự động chuyển sang luồng video thông thường
 
-• Ảnh Live được lưu kèm đoạn video chuyển động; nội dung bài viết (tác giả, ngày đăng, vị trí IP, lượt tương tác, chủ đề) được lưu thành note.txt
+• Ảnh Live được lưu kèm đoạn video chuyển động; nội dung bài viết (tác giả, ngày đăng, vị trí IP, lượt tương tác, chủ đề) được lưu thành tệp .txt
 
 • Xuất danh sách ghi chú Xiaohongshu ra CSV chỉ với một cú nhấp — trang chủ, kết quả tìm kiếm, trang cá nhân và mục đã lưu
 
@@ -40,8 +40,6 @@ Xuất danh sách ghi chú
 Quyền riêng tư & Bảo mật
 ────────────────────
 • Ghi chú, ảnh, video và văn bản bạn thu thập hoặc tải xuống không bao giờ rời khỏi trình duyệt
-
-• Để cải thiện tiện ích, nó gửi số lần sử dụng ẩn danh (tính năng nào được dùng, bao nhiêu lần) đến máy chủ thống kê do chúng tôi tự vận hành. Không gồm nội dung ghi chú, liên kết hay tài khoản
 
 • Chính sách quyền riêng tư đầy đủ: https://rednote.lab115.com/vi/privacy/
 

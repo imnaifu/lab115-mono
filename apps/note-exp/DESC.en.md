@@ -5,7 +5,7 @@ Key Features
 
 • Videos download as the watermark-free original when available, falling back to the regular stream otherwise
 
-• Live Photos are saved together with their motion clip, and the post text (author, publish time, IP location, engagement counts, topics) is saved as note.txt
+• Live Photos are saved together with their motion clip, and the post text (author, publish time, IP location, engagement counts, topics) is saved as a .txt file
 
 • Export RedNote note lists to CSV with one click — home feed, search results, user profiles, and Collections
 
@@ -40,8 +40,6 @@ Export a note list
 Privacy & Security
 ────────────────────
 • Notes, images, videos and text you capture or download never leave your browser
-
-• To improve the extension, it sends anonymous usage counts (which features are used, how often) to our own statistics server. No note content, links or account details
 
 • Full privacy policy: https://rednote.lab115.com/privacy/
 

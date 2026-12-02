@@ -33,7 +33,7 @@ export interface ImageInfo {
   liveUrls: string[];
 }
 
-// Everything the note.txt export needs beyond what the post head shows.
+// Everything the .txt export needs beyond what the post head shows.
 // Counts stay as the API's display text ("1.2万"), the same figures the page
 // itself shows.
 export interface NoteText {
@@ -295,7 +295,7 @@ export function parseNoteDetail(raw: any, baseOrigin: string): PostDetail | null
   };
 }
 
-// Field labels for note.txt, supplied by the popup in the UI language. Each
+// Field labels for the .txt file, supplied by the popup in the UI language. Each
 // includes its own separator ("Author: ", "作者：") since CJK uses a
 // full-width colon.
 export interface NoteTextLabels {
@@ -308,7 +308,7 @@ export interface NoteTextLabels {
 }
 
 /**
- * Renders a post as the plain-text note.txt saved next to its media: a
+ * Renders a post as the plain-text .txt file saved next to its media: a
  * "label: value" header (empty fields skipped), then the body.
  */
 export function formatNoteText(post: PostDetail, labels: NoteTextLabels): string {
