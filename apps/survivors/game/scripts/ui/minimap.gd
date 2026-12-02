@@ -5,8 +5,8 @@ extends Control
 ## minimap with the coastline, freeways and district colours, and the user took it out as too busy
 ## (.44). The map is a bounded square (Maps.current.BOUNDS), so it always shows all of it.
 ## A faint frame marks what the screen shows. The crowd isn't drawn; the rest is, one colour a
-## kind (DOTS, legend() for the pause screen): the player, landmarks (open: filled; not yet: a grey
-## ring; checked in at: gone), bosses, and the things laid about the map (MapObjects).
+## kind (DOTS, legend() for the pause screen): the player, bosses, and the things laid about the
+## map (MapObjects). Landmarks to check in at (and 加班申请 forms) had dots until 0.4.0.
 
 const MAP_SIZE := 72.0
 const INSET := 3.0
@@ -15,11 +15,9 @@ const PLAYER_DOT := 3.2
 ## Each kind's colour, and the one-character name the pause screen's legend gives it.
 const DOTS := {
 	"player": [Art.INK, "自己"],
-	"stamp": [Art.BRAND_DEEP, "打卡"],
 	"boss": [Art.HP_RED, "boss"],
 	"parcel": [Color("a8743a"), "快递"],
 	"room": [Art.BLUE, "会议"],
-	"form": [Color("8a5cd6"), "加班"],
 	"desk": [Art.GREEN, "工位"],
 }
 const GOLD_DESK := Color(1.0, 0.75, 0.1)
@@ -60,15 +58,6 @@ func _draw() -> void:
 	var half := game.view_half()
 	var view := Rect2(_to_map(game.player.position - half, area, bounds), half * 2.0 * area.size / bounds.size)
 	draw_rect(view.intersection(area), Color(Art.INK, 0.12))
-	# Landmarks: filled once open, a grey ring before; none once checked in at this run.
-	for id: String in Maps.current.STAMPS:
-		if game.stamps.done(id):
-			continue
-		var at := _to_map(game.stamps.ring_center(id), area, bounds)
-		if game.stamps.is_open(id):
-			draw_circle(at, DOT + 0.6, DOTS["stamp"][0])
-		else:
-			draw_arc(at, DOT, 0.0, TAU, 12, Art.LINE_STRONG, 1.2, true)
 	for thing: Dictionary in game.map_objects.things():
 		var color: Color = DOTS[thing["kind"]][0]
 		if thing["kind"] == "desk" and thing["golden"]:

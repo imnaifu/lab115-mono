@@ -1,28 +1,24 @@
 class_name Progress
 extends RefCounted
-## What carries over from run to run (局外成长): landmarks checked in at (Stamps), achievements
-## (Achievements) and the running totals some achievements count. Saved to user://progress.cfg
+## What carries over from run to run: achievements (Achievements), the running totals some of
+## them count, the bestiary and the 战绩. Since 0.4.0 none of it makes a run easier (the user: 每个人
+## 每次进来都是平等的): 打卡's landmark bonuses, 工资, 培训 and 返聘 are gone. Saved to user://progress.cfg
 ## next to the settings, which the web build keeps in the browser's IndexedDB: clearing the
 ## site's data loses it, so every save is also uploaded to the cloud save (Cloud), which a 存档码
 ## brings back on another device.
 ##
-## Stamps and achievements are saved the moment they're earned, so closing the page mid-run
-## keeps them; the totals are saved when a run ends.
+## Achievements are saved the moment they're earned, so closing the page mid-run keeps them; the
+## totals are saved when a run ends.
 ##
 ## Two copies of the save (this device's and the cloud's, which another device may have added to)
 ## are merged rather than one picked (merge_text), and that only works because nothing in here
-## ever goes down: a stamp or achievement keeps its earliest time, a set only gains members, a
-## count only grows. Anything added later must follow the same rule. Counts from two devices
-## merge to the larger, not the sum (counting per device is more than they're worth).
+## ever goes down: an achievement keeps its earliest time, a set only gains members, a count only
+## grows. Anything added later must follow the same rule. Counts from two devices merge to the
+## larger, not the sum (counting per device is more than they're worth).
 ##
-## 返聘 (revives, .43) do get spent, so they're kept as two sets that only grow: each one earned
-## (its own id) and each run that spent one (the run's id); what's left is the difference. A count
-## of what's left would merge wrong (the larger of two devices' counts brings a spent one back),
-## and a count of earned ones would lose one earned on each of two devices at once.
-##
-## 工资 and 培训 (.44) the same way: `salary` has an entry per year-end bonus that paid (its own id,
-## the amount), `training` one per purchase or refund (Training plays them back). Neither entry
-## ever changes once written, so merging is just gaining the other side's.
+## Saves from before 0.4.0 still hold `stamps`, `revives`, `revives_used`, `salary` and `training`.
+## Nothing reads them now; they're kept (merge_text keeps what it doesn't know) and merged by the
+## old rules, so a page still on an older build merges them right.
 ##
 ## 战绩 (66, RunHistory) are the one thing that goes: `runs` has an entry per run (its id, a
 ## summary that never changes), and only the newest RUNS_KEPT are kept, the rest dropped whenever
@@ -30,7 +26,8 @@ extends RefCounted
 ## then id), so two devices merging still end up with the same list.
 
 const PATH := "user://progress.cfg"
-## Sections whose keys are ids with the time they were earned: merged by keeping the earliest.
+## Sections whose keys are ids with the time they were earned: merged by keeping the earliest
+## (the ones before 0.4.0 too, see the top).
 const EARNED := ["stamps", "achievements", "revives", "revives_used"]
 ## How many 战绩 the save keeps (the user: 留最近 50 局).
 const RUNS_KEPT := 50
@@ -39,19 +36,6 @@ const RUNS_KEPT := 50
 static var to_disk := true
 
 static var _config: ConfigFile
-
-
-static func has_stamp(id: String) -> bool:
-	return _load().has_section_key("stamps", id)
-
-
-static func stamp_ids() -> PackedStringArray:
-	return _keys("stamps")
-
-
-static func add_stamp(id: String) -> void:
-	_load().set_value("stamps", id, int(Time.get_unix_time_from_system()))
-	_save()
 
 
 static func has_achievement(id: String) -> bool:
@@ -70,68 +54,6 @@ static func achievement_time(id: String) -> int:
 static func add_achievement(id: String) -> void:
 	_load().set_value("achievements", id, int(Time.get_unix_time_from_system()))
 	_save()
-
-
-## 返聘 saved up and not spent yet. Two devices spending the same one offline count as two spent.
-static func revives_left() -> int:
-	return maxi(0, _keys("revives").size() - _keys("revives_used").size())
-
-
-## A 返聘, `id` its own: bought in 培训 since .44 (Training.buy_revive), from a 绩效 S year-end bonus in .43.
-static func add_revive(id: String) -> void:
-	_load().set_value("revives", id, int(Time.get_unix_time_from_system()))
-	_save()
-
-
-## How many 返聘 were ever spent (返聘专家, 0.3.18).
-static func revives_spent() -> int:
-	return _keys("revives_used").size()
-
-
-## One spent in the run `run_id` (a run spends one at most).
-static func use_revive(run_id: String) -> void:
-	_load().set_value("revives_used", run_id, int(Time.get_unix_time_from_system()))
-	_save()
-
-
-## Every bit of 工资 ever paid (Training takes what's been spent off it).
-static func salary_total() -> int:
-	var total := 0
-	for id in _keys("salary"):
-		total += int(_load().get_value("salary", id))
-	return total
-
-
-## Whether 工资 `id` was ever paid (an achievement's prize, `ach-<id>`, .96).
-static func has_salary(id: String) -> bool:
-	return _load().has_section_key("salary", id)
-
-
-## 工资 from a year-end bonus, `id` its own (the run's id and the chest's number), saved at once.
-static func add_salary(id: String, amount: int) -> void:
-	_load().set_value("salary", id, amount)
-	_save()
-
-
-## Every 培训 purchase and refund: id -> [unix msec, "buy" / "refund", stat id, cost].
-static func training_events() -> Dictionary:
-	var events := {}
-	for id in _keys("training"):
-		events[id] = _load().get_value("training", id)
-	return events
-
-
-## A purchase or refund (`event` without its time, which is added), saved at once; returns its id.
-## Its time is after every event already there, even within the same millisecond, so this device's
-## events always play back in the order they happened (a refund then a purchase, not the other way).
-static func add_training_event(event: Array) -> String:
-	var now := int(Time.get_unix_time_from_system() * 1000.0)
-	for earlier: Array in training_events().values():
-		now = maxi(now, int(earlier[0]) + 1)
-	var id := "%d-%08x" % [now, randi()]
-	_load().set_value("training", id, [now] + event)
-	_save()
-	return id
 
 
 ## Every run kept for 战绩: run id -> its summary (RunHistory.record says what's in it).
@@ -247,8 +169,8 @@ static func _keys(section: String) -> PackedStringArray:
 	return config.get_section_keys(section) if config.has_section(section) else PackedStringArray()
 
 
-## 重置进度 (.56): forgets everything kept here (landmarks, achievements, the bestiary, 工资 and 培训,
-## 返聘, map wins, the totals) and saves the empty save. Not uploaded from here: Cloud.leave_account
+## 重置进度 (.56): forgets everything kept here (achievements, the bestiary, map wins, the totals,
+## the 战绩, and whatever an older build left) and saves the empty save. Not uploaded from here: Cloud.leave_account
 ## has taken the device off its account first, so that account keeps its copy, and Cloud.reconnect
 ## gives the device a fresh one to upload to.
 static func clear_all() -> void:

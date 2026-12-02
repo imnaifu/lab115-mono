@@ -35,7 +35,7 @@ const JOB_WEAPON_LEVELS := [3, 6, 10, 15, 20, 25]
 ## a colour, none of them swings a run on its own. .33 took the rarer tiers down a little at the
 ## user's ask (was 45 / 32 / 15 / 6 / 2). .73 (the user: 数值被动改成 1，1.2，1.4，1.6，2): 优秀 and 稀有
 ## scale a stat passive's step ×1.2 and ×1.4 (were ×1.15 and ×1.3); the bonuses didn't change.
-## `colour` is how the year-end bonus dialog and the site name a tier (.46: 绩效 B 送绿色升级).
+## `colour` is how the site names a tier (and the year-end bonus dialog did .46–0.3.38: 绩效 B 送绿色升级).
 ## .97 (the user: 升级稀有度整体调低点，目前太容易拿了; 数值被动啥的也调低; picked plan C + 甲): weights
 ## 74 / 19 / 5 / 1.6 / 0.4 (were 65 / 24 / 8 / 2.5 / 0.5 from .40), luck lifting them half as much
 ## (luck_factor), scales ×1 / 1.15 / 1.3 / 1.45 / 1.75 (were ×1 / 1.2 / 1.4 / 1.6 / 2 from .73) and
@@ -98,14 +98,13 @@ const WEAPONS := {
 		"levels": ["招 2 个外包站在你身边，附近的怪会先去打他们；被打倒几秒后重新招人", "多招 1 个", "更抗揍，伤害 +3", "多招 1 个", "多招 1 个，更抗揍，伤害 +3"]},
 }
 
-## A weapon at full level evolves at the next year-end bonus while the player carries its passive
+## A weapon at full level evolved at the next year-end bonus while the player carried its passive
 ## (any level), Vampire Survivors style, while EVOLUTION_ON.
 ##
-## Switched off from .27, to be redesigned: no chest evolves a weapon, no card says 配「X」可进化,
+## Switched off from .27, to be redesigned: nothing evolves a weapon, no card says 配「X」可进化,
 ## and the achievement for one is hidden (Achievements.shown). The table and each weapon's evolved
-## form stay, for that redesign and the bot's --evolve. From .44 to .45 year-end bonuses gave no
-## upgrades and the chest code that evolved went with them; .46's one upgrade (chest_upgrade)
-## doesn't evolve either, so the redesign needs to bring that back.
+## form stay, for that redesign and the bot's --evolve. The year-end bonuses are gone since 0.4.0
+## (a boss down is a pick like a level-up's), so the redesign needs another moment to evolve at.
 const EVOLUTION_ON := false
 const EVOLUTIONS := {
 	"enter": {"passive": "haste", "name": "Shift+Enter 批量提交", "text": "每轮朝屏幕里的敌人各敲一下"},
@@ -163,7 +162,7 @@ const MAX_STATS_SHOWN := 2
 const PERK_STAT_NAMES := {"stock": "每分钟伤害", "scapegoat": "反伤", "cost_cut": "爆炸几率", "open_source": "炮台几率",
 	"standup": "站会间隔"}
 
-## Offered only when everything else is maxed out (and as a year-end bonus's then). Heals HEAL_CARD:
+## Offered only when everything else is maxed out (a boss's pick too then). Heals HEAL_CARD:
 ## 20 since 0.3.30 (the user, after a live run with 60-odd of them in its 加班: 回血卡，回血少点，20; 30 before).
 const HEAL_CARD := 20.0
 const FALLBACK := {"kind": "heal", "id": "heal", "level": 0, "name": "摸鱼一会儿", "art": "boba", "text": "回复 20 生命"}
@@ -279,8 +278,8 @@ func _passive_open(passive_id: String, level: int) -> bool:
 ## compounding (luck 50: green ×1.25, blue ×1.56, purple ×1.95, orange ×2.44), so it lifts the rare
 ## end most. Half what it was until .97 (1% a point: luck 50 gave green ×1.5 … orange ×5.1). Luck
 ## itself stops at Player.MAX_LUCK (.60): there 普通 is still the likeliest (52%, then 25 / 12 / 7 / 3).
-## Card rarity (RARITIES) uses it; a year-end bonus's 绩效 (Game.FUNDING_ROUNDS) did until .43, when
-## its odds were fixed, and its upgrade's rarity comes from that 绩效 (.46), not luck.
+## Card rarity (RARITIES) uses it, a boss's pick's too (0.4.0); a year-end bonus's 绩效 did until .43,
+## when its odds were fixed (its upgrade's rarity came from that 绩效 from .46 till the bonus went).
 static func luck_factor(luck: float, tier: int) -> float:
 	return pow(1.0 + LUCK_PER_POINT * maxf(luck, 0.0), tier)
 
@@ -298,36 +297,6 @@ func _give_rarity(choice: Dictionary, rarity: int) -> void:
 	choice["rarity"] = rarity
 	if choice["kind"] == "passive" and not _is_table_perk(choice):
 		choice["text"] = passive_text(choice["id"], rarity)
-
-
-## A year-end bonus's upgrade (.46: Game.FUNDING_ROUNDS `rarity`, 绩效 B 优秀 / A 稀有 / S 史诗; .63's C 普通), not
-## applied yet. Like Vampire Survivors' chests (and these until .44) it levels up something the
-## player already carries, picked at random; only when nothing carried can take that rarity does
-## something new come out, and with nothing left at all, the fallback card. Any of them can take any
-## rarity (until .53 a table perk only took 史诗, its extra level).
-func chest_upgrade(rarity: int) -> Dictionary:
-	var carried: Array = []
-	for weapon in _game.player.weapons:
-		if weapon_maxed(weapon):
-			continue
-		if BRANCHES.has(weapon.id):
-			# A job's own weapon goes up one of its open directions, picked at random.
-			var open := open_branches(weapon)
-			carried.append(_branch_choice(weapon.id, open[_game.rng.randi() % open.size()]))
-		else:
-			carried.append(_choice("weapon", weapon.id, weapon.level + 1))
-	for passive_id: String in passive_levels:
-		if _passive_open(passive_id, passive_levels[passive_id]):
-			carried.append(_choice("passive", passive_id, passive_levels[passive_id] + 1))
-	var fitting := carried
-	if fitting.is_empty():
-		# The whole level-up pool (what isn't carried yet, where there are free slots).
-		fitting = _roll(99, 0).filter(func(choice: Dictionary) -> bool: return choice["kind"] in ["weapon", "passive"])
-	if fitting.is_empty():
-		return FALLBACK.duplicate()
-	var item: Dictionary = fitting[_game.rng.randi() % fitting.size()]
-	_give_rarity(item, rarity)
-	return item
 
 
 static func _is_table_perk(choice: Dictionary) -> bool:
@@ -789,7 +758,7 @@ static func _short_float(value: float) -> String:
 
 
 ## A job weapon's card for one direction: its name and text, `branch` for apply(), and
-## `branch_level`, the level that direction goes to (the card's dots and the chest's "Lv").
+## `branch_level`, the level that direction goes to (the card's dots).
 func _branch_choice(weapon_id: String, branch: String) -> Dictionary:
 	var weapon := _game.player.get_weapon(weapon_id)
 	var direction: Dictionary = BRANCHES[weapon_id][branch]

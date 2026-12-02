@@ -137,7 +137,8 @@ static func play(effect: String) -> void:
 	_shared()._play(effect, 1.0)
 
 
-## An effect at `pitch` (1 as recorded): the year-end bonus's ticks climbing as the chest rocks.
+## An effect at `pitch` (1 as recorded): the year-end bonus's ticks climbing as the chest rocks
+## (until 0.4.0, when the year-end bonus went; nothing calls it now).
 static func play_pitched(effect: String, pitch: float) -> void:
 	_shared()._play(effect, pitch)
 

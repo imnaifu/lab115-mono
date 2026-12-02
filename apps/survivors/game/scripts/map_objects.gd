@@ -1,23 +1,22 @@
 class_name MapObjects
 extends Node2D
 ## Things laid about the map at random each run (.99, the user: 参考 Megabonk，给地图更多随机的设定;
-## picked 快递, 紧急会议室, 加班申请 and 工位充电 from its pots and shrines):
+## picked 快递, 紧急会议室, 加班申请 and 工位充电 from its pots and shrines; 加班申请 went in 0.4.0 with
+## the 年终奖 and 红包 it made richer, the user: 加班去掉):
 ## - 快递 (parcels, PARCELS on the map at a time): walking into one opens it (the user: 纸箱碰一下就开),
-##   and it always holds stars and one thing (the user: 100% 有掉落，红包多一点), drawn by PARCEL_LOOT; the
+##   and it always holds stars and one thing (the user: 100% 有掉落), drawn by PARCEL_LOOT; the
 ##   map's only 珍珠奶茶 since .99 (the user: 奶茶放到快递里面，boss 不用了). Another turns up somewhere
 ##   else PARCEL_RESPAWN seconds after one is opened.
 ## - 紧急会议室 (meeting rooms, ROOMS a run): standing in one's ring for ROOM_ENTER starts a meeting:
 ##   ROOM_ELITES gilded elites of the crowd of the moment (Enemy.make_champion) close in, and
-##   clearing them within ROOM_SECONDS opens a year-end bonus (Game._open_chest, the first boss's
-##   pay). Too slow, and the meeting ends with them still out and nothing for it.
-## - 加班申请 (forms, FORMS a run): standing in one's ring for FORM_SIGN signs it (Game.sign_form):
-##   sturdier enemies from then on, richer year-end bonuses and 红包. Signed is signed.
+##   clearing them within ROOM_SECONDS earns a pick like a boss's (Game.open_meeting_bonus; a
+##   year-end bonus until 0.4.0). Too slow, and the meeting ends with them still out and nothing for it.
 ## - 工位 (desks, DESKS a run and maybe a golden one): standing in one's ring for DESK_CHARGE all told
 ##   (running back down outside it, like a landmark's) offers three stat cards to pick one from
 ##   (Game.offer_desk, Upgrades.desk_choices), a golden desk's all 史诗 or 传说.
-## Each lies at least KEEP_APART from the others, KEEP_FROM_STAMP from a landmark's ring and
-## KEEP_FROM_START from where the run starts, inside the map's BOUNDS by EDGE. Drawn on the ground
-## like the landmarks' rings (StampRings), the thing itself just above it, the crowd over both.
+## Each lies at least KEEP_APART from the others, KEEP_FROM_STAMP from a landmark (where its 打卡
+## ring was until 0.4.0) and KEEP_FROM_START from where the run starts, inside the map's BOUNDS by
+## EDGE. Drawn on the ground (rings and labels), the thing itself just above it, the crowd over both.
 
 const PARCELS := 10
 const PARCEL_RESPAWN := 60.0
@@ -28,11 +27,11 @@ const PARCEL_REACH := 20.0
 const PARCEL_SIZE := 24.0
 ## A parcel says what it is only this close (0.3.11): ten of them labelled at once would clutter.
 const PARCEL_LABEL_REACH := 160.0
-## What a parcel holds besides its stars: [kind, weight], one drawn every time. 红包 the likeliest
-## (the user: 红包多一点). Since 0.3.11 (the user: 快递经验必给，其他按概率给 → 经验必给，再必给一样别的) the
-## stars always come and one of these with them (44 / 22 / 17 / 17%); until then just one thing, the
-## stars one of five at 10%.
-const PARCEL_LOOT := [["red_packet", 40.0], ["heal", 20.0], ["magnet", 15.0], ["nap", 15.0]]
+## What a parcel holds besides its stars: [kind, weight], one drawn every time. Since 0.3.11 (the
+## user: 快递经验必给，其他按概率给 → 经验必给，再必给一样别的) the stars always come and one of these with
+## them: 40 / 30 / 30% since 0.4.0, when the 红包 (weight 40, the likeliest: the user: 红包多一点)
+## went; until 0.3.11 just one thing, the stars one of five at 10%.
+const PARCEL_LOOT := [["heal", 20.0], ["magnet", 15.0], ["nap", 15.0]]
 ## A parcel's stars: this much XP plus this much a minute into the run.
 const PARCEL_XP := 4
 const PARCEL_XP_PER_MINUTE := 2
@@ -45,10 +44,6 @@ const ROOM_ELITE_HEALTH := 3.0
 ## The elites come in from a ring this far round the player.
 const ROOM_CLOSE_IN := 230.0
 const ROOM_SIZE := 44.0
-const FORMS := 3
-const FORM_RADIUS := 50.0
-const FORM_SIGN := 2.0
-const FORM_SIZE := 26.0
 const DESKS := 3
 const GOLDEN_DESK_CHANCE := 0.25
 const DESK_RADIUS := 70.0
@@ -67,7 +62,7 @@ const GLOW_ALPHA := Vector2(0.65, 1.0)
 const GLOW_SPEED := 2.4
 const GLOW_FLASH_EVERY := 3.0
 const GLOW_FLASH_SECONDS := 0.3
-const GLOW_COLORS := {"parcel": Color("ffc46b"), "room": Color("7fb2ff"), "form": Color("b48cff"), "desk": Color("6fd68a")}
+const GLOW_COLORS := {"parcel": Color("ffc46b"), "room": Color("7fb2ff"), "desk": Color("6fd68a")}
 const KEEP_APART := 260.0
 const KEEP_FROM_STAMP := 320.0
 const KEEP_FROM_START := 350.0
@@ -77,7 +72,7 @@ const LABEL_DROP := 34.0
 const TRIES := 80
 
 var game: Game
-## Every thing on the map: {kind: parcel / room / form / desk, at, sprite, held (seconds stood in
+## Every thing on the map: {kind: parcel / room / desk, at, sprite, held (seconds stood in
 ## its ring), and for a room `state` (idle / on), `left` (seconds) and `elites`; a desk `golden`}.
 var _things: Array[Dictionary] = []
 ## Seconds of play, for the glows (GLOW_SPEED).
@@ -110,8 +105,6 @@ func _ready() -> void:
 		_add("parcel")
 	for i in ROOMS:
 		_add("room")
-	for i in FORMS:
-		_add("form")
 	for i in DESKS:
 		_add("desk")
 	if game.rng.randf() < GOLDEN_DESK_CHANCE:
@@ -149,11 +142,6 @@ func tick(delta: float) -> void:
 				if distance <= PARCEL_REACH:
 					_open_parcel(thing)
 					_remove(i)
-			"form":
-				if _stand(thing, distance <= FORM_RADIUS, delta) >= FORM_SIGN:
-					Effects.ring(game, thing["at"], FORM_RADIUS, Art.BOSS_RED)
-					_remove(i)
-					game.sign_form()
 			"desk":
 				if _stand(thing, distance <= DESK_RADIUS, delta) >= DESK_CHARGE:
 					Effects.ring(game, thing["at"], DESK_RADIUS, GOLD if thing["golden"] else Art.GREEN)
@@ -207,7 +195,7 @@ func _start_meeting(room: Dictionary) -> void:
 	room["elites"] = elites
 	Sound.play("alarm")
 	# A cut-in since 0.3.20 (the user picked 紧急会议开始), the line at the top when one can't play.
-	if not game.play_cut_in("meeting_room", tr("紧急会议！"), tr("%d 秒内打掉围上来的 %d 个精英，打完发年终奖") % [roundi(ROOM_SECONDS), ROOM_ELITES]):
+	if not game.play_cut_in("meeting_room", tr("紧急会议！"), tr("%d 秒内打掉围上来的 %d 个精英，打完选一张卡") % [roundi(ROOM_SECONDS), ROOM_ELITES]):
 		game.announce(tr("紧急会议！%d 秒内打掉 %d 个精英") % [roundi(ROOM_SECONDS), ROOM_ELITES])
 
 
@@ -230,8 +218,7 @@ func _open_parcel(parcel: Dictionary) -> void:
 
 
 ## A parcel's stars (PARCEL_XP) and one thing from PARCEL_LOOT, drawn by its weights, side by side
-## `at`; which thing it was. A parcel's, and since 0.3.0 a landmark checked in at (Stamps._check_in,
-## the user: 打卡局内送东西 → 就随机一个掉落物; the stars too since 0.3.11: 一起改，和快递一样).
+## `at`; which thing it was. A parcel's (and 0.3.0–0.3.38 a landmark checked in at's too).
 func drop_loot(at: Vector2) -> String:
 	game.drop(Pickup.Kind.XP, at + Vector2(-8.0, 0.0), PARCEL_XP + PARCEL_XP_PER_MINUTE * floori(game.elapsed / 60.0))
 	at += Vector2(8.0, 0.0)
@@ -240,8 +227,6 @@ func drop_loot(at: Vector2) -> String:
 		weights.append(entry[1])
 	var kind: String = PARCEL_LOOT[game.rng.rand_weighted(weights)][0]
 	match kind:
-		"red_packet":
-			game.drop(Pickup.Kind.RED_PACKET, at, Game.RED_PACKET_SALARY[game.rng.randi() % Game.RED_PACKET_SALARY.size()])
 		"heal":
 			game.drop(Pickup.Kind.HEAL, at, 1)
 		"magnet":
@@ -263,9 +248,6 @@ func _add(kind: String, golden := false, away := 0.0) -> void:
 		"room":
 			sprite = Art.sprite("meeting_room", ROOM_SIZE)
 			size = ROOM_SIZE
-		"form":
-			sprite = Art.sprite("paper", FORM_SIZE)
-			size = FORM_SIZE
 		"desk":
 			sprite = Art.sprite("monitors", DESK_SIZE)
 			size = DESK_SIZE
@@ -327,7 +309,7 @@ func _clear(spot: Vector2, away: float) -> bool:
 	if away > 0.0 and spot.distance_to(game.player.position) < away:
 		return false
 	for id: String in Maps.current.STAMPS:
-		if spot.distance_to(game.stamps.ring_center(id)) < KEEP_FROM_STAMP:
+		if spot.distance_to(game.city.stamp_spot(Maps.current.STAMPS[id]["block"])) < KEEP_FROM_STAMP:
 			return false
 	for thing in _things:
 		if spot.distance_to(thing["at"]) < KEEP_APART:
@@ -348,13 +330,9 @@ func _draw() -> void:
 		match thing["kind"]:
 			"parcel":
 				if offset.length() <= PARCEL_LABEL_REACH:
-					_label(thing["at"], PARCEL_SIZE * 0.5 + 12.0, tr("快递 · 碰一下就开") + "\n" + tr("必有经验，还可能有红包 / 奶茶 / 磁铁 / 午休"), Color("a8743a"))
+					_label(thing["at"], PARCEL_SIZE * 0.5 + 12.0, tr("快递 · 碰一下就开") + "\n" + tr("必有经验，还有奶茶 / 磁铁 / 午休之一"), Color("a8743a"))
 			"room":
 				_draw_room(thing)
-			"form":
-				_draw_ring(thing["at"], FORM_RADIUS, thing["held"] / FORM_SIGN, Art.BOSS_RED, Art.PINK_LIGHT)
-				_label(thing["at"], FORM_RADIUS, tr("加班申请 · 站 %s 秒签字") % _seconds(FORM_SIGN) + "\n" \
-					+ tr("之后怪 +%d%% 血，年终奖和红包 +%d%%") % [roundi(Game.FORM_HEALTH * 100.0), roundi(Game.FORM_REWARD * 100.0)], Art.BOSS_RED)
 			"desk":
 				var color: Color = GOLD if thing["golden"] else Art.GREEN
 				_draw_ring(thing["at"], DESK_RADIUS, thing["held"] / DESK_CHARGE, color, Art.MINT_LIGHT)
@@ -368,7 +346,7 @@ func _draw_room(room: Dictionary) -> void:
 	if room["state"] == "idle":
 		_draw_ring(room["at"], ROOM_RADIUS, room["held"] / ROOM_ENTER, Art.LINK, Art.SKY_LIGHT)
 		_label(room["at"], ROOM_RADIUS, tr("紧急会议室 · 站进圈开会") + "\n" \
-			+ tr("%d 秒内打完 %d 个精英，开一份年终奖") % [roundi(ROOM_SECONDS), ROOM_ELITES], Art.LINK)
+			+ tr("%d 秒内打完 %d 个精英，选一张卡") % [roundi(ROOM_SECONDS), ROOM_ELITES], Art.LINK)
 		return
 	# The meeting on: the ring empties as the time runs out.
 	_draw_ring(room["at"], ROOM_RADIUS, room["left"] / ROOM_SECONDS, Art.BOSS_RED, Art.PINK_LIGHT)
@@ -399,8 +377,3 @@ func _draw_labels() -> void:
 			var at: Vector2 = label[0] + Vector2(-width / 2.0, i * (FONT_SIZE + 3.0))
 			_labels.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Art.PAPER)
 			_labels.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, label[2])
-
-
-## Seconds as a label says them: 2, 1.5.
-static func _seconds(value: float) -> String:
-	return str(roundi(value)) if is_equal_approx(value, roundf(value)) else str(snappedf(value, 0.1))

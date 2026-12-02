@@ -28,10 +28,10 @@ extends SceneTree
 ## --only-perks (at level-ups take a passive whenever one is offered, so the run shows what the
 ## starting weapon alone does), --hold-hp=R (keep the player's health at that share of the maximum, e.g. 0.2 to look at the
 ## low-health bar; they can't die), --job=coder|pm|designer|ops|data_scientist (play as that job; not saved), --evolve (start with every weapon the job can carry evolved,
-## to look at the evolutions), --map=sv|ldn|sea|sg|bj (play that map, locked or not), --stamps=N|all (start
-## having checked in at the first N of the map's landmarks, or all of them),
-## --collection=0|1|2|3|4 (with --shots, also screenshot a page from home, .96: 0 成就, 1 打卡, 2 个人 ·
-## 生涯, 3 个人 · 战绩, 4 个人 · 图鉴; one 收藏 page with 打卡 / 成就 / 图鉴 / 战绩 tabs until .96),
+## to look at the evolutions), --map=sv|ldn|sea|sg|bj (play that map, locked or not),
+## --collection=0|2|3|4 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人 ·
+## 生涯, 3 个人 · 战绩, 4 个人 · 图鉴; 1 was 打卡 until 0.4.0 and is 成就 again now; one 收藏 page with
+## 打卡 / 成就 / 图鉴 / 战绩 tabs until .96),
 ## --depart (with --shots, also screenshot the 出发 page, .96),
 ## --board (with --shots, also screenshot the title's 排行榜 page, .89),
 ## --map-picker[=city] (with --shots, also screenshot the title's map picker, with that
@@ -39,11 +39,9 @@ extends SceneTree
 ## (start with that much luck, to see rarer cards), --cloud=local|<url>
 ## (connect the cloud save to that Nakama server, as the web build does), --save-page (with
 ## --shots, also screenshot the settings and the 云存档 page; with --cloud, synced and with a
-## 存档码), --revives=N (start with N 返聘 saved; at a death the bot spends one, or with
-## --decline-revive goes home instead), --salary=N (start with ¥N of 工资 to spend on 培训),
-## --meta=full (a veteran: every map's landmarks checked in at and every 培训 rank bought).
-## Progress (打卡, 成就) is kept in memory only, and so is the cloud save's device id: a bot run
-## never touches the save.
+## 存档码). --stamps, --revives, --decline-revive, --salary and --meta=full went with 局外成长 in
+## 0.4.0 (every run starts the same). Progress (成就, 图鉴) is kept in memory only, and so is the
+## cloud save's device id: a bot run never touches the save.
 
 ## Overlays pop in with a short animation; screenshots wait this many frames for it to settle.
 const OVERLAY_SETTLE_FRAMES := 20
@@ -84,9 +82,6 @@ var _weather := false
 ## Kills by Game.RUN_SECONDS (-1 before): past it the crowd must keep dying (0.3.29).
 var _kills_at_clock := -1
 var _luck := 0.0
-var _chests := 0
-var _chest_frames := 0
-var _chest_shot_taken := false
 var _share := false
 var _hold_hp := -1.0
 var _only_perks := false
@@ -95,8 +90,7 @@ var _evolve := false
 var _avoid_radius := 70.0
 var _share_started := false
 var _share_saved := false
-var _stamps_before := 0
-## The 打卡 · 成就 tab to screenshot at the title, or -1; and frames it has been open.
+## The 成就 / 个人 tab to screenshot at the title, or -1; and frames it has been open.
 var _collection_tab := -1
 var _collection_frames := 0
 var _depart_page := false
@@ -108,12 +102,6 @@ var _map_picker_city := ""
 var _map_picker_frames := 0
 var _save_page := false
 var _save_page_frames := 0
-var _revives_before := 0
-var _salary_before := 0
-var _meta_full := false
-var _decline_revive := false
-var _revive_frames := 0
-var _revive_shot_taken := false
 ## Player level when each REPORT_TIMES second was reached, for comparing pacing between builds.
 var _levels_at := {}
 var _worst_frame_ms := 0.0
@@ -174,8 +162,6 @@ func _initialize() -> void:
 		elif arg.begins_with("--map="):
 			Settings.overrides["map"] = value
 			Maps.unlock_all = true
-		elif arg.begins_with("--stamps="):
-			_stamps_before = 1000 if value == "all" else int(value)
 		elif arg == "--board":
 			_board_page = true
 		elif arg.begins_with("--collection="):
@@ -189,14 +175,6 @@ func _initialize() -> void:
 			_save_page = true
 		elif arg.begins_with("--luck="):
 			_luck = float(value)
-		elif arg.begins_with("--revives="):
-			_revives_before = int(value)
-		elif arg == "--decline-revive":
-			_decline_revive = true
-		elif arg.begins_with("--salary="):
-			_salary_before = int(value)
-		elif arg == "--meta=full":
-			_meta_full = true
 		elif arg.begins_with("--cloud="):
 			Cloud.server_override = Cloud.LOCAL if value == "local" else value
 		elif arg.begins_with("--teleport="):
@@ -225,24 +203,6 @@ func _process(_delta: float) -> bool:
 		return false
 	match _game.state:
 		Game.State.TITLE:
-			if _title_frames == 0:
-				for id: String in Maps.current.STAMPS.keys().slice(0, _stamps_before):
-					Progress.add_stamp(id)
-				for i in _revives_before:
-					Progress.add_revive("smoke-%d" % i)
-				_revives_before = 0
-				if _salary_before > 0:
-					Progress.add_salary("smoke", _salary_before)
-					_salary_before = 0
-				if _meta_full:
-					_meta_full = false
-					for map_id: String in Maps.ALL:
-						for id: String in Maps.script_of(map_id).STAMPS:
-							Progress.add_stamp(id)
-					Progress.add_salary("smoke-meta", 1000000)
-					for entry: Dictionary in Training.STATS:
-						while Training.buy(entry["id"]):
-							pass
 			if _shot_dir != "":
 				_title_frames += 1
 				if _title_frames < OVERLAY_SETTLE_FRAMES:
@@ -359,29 +319,6 @@ func _process(_delta: float) -> bool:
 				_check_reroll()
 			_game.choose_upgrade(_pick_choice())
 			_upgrades_taken += 1
-		Game.State.CHEST:
-			if _shot_dir != "" and not _chest_shot_taken:
-				# Long enough for the opening to play out and 收下 to come up (about 6.2 s since .46).
-				_chest_frames += 1
-				if _chest_frames < 400:
-					return false
-				_save_shot("chest")
-				_chest_shot_taken = true
-			_chests += 1
-			_game.close_chest()
-		Game.State.REVIVE:
-			if _shot_dir != "" and not _revive_shot_taken:
-				_revive_frames += 1
-				if _revive_frames < OVERLAY_SETTLE_FRAMES:
-					return false
-				_save_shot("revive")
-				_revive_shot_taken = true
-			print("[smoke] died at %.1fs holding %d 返聘: %s" % [_game.elapsed, Progress.revives_left(),
-				"going home" if _decline_revive else "spending one"])
-			if _decline_revive:
-				_game.decline_revive()
-			else:
-				_game.accept_revive()
 		Game.State.PLAYING:
 			_game.player.input_override = _steer()
 			if _god:
@@ -503,13 +440,13 @@ func _report() -> int:
 	print("[smoke] result=%s elapsed=%.1fs level=%d kills=%d upgrades=%d peak_enemies=%d hp=%.0f/%.0f" % [
 		_outcome(), _game.elapsed, _game.level, _game.kills, _upgrades_taken, _peak_enemies,
 		_game.player.hp, _game.player.max_hp])
-	print("[smoke] salary=%d red_packets=%d naps=%d" % [_game.salary_earned, _game.red_packets, _game.naps])
+	print("[smoke] naps=%d" % _game.naps)
 	print("[smoke] weapons=%s passives=%s (* evolved)" % [", ".join(weapon_levels), ", ".join(passive_levels)])
 	print("[smoke] last hurt by=%s" % _game.telemetry.last_hurt_by)
-	print("[smoke] checked in=%s achievements=%s" % [",".join(_game.stamps.new_ids), ",".join(_game.achievements.new_ids)])
+	print("[smoke] achievements=%s" % ",".join(_game.achievements.new_ids))
 	print("[smoke] boss rolls=%s" % _game.spawner.boss_rolls())
-	print("[smoke] bosses killed=%d of %d, year-end bonuses opened=%d (%s)" % [
-		_game.telemetry._bosses_killed, _game.telemetry._bosses_seen, _chests, ",".join(_game.telemetry._chests)])
+	print("[smoke] bosses killed=%d of %d, picks taken=%d (bosses and the meeting room), still owed=%d" % [
+		_game.telemetry._bosses_killed, _game.telemetry._bosses_seen, _game.boss_picks, _game.queued_boss_picks])
 	var uncollected_xp := 0
 	for pickup in _game.pickups:
 		if pickup.kind == Pickup.Kind.XP:
@@ -563,13 +500,10 @@ func _report() -> int:
 	# must have run.
 	if _game.level > 3 and _from_minute == 0 and not _reroll_checked:
 		problems.append("never got to check 刷新")
-	# Every landmark's bonus one 培训 rank of its kind (0.3.21, the user: 打卡给的东西和培训一个等级的数值对上).
-	for map_id: String in Maps.ALL:
-		for stamp_id: String in Maps.script_of(map_id).STAMPS:
-			var bonus: Array = Maps.script_of(map_id).STAMPS[stamp_id]["bonus"]
-			var rank: Array = Training.STATS.filter(func(stat: Dictionary) -> bool: return stat["id"] == bonus[0])
-			if rank.is_empty() or not is_equal_approx(float(bonus[1]), float(rank[0]["step"])):
-				problems.append("%s's bonus %s isn't one 培训 rank" % [stamp_id, bonus])
+	# Every boss down gives a pick (0.4.0, in place of the year-end bonus): taken, or still owed (the
+	# run ended under its cut-in). One more may be on its way, its BOSS_PICK_DELAY not yet up.
+	if _game.boss_picks + _game.queued_boss_picks + 1 < _game.telemetry._bosses_killed:
+		problems.append("%d bosses down but only %d picks" % [_game.telemetry._bosses_killed, _game.boss_picks + _game.queued_boss_picks])
 	# Each map's bosses as strong and as quick as their slot says (.78: .76 changed only the slots).
 	for map_id: String in Maps.ALL:
 		var bosses: Array = Maps.script_of(map_id).BOSSES
@@ -587,8 +521,8 @@ func _report() -> int:
 		var slot := BossKits.SLOT_AT.find(float(roll.get_slice(":", 0)))
 		if slot < 0 or BossKits.slot_of(boss_id) != slot:
 			problems.append("boss %s drawn at the wrong time" % roll)
-	print("[smoke] weather=%s parcels opened=%d rooms won/lost=%d/%d forms=%d" % [_game.spawner.weather["id"],
-		_game.map_objects.parcels_opened, _game.map_objects.rooms_won, _game.map_objects.rooms_lost, _game.signed_forms])
+	print("[smoke] weather=%s parcels opened=%d rooms won/lost=%d/%d" % [_game.spawner.weather["id"],
+		_game.map_objects.parcels_opened, _game.map_objects.rooms_won, _game.map_objects.rooms_lost])
 	if not problems.is_empty():
 		printerr("[smoke] FAIL: %s" % ", ".join(problems))
 		return 1

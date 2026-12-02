@@ -73,6 +73,11 @@ extends RefCounted
 ##   and `rooms_lost` (紧急会议室 cleared in time or not), `forms` (加班申请 signed) and `desks` (工位
 ##   cards taken, id:rarity in order, e.g. might:1,haste:3). `boss_rolls` now differs run to run
 ##   again. Bosses no longer drop a 珍珠奶茶; parcels hold them.
+##   From 0.4.0 (every run starts the same: 打卡, 培训, 返聘, 工资, 年终奖, 红包 and 加班申请 gone; a boss
+##   down or a meeting room won is a pick like a level-up's): run_start no longer has `stamps`,
+##   `revives`, `training` or `salary`; run_end no longer has `chests`, `chest_upgrades`, `salary`,
+##   `red_packets`, `new_stamps`, `checkins`, `forms`, `revive` or `revive_at`, and has `boss_picks`
+##   (picks a boss or a meeting room gave; they're in `picks`, `offered` and `rarities` too).
 ## - cloud_action (.30): the cloud save and its page (设置 → 云存档), `action` with a `result`: connect
 ##   (once per page when the first sync settles: synced / offline, `ms`, `merged` when the cloud
 ##   brought progress), open (the 云存档 page, with its `status`), code (a 存档码 made: ok /
@@ -108,7 +113,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.3.38"
+const VERSION := "0.4.0"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.
@@ -127,9 +132,6 @@ var _run_id := ""
 var _picks := PackedStringArray()
 ## Times each card id was offered at a level-up.
 var _offered := {}
-var _chests := PackedStringArray()
-## The card ids of the upgrades year-end bonuses applied (.46).
-var _chest_upgrades := PackedStringArray()
 ## 工位 cards taken this run (.99), id:rarity.
 var _desks := PackedStringArray()
 ## Upgrades got by rarity tier (Upgrades.RARITIES), picked (and from chests until .44).
@@ -138,9 +140,6 @@ var _rarities := PackedInt32Array([0, 0, 0, 0, 0])
 var _lucky_cards := 0
 ## Level-ups redrawn with a 刷新 (.96, Game.reroll_upgrade).
 var _rerolls := 0
-## The revive dialog's outcome ("used" / "declined") and when, if the player got to it.
-var _revive := ""
-var _revive_at := 0
 var _timeline := PackedStringArray()
 var _timeline_late := PackedStringArray()
 var _next_sample := TIMELINE_SECONDS
@@ -183,7 +182,6 @@ func on_title_shown() -> void:
 
 func start() -> void:
 	_started = true
-	# The game's, which also keys this run's 返聘 in the save.
 	_run_id = _game.run_id
 	_runs_on_page += 1
 	var runs_before: int = Settings.get_value("runs_played", 0)
@@ -214,11 +212,7 @@ func start() -> void:
 		"music": Sound.music_enabled(),
 		"runs_before": runs_before,
 		"from": _link_source(),
-		"stamps": Progress.stamp_ids().size(),
 		"achievements": Progress.achievement_ids().size(),
-		"revives": Progress.revives_left(),
-		"training": Training.summary(),
-		"salary": Training.balance(),
 		"cloud": Cloud.status_name(),
 		"page_run": _runs_on_page,
 	}
@@ -297,14 +291,6 @@ func on_reroll() -> void:
 	_rerolls += 1
 
 
-func on_chest(round_id: String, item: Dictionary) -> void:
-	_chests.append(round_id)
-	_chest_upgrades.append(_card_id(item))
-
-
-func on_revive(used: bool) -> void:
-	_revive = "used" if used else "declined"
-	_revive_at = roundi(_game.elapsed)
 
 
 func on_enemy_spawned(enemy: Enemy) -> void:
@@ -363,11 +349,8 @@ func _summary(result: String) -> Dictionary:
 		"perks": ",".join(perks),
 		"picks": ",".join(_picks).left(MAX_TEXT),
 		"offered": ",".join(offered).left(MAX_TEXT),
-		"chests": ",".join(_chests).left(MAX_TEXT),
-		"chest_upgrades": ",".join(_chest_upgrades).left(MAX_TEXT),
-		"salary": _game.salary_earned,
+		"boss_picks": _game.boss_picks,
 		"naps": _game.naps,
-		"red_packets": _game.red_packets,
 		"luck": roundi(player.luck),
 		"rarities": ",".join(Array(_rarities).map(func(count: int) -> String: return str(count))),
 		"lucky_cards": _lucky_cards,
@@ -382,21 +365,14 @@ func _summary(result: String) -> Dictionary:
 		"fps_avg": roundi(_fps_sum / _fps_count) if _fps_count > 0 else 0,
 		"fps_worst": roundi(_fps_worst) if _fps_count > 0 else 0,
 		"device": "phone" if Device.is_handheld() else "desktop",
-		"new_stamps": ",".join(_game.stamps.new_ids),
-		# Landmarks checked in at this run, first time or again (0.3.0: every run can).
-		"checkins": _game.stamps.done_count(),
 		"new_achievements": ",".join(_game.achievements.new_ids),
 		"boss_rolls": _game.spawner.boss_rolls().left(MAX_TEXT),
 		"weather": _game.spawner.weather["id"],
 		"parcels": _game.map_objects.parcels_opened,
 		"rooms_won": _game.map_objects.rooms_won,
 		"rooms_lost": _game.map_objects.rooms_lost,
-		"forms": _game.signed_forms,
 		"desks": ",".join(_desks).left(MAX_TEXT),
 	}
-	if _revive != "":
-		data["revive"] = _revive
-		data["revive_at"] = _revive_at
 	# Each source's share of all damage dealt, in percent (the end screen's ranking): only those
 	# that dealt some, now that there are fifteen weapons and a run carries six of them.
 	var total := 0.0

@@ -48,7 +48,6 @@ static func record(game: Game, result: String) -> void:
 		"level": game.level,
 		"kills": game.kills,
 		"killer": game.telemetry.last_hurt_by,
-		"salary": game.salary_earned,
 		"damage": sources.slice(0, TOP_SOURCES),
 		"evolved": evolved,
 		"version": Telemetry.VERSION,

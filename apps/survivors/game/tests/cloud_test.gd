@@ -45,20 +45,20 @@ func _check(ok: bool, what: String) -> void:
 
 func _check_merge_rules() -> void:
 	Progress.reset()
-	Progress._load().set_value("stamps", "golden_gate", 200)
+	Progress._load().set_value("achievements", "win_london", 200)
 	Progress._load().set_value("stats", "runs", 3)
 	Progress._load().set_value("stats", "bosses", ["layoff"])
 	Progress._load().set_value("stats", "wins", {"coder": 1})
 	var other := ConfigFile.new()
-	other.set_value("stamps", "golden_gate", 100)
-	other.set_value("stamps", "hoover_tower", 300)
+	other.set_value("achievements", "win_london", 100)
+	other.set_value("achievements", "probation", 300)
 	other.set_value("stats", "runs", 2)
 	other.set_value("stats", "bosses", ["layoff", "incident"])
 	other.set_value("stats", "wins", {"coder": 4, "pm": 1})
 	other.set_value("from_a_newer_build", "anything", "kept")
 	_check(Progress.merge_text(other.encode_to_text()), "merge reports a change")
-	_check(Progress._load().get_value("stamps", "golden_gate") == 100, "merge keeps a stamp's earliest time")
-	_check(Progress.has_stamp("hoover_tower"), "merge adds the other copy's stamps")
+	_check(Progress._load().get_value("achievements", "win_london") == 100, "merge keeps an achievement's earliest time")
+	_check(Progress.has_achievement("probation"), "merge adds the other copy's achievements")
 	_check(Progress.stat("runs", 0) == 3, "merge keeps the larger count")
 	_check(Progress.stat("bosses", []) == ["layoff", "incident"], "merge unites sets")
 	_check(Progress.stat("wins", {}) == {"coder": 4, "pm": 1}, "merge takes the larger count per key")
@@ -70,7 +70,7 @@ func _check_merge_rules() -> void:
 ## share one Progress here (it's static), so B's progress is put in place before B starts.
 func _check_two_devices(url: String) -> void:
 	Progress.reset()
-	Progress.add_stamp("golden_gate")
+	Progress.add_achievement("win_london")
 	Progress.add_achievement("first_day")
 	Progress.set_stat("runs", 3)
 	Progress.set_stat("bosses", ["layoff"])
@@ -82,14 +82,14 @@ func _check_two_devices(url: String) -> void:
 
 	# A save on A goes up by itself a moment later.
 	Cloud._instance = device_a
-	Progress.add_stamp("hoover_tower")
+	Progress.add_achievement("probation")
 	await create_timer(Cloud.UPLOAD_DELAY + 0.5).timeout
 	await _wait(func() -> bool: return not device_a._syncing, device_a)
-	_check((await _read_cloud(device_a)).contains("hoover_tower"), "a save on device A is uploaded")
+	_check((await _read_cloud(device_a)).contains("probation"), "a save on device A is uploaded")
 	Cloud._instance = null
 
 	Progress.reset()
-	Progress.add_stamp("bj_nest")
+	Progress.add_achievement("win_beijing")
 	Progress.set_stat("runs", 5)
 	Progress.set_stat("bosses", ["fubao"])
 	var device_b := await _device(url)
@@ -100,11 +100,11 @@ func _check_two_devices(url: String) -> void:
 	var typed := Cloud.format_code(code_a).to_lower()
 	_check((await device_b.redeem(typed)) == Cloud.Redeem.OK, "device B takes device A's code (typed in lower case)")
 	_check(device_b.code == code_a, "device B now shows A's code")
-	_check(Progress.has_stamp("golden_gate") and Progress.has_stamp("hoover_tower") and Progress.has_stamp("bj_nest"), "device B has both devices' stamps")
+	_check(Progress.has_achievement("win_london") and Progress.has_achievement("probation") and Progress.has_achievement("win_beijing"), "device B has both devices' achievements")
 	_check(Progress.stat("runs", 0) == 5, "device B keeps the larger run count")
 	_check(Progress.stat("bosses", []).size() == 2, "device B has both devices' bosses")
 	var cloud_text := await _read_cloud(device_a)
-	_check(cloud_text.contains("bj_nest"), "the merged save is in the cloud for device A too")
+	_check(cloud_text.contains("win_beijing"), "the merged save is in the cloud for device A too")
 	# Nothing is deleted on the server: the account B had on its own is kept, marked as merged.
 	var left_behind := await _state_of(device_b, old_device_id)
 	_check(left_behind.get("reason") == "redeemed" and left_behind.get("into") == device_b._session.user_id,
@@ -114,16 +114,16 @@ func _check_two_devices(url: String) -> void:
 	_check(await device_b.delete_account(), "device B deletes the cloud save")
 	_check(device_b.status == Cloud.Status.DISABLED and device_b.code.is_empty(), "the cloud save is off after deleting, with no code")
 	_check((await device_b.redeem(code_a)) == Cloud.Redeem.NOT_FOUND, "the deleted account's code is gone")
-	_check(Progress.has_stamp("bj_nest") and Progress.has_stamp("golden_gate"), "deleting keeps the progress on the device")
+	_check(Progress.has_achievement("win_beijing") and Progress.has_achievement("win_london"), "deleting keeps the progress on the device")
 	var deleted := await _state_of(device_b, shared_device_id)
 	_check(deleted.get("reason") == "player" and deleted.has("deleted"), "the deleted account is kept on the server, marked (%s)" % deleted)
-	_check((await _read_cloud(device_a)).contains("bj_nest"), "the deleted account's save is still on the server")
+	_check((await _read_cloud(device_a)).contains("win_beijing"), "the deleted account's save is still on the server")
 	var deleted_user := device_a._session.user_id
 	device_a._set_session(null)
 	await device_a._start()
 	_check(device_a.status == Cloud.Status.SYNCED and device_a._session.user_id != deleted_user, "device A, on the deleted account, gets a fresh one when it next connects")
 	_check(device_a.code.is_empty(), "device A forgets the deleted account's code")
-	_check((await _read_cloud(device_a)).contains("bj_nest"), "device A uploads its progress to the fresh account")
+	_check((await _read_cloud(device_a)).contains("win_beijing"), "device A uploads its progress to the fresh account")
 	device_b.enable()
 	await _wait(func() -> bool: return device_b.status == Cloud.Status.SYNCED, device_b)
 	_check(device_b.status == Cloud.Status.SYNCED and device_b.code.is_empty(), "turning it back on starts a fresh account")
@@ -136,25 +136,25 @@ func _check_two_devices(url: String) -> void:
 ## the old progress back.
 func _check_reset(url: String) -> void:
 	Progress.reset()
-	Progress.add_stamp("golden_gate")
+	Progress.add_achievement("win_london")
 	Progress.set_stat("runs", 4)
 	var device := await _device(url)
 	var old_code: String = await device.ensure_code()
 	var old_user := device._session.user_id
 	var old_device_id: String = device._config.get_value("cloud", "device_id", "")
-	_check((await _read_cloud(device)).contains("golden_gate"), "reset: the progress is in the cloud before")
+	_check((await _read_cloud(device)).contains("win_london"), "reset: the progress is in the cloud before")
 	await device.leave_account()
 	Progress.clear_all()
 	device.reconnect()
 	await _wait(func() -> bool: return device.status == Cloud.Status.SYNCED and device._session != null, device)
 	_check(device._session != null and device._session.user_id != old_user, "reset: the device is on a fresh account")
 	_check(device.code.is_empty(), "reset: no code until one is asked for")
-	_check(not Progress.has_stamp("golden_gate") and Progress.stat("runs", 0) == 0, "reset: the save on the device is empty")
-	_check(not (await _read_cloud(device)).contains("golden_gate"), "reset: the fresh account's cloud copy is empty")
+	_check(not Progress.has_achievement("win_london") and Progress.stat("runs", 0) == 0, "reset: the save on the device is empty")
+	_check(not (await _read_cloud(device)).contains("win_london"), "reset: the fresh account's cloud copy is empty")
 	var new_code: String = await device.ensure_code()
 	_check(new_code.length() == Cloud.CODE_LENGTH and new_code != old_code, "reset: a new code (%s)" % Cloud.format_code(new_code))
 	_check((await _state_of(device, old_device_id)).is_empty(), "reset: the old account isn't marked")
-	_check((await device.redeem(old_code)) == Cloud.Redeem.OK and Progress.has_stamp("golden_gate"),
+	_check((await device.redeem(old_code)) == Cloud.Redeem.OK and Progress.has_achievement("win_london"),
 		"reset: the old code still works and brings the old progress back")
 	device.queue_free()
 

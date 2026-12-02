@@ -1,9 +1,9 @@
 class_name BossPointers
 extends Node2D
 ## Arrows at the screen's edge pointing at bosses that are off screen, each with the boss's face,
-## so a boss walking in (or one the player ran away from) is never a surprise; and (.68) yellow ones
-## at open landmarks not checked in at yet, with the landmark's picture. Drawn in the world
-## around the player, so a phone playing turned sideways gets them turned with everything else.
+## so a boss walking in (or one the player ran away from) is never a surprise (.68–0.3.38 yellow
+## ones at open landmarks not checked in at yet too). Drawn in the world around the player, so a
+## phone playing turned sideways gets them turned with everything else.
 
 ## Kept clear of the screen's edges (the arrow reaches DISC_RADIUS + ARROW_SIZE past the disc's
 ## centre); more at the top, where the upgrade slots and buttons sit.
@@ -28,15 +28,7 @@ func _draw() -> void:
 	var center := game.player.position
 	var low := Vector2(-half.x + INSET_SIDE, -half.y + INSET_TOP)
 	var high := Vector2(half.x - INSET_SIDE, half.y - INSET_BOTTOM)
-	# Open landmarks not checked in at yet (Stamps, .68), under the bosses' arrows: the map has
-	# no minimap or arrows otherwise, and the corner ones are 40 seconds' walk away.
-	for id: String in Maps.current.STAMPS:
-		if game.stamps.done(id) or not game.stamps.is_open(id):
-			continue
-		var landmark_offset := game.stamps.ring_center(id) - center
-		if absf(landmark_offset.x) >= half.x or absf(landmark_offset.y) >= half.y:
-			_draw_pointer(center, landmark_offset, low, high, Art.BRAND, Art.BRAND_SOFT, Art.BRAND_DEEP,
-				Art.texture(Maps.current.STAMPS[id]["art"]))
+	# Only the bosses since 0.4.0: open landmarks not checked in at yet had yellow arrows too (.68).
 	for enemy in game.enemies:
 		if not enemy.is_elite or enemy.dead:
 			continue

@@ -27,6 +27,13 @@ them (backfill_job_boards, once, guarded by a storage object) every record on a 
 its job's board, which gives each player their best run on the job they made it with; their best
 with any other job before then is lost.
 
+Only the jobs' boards from 0.4.0 (the user: 排行榜 只有职业, new ones, with the game's 局外成长 gone so
+every run starts the same): mode "job" has no board of every job, only job_<map>_<job>, scored like
+survive_'s (how long, the longest first, `cleared` from 10:00). A submit goes on its job's board
+alone and its `rank` is the rank there (job_rank the same); a board call with mode "job" must name
+a job. Everything else stays as it was: a client before 0.4.0 still writes survive_ and its jobs'.
+Deploy this before a 0.4.0 client: a server without mode "job" takes it as no mode (the clear boards).
+
   survivors_set_name    {name}                    -> {ok, name} | {error}
   survivors_submit      {map, ms, job, run, cleared, mode} -> {ok, rank, job_rank, best_ms, best_cleared} | {error}
   survivors_board       {map, mode, job}          -> {records: [...], me: {...}|null, name}
@@ -88,8 +95,10 @@ local BLOCKED = {
 
 -- Each mode's boards (`mode` as the client sends it; none is normal): the clear boards, 无尽模式's
 -- (0.2.0) and from 0.3.29 the one mode's. All but the clear boards rank how long, the longest first.
-local MODES = { normal = "clear_", endless = "endless_", survive = "survive_" }
-local LASTING = { endless = true, survive = true }
+local MODES = { normal = "clear_", endless = "endless_", survive = "survive_", job = "job_" }
+local LASTING = { endless = true, survive = true, job = true }
+-- Modes with no board of every job (0.4.0), only one a job.
+local JOB_ONLY = { job = true }
 
 local function mode_of(asked)
   return MODES[asked] and asked or "normal"
@@ -113,13 +122,15 @@ for map, _ in pairs(MAPS) do
     if mode ~= "normal" then
       metadata.mode = mode
     end
-    local ok, err = pcall(nk.leaderboard_create, board_id(map, mode), true, order, "best", nil, metadata, true)
-    if not ok then
-      nk.logger_warn(("leaderboard %s: %s"):format(board_id(map, mode), tostring(err)))
+    if not JOB_ONLY[mode] then
+      local ok, err = pcall(nk.leaderboard_create, board_id(map, mode), true, order, "best", nil, metadata, true)
+      if not ok then
+        nk.logger_warn(("leaderboard %s: %s"):format(board_id(map, mode), tostring(err)))
+      end
     end
     -- Each job's, the same (0.3.7).
     for job, _ in pairs(JOBS) do
-      ok, err = pcall(nk.leaderboard_create, board_id(map, mode, job), true, order, "best", nil,
+      local ok, err = pcall(nk.leaderboard_create, board_id(map, mode, job), true, order, "best", nil,
         { map = map, mode = mode, job = job }, true)
       if not ok then
         nk.logger_warn(("leaderboard %s: %s"):format(board_id(map, mode, job), tostring(err)))
@@ -302,11 +313,18 @@ local function submit(context, payload)
     score = cleared and math.floor(ms) or SURVIVED_FROM - math.floor(ms)
   end
   local metadata = { job = job, run = tostring(entry.run or "") }
-  nk.leaderboard_record_write(board_id(map, mode), context.user_id, nil, score, 0, metadata)
+  -- The job's board only for mode "job" (0.4.0), whose rank is then the one said.
+  if not JOB_ONLY[mode] then
+    nk.leaderboard_record_write(board_id(map, mode), context.user_id, nil, score, 0, metadata)
+  end
   -- And its job's board (0.3.7).
   nk.leaderboard_record_write(board_id(map, mode, job), context.user_id, nil, score, 0, metadata)
-  local record = own_record(map, context.user_id, mode)
   local job_record = own_record(map, context.user_id, mode, job)
+  -- Not `and ... or`: a missing job record must not fall through to a board mode "job" hasn't got.
+  local record = job_record
+  if not JOB_ONLY[mode] then
+    record = own_record(map, context.user_id, mode)
+  end
   local best_ms, best_cleared = decoded(record and record.score or score, mode)
   return reply({ ok = true, rank = record and record.rank or 0, job_rank = job_record and job_record.rank or 0,
     best_ms = best_ms, best_cleared = best_cleared })
@@ -317,7 +335,8 @@ local function board(context, payload)
   local map, mode = asked.map, mode_of(asked.mode)
   -- A job's board (0.3.7) when one is asked for; anything else is the whole board.
   local job = JOBS[asked.job] and asked.job or nil
-  if not MAPS[map] then
+  -- Mode "job" (0.4.0) has no whole board to fall back on.
+  if not MAPS[map] or (JOB_ONLY[mode] and job == nil) then
     return reply({ error = "invalid" })
   end
   local records, owner_records = nk.leaderboard_records_list(board_id(map, mode, job), { context.user_id }, BOARD_SIZE, nil, 0)

@@ -8,12 +8,8 @@ signal inventory_changed
 signal level_up_offered(choices: Array, lucky: bool)
 signal run_ended(victory: bool)
 signal announced(text: String)
-## `salary`: the 工资 this one paid, one of the rating's amounts.
-signal chest_opened(funding_round: Dictionary, salary: int, item: Dictionary, boss_slot: int)
 ## A boss is starting one of its attacks (its form, BossKits.HINTS); the HUD explains how to dodge it.
 signal boss_move(form: String)
-## The player died holding a 返聘 (Progress.revives_left, `left` of them) they may spend.
-signal revive_offered(left: int)
 ## The screensaver's logo hit a corner and the game stands still for its cut-in (on_screensaver_corner).
 signal corner_cut_in
 ## Every corner the screensaver's logo hits (0.3.26: its blast is the whole screen), for the HUD's flash.
@@ -22,9 +18,9 @@ signal corner_hit
 ## while the game stands still CUT_IN_SECONDS.
 signal cut_in(art: String, title: String, line: String)
 
-## CHEST is a boss's year-end bonus being opened (the chest dialog in Hud). REVIVE is the player
-## dead, asked whether to spend a 返聘 (the revive dialog in Hud).
-enum State { TITLE, PLAYING, PAUSED, LEVEL_UP, CHEST, ENDED, REVIVE }
+## LEVEL_UP is any pick on the level-up panel: a level-up's, a boss's (boss_offer) or a desk's.
+## CHEST (the year-end bonus's dialog) and REVIVE (返聘's) went with them in 0.4.0.
+enum State { TITLE, PLAYING, PAUSED, LEVEL_UP, ENDED }
 
 ## 下班 at RUN_SECONDS (0.3.29, the user: 十分钟后怪继续刷 → 只留一个模式，无尽模式去掉): the run is won
 ## there (clocked_out(), Achievements.clock_out) and goes on, the crowd 1.5 times the curve
@@ -147,45 +143,10 @@ const NAP_DROP_CHANCE := 0.005
 const NAP_FROM_LEVEL := 10
 ## 2 since 0.3.34 (the user: 午休改短点 → 2s; 3 before).
 const NAP_SECONDS := 2.0
-## A 红包 (.61) pays one of these in 工资, saved at once like a year-end bonus's. Regular kills drop
-## one from the start, so even a run over before its first boss earns a little.
-const RED_PACKET_DROP_CHANCE := 0.005
-const RED_PACKET_SALARY := [6, 8, 16, 18]
-## A 加班申请 (.99, MapObjects): enemy health from then on, and 年终奖 and 红包 pay, up by these per
-## form signed (FORM_HEALTH works out at −0.41 logit a form by DESIGN.md 2.8's formula).
-const FORM_HEALTH := 0.1
-const FORM_REWARD := 0.3
-## A boss's year-end bonus (年终奖, a chest) opens on a performance rating, which decides how much
-## 工资 it pays (`salary`: since .70 one amount per boss, the 2:00 / 4:00 / 6:00 / 8:00 boss in turn,
-## chest_salary; .63–.69 one amount a rating; before, one of several at random), kept in the
-## save for 培训 (Training), and one upgrade in the run at the rating's `rarity` (Upgrades.RARITIES:
-## 绩效 C 普通 white, B 优秀 green, A 稀有 blue, S 史诗 purple; Upgrades.chest_upgrade). It gave
-## 1 / 3 / 5 free upgrades until .43, none from .44 (年终奖改成给工资) and one again from .46 (the
-## user: 年终奖开箱同时送一个局内升级). 绩效 S no longer gives a 返聘 (.43's prize, bought in 培训
-## now). The odds are fixed since .43: neither luck nor anything about the boss moves them, and
-## since .46 the game doesn't show them (the user: 概率藏起来不要可见); the site does again from .60
-## (the user: 官网写上). Since .63 (the user: 年终奖调低点，最高 666; S 一档 666，C 一档 66，A、B
-## 以 66 结尾; S 5%, C 10%, B 60%, A 25%) four ratings at one lucky number each, ¥206 on average;
-## .60–.62 had three at 80 / 15 / 5 (¥66–288 / ¥366–588 / ¥666–888 in 66s and 88s, ¥252 on
-## average), and 86 / 9 / 5 before. The ids are the data's (Telemetry `chests`) from when these were
-## funding rounds (天使轮 / A 轮 / IPO), kept so runs before and after compare; 绩效 C, new in .63,
-## is the round before them all (种子轮). Since .70 (the user: 四个 boss 根据顺序 C 66, 88, 166, 188，
-## B 266, 288, 366, 388，A 466, 488, 566, 588，S 666) the later the boss, the more it pays, by the
-## boss's place in the map's line-up (BOSSES), not the order they fall in: on these odds about
-## ¥316 / 337 / 411 / 432, ¥1496 for all four (.63–.69: ¥206 each, ¥824).
-const FUNDING_ROUNDS := [
-	{"id": "seed", "name": "绩效 C", "salary": [66, 88, 166, 188], "rarity": 0, "weight": 10.0},
-	{"id": "angel", "name": "绩效 B", "salary": [266, 288, 366, 388], "rarity": 1, "weight": 60.0},
-	{"id": "series_a", "name": "绩效 A", "salary": [466, 488, 566, 588], "rarity": 2, "weight": 25.0},
-	{"id": "ipo", "name": "绩效 S", "salary": [666, 666, 666, 666], "rarity": 3, "weight": 5.0},
-]
-## A 返聘 brings the player back on this share of their health, untouchable for REVIVE_INVULN
-## seconds, with everything within REVIVE_RADIUS pushed off and stunned (like a 站会's, no damage).
-const REVIVE_HP := 0.5
-const REVIVE_INVULN := 2.0
-const REVIVE_RADIUS := 140.0
-const REVIVE_PUSH := 260.0
-const REVIVE_STUN := 1.5
+## A boss down (and a meeting room won, MapObjects) is a pick like a level-up's since 0.4.0 (the user:
+## 年终奖、红包删掉，干掉 boss 和升级一样，给选择): offer_boss_pick. Until then it opened a year-end bonus
+## (年终奖: a 绩效 rating, 工资 for 培训 and one upgrade at the rating's rarity), and 返聘 (bought in
+## 培训) could bring a dead player back once a run; both went with 培训 (DESIGN.md 2.5, 2.12).
 ## Melee feel: a beat of hit-stop when a melee weapon lands on a boss (at most every
 ## HITSTOP_GAP), a small shake when one swing catches a crowd of SHAKE_CROWD or more.
 const HITSTOP_SECONDS := 0.04
@@ -194,9 +155,9 @@ const HITSTOP_SPEED := 0.05
 const SHAKE_CROWD := 5
 ## A boss going down: a longer beat of hit-stop, a ring and a shake.
 const BOSS_KILL_HITSTOP := 0.08
-## How long after a boss goes down its year-end bonus opens by itself (.69, the user: boss 不用掉落
-## 宝箱，打完 boss 自动出动画；不用捡): long enough to see it fall before the dialog covers it.
-const BOSS_CHEST_DELAY := 0.6
+## How long after a boss goes down its pick comes (its cut-in, then the cards; .69 for the year-end
+## bonus it was until 0.4.0): long enough to see it fall before the dialog covers it.
+const BOSS_PICK_DELAY := 0.6
 ## Hits pushing at least this hard kick up dust behind what they hit.
 const DUST_PUSH := 120.0
 ## Every job talks trash (Jobs "lines") when its own weapon lands a hit, at most this often.
@@ -229,6 +190,13 @@ var _overtime_shown := 0
 var level := 1
 var xp := 0
 var queued_level_ups := 0
+## Picks earned by a boss or a meeting room (offer_boss_pick) still to come; offered before the
+## banked level-ups, without moving the level on.
+var queued_boss_picks := 0
+## Whether the cards on screen are a boss's pick (the HUD heads them with who went down).
+var boss_offer := false
+## What the next boss pick's heading says went down (a boss's name, or the meeting room).
+var _boss_pick_titles: Array[String] = []
 var current_choices: Array = []
 ## Whether luck added a card to the level-up on screen; a 刷新 of it (reroll_upgrade) keeps it.
 var _offer_lucky := false
@@ -240,19 +208,12 @@ var damage_since := {}
 var runs_before := 0
 ## Whether the player has moved yet this run; the HUD shows how to until they do.
 var has_moved := false
-## This run's id: Telemetry's `run`, and in the save the key of a 返聘 spent or earned in it.
+## This run's id: Telemetry's `run`, and the key of the run's 战绩 in the save.
 var run_id := "%08x" % randi()
-## Whether this run has spent its 返聘: one a run at most, however many are saved up.
-var revived := false
-## Year-end bonuses picked up while another was open, opened once it closes: each one's lowest
-## rating (an index into FUNDING_ROUNDS).
-var _waiting_chests: Array[int] = []
-## Year-end bonuses opened this run, numbering the 工资 they pay (their ids in the save).
-var _chests_opened := 0
-## 工资 this run's year-end bonuses and 红包 paid (the result screen, Telemetry).
-var salary_earned := 0
-## 红包 picked up this run, numbering the 工资 they pay (their ids in the save).
-var red_packets := 0
+## Boss picks taken this run (the run's data).
+var boss_picks := 0
+## What the heading of the boss pick on screen says went down.
+var boss_offer_title := ""
 ## 午休 picked up this run (Telemetry).
 var naps := 0
 ## Seconds left of the 午休 under way: enemies that turn up meanwhile are stopped for the rest.
@@ -293,8 +254,8 @@ var _frozen := false
 ## for a cut-in like a 技能's, at most once every CORNER_CUT_IN_GAP seconds of play (three logos can
 ## hit corners close together); in between a corner just blasts and says so, as before.
 const CORNER_FREEZE := 0.8
-## The game stands still this long for a cut-in like a 技能's (play_cut_in): before a year-end bonus
-## opens (0.3.19, the user: 紧急会议通过，boss 死亡都暂停下，给个动画，然后再开年终奖，不然不知道为啥开了),
+## The game stands still this long for a cut-in like a 技能's (play_cut_in): before a boss's pick
+## (a year-end bonus until 0.4.0; 0.3.19, the user: 紧急会议通过，boss 死亡都暂停下，给个动画，然后再开年终奖，不然不知道为啥开了),
 ## and since 0.3.20 (the user picked these: boss 出场、10:00 下班、通关、紧急会议开始、天气开始) as a boss
 ## comes, at the clock-out, before the result screen of a clear, as a meeting starts and as the weather comes.
 const CUT_IN_SECONDS := 1.0
@@ -305,13 +266,8 @@ var _next_taunt_at := 0.0
 ## Where the outsourced workers stand this frame (SquadWeapon sets it): enemies near one go for it
 ## instead of the player.
 var decoys: Array[Vector2] = []
-## What this run adds to 局外成长: landmarks checked in at, achievements earned.
-var stamps: Stamps
-## The parcels, meeting rooms, 加班申请 forms and desks laid about the map each run (.99).
+## The parcels, meeting rooms and desks laid about the map each run (.99; 加班申请 forms until 0.4.0).
 var map_objects: MapObjects
-## 加班申请 signed this run (MapObjects, .99): each makes enemies spawned from then on
-## FORM_HEALTH sturdier and the year-end bonuses and 红包 FORM_REWARD richer.
-var signed_forms := 0
 ## Whether the cards on screen are a charged desk's (MapObjects) rather than a level-up's.
 var desk_offer := false
 var achievements: Achievements
@@ -335,7 +291,6 @@ func _ready() -> void:
 
 	# The world is built from the map, so it is settled before anything else.
 	Maps.use(Maps.saved())
-	stamps = Stamps.new(self)
 	achievements = Achievements.new(self)
 	player = Player.new()
 	player.game = self
@@ -366,9 +321,6 @@ func _ready() -> void:
 	var boss_pointers := BossPointers.new()
 	boss_pointers.game = self
 	number_layer.add_child(boss_pointers)
-	var stamp_rings := StampRings.new()
-	stamp_rings.game = self
-	add_child(stamp_rings)
 	map_objects = MapObjects.new()
 	map_objects.game = self
 	add_child(map_objects)
@@ -440,7 +392,6 @@ func _process(delta: float) -> void:
 	_tick_ultimate_things(delta)
 	_tick_pickups(delta)
 	_check_player_contact()
-	stamps.tick(delta)
 	map_objects.tick(delta)
 	achievements.tick(delta)
 
@@ -691,7 +642,7 @@ func _fill_preview() -> void:
 
 
 ## A frame of the demo: what a frame of play does for the crowd and the skill, minus the spawner,
-## the clock, touching the player, pickups, landmarks, map objects, achievements and the run's data.
+## the clock, touching the player, pickups, map objects, achievements and the run's data.
 func _tick_preview(delta: float) -> void:
 	_preview_clock += delta
 	# A slow figure of eight round the start, so the weapons that aim where the player faces sweep.
@@ -849,26 +800,22 @@ func _kill(enemy: Enemy) -> void:
 		# wasn't enough to send them to the star.
 		star.point_at()
 	if enemy.is_elite:
-		# No chest on the ground since .69: the year-end bonus opens by itself a beat later. A
-		# pausable timer, so a level-up, the pause screen or 返聘 holding the game holds it too;
-		# if the run ends first (the tree stays paused) it never opens.
-		# Which of the map's bosses it was decides the 工资 (.70); a boss from outside the line-up
-		# (测试模式, --boss) pays as the first.
-		# Its slot, not its place in the map's BOSSES: since .99 any map's boss can come at a slot.
-		var boss_slot := maxi(BossKits.slot_of(enemy.type_name), 0)
-		get_tree().create_timer(BOSS_CHEST_DELAY, false).timeout.connect(_bonus_after_cut_in.bind(
-			Spawner.ENEMY_TYPES[enemy.type_name]["art"], tr("%s被干掉了！") % tr(Spawner.ENEMY_TYPES[enemy.type_name]["name"]),
-			tr("年终奖到账，开箱"), boss_slot))
+		# A pick like a level-up's a beat later (0.4.0; the year-end bonus opened here until then). A
+		# pausable timer, so a level-up or the pause screen holding the game holds it too; if the
+		# run ends first (the tree stays paused) it never comes.
+		var boss_name := tr(Spawner.ENEMY_TYPES[enemy.type_name]["name"])
+		get_tree().create_timer(BOSS_PICK_DELAY, false).timeout.connect(_pick_after_cut_in.bind(
+			Spawner.ENEMY_TYPES[enemy.type_name]["art"], tr("%s被干掉了！") % boss_name,
+			tr("选一个带走"), tr("%s被干掉了") % boss_name))
 		# No 珍珠奶茶 from a boss since .99 (the user: 奶茶放到快递里面，boss 不用了): it comes in the
 		# parcels on the ground (MapObjects) instead; .48–.98 every boss dropped one.
-	# Regular kills drop no 珍珠奶茶 since .48, only now and then a magnet, a 午休 or a 红包.
+	# Regular kills drop no 珍珠奶茶 since .48, only now and then a magnet or a 午休 (a 红包 too
+	# until 0.4.0).
 	else:
 		if _rare_drop_due(MAGNET_DROP_CHANCE, MAGNET_FROM_LEVEL):
 			_drop(Pickup.Kind.MAGNET, enemy.position + Vector2(6, 0), 1)
 		if _rare_drop_due(NAP_DROP_CHANCE, NAP_FROM_LEVEL):
 			_drop(Pickup.Kind.NAP, enemy.position + Vector2(-6, 0), 1)
-		if _rare_drop_due(RED_PACKET_DROP_CHANCE, 1):
-			_drop(Pickup.Kind.RED_PACKET, enemy.position + Vector2(0, 6), RED_PACKET_SALARY[rng.randi() % RED_PACKET_SALARY.size()])
 	# Freed only once the grid no longer references it (next rebuild); until then queries skip
 	# it via `dead`. Freeing now would leave a dangling entry for anything that queries before
 	# the next rebuild.
@@ -1073,8 +1020,6 @@ func _collect(pickup: Pickup) -> void:
 			Sound.play("heal")
 			player.heal(HEAL_AMOUNT)
 			announce(tr("珍珠奶茶，回血 %d！") % roundi(HEAL_AMOUNT))
-		Pickup.Kind.BONUS:
-			_open_chest(pickup.value)
 		Pickup.Kind.MAGNET:
 			Sound.play("magnet")
 			# Only the stars on screen (.48, the user: 不是全图，而是全屏幕): the view is centred on
@@ -1087,15 +1032,6 @@ func _collect(pickup: Pickup) -> void:
 			announce("磁铁！屏幕里的星星都飞过来了")
 		Pickup.Kind.NAP:
 			_take_nap()
-		Pickup.Kind.RED_PACKET:
-			Sound.play("payout")
-			red_packets += 1
-			# More for each 加班申请 signed (.99).
-			var paid := roundi(pickup.value * reward_scale())
-			Progress.add_salary("%s-rp-%d" % [run_id, red_packets], paid)
-			salary_earned += paid
-			Effects.callout(self, player.position + Vector2(0.0, -22.0), "+¥%d" % paid, Art.RED, 13)
-			announce(tr("红包！工资 +¥%d") % paid)
 
 
 ## A 午休 (NAP_SECONDS): every enemy on the map stops where it is, bosses for the whole time too,
@@ -1149,12 +1085,16 @@ func add_xp(amount: int) -> void:
 	_offer_level_up()
 
 
+## The next pick due, if the game is free for it: a boss's first (offer_boss_pick), then the
+## banked level-ups.
 func _offer_level_up() -> void:
-	if state != State.PLAYING or queued_level_ups <= 0:
+	if state != State.PLAYING or (queued_level_ups <= 0 and queued_boss_picks <= 0):
 		return
+	boss_offer = queued_boss_picks > 0
+	if boss_offer:
+		boss_offer_title = _boss_pick_titles.pop_front() if not _boss_pick_titles.is_empty() else ""
 	_offer_lucky = upgrades.lucky_card()
-	# The level this offer is for: `level` has already counted every banked level-up.
-	current_choices = upgrades.roll_choices(upgrades.choice_count(_offer_lucky), level - queued_level_ups + 1)
+	current_choices = upgrades.roll_choices(upgrades.choice_count(_offer_lucky), _offer_level())
 	# Only a card that really came out counts (a near-empty pool may not fill the extra slot).
 	_offer_lucky = _offer_lucky and current_choices.size() > upgrades.choice_count()
 	telemetry.on_offer(current_choices)
@@ -1184,7 +1124,7 @@ func reroll_upgrade() -> void:
 	player.rerolls -= 1
 	telemetry.on_reroll()
 	var count := upgrades.choice_count(_offer_lucky)
-	current_choices = upgrades.roll_choices(count, level - queued_level_ups + 1, true)
+	current_choices = upgrades.roll_choices(count, _offer_level(), true)
 	_offer_lucky = _offer_lucky and current_choices.size() > upgrades.choice_count()
 	telemetry.on_offer(current_choices)
 	Sound.play("level_up")
@@ -1199,38 +1139,41 @@ func choose_upgrade(index: int) -> void:
 		return
 	upgrades.apply(current_choices[index])
 	telemetry.on_pick(current_choices[index])
-	queued_level_ups -= 1
+	if boss_offer:
+		queued_boss_picks -= 1
+		boss_picks += 1
+		boss_offer = false
+	else:
+		queued_level_ups -= 1
 	Sound.play("pick")
 	state = State.PLAYING
 	get_tree().paused = false
 	inventory_changed.emit()
-	# Several level-ups can be banked at once (big gems, chests); offer them back to back.
+	# Several picks can be banked at once (big gems, a boss down meanwhile); offer them back to back.
+	_offer_level_up()
+
+
+## The level the offer on screen is for (Upgrades.roll_choices: the job's pair is due at some): a
+## level-up's own, `level` having counted every banked one already; a boss pick's none (0), so it
+## never brings the job's pair a second time.
+func _offer_level() -> int:
+	return 0 if boss_offer else level - queued_level_ups + 1
+
+
+## A boss down or a meeting room won (0.4.0, the user: 干掉 boss 和升级一样，给选择): a pick on the
+## level-up panel, headed `title` (who went down), as many cards as a level-up and rarities by luck
+## the same. It doesn't move the level on. Offered at once when the game is free, or after
+## whatever is on screen, before the banked level-ups.
+func offer_boss_pick(title: String) -> void:
+	queued_boss_picks += 1
+	_boss_pick_titles.append(title)
 	_offer_level_up()
 
 
 # --- Things on the map (MapObjects, .99) -------------------------------------------------
 
-## What the 年终奖 and 红包 pay this run: up FORM_REWARD for each 加班申请 signed.
-func reward_scale() -> float:
-	return 1.0 + FORM_REWARD * signed_forms
-
-
-## Enemy health from now on: up FORM_HEALTH for each 加班申请 signed (Spawner.hp_scale).
-func form_health_scale() -> float:
-	return 1.0 + FORM_HEALTH * signed_forms
-
-
-## A 加班申请 signed (MapObjects): harder and better paid from now on, and said so.
-func sign_form() -> void:
-	signed_forms += 1
-	Sound.play("alarm")
-	announce(tr("加班申请 ×%d：怪 +%d%% 血，年终奖和红包 +%d%%") % [signed_forms,
-		roundi(FORM_HEALTH * signed_forms * 100.0), roundi(FORM_REWARD * signed_forms * 100.0)])
-	inventory_changed.emit()
-
-
 ## A charged desk (MapObjects): its cards on the level-up panel, the game held meanwhile. Waits
-## for a free moment when a level-up, chest or anything else is on screen.
+## for a free moment when a level-up or anything else is on screen.
 func offer_desk(golden: bool) -> void:
 	if state != State.PLAYING:
 		map_objects.desk_waiting.append(golden)
@@ -1255,16 +1198,17 @@ func _take_desk(choice: Dictionary) -> void:
 	_offer_level_up()
 
 
-## A meeting room cleared in time (MapObjects): a year-end bonus at the first boss's pay.
+## A meeting room cleared in time (MapObjects): a pick like a boss's (a year-end bonus until 0.4.0).
 func open_meeting_bonus() -> void:
-	_bonus_after_cut_in("meeting_room", tr("会开完了！"), tr("%d 个精英都打完了，发年终奖") % MapObjects.ROOM_ELITES, 0)
+	_pick_after_cut_in("meeting_room", tr("会开完了！"), tr("%d 个精英都打完了，选一个带走") % MapObjects.ROOM_ELITES, tr("会开完了"))
 
 
-## A year-end bonus after its cut-in: what earned it, then the chest. Straight to the chest (which
-## waits its turn as ever) when no cut-in can play (play_cut_in).
-func _bonus_after_cut_in(art: String, title: String, line: String, boss_slot: int) -> void:
-	if not play_cut_in(art, title, line, _open_chest.bind(boss_slot)):
-		_open_chest(boss_slot)
+## A boss pick after its cut-in: what earned it, then the cards (offer_boss_pick, headed
+## `pick_title`). Straight to the cards (which wait their turn as ever) when no cut-in can play
+## (play_cut_in).
+func _pick_after_cut_in(art: String, title: String, line: String, pick_title: String) -> void:
+	if not play_cut_in(art, title, line, offer_boss_pick.bind(pick_title)):
+		offer_boss_pick(pick_title)
 
 
 ## Stands the game still CUT_IN_SECONDS for a cut-in (`art`, `title`, `line`; Hud), then `then`.
@@ -1281,62 +1225,6 @@ func play_cut_in(art: String, title: String, line: String, then := Callable()) -
 ## A pickup put down by something on the map (a parcel's contents, MapObjects).
 func drop(kind: Pickup.Kind, at: Vector2, value: int) -> Pickup:
 	return _drop_xp(at, value) if kind == Pickup.Kind.XP else _drop(kind, at, value)
-
-
-# --- Year-end bonuses (boss chests) ------------------------------------------------------
-
-## Rolls the rating and pays its 工资 for the `boss_slot`th boss (chest_salary), saves that straight away (closing the page mid-run keeps it, as a stamp), applies its
-## upgrade and pauses while the HUD opens the chest. A second one due meanwhile (two bosses down
-## together, or one falling as a level-up is offered) waits its turn. Opened BOSS_CHEST_DELAY after
-## a boss's kill since .69; until then the boss dropped it as a pickup (Pickup.Kind.BONUS, kept
-## but no longer dropped, whose `value` comes here as the slot) and it opened when picked up.
-func _open_chest(boss_slot: int = 0) -> void:
-	if state != State.PLAYING:
-		_waiting_chests.append(boss_slot)
-		return
-	var funding_round: Dictionary = FUNDING_ROUNDS[_roll_rating()]
-	_chests_opened += 1
-	var chest_id := "%s-%d" % [run_id, _chests_opened]
-	# More for each 加班申请 signed (.99).
-	var salary := roundi(chest_salary(funding_round, boss_slot) * reward_scale())
-	Progress.add_salary(chest_id, salary)
-	salary_earned += salary
-	var item := upgrades.chest_upgrade(funding_round["rarity"])
-	# What it changes, worked out before it's applied: afterwards the numbers would be the next step's.
-	item["numbers"] = upgrades.numbers(item)
-	upgrades.apply(item)
-	telemetry.on_chest(funding_round["id"], item)
-	state = State.CHEST
-	get_tree().paused = true
-	inventory_changed.emit()
-	chest_opened.emit(funding_round, salary, item, boss_slot)
-
-
-## What a rating (a FUNDING_ROUNDS entry) pays for the `boss_slot`th boss of the map (0 = 2:00's).
-static func chest_salary(funding_round: Dictionary, boss_slot: int) -> int:
-	var amounts: Array = funding_round["salary"]
-	return amounts[clampi(boss_slot, 0, amounts.size() - 1)]
-
-
-## A year-end bonus's rating, an index into FUNDING_ROUNDS: by their weights, at least `lowest_round`.
-func _roll_rating(lowest_round: int = 0) -> int:
-	var weights := PackedFloat32Array()
-	for option: Dictionary in FUNDING_ROUNDS:
-		weights.append(option["weight"])
-	return maxi(rng.rand_weighted(weights), lowest_round)
-
-
-## The HUD's "take it" button (and the smoke-test bot).
-func close_chest() -> void:
-	if state != State.CHEST:
-		return
-	state = State.PLAYING
-	get_tree().paused = false
-	if not _waiting_chests.is_empty():
-		_open_chest(_waiting_chests.pop_front())
-		return
-	# Level-ups earned while the chest was open (its stars, a kill landing as it opened).
-	_offer_level_up()
 
 
 # --- Run state -----------------------------------------------------------------------------
@@ -1420,10 +1308,8 @@ func start_run() -> void:
 ## Zeroes the tilt to how the phone is held right now, and says so: without the hint, the first
 ## tilt player wonders why holding the phone at an angle doesn't send them running.
 func _on_run_started() -> void:
-	# Every landmark checked in at and every rank trained in earlier runs: after the job's own
-	# build, before the run's data notes the player's numbers.
-	Stamps.apply_all(player)
-	Training.apply(player)
+	# Every run starts the same since 0.4.0 (the user: 每个人每次进来都是平等的): nothing from earlier
+	# runs (打卡's landmark bonuses, 培训) goes on the player any more.
 	# A test run (TestMode) isn't reported: it would skew the live numbers.
 	if not TestMode.on:
 		telemetry.start()
@@ -1437,7 +1323,7 @@ func _on_run_started() -> void:
 
 ## 测试模式: the run as if played up to `minute`: the clock there, the bosses before it skipped,
 ## and the level a player who picks up every star would have, each level-up a random card, plus
-## the skipped bosses' year-end bonus upgrades (none from .44 to .45; their 工资 isn't paid).
+## a random card for each skipped boss's pick.
 func _fast_forward(minute: int) -> void:
 	elapsed = minute * 60.0
 	var bosses := spawner.skip_to(elapsed)
@@ -1448,8 +1334,11 @@ func _fast_forward(minute: int) -> void:
 		var choices := upgrades.roll_choices(upgrades.choice_count(), level)
 		if not choices.is_empty():
 			upgrades.apply(choices[rng.randi() % choices.size()])
+	# Each skipped boss's pick (0.4.0), taken at random like the level-ups'.
 	for i in bosses:
-		upgrades.apply(upgrades.chest_upgrade(FUNDING_ROUNDS[_roll_rating()]["rarity"]))
+		var boss_choices := upgrades.roll_choices(upgrades.choice_count())
+		if not boss_choices.is_empty():
+			upgrades.apply(boss_choices[rng.randi() % boss_choices.size()])
 	xp = 0
 	player.hp = player.max_hp
 	inventory_changed.emit()
@@ -1489,45 +1378,9 @@ func restart() -> void:
 	get_tree().reload_current_scene()
 
 
-## With a 返聘 saved and none spent this run, the player chooses (the HUD's revive dialog, paused);
-## otherwise the run is over.
+## Going down ends the run (返聘 brought a player back once until 0.4.0).
 func _on_player_died() -> void:
-	if state == State.PLAYING and not revived and Progress.revives_left() > 0:
-		state = State.REVIVE
-		get_tree().paused = true
-		revive_offered.emit(Progress.revives_left())
-		return
 	# Past 10:00 the run was won already (0.3.29): going down ends the 加班.
-	_end_run(won)
-
-
-## The revive dialog's 返聘: one spent from the save, the player back on REVIVE_HP of their health
-## with room round them, and the run goes on.
-func accept_revive() -> void:
-	if state != State.REVIVE:
-		return
-	revived = true
-	Progress.use_revive(run_id)
-	telemetry.on_revive(true)
-	achievements.on_revive()
-	player.revive(player.max_hp * REVIVE_HP, REVIVE_INVULN)
-	Effects.ring(self, player.position, REVIVE_RADIUS, Art.GREEN)
-	for enemy in query_enemies(player.position, REVIVE_RADIUS, false):
-		enemy.stun(REVIVE_STUN)
-		# A pushing hit for nothing: not damage_enemy, which would count it and float a 0.
-		enemy.take_hit(0.0, (enemy.position - player.position).normalized() * REVIVE_PUSH)
-	state = State.PLAYING
-	get_tree().paused = false
-	Sound.play("heal")
-	announce("返聘成功，回来上班！")
-
-
-## The revive dialog's 下班: the 返聘 stays saved for another run, this one is over.
-func decline_revive() -> void:
-	if state != State.REVIVE:
-		return
-	telemetry.on_revive(false)
-	state = State.PLAYING
 	_end_run(won)
 
 

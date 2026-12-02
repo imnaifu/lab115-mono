@@ -2,7 +2,7 @@ extends SceneTree
 ## Writes everything the 官网 shows (tools/build_site.py) as JSON: the jobs, weapons, passives,
 ## every enemy by the bestiary's groups (a boss with its attacks and lines), the maps and their
 ## landmarks, the achievements and a run's schedule; the player's stats, card rarity, luck, drops,
-## the year-end bonus and 培训, the XP curve and how a run gets harder; read straight from the game's own tables
+## the XP curve and how a run gets harder (the year-end bonus and 培训 too until 0.4.0); read straight from the game's own tables
 ## and formulas, so the site says what the game does. Art is named, not included: build_site.py
 ## reads assets/art/ itself.
 ##
@@ -21,8 +21,8 @@ func _initialize() -> void:
 		printerr("usage: -- <out.json>")
 		quit(1)
 		return
-	# A save of its own in memory: the 培训 totals are worked out by buying in it (_train_fully),
-	# and nothing here should read or write whoever's save is on this machine.
+	# A save of its own in memory: nothing here should read or write whoever's save is on this
+	# machine (the 培训 totals were worked out by buying in it until 0.4.0).
 	Progress.to_disk = false
 	Progress.reset()
 	var data := {
@@ -42,8 +42,7 @@ func _initialize() -> void:
 		"map_objects": {"parcels": MapObjects.PARCELS, "parcel_respawn": MapObjects.PARCEL_RESPAWN,
 			"parcel_loot": MapObjects.PARCEL_LOOT, "parcel_xp": MapObjects.PARCEL_XP, "parcel_xp_per_minute": MapObjects.PARCEL_XP_PER_MINUTE,
 			"rooms": MapObjects.ROOMS, "room_elites": MapObjects.ROOM_ELITES, "room_seconds": MapObjects.ROOM_SECONDS,
-			"room_elite_health": MapObjects.ROOM_ELITE_HEALTH, "forms": MapObjects.FORMS, "form_sign": MapObjects.FORM_SIGN,
-			"form_health": Game.FORM_HEALTH, "form_reward": Game.FORM_REWARD, "desks": MapObjects.DESKS,
+			"room_elite_health": MapObjects.ROOM_ELITE_HEALTH, "desks": MapObjects.DESKS,
 			"golden_desk_chance": MapObjects.GOLDEN_DESK_CHANCE, "desk_charge": MapObjects.DESK_CHARGE,
 			"desk_share": Upgrades.DESK_SHARE, "golden_desk_legendary": Upgrades.GOLDEN_DESK_LEGENDARY},
 		"stats": _stats(),
@@ -52,10 +51,7 @@ func _initialize() -> void:
 		"drops": {"heal_amount": Game.HEAL_AMOUNT,
 			"magnet_chance": Game.MAGNET_DROP_CHANCE, "magnet_from_level": Game.MAGNET_FROM_LEVEL,
 			"nap_chance": Game.NAP_DROP_CHANCE, "nap_from_level": Game.NAP_FROM_LEVEL, "nap_seconds": Game.NAP_SECONDS,
-			"red_packet_chance": Game.RED_PACKET_DROP_CHANCE, "red_packet_salary": Game.RED_PACKET_SALARY,
-			"max_pickups": Game.MAX_PICKUPS, "chests": Game.FUNDING_ROUNDS,
-			"revive": {"hp": Game.REVIVE_HP, "invuln": Game.REVIVE_INVULN}},
-		"training": _training(),
+			"max_pickups": Game.MAX_PICKUPS},
 		"xp": _xp(),
 		"job_weapon_levels": Upgrades.JOB_WEAPON_LEVELS,
 		"pacing": _pacing(),
@@ -252,21 +248,19 @@ func _maps() -> Array:
 		for district: Dictionary in map.DISTRICTS.values():
 			if district.has("name") and not districts.has(district["name"]):
 				districts.append(district["name"])
-		var stamps := []
-		for stamp_id: String in map.STAMPS:
-			var stamp: Dictionary = map.STAMPS[stamp_id]
-			# Opening times go by the landmark's place in STAMPS (Stamps.open_at, which reads the current map).
-			var opens: float = Stamps.OPEN_AT[mini(stamps.size(), Stamps.OPEN_AT.size() - 1)]
-			stamps.append({"id": stamp_id, "name": stamp["name"], "art": stamp["art"], "note": stamp.get("note", ""),
-				"bonus": _bonus_text(stamp["bonus"]), "kind": stamp["bonus"][0], "opens": opens,
-				"block": [stamp["block"].x, stamp["block"].y]})
+		# The landmarks, scenery since 0.4.0 (no 打卡, so no opening time or bonus any more).
+		var landmarks := []
+		for landmark_id: String in map.STAMPS:
+			var landmark: Dictionary = map.STAMPS[landmark_id]
+			landmarks.append({"id": landmark_id, "name": landmark["name"], "art": landmark["art"], "note": landmark.get("note", ""),
+				"block": [landmark["block"].x, landmark["block"].y]})
 		var bosses := []
 		for slot in (map.BOSSES as Array).size():
 			var boss_id: String = map.BOSSES[slot]
 			bosses.append({"id": boss_id, "name": Spawner.ENEMY_TYPES[boss_id]["name"], "art": Spawner.ENEMY_TYPES[boss_id]["art"],
 				"at": BossKits.SLOT_AT[slot]})
 		maps.append({"id": id, "name": map.NAME, "stars": map.STARS, "max_stars": MapList.MAX_STARS, "difficulty": map.DIFFICULTY,
-			"rank_prefix": map.RANK_PREFIX, "districts": districts, "stamps": stamps,
+			"rank_prefix": map.RANK_PREFIX, "districts": districts, "landmarks": landmarks,
 			"event": {"name": map.MAP_EVENT.get("name", ""), "text": map.MAP_EVENT.get("text", ""), "hint": map.MAP_EVENT.get("hint", ""),
 				"at": map.MAP_EVENT.get("at", 0.0), "seconds": map.MAP_EVENT.get("seconds", 0.0),
 				"detail": _event_detail(map.MAP_EVENT.get("id", ""), map.DIFFICULTY["damage"])},
@@ -295,16 +289,6 @@ func _layout(map: Script) -> Dictionary:
 		"start": [block_size.x * 0.5, block_size.y * 0.45]}
 
 
-## A landmark's bonus as the 打卡 page words it (Stamps.BONUSES).
-func _bonus_text(bonus: Array) -> String:
-	var kind: String = bonus[0]
-	var amount: float = bonus[1]
-	var shown: Variant = amount if Stamps.PLAIN_BONUSES.has(kind) else roundi(amount * 100.0)
-	if kind == "regen":
-		shown = str(amount)
-	return Stamps.BONUSES[kind] % shown
-
-
 ## Every map's weather, any of which a run can draw (Spawner._draw_weather, .99), worded for 硅谷's damage.
 func _weathers() -> Array:
 	var weathers := []
@@ -329,88 +313,25 @@ func _events() -> Array:
 
 
 ## The ones the 成就 page shows (Achievements.shown: not a switched-off feature's), each with how
-## many players have it as the page words it, and its 工资 prize (.96).
+## many players have it as the page words it (and its 工资 prize .96–0.3.x: none since 0.4.0).
 func _achievements() -> Array:
 	var achievements := []
 	for entry: Dictionary in Achievements.shown():
 		var item := entry.duplicate()
 		item["rate"] = Achievements.rate_text(entry["id"])
-		item["prize"] = Achievements.prize_of(entry["id"])
 		achievements.append(item)
 	return achievements
 
 
 ## The player's stats (what the pause screen lists) at the start of a run, before the job's own
-## health, armour and speed: fresh, with every landmark on every map checked in at, and with every
-## 培训 rank bought, each read off a Player as Stamps.apply_bonus / Training.apply leave it, so the
-## totals compound the way the game does.
+## health, armour and speed: the same for every run since 0.4.0 (the user: 每个人每次进来都是平等的),
+## so no stamped / trained totals any more.
 func _stats() -> Dictionary:
 	var fresh := Player.new()
-	var stamped := Player.new()
-	for map_id: String in Maps.ORDER:
-		for stamp_id: String in Maps.script_of(map_id).STAMPS:
-			Stamps.apply_bonus(stamped, stamp_id)
-	var trained := Player.new()
-	_train_fully()
-	Training.apply(trained)
-	# For the balance formula (tools/balance.py, .72): one 培训 rank of everything, and each map's own
-	# five landmarks.
-	var trained_one := Player.new()
-	_train_one_each()
-	Training.apply(trained_one)
-	var map_stamps := {}
-	for map_id: String in Maps.ORDER:
-		var map_stamped := Player.new()
-		for stamp_id: String in Maps.script_of(map_id).STAMPS:
-			Stamps.apply_bonus(map_stamped, stamp_id)
-		map_stamps[map_id] = _player_stats(map_stamped)
-		map_stamped.free()
-	var stats := {"start": _player_stats(fresh), "all_stamps": _player_stats(stamped),
-		"all_training": _player_stats(trained), "training_one": _player_stats(trained_one),
-		"map_stamps": map_stamps, "invuln_seconds": Player.INVULN_SECONDS,
+	var stats := {"start": _player_stats(fresh), "invuln_seconds": Player.INVULN_SECONDS,
 		"passive_steps": Upgrades.STAT_STEPS}
 	fresh.free()
-	stamped.free()
-	trained.free()
-	trained_one.free()
 	return stats
-
-
-## 培训 (Training) for the 官网: each stat's ranks, what one rank and the top give, the price of each
-## rank (.44–.70 before the tax), and what training everything costs.
-func _training() -> Dictionary:
-	var stats := []
-	for entry: Dictionary in Training.STATS:
-		var id: String = entry["id"]
-		var prices := []
-		for level in range(1, int(entry["ranks"]) + 1):
-			prices.append(Training.price_at(id, level))
-		stats.append({"id": id, "name": entry["name"], "art": entry["art"], "ranks": entry["ranks"],
-			"step_text": Training.amount_text(id, 1), "max_text": Training.amount_text(id, entry["ranks"]), "prices": prices})
-	return {"stats": stats, "full_cost": _train_fully(), "revive_price": Training.REVIVE_PRICE}
-
-
-## Buys every 培训 rank in a throwaway save (kept in memory, never on disk) and says what it cost.
-func _train_fully() -> int:
-	Progress.to_disk = false
-	Progress.reset()
-	Progress.add_salary("dump", 100000000)
-	var more := true
-	# Rank by rank across the table, the way a player spreading their 工资 would.
-	while more:
-		more = false
-		for entry: Dictionary in Training.STATS:
-			more = Training.buy(entry["id"]) or more
-	return 100000000 - Training.balance()
-
-
-## One rank of every 培训 stat, in a throwaway save like _train_fully.
-func _train_one_each() -> void:
-	Progress.to_disk = false
-	Progress.reset()
-	Progress.add_salary("dump", 100000000)
-	for entry: Dictionary in Training.STATS:
-		Training.buy(entry["id"])
 
 
 func _player_stats(player: Player) -> Dictionary:

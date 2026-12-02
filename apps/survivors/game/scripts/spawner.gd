@@ -300,8 +300,8 @@ static func rate_at(seconds: float, map_spawn: float) -> float:
 ## Enemy HP multiplier so late enemies keep up with upgraded weapons: 1 + HP_PER_MINUTE a minute
 ## (3.5x by the ten-minute mark), times the map's (Maps: longer working weeks are harder).
 func hp_scale() -> float:
-	# The 加班申请 signed so far (.99) on top: enemies already out keep their health.
-	return hp_scale_at(_game.elapsed, Maps.difficulty("hp")) * _game.form_health_scale()
+	# The 加班申请 signed so far went on top .99–0.3.38.
+	return hp_scale_at(_game.elapsed, Maps.difficulty("hp"))
 
 
 ## hp_scale() `seconds` into a run on a map whose enemies have `map_hp` times the health

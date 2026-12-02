@@ -53,18 +53,19 @@ var regen := 0.0
 var might := 1.0
 var cooldown_scale := 1.0
 ## 运气: makes rarer level-up cards and an extra card likelier (Upgrades.luck_factor,
-## extra_card_chance). From the 锦鲤 passive, the luck landmarks' stamps and 培训.
+## extra_card_chance). From the 锦鲤 passive (and a desk's card); 打卡's luck landmarks and 培训 added
+## to it until 0.4.0.
 ## At most MAX_LUCK, all of those together (.60, the user: 就算拉满也不能优秀比普通概率高, 运气封顶要
 ## 保证场外所有 + 场内不会超过 170): until .97 at 170 优秀's 24 × 2.7 = 64.8 was just under 普通's 65
 ## (25 / 25 / 22 / 19 / 10%); with luck lifting tiers half as much since .97 (Upgrades.luck_factor)
-## 普通 stays well ahead there (52 / 25 / 12 / 7 / 3%). Out of a run it reaches 75 (landmarks 50, 培训
-## 25 since .96), so a few 锦鲤 levels fill it; past it the card isn't offered (Upgrades._passive_open).
+## 普通 stays well ahead there (52 / 25 / 12 / 7 / 3%). Past it the card isn't offered
+## (Upgrades._passive_open).
 const MAX_LUCK := 170.0
 var luck := 0.0:
 	set(value):
 		luck = minf(value, MAX_LUCK)
 ## 刷新 (.96): how many more times this run a level-up's cards can be redrawn (Game.reroll_upgrade).
-## BASE_REROLLS a run, one more per 培训 rank (Training.STATS `reroll`), not refilled by a 返聘.
+## BASE_REROLLS a run (培训 added one a rank until 0.4.0).
 const BASE_REROLLS := 1
 var rerolls := BASE_REROLLS
 var velocity := Vector2.ZERO
@@ -217,8 +218,6 @@ func _draw() -> void:
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, HP_FONT_SIZE).x
 	var baseline := Vector2(-width / 2.0, bar.get_center().y + HP_FONT_SIZE * DIGIT_HEIGHT / 2.0)
 	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, HP_FONT_SIZE, Art.INK)
-	# No ring over the head while checking in at a landmark since 0.3.13 (the user: 打卡不需要头上有
-	# 圈，地上有就行): the ring on the ground fills up and says 打卡中 6/10 (StampRings).
 
 
 static func _pill_style(color: Color, border: int) -> StyleBoxFlat:
@@ -270,14 +269,6 @@ func take_damage(amount: float) -> void:
 	game.perks.on_hurt(lost)
 	if hp <= 0.0:
 		died.emit()
-
-
-## Back from the dead on a 返聘 (Game.accept_revive): `health` and `untouchable` seconds of
-## invulnerability to get clear.
-func revive(health: float, untouchable: float) -> void:
-	hp = minf(health, max_hp)
-	_invuln_left = untouchable
-	queue_redraw()
 
 
 ## Carried along at `carried` (pixels per second) for this frame, on top of walking: a boss's pull,

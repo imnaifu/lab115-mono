@@ -42,8 +42,6 @@ const LEVEL_UP_CARD_MIN_WIDTH := 112.0
 const NEXT_BOSS_WARNING := 20.0
 ## How long before Game.RUN_SECONDS the 离下班 countdown shows.
 const CLEAR_WARNING := 30.0
-## What a landmark checked in at again laid down (Stamps.checked_in's gift, MapObjects.PARCEL_LOOT).
-const GIFT_NAMES := {"red_packet": "一个红包", "heal": "一杯珍珠奶茶", "magnet": "一块磁铁", "nap": "一次午休"}
 ## The landmark on the title screen's map button (_map_button), fitted inside this square.
 const MAP_ICON := 26.0
 ## How long the 昵称 dialog waits after the last keystroke before asking the server (.97).
@@ -76,32 +74,6 @@ const ALARM_SPEED_MAX := 8.0
 const MOVE_HINT_AFTER := 2.0
 const MOVE_HINT_RUNS := 3
 const WARNING_SECONDS := 3.5
-## The year-end bonus opening (_show_chest, .46: about six seconds, the user's 五秒以上), beat by
-## beat: the chest drops in (CHEST_DROP_SECONDS), rocks CHEST_SHAKES times over CHEST_SHAKE_SECONDS
-## (leaning CHEST_LEAN radians, a little more each swing), builds up over CHEST_CHARGE_SECONDS in
-## CHEST_CHARGE_BEATS jolts, bursts open, counts the 工资 up over CHEST_COUNT_SECONDS
-## (CHEST_COUNT_TICKS ticks), flips the upgrade in and only then shows 收下.
-const CHEST_DROP_SECONDS := 0.5
-const CHEST_SHAKES := 12
-const CHEST_SHAKE_SECONDS := 2.0
-const CHEST_LEAN := 0.1
-const CHEST_CHARGE_SECONDS := 1.5
-const CHEST_CHARGE_BEATS := 15
-const CHEST_COUNT_SECONDS := 1.0
-const CHEST_COUNT_TICKS := 12
-const CHEST_ART_SIZE := 96.0
-const CHEST_STAGE_HEIGHT := 140.0
-const CHEST_GLOW_RINGS := 5
-const CHEST_RAYS := 12
-const CHEST_RAY_TURN_SECONDS := 8.0
-const CHEST_STAR_SIZE := 18.0
-## Stars thrown out as it opens, by rating (绩效 C / B / A / S; S throws a second wave as many).
-const CHEST_STARS := [6, 10, 16, 24]
-## How wide the shine running across the upgrade's row is.
-const CHEST_SHINE_WIDTH := 18.0
-## A year-end bonus paying one of these 工资 amounts says so after it (Game.FUNDING_ROUNDS; 888's
-## 发发发！ went with .63, when 666 became the most one pays).
-const LUCKY_SALARIES := {666: "六六六！"}
 ## Space kept around a screen that has to shrink to fit.
 const FIT_MARGIN := 8.0
 const RANKING_ROWS := 6
@@ -187,7 +159,7 @@ var _clear_label: Label
 var _board_row: VBoxContainer
 ## The 收藏 page's 排行榜 tab (.78): which map's board, and what came back for it.
 var _board_map := ""
-## The job whose board it shows (0.3.7), "" for the whole board.
+## The job whose board it shows (0.3.7); only the jobs' boards since 0.4.0, so never "" once open.
 var _board_job := ""
 var _board_answer := {}
 var _board_note := ""
@@ -235,42 +207,8 @@ static var reopen_depart := false
 var _title_heading: Control
 var _level_up_overlay: Control
 var _cards_holder: CenterContainer
-var _chest_overlay: Control
-var _chest_holder: CenterContainer
-var _chest_revealed := false
-var _chest_stage: Control
-## Everything on the stage but the flash, moved as one when the chest jolts.
-var _chest_shaker: Control
-var _chest_art: TextureRect
-## The light behind the chest and how it is drawn now (_glow); `target` is the colour it is
-## turning to.
-var _chest_glow: Control
-var _chest_glow_power := 0.0
-var _chest_glow_color := Color.WHITE
-var _chest_glow_target := Color.WHITE
-var _chest_flash: ColorRect
-## The 工资 heading, counting up as it opens, and how many ticks the count has played.
-var _chest_salary_label: Label
-var _chest_count_ticks := 0
-## The chest's 收下 button: there from the start so the dialog doesn't jump, but see-through and
-## off until the opening has played out (.39, the user's call: it used to be live at once, and a
-## tap mid-shake skipped straight to the end).
-var _chest_take: Button
-var _chest_burst: Control
-var _chest_stamp: Control
-## What each rating gives, under the chest (the one it landed on marked).
-var _chest_chips: Array[PanelContainer] = []
 var _pause_overlay: Control
 var _pause_holder: CenterContainer
-## The 培训 page (Training), opened from the title screen.
-var _training_overlay: Control
-var _training_holder: Control
-var _training_open := false
-var _training_scroll: ScrollContainer
-## The revive dialog (Game.State.REVIVE), and the top bar's sign that this run has a 返聘 to spend.
-var _revive_overlay: Control
-var _revive_holder: CenterContainer
-var _revive_pill: Control
 var _end_overlay: Control
 var _end_holder: Control
 var _victory := false
@@ -278,7 +216,7 @@ var _sharing := false
 var _settings_overlay: Control
 var _settings_holder: Control
 var _settings_open := false
-## The 打卡 · 成就 page (from the title screen), and which tab it shows.
+## The 成就 or 个人 page (from the title screen), and which tab it shows.
 var _collection_overlay: Control
 var _collection_holder: Control
 var _collection_open := false
@@ -289,8 +227,8 @@ var _board_overlay: Control
 var _board_holder: Control
 var _board_open := false
 var _collection_tab := 0
-## Which page the collection overlay is (.96): "awards" (成就: 成就 and 打卡, from the home screen's
-## tile) or "profile" (个人: 生涯, 战绩 and 图鉴, from its chip). One page, 收藏, until .96.
+## Which page the collection overlay is (.96): "awards" (成就, from the home screen's tile; with 打卡
+## too until 0.4.0) or "profile" (个人: 生涯, 战绩 and 图鉴, from its chip). One page, 收藏, until .96.
 var _collection_kind := "awards"
 ## The page's scrolling list, whose position a redraw of the same tab keeps.
 var _collection_scroll: ScrollContainer
@@ -372,13 +310,9 @@ func _ready() -> void:
 	# Dialogs that pause play darken the world; the result and settings are pages of their own.
 	_level_up_overlay = _overlay(Art.SCRIM)
 	_cards_holder = _centered(_level_up_overlay)
-	_chest_overlay = _overlay(Art.SCRIM)
-	_chest_holder = _centered(_chest_overlay)
 	_pause_overlay = _overlay(Art.SCRIM)
 	_pause_holder = _centered(_pause_overlay)
 	_add_corner_version(_pause_overlay)
-	_revive_overlay = _overlay(Art.SCRIM)
-	_revive_holder = _centered(_revive_overlay)
 	_end_overlay = _overlay(Art.PAPER_SOFT)
 	_end_holder = _full(_end_overlay)
 	_add_corner_version(_end_overlay)
@@ -386,8 +320,6 @@ func _ready() -> void:
 	_collection_holder = _full(_collection_overlay)
 	_world_overlay = _overlay(Art.PAPER_SOFT)
 	_world_holder = _full(_world_overlay)
-	_training_overlay = _overlay(Art.PAPER_SOFT)
-	_training_holder = _full(_training_overlay)
 	_board_overlay = _overlay(Art.PAPER_SOFT)
 	_board_holder = _full(_board_overlay)
 	# Last, so it opens on top of the title or pause screen it was opened from.
@@ -404,11 +336,7 @@ func _ready() -> void:
 	game.level_up_offered.connect(_show_level_up)
 	game.run_ended.connect(_show_end)
 	game.announced.connect(_show_toast)
-	game.chest_opened.connect(_show_chest)
-	game.revive_offered.connect(_show_revive)
 	game.boss_move.connect(_on_boss_move)
-	game.stamps.checked_in.connect(_on_checked_in)
-	game.stamps.opened.connect(_on_stamp_opened)
 	game.achievements.unlocked.connect(_on_achievement)
 	if Cloud.shared() != null:
 		Cloud.shared().changed.connect(_on_cloud_changed)
@@ -465,7 +393,7 @@ func _process(delta: float) -> void:
 	# vignette, and the last minute plays faster (dialogs included, so it doesn't slow and
 	# speed up again around every level-up).
 	var playing := game.state == Game.State.PLAYING
-	var dialog := game.state in [Game.State.PAUSED, Game.State.LEVEL_UP, Game.State.CHEST, Game.State.REVIVE]
+	var dialog := game.state in [Game.State.PAUSED, Game.State.LEVEL_UP]
 	var last_minute := (playing or dialog) and game.elapsed >= Game.RUN_SECONDS - 60.0 and not game.endless
 	Sound.set_mix(dialog, danger if playing else 0.0, last_minute, game.overtime_tier())
 	_update_overtime()
@@ -479,8 +407,6 @@ func _process(delta: float) -> void:
 	_level_up_overlay.visible = state == Game.State.LEVEL_UP
 	_pause_overlay.visible = state == Game.State.PAUSED
 	_end_overlay.visible = state == Game.State.ENDED
-	_chest_overlay.visible = state == Game.State.CHEST
-	_revive_overlay.visible = state == Game.State.REVIVE
 	_warning.visible = _warning.visible and state == Game.State.PLAYING
 	_move_hint.visible = state == Game.State.PLAYING and not game.has_moved and game.elapsed > MOVE_HINT_AFTER \
 		and game.runs_before < MOVE_HINT_RUNS and not Tilt.enabled() and not _warning.visible
@@ -492,7 +418,6 @@ func _process(delta: float) -> void:
 	if state != Game.State.TITLE:
 		_collection_open = false
 		_world_open = false
-		_training_open = false
 		_depart_open = false
 	_depart_overlay.visible = _depart_open
 	# The demo plays while the 出发 page is up, however it was opened (_open_depart, or back from
@@ -508,7 +433,6 @@ func _process(delta: float) -> void:
 	_board_overlay.visible = _board_open
 	_collection_overlay.visible = _collection_open
 	_world_overlay.visible = _world_open
-	_training_overlay.visible = _training_open
 	_settings_overlay.visible = _settings_open
 	_save_overlay.visible = _save_open
 	if _settings_open and _tilt_hint != null:
@@ -518,8 +442,6 @@ func _process(delta: float) -> void:
 		_tilt_hint.text = TILT_HINTS.get(tilt_state, "")
 	if state != _shown_state:
 		_shown_state = state
-		# A 返聘 is earned in a chest and spent in the revive dialog, both left back into play.
-		_revive_pill.visible = not game.revived and Progress.revives_left() > 0
 		if state != Game.State.PLAYING:
 			_release_touch()
 		if state == Game.State.PAUSED:
@@ -559,10 +481,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key == KEY_ESCAPE:
 			_world_open = false
 		return
-	if _training_open:
-		if key == KEY_ESCAPE:
-			_close_training()
-		return
 	if _depart_open:
 		if key == KEY_ESCAPE:
 			_close_depart()
@@ -593,18 +511,6 @@ func _unhandled_input(event: InputEvent) -> void:
 				_pick(key - KEY_1)
 			elif key == KEY_R:
 				_reroll()
-		Game.State.CHEST:
-			if key == KEY_ENTER or key == KEY_KP_ENTER or key == KEY_SPACE:
-				_on_chest_button()
-		Game.State.REVIVE:
-			# After PICK_DELAY_MS, like a level-up: keys pressed for dodging as the player died
-			# mustn't decide for them.
-			if Time.get_ticks_msec() < _accept_picks_at:
-				return
-			if key == KEY_ENTER or key == KEY_KP_ENTER or key == KEY_SPACE:
-				game.accept_revive()
-			elif key == KEY_ESCAPE:
-				game.decline_revive()
 		Game.State.ENDED:
 			if key == KEY_R or key == KEY_ENTER or key == KEY_KP_ENTER:
 				game.restart()
@@ -637,8 +543,6 @@ func fit_screen(turned: bool) -> void:
 	_show_title.call_deferred()
 	if _world_open:
 		_open_map_picker.call_deferred()
-	if _training_open:
-		_open_training.call_deferred()
 
 
 ## The HUD layer's scale (DESKTOP_UI_SCALE): 1 on a phone, which the view is made for.
@@ -869,17 +773,6 @@ func _build_top_bar() -> void:
 	kills_row.add_child(UiKit.icon("skull", 12))
 	_kills_label = UiKit.label("0", 11, "display")
 	kills_row.add_child(_kills_label)
-	# A 返聘 this run can still spend: the badge says a death won't end it outright.
-	_revive_pill = UiKit.panel(UiKit.box(Art.MINT_LIGHT, Art.INK, UiKit.OUTLINE, UiKit.PILL, Vector4(5, 2, 8, 2)))
-	_revive_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	_revive_pill.visible = false
-	var rehire_row := HBoxContainer.new()
-	rehire_row.add_theme_constant_override("separation", 2)
-	rehire_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_revive_pill.add_child(rehire_row)
-	rehire_row.add_child(UiKit.icon("rehire", 14))
-	rehire_row.add_child(UiKit.label("返聘", 10, "strong", Art.GREEN_INK))
-	buttons.add_child(_revive_pill)
 	buttons.add_child(kills)
 	# Re-zeroes tilt steering mid-run, without pausing (resuming re-zeroes it anyway).
 	_recalibrate_button = UiKit.round_button("phone_tilt", _recalibrate_tilt)
@@ -1274,30 +1167,16 @@ func _build_badge() -> void:
 	_root.add_child(_badge)
 
 
-## The first time ever the bonus it brings for good; after that (0.3.0) the thing it laid down.
-func _on_checked_in(id: String, first: bool, gift: String) -> void:
-	var stamp: Dictionary = Maps.current.STAMPS[id]
-	# The stars always come with it (0.3.11): 送你星星和一个红包.
-	var line := Stamps.bonus_text(id) if first else tr("送你星星和%s") % tr(GIFT_NAMES.get(gift, ""))
-	_queue_badge([stamp["art"], tr("打卡成功") + " · " + line, tr(stamp["name"]), Art.HP_RED, true])
-
-
-## A landmark opening: a banner (its picture, 开门了 · 去打卡 in the rings' yellow, its name) rather
-## than an announcement, which anything picked up a moment later used to replace.
-func _on_stamp_opened(id: String) -> void:
-	var stamp: Dictionary = Maps.current.STAMPS[id]
-	_queue_badge([stamp["art"], tr("开门了 · 去打卡"), tr(stamp["name"]), Art.BRAND_DEEP, false, "alarm"])
-
-
 func _on_achievement(id: String) -> void:
 	var entry := Achievements.data(id)
 	# With its tier, in the tier's colour: 成就达成 · 黄金.
 	var tier := Achievements.tier_of(id)
-	# And the 工资 it paid (.96): 成就达成 · 黄金 · ¥800.
-	_queue_badge([entry["art"], tr("成就达成") + " · " + tr(tier["name"]) + " · ¥%d" % Achievements.prize_of(id), tr(entry["name"]), tier["color"], false])
+	# Nothing paid with it since 0.4.0 (the user: 成就保留，不给任何东西只是成就), so no ¥800 after it.
+	_queue_badge([entry["art"], tr("成就达成") + " · " + tr(tier["name"]), tr(entry["name"]), tier["color"], false])
 
 
-## `badge` is [art, line, name, colour, whether it's a stamp, and optionally the sound ("" for none)].
+## `badge` is [art, line, name, colour, whether it's stamped on (a landmark check-in's until 0.4.0), and
+## optionally the sound ("" for none)].
 ## `urgent` (the 大招's, .93) goes up now: whatever was showing goes back to the front of the
 ## queue to show again after it.
 func _queue_badge(badge: Array, urgent := false) -> void:
@@ -1465,9 +1344,9 @@ func _build_vignette() -> void:
 
 ## The home screen (.96, the user: 点击开始游戏后，再选择职业; 战绩拿出来放首页，首页重新整理下; 做个个人页
 ## …入口放首页，打卡和成就放一起，单独一个入口): the 个人 chip (top left) and 设置 (top right), the name,
-## 开始搬砖 (to the 出发 page, where the job and the map are picked), and three tiles for what to come
-## back to: 培训 (工资 to spend), 成就 (打卡 too) and 排行榜. Until .96 the jobs, the map, 培训 / 收藏 /
-## 设置 buttons and a two-line pitch were all on it.
+## 开始搬砖 (to the 出发 page, where the job and the map are picked), and tiles for what to come back
+## to: 成就 and 排行榜 (培训 too, and 打卡 under 成就, until 0.4.0). Until .96 the jobs, the map, 培训 /
+## 收藏 / 设置 buttons and a two-line pitch were all on it.
 func _show_title() -> void:
 	_clear(_title_holder)
 	var portrait := _is_portrait()
@@ -1512,11 +1391,10 @@ func _show_title() -> void:
 	tiles.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(tiles)
 	var tile_width := 98.0 if portrait else 96.0
-	# 培训 (.44): where year-end bonuses' and achievements' 工资 is spent on the base stats.
-	tiles.add_child(_home_tile("moneybag", "培训", tr("工资 ¥%d") % maxi(Training.balance(), 0), _open_training, tile_width))
+	# 培训 (.44) went with 局外成长 in 0.4.0 (the user: 培训 返聘 打卡 这些都去掉).
 	tiles.add_child(_home_tile("star_gold", "成就", "%d/%d" % [Achievements.earned_count(), Achievements.shown().size()], _open_awards, tile_width))
-	# One board while only 硅谷 is on offer (.99), so not 每图一个榜.
-	var board_status := tr("每图一个榜") if Maps.ORDER.size() > 1 else tr("比谁通关快")
+	# Only the jobs' boards since 0.4.0 (the user: 排行榜 只有职业).
+	var board_status := tr("每个职业一个榜")
 	tiles.add_child(_home_tile("icon_trophy", "排行榜", board_status, _open_board, tile_width))
 	if TestMode.on:
 		column.add_child(UiKit.gap(8 if portrait else 4))
@@ -1558,7 +1436,7 @@ func _profile_chip() -> Button:
 	return chip
 
 
-## A home-screen tile: an icon, its name and one line of where things stand (工资 ¥23000, 9/28).
+## A home-screen tile: an icon, its name and one line of where things stand (9/28).
 func _home_tile(art: String, title: String, status: String, action: Callable, width: float) -> Button:
 	var tile := Button.new()
 	tile.custom_minimum_size = Vector2(width, 92.0)
@@ -1615,7 +1493,8 @@ func _mode_note(endless: bool) -> String:
 
 
 ## The 出发 page (.96), from 开始搬砖: the five jobs and the picked one's card, the map (its picker
-## opens over this page and, picking 只换地图, comes back to it), the 返聘 saved, and 上班 to start.
+## opens over this page and, picking 只换地图, comes back to it), and 上班 to start (the 返聘 saved
+## too, until 0.4.0).
 ## The title state still: closing it goes back home.
 func _open_depart() -> void:
 	if game.state != Game.State.TITLE:
@@ -1644,17 +1523,6 @@ func _open_depart() -> void:
 	# The map button only while there is more than one map to pick (.99, the user: 地图不用选择).
 	if Maps.ORDER.size() > 1:
 		column.add_child(_map_button(portrait))
-	# 返聘 saved from earlier (.43, bought in 培训 since .44): said here, as they carry into the run.
-	var revives := Progress.revives_left()
-	if revives > 0:
-		var rehire := HBoxContainer.new()
-		rehire.alignment = BoxContainer.ALIGNMENT_CENTER
-		rehire.add_theme_constant_override("separation", 6)
-		rehire.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rehire.add_child(UiKit.icon("rehire", 18))
-		rehire.add_child(UiKit.label(tr("返聘 ×%d · 被裁时可以选择回来，每局一次") % revives, 12, "strong", Art.GREEN_INK))
-		column.add_child(UiKit.gap(10 if portrait else 4))
-		column.add_child(rehire)
 	if TestMode.on:
 		column.add_child(UiKit.gap(8 if portrait else 4))
 		column.add_child(_test_row())
@@ -1862,11 +1730,9 @@ func _show_map_card(id: String) -> void:
 	for boss: String in map.BOSSES:
 		bosses.add_child(UiKit.icon(Spawner.ENEMY_TYPES[boss]["art"], 20))
 
-	var progress := tr("打卡 %d/%d") % [Maps.stamps_on(id), map.STAMPS.size()]
+	# 打卡 x/y in front until 0.4.0, when 打卡 went.
 	var wins := int((Progress.stat("map_wins", {}) as Dictionary).get(id, 0))
-	if wins > 0:
-		progress += " · " + tr("通关 %d 次") % wins
-	lines.add_child(UiKit.label(progress, 12, "body"))
+	lines.add_child(UiKit.label(tr("通关 %d 次") % wins if wins > 0 else tr("还没通关"), 12, "body"))
 	lines.add_child(UiKit.filler())
 	if not Maps.unlocked(id):
 		var hint := UiKit.label(Maps.unlock_hint(id), 12, "strong", Art.BOSS_RED)
@@ -2113,171 +1979,6 @@ func _fit_title() -> void:
 	_size_heading(_title_heading, TITLE_SIZE if width <= room else floori(TITLE_SIZE * room / width))
 
 
-# --- 培训 ------------------------------------------------------------------------------------
-
-## The 培训 page (.44, Training, after Vampire Survivors' PowerUp shop): the 工资 there to spend, a
-## row per base stat (its rank, what it gives now and at the next rank, and a button with the
-## price), and 全部退款. Rebuilt after every purchase, staying scrolled where it was.
-func _open_training() -> void:
-	var kept_scroll := 0
-	if _training_open and is_instance_valid(_training_scroll):
-		kept_scroll = _training_scroll.scroll_vertical
-	_training_open = true
-	_clear(_training_holder)
-	var portrait := _is_portrait()
-	var page := _page(Vector4(16, 20, 16, 16) if portrait else Vector4(24, 14, 24, 12))
-	_training_holder.add_child(page)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 12 if portrait else 8)
-	page.add_child(column)
-
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
-	column.add_child(header)
-	var back := UiKit.round_button("ui_back", _close_training, 44.0, Art.INK)
-	header.add_child(back)
-	var title := UiKit.label("培训", 22, "heavy")
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	header.add_child(title)
-	var wallet := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE, UiKit.PILL, Vector4(10, 4, 12, 4)))
-	wallet.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var wallet_row := HBoxContainer.new()
-	wallet_row.add_theme_constant_override("separation", 6)
-	wallet_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	wallet.add_child(wallet_row)
-	wallet_row.add_child(UiKit.icon("moneybag", 20))
-	var balance := UiKit.label(tr("工资 ¥%d") % maxi(Training.balance(), 0), 15, "heavy")
-	balance.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	wallet_row.add_child(balance)
-	header.add_child(wallet)
-
-	column.add_child(_collection_note(tr("年终奖发的工资在这里花：每项基础属性练几级，以后每局开局都带着。随时可以全部退款重新分配（已经买的返聘不退）。")))
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
-	_training_scroll = scroll
-	if kept_scroll > 0:
-		_scroll_after_layout(scroll, kept_scroll)
-	var grid := GridContainer.new()
-	grid.columns = 1 if portrait else 2
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
-	grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(grid)
-	for entry: Dictionary in Training.STATS:
-		grid.add_child(_training_row(entry))
-	grid.add_child(_revive_shop_row())
-
-	var footer := HBoxContainer.new()
-	footer.alignment = BoxContainer.ALIGNMENT_END
-	column.add_child(footer)
-	var refund := UiKit.secondary_button("全部退款", func() -> void:
-		Training.refund_all()
-		Sound.play("payout")
-		_open_training(), 40.0, 14)
-	refund.disabled = Training.total_ranks() == 0
-	footer.add_child(refund)
-	_focus(back)
-
-
-## One stat on the 培训 page: its icon, name and rank dots, what it gives now and what the next
-## rank adds, and the button to buy it (its price, or 已满).
-func _training_row(entry: Dictionary) -> Control:
-	var id: String = entry["id"]
-	var rank := Training.rank(id)
-	var top: int = entry["ranks"]
-	var row_panel := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(10, 8, 10, 8)))
-	row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row_panel.add_child(row)
-	row.add_child(UiKit.well(entry["art"], 40, Art.MINT_LIGHT if rank > 0 else Art.PAPER_SUNK, UiKit.RADIUS_SM))
-	var text := VBoxContainer.new()
-	text.add_theme_constant_override("separation", 2)
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(text)
-	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 8)
-	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.add_child(name_row)
-	name_row.add_child(UiKit.label(entry["name"], 14, "strong"))
-	name_row.add_child(UiKit.level_dots(rank, top, rank < top))
-	var gives: String
-	if id == "reroll":
-		# Counted per run, the free one included (Player.BASE_REROLLS): 每局 1 次 reads plainer than +0.
-		var per_run := Player.BASE_REROLLS + rank
-		gives = tr("已练满，每局 %d 次") % per_run if rank >= top else tr("每局 %d 次 → 下一级 %d 次") % [per_run, per_run + 1]
-	elif rank >= top:
-		gives = tr("已练满 %s") % Training.amount_value(id, rank)
-	elif rank > 0:
-		gives = tr("现在 %s → 下一级 %s") % [Training.amount_value(id, rank), Training.amount_value(id, rank + 1)]
-	else:
-		gives = tr("还没练 → 下一级 %s") % Training.amount_value(id, 1)
-	var detail := UiKit.label(gives, 11, "muted")
-	detail.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.custom_minimum_size.x = 120.0
-	text.add_child(detail)
-	var buy: Button
-	if rank >= top:
-		buy = UiKit.secondary_button("已满", func() -> void: pass, 36.0, 13)
-		buy.disabled = true
-	else:
-		var cost := Training.price(id)
-		buy = UiKit.primary_button("¥%d" % cost, func() -> void:
-			if Training.buy(id):
-				Sound.play("pick")
-				_open_training(), 36.0, 14)
-		buy.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		buy.disabled = cost > Training.balance()
-	buy.custom_minimum_size.x = 76.0
-	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(buy)
-	return row_panel
-
-
-## The 培训 page's 返聘 (.44; 绩效 S's prize in .43): how many are saved, what one does, and the
-## button to buy another for Training.REVIVE_PRICE.
-func _revive_shop_row() -> Control:
-	var row_panel := UiKit.panel(UiKit.box(Art.MINT_LIGHT, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(10, 8, 10, 8)))
-	row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row_panel.add_child(row)
-	row.add_child(UiKit.well("rehire", 40, Art.PAPER, UiKit.RADIUS_SM))
-	var text := VBoxContainer.new()
-	text.add_theme_constant_override("separation", 2)
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(text)
-	var name_label := UiKit.label(tr("返聘 ×%d") % Progress.revives_left(), 14, "strong")
-	name_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	text.add_child(name_label)
-	var detail := UiKit.label("被裁时可以选择回来上班（回半血），每局最多用一次，存着下局也能用", 11, "muted")
-	detail.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	detail.custom_minimum_size.x = 120.0
-	text.add_child(detail)
-	var buy := UiKit.primary_button("¥%d" % Training.REVIVE_PRICE, func() -> void:
-		if Training.buy_revive():
-			Sound.play("pick")
-			_open_training(), 36.0, 14)
-	buy.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	buy.disabled = Training.REVIVE_PRICE > Training.balance()
-	buy.custom_minimum_size.x = 76.0
-	buy.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(buy)
-	return row_panel
-
-
-func _close_training() -> void:
-	_training_open = false
-
-
 # --- Level-up ------------------------------------------------------------------------------
 
 ## `lucky`: luck added a card (Upgrades.lucky_card), which the line under the title says, with the
@@ -2290,12 +1991,17 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 	column.add_theme_constant_override("separation", 0)
 	_cards_holder.add_child(column)
 
-	# A charged desk's cards (MapObjects, .99) come up on this panel too, worded as the desk's.
+	# A charged desk's cards (MapObjects, .99) come up on this panel too, worded as the desk's; so
+	# from 0.4.0 does a boss's pick (or the meeting room's), in place of the year-end bonus (the user:
+	# 干掉 boss 和升级一样，给选择), headed with what was beaten (Game.boss_offer_title).
 	var desk := game.desk_offer
-	column.add_child(UiKit.kicker("DESK" if desk else "PROMOTED", Art.BRAND_SOFT))
+	var boss := game.boss_offer
+	column.add_child(UiKit.kicker("DESK" if desk else "BOSS DOWN" if boss else "PROMOTED", Art.BRAND_SOFT))
 	# Every level-up is a promotion to the next grade (.33). `game.level` already counts the
 	# level-ups still banked, so name the one this panel is for.
-	var title := UiKit.label(tr("工位充好电了") if desk else tr("升职！%s") % Maps.rank_of(game.level - game.queued_level_ups + 1), 28, "display", Art.PAPER)
+	var heading := tr("工位充好电了") if desk else game.boss_offer_title if boss \
+		else tr("升职！%s") % Maps.rank_of(game.level - game.queued_level_ups + 1)
+	var title := UiKit.label(heading, 28, "display", Art.PAPER)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	var sub_row := HBoxContainer.new()
@@ -2532,7 +2238,7 @@ func _pick(index: int) -> void:
 
 
 ## The level-up's 刷新 button (.96): 刷新 ×N while the run has some left (R on a keyboard), greyed
-## at ×0 with a line saying 培训 adds more (while it still can), so players find where they come from.
+## at ×0 (with a line saying 培训 adds more, until 0.4.0).
 func _reroll_row() -> Control:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -2553,8 +2259,6 @@ func _reroll_row() -> Control:
 	button.add_theme_color_override("font_disabled_color", Art.INK_MUTED)
 	button.add_theme_color_override("icon_disabled_color", Color(1, 1, 1, 0.5))
 	row.add_child(button)
-	if left <= 0 and not Training.maxed("reroll"):
-		row.add_child(UiKit.label("培训里能加次数", 12, "body", Art.BRAND_SOFT))
 	return row
 
 
@@ -2569,565 +2273,6 @@ func _reroll() -> void:
 func _hover(card: Control, entered: bool) -> void:
 	var tween := card.create_tween()
 	tween.tween_property(card, "scale", Vector2.ONE * (1.03 if entered else 1.0), 0.15)
-
-
-# --- Year-end bonus ------------------------------------------------------------------------
-
-## A boss's year-end bonus (年终奖), opened over about six seconds (.46, the user: 酷炫一点，长一点，
-## 五秒以上; before, it opened after 0.9 s of rocking). On a dark stage the chest drops in and rocks,
-## quicker and quicker, a white light growing behind it; then it shudders and swells while the light
-## climbs the rarities to the rating Game rolled (绩效 C white, B green, A blue, S purple: the colour of the
-## upgrade it gives) and bursts open. Then the 工资 it paid counts up and its upgrade flips in, both
-## saved / applied already (Game._open_chest). What it gives is laid out from the start, unseen, so
-## the dialog keeps its size as it plays. Not skippable: 收下 comes up last. Shows what each rating
-## gives but not how likely it is (.46, the user: 概率藏起来不要可见).
-func _show_chest(funding_round: Dictionary, salary: int, item: Dictionary, boss_slot: int) -> void:
-	_clear(_chest_holder)
-	_chest_revealed = false
-	_chest_chips.clear()
-	_chest_glow_power = 0.0
-	_chest_glow_color = Color.WHITE
-	_chest_glow_target = Color.WHITE
-	_chest_count_ticks = 0
-	var landing := Game.FUNDING_ROUNDS.find(funding_round)
-	var rarity: int = funding_round["rarity"]
-	var portrait := _is_portrait()
-	var dialog := UiKit.panel(UiKit.dialog_box(Vector4(18, 18, 18, 18)))
-	dialog.custom_minimum_size = Vector2(minf(320.0, _root.size.x - 40.0), 0.0) if portrait else Vector2(minf(560.0, _root.size.x - 40.0), 0.0)
-	dialog.resized.connect(func() -> void: dialog.pivot_offset = dialog.size / 2.0)
-	_chest_holder.add_child(dialog)
-	var body: BoxContainer = VBoxContainer.new() if portrait else HBoxContainer.new()
-	body.add_theme_constant_override("separation", 12 if portrait else 20)
-	dialog.add_child(body)
-
-	var head := VBoxContainer.new()
-	head.add_theme_constant_override("separation", 0)
-	if portrait:
-		head.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	else:
-		# Sideways the chest keeps a fixed width and what it gave gets the rest.
-		head.custom_minimum_size = Vector2(240, 0)
-	body.add_child(head)
-	head.add_child(UiKit.kicker("YEAR-END BONUS"))
-	var title := UiKit.label("年终奖开箱", 26, "heavy")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	head.add_child(title)
-	head.add_child(UiKit.gap(6))
-
-	# The stage, dark so the light and the sparks show, clipped to its rounded box: on a layer that
-	# shudders as one, the light, the rays (hidden until it opens) and the chest; over it all, the
-	# white flash as it opens.
-	var stage := Control.new()
-	stage.custom_minimum_size = Vector2(0, CHEST_STAGE_HEIGHT)
-	stage.clip_contents = true
-	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.draw.connect(func() -> void:
-		stage.draw_style_box(UiKit.box(Art.INK, Color.TRANSPARENT, 0, UiKit.RADIUS_MD), Rect2(Vector2.ZERO, stage.size)))
-	head.add_child(stage)
-	_chest_stage = stage
-	_chest_shaker = _stage_layer()
-	stage.add_child(_chest_shaker)
-	_chest_glow = _glow()
-	_chest_shaker.add_child(_chest_glow)
-	_chest_burst = _burst(Art.RARITY_EDGE[rarity])
-	_chest_shaker.add_child(_chest_burst)
-	var centre := CenterContainer.new()
-	centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_chest_shaker.add_child(centre)
-	# The chest on a seat of its own size, so it can drop in and jolt about without the
-	# CenterContainer putting it back.
-	var seat := Control.new()
-	seat.custom_minimum_size = Vector2.ONE * CHEST_ART_SIZE
-	seat.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	centre.add_child(seat)
-	_chest_art = UiKit.icon("chest", CHEST_ART_SIZE)
-	# It rocks on its base rather than spinning round its middle.
-	_chest_art.pivot_offset = Vector2(CHEST_ART_SIZE / 2.0, CHEST_ART_SIZE * 0.85)
-	seat.add_child(_chest_art)
-	_chest_flash = ColorRect.new()
-	_chest_flash.color = Color(Color.WHITE, 0.0)
-	_chest_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_chest_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stage.add_child(_chest_flash)
-	# The rating, stamped on under the chest once it opens, in its upgrade's colours.
-	head.add_child(UiKit.gap(6))
-	_chest_stamp = UiKit.tag(funding_round["name"], Art.RARITY_FILL[rarity], Art.RARITY_INK[rarity], UiKit.OUTLINE_HEAVY, 20)
-	_chest_stamp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_chest_stamp.modulate.a = 0.0
-	head.add_child(_chest_stamp)
-
-	# What each rating gives, its 工资 and its upgrade's colour (not its odds); the one it landed on
-	# marked once it opens.
-	var chips := GridContainer.new()
-	chips.columns = Game.FUNDING_ROUNDS.size()
-	chips.add_theme_constant_override("h_separation", 6)
-	chips.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for option: Dictionary in Game.FUNDING_ROUNDS:
-		var chip := UiKit.panel(UiKit.box(Art.PAPER_SUNK, Color.TRANSPARENT, 0, 10, Vector4(4, 5, 4, 5)))
-		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var chip_column := VBoxContainer.new()
-		chip_column.add_theme_constant_override("separation", 0)
-		chip_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		chip.add_child(chip_column)
-		var option_rarity: int = option["rarity"]
-		var round_name := UiKit.label(option["name"], 13, "strong")
-		# What each rating pays for this boss (.70: more for each later boss); .63–.69 one amount a
-		# rating, a range before.
-		var pay := UiKit.label("¥%d" % Game.chest_salary(option, boss_slot), 11, "muted")
-		var upgrade := UiKit.label(tr("%s升级") % tr(Upgrades.RARITIES[option_rarity]["colour"]), 11, "heavy", Art.RARITY_INK[option_rarity])
-		upgrade.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		for chip_label: Label in [round_name, pay, upgrade]:
-			chip_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			chip_column.add_child(chip_label)
-		chips.add_child(chip)
-		_chest_chips.append(chip)
-	head.add_child(UiKit.gap(10))
-	head.add_child(chips)
-
-	var tail := VBoxContainer.new()
-	tail.add_theme_constant_override("separation", 10)
-	tail.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	tail.alignment = BoxContainer.ALIGNMENT_CENTER
-	body.add_child(tail)
-	var result := UiKit.label("拆年终奖中…", 15, "heavy", Art.INK_MUTED)
-	result.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tail.add_child(result)
-	# What it gave, laid out now but unseen until it has opened: the 工资, then the upgrade.
-	var salary_row := _salary_row(salary)
-	salary_row.modulate.a = 0.0
-	tail.add_child(salary_row)
-	var upgrade_row := _chest_upgrade_row(item)
-	upgrade_row.modulate.a = 0.0
-	tail.add_child(upgrade_row)
-	var take := UiKit.primary_button("收下", _on_chest_button)
-	take.modulate.a = 0.0
-	take.disabled = true
-	_chest_take = take
-	tail.add_child(take)
-	_pop_in(dialog, 0.0)
-	_accept_picks_at = Time.get_ticks_msec() + PICK_DELAY_MS
-	_fit_to_screen(_chest_holder)
-	_play_chest(dialog, landing, rarity, result, salary_row, upgrade_row, funding_round, salary)
-
-
-## The opening, beat by beat (the CHEST_* timings), on one tween on the dialog, gone with it.
-func _play_chest(dialog: Control, landing: int, rarity: int, result: Label, salary_row: Control, upgrade_row: Control,
-		funding_round: Dictionary, salary: int) -> void:
-	var show := dialog.create_tween()
-	# 1. It drops onto the stage from above, squashes and puffs dust.
-	_chest_art.position.y = -CHEST_STAGE_HEIGHT
-	show.tween_property(_chest_art, "position:y", 0.0, CHEST_DROP_SECONDS * 0.64).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
-	show.tween_callback(_chest_landed)
-	show.tween_property(_chest_art, "scale", Vector2(1.18, 0.82), CHEST_DROP_SECONDS * 0.12)
-	show.tween_property(_chest_art, "scale", Vector2.ONE, CHEST_DROP_SECONDS * 0.24).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	# 2. It rocks, each swing shorter and wider than the last with a tick a little higher, while a
-	# white light comes up behind it.
-	show.tween_callback(func() -> void:
-		_chest_glow.create_tween().tween_method(_set_glow_power, 0.0, 0.45, CHEST_SHAKE_SECONDS))
-	var swing_weights := 0.0
-	for i in CHEST_SHAKES:
-		swing_weights += 1.5 - float(i) / CHEST_SHAKES
-	for i in CHEST_SHAKES:
-		var lean := CHEST_LEAN * (1.0 + i * 0.12) * (1.0 if i % 2 == 0 else -1.0)
-		var seconds := CHEST_SHAKE_SECONDS * (1.5 - float(i) / CHEST_SHAKES) / swing_weights
-		var pitch := 1.0 + i * 0.04
-		show.tween_property(_chest_art, "rotation", lean, seconds).set_trans(Tween.TRANS_SINE)
-		show.tween_callback(func() -> void: Sound.play_pitched("reel_tick", pitch))
-	show.tween_property(_chest_art, "rotation", 0.0, 0.05)
-	# 3. It shudders and swells, spitting sparks, while the light climbs from white through the
-	# rarities to the one it landed on: white for the first share of the beats, then a share per
-	# colour, so every rating keeps the player guessing for a while and 绩效 S climbs the most.
-	for beat in CHEST_CHARGE_BEATS:
-		var progress := float(beat) / CHEST_CHARGE_BEATS
-		show.tween_callback(_charge_beat.bind(progress, floori(progress * (rarity + 1))))
-		show.tween_interval(CHEST_CHARGE_SECONDS / CHEST_CHARGE_BEATS)
-	# 4. It bursts open; 绩效 S throws a second wave of stars.
-	show.tween_callback(_reveal_chest.bind(dialog, landing, rarity, result, funding_round))
-	show.tween_interval(0.25)
-	if landing == Game.FUNDING_ROUNDS.size() - 1:
-		show.tween_callback(_star_wave.bind(rarity, CHEST_STARS[landing], 0.5))
-	show.tween_interval(0.1)
-	# 5. The 工资 counts up, ticking, then rings up (a cheer for the luckiest amounts).
-	show.tween_callback(_pop_in.bind(salary_row, 0.0))
-	show.tween_method(_count_salary.bind(salary), 0.0, float(salary), CHEST_COUNT_SECONDS)
-	show.tween_callback(_salary_counted.bind(salary_row, result, funding_round, salary))
-	# 6. The upgrade turns over into view, a shine running across it.
-	show.tween_interval(0.15)
-	show.tween_callback(_flip_in.bind(upgrade_row))
-	# 7. And only then 收下.
-	show.tween_interval(0.6)
-	show.tween_callback(_show_chest_take.bind(0.0))
-
-
-## A layer filling the chest's stage, drawn on or moved as one.
-func _stage_layer() -> Control:
-	var layer := Control.new()
-	layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	layer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	return layer
-
-
-## The light behind the chest: soft rings of _chest_glow_color, as strong as _chest_glow_power.
-func _glow() -> Control:
-	var glow := _stage_layer()
-	glow.draw.connect(func() -> void:
-		if _chest_glow_power <= 0.01:
-			return
-		var middle := glow.size / 2.0
-		for ring in CHEST_GLOW_RINGS:
-			var radius := CHEST_ART_SIZE * (0.3 + 0.16 * ring) * (0.7 + 0.5 * _chest_glow_power)
-			glow.draw_circle(middle, radius, Color(_chest_glow_color, 0.14 * _chest_glow_power))
-	)
-	return glow
-
-
-func _set_glow_power(power: float) -> void:
-	_chest_glow_power = power
-	_chest_glow.queue_redraw()
-
-
-func _set_glow_color(colour: Color) -> void:
-	_chest_glow_color = colour
-	_chest_glow.queue_redraw()
-
-
-## Rays and a glow in `color` round the chest, shown when it opens (turning slowly).
-func _burst(color: Color) -> Control:
-	var burst := _stage_layer()
-	burst.modulate.a = 0.0
-	burst.resized.connect(func() -> void: burst.pivot_offset = burst.size / 2.0)
-	burst.draw.connect(func() -> void:
-		var middle := burst.size / 2.0
-		# Ending inside the stage, so they make a round burst rather than a box cut off at its edges.
-		var reach := minf(burst.size.x, burst.size.y) * 0.62
-		var half_width := PI / CHEST_RAYS / 2.0
-		for i in CHEST_RAYS:
-			var angle := TAU * i / CHEST_RAYS
-			burst.draw_colored_polygon(PackedVector2Array([middle, middle + Vector2.from_angle(angle - half_width) * reach,
-				middle + Vector2.from_angle(angle + half_width) * reach]), Color(color, 0.45))
-		burst.draw_circle(middle, CHEST_ART_SIZE * 0.45, Color(color, 0.7))
-	)
-	return burst
-
-
-## The chest hitting the stage: a thud and dust puffing out either side of its base.
-func _chest_landed() -> void:
-	Sound.play("block")
-	var base := _chest_stage.size / 2.0 + Vector2(0.0, CHEST_ART_SIZE * 0.4)
-	for i in 10:
-		var side := -1.0 if i % 2 == 0 else 1.0
-		_stage_dot(base + Vector2(side * CHEST_ART_SIZE * 0.3, 0.0), Vector2(side * randf_range(25.0, 60.0), randf_range(-16.0, -2.0)),
-			randf_range(4.0, 7.0), Color(Art.PAPER, 0.55), 0.5)
-
-
-## One beat of the build-up (`progress` 0 to 1): the chest jolts, harder as it goes, and swells,
-## sparks fly off it, and the light turns to `tier`'s colour (0 white, then Art.RARITY_EDGE) when
-## it climbs, with a chime a step higher each time.
-func _charge_beat(progress: float, tier: int) -> void:
-	var jolt := 1.5 + 3.0 * progress
-	_chest_shaker.position = Vector2(randf_range(-jolt, jolt), randf_range(-jolt, jolt))
-	_chest_art.scale = Vector2.ONE * (1.0 + 0.15 * progress)
-	_set_glow_power(0.5 + 0.5 * progress)
-	var colour: Color = Color.WHITE if tier == 0 else Art.RARITY_EDGE[tier]
-	if colour != _chest_glow_target:
-		_chest_glow_target = colour
-		_chest_glow.create_tween().tween_method(_set_glow_color, _chest_glow_color, colour, 0.15)
-		Sound.play_pitched("pick", 1.0 + 0.2 * tier)
-	var middle := _chest_stage.size / 2.0
-	for i in 2:
-		_stage_dot(middle, Vector2.from_angle(randf() * TAU) * randf_range(45.0, 75.0), randf_range(2.0, 3.5), colour.lightened(0.3), 0.4)
-
-
-## The chest bursting open: a white flash on the stage and a fainter one over the whole screen,
-## the lid off, the rays and the light in the rating's colour, the dialog punched out and back,
-## stars and sparks flying, the rating stamped on and its chip marked.
-func _reveal_chest(dialog: Control, landing: int, rarity: int, result: Label, funding_round: Dictionary) -> void:
-	_chest_revealed = true
-	_chest_shaker.position = Vector2.ZERO
-	_chest_art.texture = Art.texture("chest_open")
-	_chest_art.scale = Vector2.ONE * 1.4
-	_chest_art.create_tween().tween_property(_chest_art, "scale", Vector2.ONE, 0.4) \
-		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_set_glow_power(1.0)
-	_set_glow_color(Art.RARITY_EDGE[rarity])
-	_chest_burst.scale = Vector2.ONE * 0.4
-	var rays := _chest_burst.create_tween().set_parallel()
-	rays.tween_property(_chest_burst, "modulate:a", 1.0, 0.15)
-	rays.tween_property(_chest_burst, "scale", Vector2.ONE * 1.1, 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_chest_burst.create_tween().set_loops().tween_property(_chest_burst, "rotation", TAU, CHEST_RAY_TURN_SECONDS).from(0.0)
-	_chest_flash.color.a = 1.0
-	_chest_flash.create_tween().tween_property(_chest_flash, "color:a", 0.0, 0.45)
-	var screen_flash := ColorRect.new()
-	screen_flash.color = Color(Color.WHITE, 0.6)
-	screen_flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	screen_flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_chest_overlay.add_child(screen_flash)
-	var fade := screen_flash.create_tween()
-	fade.tween_property(screen_flash, "color:a", 0.0, 0.35)
-	fade.tween_callback(screen_flash.queue_free)
-	dialog.scale = Vector2.ONE * 1.06
-	dialog.create_tween().tween_property(dialog, "scale", Vector2.ONE, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	_star_wave(rarity, CHEST_STARS[landing], 0.0)
-	_stamp_on(_chest_stamp)
-	_chest_chips[landing].add_theme_stylebox_override("panel", UiKit.box(Art.RARITY_FILL[rarity], Art.INK, UiKit.OUTLINE, 10, Vector4(4, 5, 4, 5)))
-	result.text = tr("%s！") % tr(funding_round["name"])
-	result.add_theme_color_override("font_color", Art.INK)
-	Sound.play("ultimate")
-
-
-## `count` gold stars thrown out of the open chest (turned by `turn` of a step, so a second wave
-## flies between the first's), and sparks in the rating's colour.
-func _star_wave(rarity: int, count: int, turn: float) -> void:
-	for i in count:
-		_throw_star(TAU * (i + turn) / count + randf() * 0.3)
-	var middle := _chest_stage.size / 2.0
-	for i in count:
-		_stage_dot(middle, Vector2.from_angle(randf() * TAU) * randf_range(50.0, 110.0), randf_range(2.5, 4.0),
-			Art.RARITY_EDGE[rarity].lightened(0.35), 0.6)
-
-
-## A dot on the chest's stage (dust, a spark) flying `drift` from `at`, shrinking and fading over
-## `seconds`.
-func _stage_dot(at: Vector2, drift: Vector2, radius: float, colour: Color, seconds: float) -> void:
-	var dot := Control.new()
-	dot.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	dot.position = at
-	dot.draw.connect(func() -> void: dot.draw_circle(Vector2.ZERO, radius, colour))
-	_chest_shaker.add_child(dot)
-	var flight := dot.create_tween().set_parallel()
-	flight.tween_property(dot, "position", at + drift, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	flight.tween_property(dot, "scale", Vector2.ONE * 0.3, seconds)
-	flight.tween_property(dot, "modulate:a", 0.0, seconds * 0.6).set_delay(seconds * 0.4)
-	flight.chain().tween_callback(dot.queue_free)
-
-
-## The 工资 counting up to `salary` (the tween's `value`), a tick at every CHEST_COUNT_TICKS-th of it.
-func _count_salary(value: float, salary: int) -> void:
-	_chest_salary_label.text = tr("工资 +¥%d") % roundi(value)
-	var tick := floori(value / maxf(salary, 1.0) * CHEST_COUNT_TICKS)
-	if tick > _chest_count_ticks:
-		_chest_count_ticks = tick
-		Sound.play_pitched("reel_tick", 1.2 + 0.03 * tick)
-
-
-## The 工资 counted up: its row pops, the till rings (a fanfare for 绩效 S) and the luckiest amounts
-## get a cheer of their own.
-func _salary_counted(salary_row: Control, result: Label, funding_round: Dictionary, salary: int) -> void:
-	_chest_salary_label.text = tr("工资 +¥%d") % salary
-	salary_row.scale = Vector2.ONE * 1.08
-	salary_row.create_tween().tween_property(salary_row, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	Sound.play("win" if funding_round["id"] == "ipo" else "payout")
-	if LUCKY_SALARIES.has(salary):
-		result.text += " " + tr(LUCKY_SALARIES[salary])
-
-
-## The upgrade's row turning over into view, then a shine running across it.
-func _flip_in(card: Control) -> void:
-	card.modulate.a = 1.0
-	card.scale = Vector2(0.0, 1.0)
-	Sound.play("level_up")
-	var flip := card.create_tween()
-	flip.tween_property(card, "scale:x", 1.0, 0.3).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	flip.tween_method(_set_shine.bind(card), 0.0, 1.0, 0.5)
-
-
-func _set_shine(shine: float, card: Control) -> void:
-	card.set_meta("shine", shine)
-	card.queue_redraw()
-
-
-## The chest's 收下, faded in after `settled` seconds (once what it gave is all on screen).
-func _show_chest_take(settled: float) -> void:
-	var take := _chest_take
-	var show_take := take.create_tween()
-	show_take.tween_interval(settled)
-	show_take.tween_property(take, "modulate:a", 1.0, 0.15)
-	show_take.tween_callback(func() -> void:
-		take.disabled = false
-		_focus(take))
-
-
-## A year-end bonus's 工资 (.44), saved for 培训 on the title screen; its heading counts up as the
-## chest opens (_count_salary). (.43's 绩效 S gave a 返聘 too, in a green row under it; 返聘 are
-## bought in 培训 now.)
-func _salary_row(amount: int) -> Control:
-	var note_text := tr("攒着去开始画面的「培训」升级属性，现在有 ¥%d") % Training.balance()
-	var row_panel := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(10, 8, 10, 8)))
-	row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row_panel.resized.connect(func() -> void: row_panel.pivot_offset = row_panel.size / 2.0)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row_panel.add_child(row)
-	row.add_child(UiKit.icon("moneybag", 36))
-	var text := VBoxContainer.new()
-	text.add_theme_constant_override("separation", 0)
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(text)
-	# Sized for the whole amount from the start, so the row doesn't grow as it counts up.
-	_chest_salary_label = UiKit.label(tr("工资 +¥%d") % amount, 15, "heavy")
-	_chest_salary_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	text.add_child(_chest_salary_label)
-	var note := UiKit.label(note_text, 11, "muted")
-	note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size.x = 180.0
-	text.add_child(note)
-	return row_panel
-
-
-## The upgrade a year-end bonus gave (.46), applied already: outlined in its rarity's colour like a
-## level-up card, with its rarity's tag, the step it took and what that changed. Clipped, so the
-## shine _flip_in runs across it stays inside.
-func _chest_upgrade_row(item: Dictionary) -> Control:
-	var rarity: int = item.get("rarity", 0)
-	var edge: Color = Art.RARITY_EDGE[rarity] if rarity > 0 else Art.LINE
-	var row_panel := UiKit.panel(UiKit.box(Art.PAPER, edge, UiKit.OUTLINE_HEAVY, UiKit.RADIUS_MD, Vector4(10, 8, 10, 8)))
-	row_panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row_panel.clip_contents = true
-	row_panel.resized.connect(func() -> void: row_panel.pivot_offset = row_panel.size / 2.0)
-	# Drawn over the box and under the text: a slanted white band at `shine` (0 to 1) across it.
-	row_panel.draw.connect(func() -> void:
-		var shine: float = row_panel.get_meta("shine", -1.0)
-		if shine <= 0.0 or shine >= 1.0:
-			return
-		var slant := row_panel.size.y * 0.5
-		var left := lerpf(-CHEST_SHINE_WIDTH, row_panel.size.x + slant, shine)
-		row_panel.draw_colored_polygon(PackedVector2Array([Vector2(left, 0.0), Vector2(left + CHEST_SHINE_WIDTH, 0.0),
-			Vector2(left + CHEST_SHINE_WIDTH - slant, row_panel.size.y), Vector2(left - slant, row_panel.size.y)]), Color(Color.WHITE, 0.75))
-	)
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 10)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row_panel.add_child(row)
-	var kind: String = item["kind"]
-	var fill := Art.MINT_LIGHT if kind in ["passive", "desk"] else Art.PINK_LIGHT if kind == "heal" else Art.SKY_LIGHT
-	row.add_child(UiKit.well(item["art"], 40, fill, UiKit.RADIUS_SM))
-	var text := VBoxContainer.new()
-	text.add_theme_constant_override("separation", 1)
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(text)
-	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 6)
-	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.add_child(name_row)
-	name_row.add_child(UiKit.label(_card_name(item), 15, "heavy"))
-	if rarity > 0:
-		name_row.add_child(UiKit.tag(Upgrades.RARITIES[rarity]["name"], Art.RARITY_FILL[rarity], Art.RARITY_INK[rarity], UiKit.OUTLINE))
-	# The step it took, then what it changed (worked out before it was applied, Game._open_chest).
-	var numbers: String = item.get("numbers", "")
-	var change := UiKit.label(_chest_step(item) + (" · " + numbers if numbers != "" else ""), 12, "strong", Art.LINK)
-	change.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	change.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	change.custom_minimum_size.x = 160.0
-	text.add_child(change)
-	var rarity_text := Upgrades.rarity_line(item)
-	if rarity_text != "":
-		var rarity_label := UiKit.label(rarity_text, 11, "heavy", Art.RARITY_INK[rarity])
-		rarity_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		text.add_child(rarity_label)
-	return row_panel
-
-
-## The step a year-end bonus's upgrade took, translated: 新, Lv 2 → 3 (a job weapon's direction its
-## own level), or the fallback card's heal.
-func _chest_step(item: Dictionary) -> String:
-	if item["kind"] == "heal":
-		return tr("回复 %d") % roundi(Upgrades.HEAL_CARD)
-	if item.has("branch_level"):
-		return "Lv %d → %d" % [item["branch_level"] - 1, item["branch_level"]]
-	var level: int = item["level"]
-	if level == 1:
-		return tr("新")
-	return "Lv %d → %d" % [level - 1, level]
-
-
-## A gold star flying out of the open chest at `angle`, spinning and fading as it goes.
-func _throw_star(angle: float) -> void:
-	var star := UiKit.icon("star_gold", CHEST_STAR_SIZE)
-	var start := _chest_stage.size / 2.0 - Vector2.ONE * CHEST_STAR_SIZE / 2.0
-	star.position = start
-	star.pivot_offset = Vector2.ONE * CHEST_STAR_SIZE / 2.0
-	_chest_stage.add_child(star)
-	var flight := star.create_tween().set_parallel()
-	flight.tween_property(star, "position", start + Vector2.from_angle(angle) * randf_range(60.0, 130.0), 0.7) \
-		.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	flight.tween_property(star, "rotation", randf_range(-3.0, 3.0), 0.7)
-	flight.tween_property(star, "modulate:a", 0.0, 0.3).set_delay(0.4)
-	flight.chain().tween_callback(star.queue_free)
-
-
-## The rating coming down like a rubber stamp: big and faint, then pressed on at a slight tilt.
-func _stamp_on(stamp: Control) -> void:
-	stamp.pivot_offset = stamp.size / 2.0
-	stamp.scale = Vector2.ONE * 1.8
-	stamp.rotation = -0.15
-	var press := stamp.create_tween().set_parallel()
-	press.tween_property(stamp, "modulate:a", 1.0, 0.1)
-	press.tween_property(stamp, "scale", Vector2.ONE, 0.25).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	press.tween_property(stamp, "rotation", -0.05, 0.25)
-
-
-## Closes the dialog once the opening has played out (_chest_take is on); before that, nothing.
-func _on_chest_button() -> void:
-	if game.state != Game.State.CHEST or Time.get_ticks_msec() < _accept_picks_at:
-		return
-	if not _chest_revealed or _chest_take == null or _chest_take.disabled:
-		return
-	game.close_chest()
-
-
-# --- Revive --------------------------------------------------------------------------------
-
-## The player died holding `left` 返聘 (Game.revive_offered): spend one and carry on, or go home
-## (the result screen) and keep it for another run. The player's call (.43), not automatic.
-func _show_revive(left: int) -> void:
-	_clear(_revive_holder)
-	var dialog := UiKit.panel(UiKit.dialog_box(Vector4(18, 18, 18, 18)))
-	dialog.custom_minimum_size = Vector2(minf(320.0, _root.size.x - 40.0), 0.0)
-	_revive_holder.add_child(dialog)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10)
-	dialog.add_child(column)
-	column.add_child(UiKit.kicker("REHIRE"))
-	var title := UiKit.label("项目黄了…", 26, "heavy")
-	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(title)
-	var art := UiKit.icon("rehire", 72)
-	art.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(art)
-	var question := UiKit.label("用一次返聘回来接着干？", 16, "strong")
-	question.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	column.add_child(question)
-	var note := UiKit.label(tr("回到一半生命，%d 秒无敌，身边的怪会被震开。还剩 %d 次返聘，每局最多用一次。") \
-		% [roundi(Game.REVIVE_INVULN), left], 12, "muted")
-	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.custom_minimum_size.x = dialog.custom_minimum_size.x - 36.0
-	column.add_child(note)
-	var buttons := HBoxContainer.new()
-	buttons.alignment = BoxContainer.ALIGNMENT_CENTER
-	buttons.add_theme_constant_override("separation", 10)
-	column.add_child(buttons)
-	# Ignored for PICK_DELAY_MS, like the level-up cards: a tap meant for dodging as the player
-	# died mustn't decide for them.
-	var home := UiKit.secondary_button("下班", func() -> void:
-		if Time.get_ticks_msec() >= _accept_picks_at:
-			game.decline_revive(), 46.0, 15)
-	home.custom_minimum_size.x = 110.0
-	buttons.add_child(home)
-	var rehire := UiKit.primary_button("返聘", func() -> void:
-		if Time.get_ticks_msec() >= _accept_picks_at:
-			game.accept_revive(), 46.0, 17)
-	rehire.custom_minimum_size.x = 150.0
-	buttons.add_child(rehire)
-	_pop_in(dialog, 0.0)
-	_accept_picks_at = Time.get_ticks_msec() + PICK_DELAY_MS
-	_fit_to_screen(_revive_holder)
-	_focus(rehire)
 
 
 # --- Pause ---------------------------------------------------------------------------------
@@ -3193,10 +2338,9 @@ func _show_pause() -> void:
 		["拾取", str(roundi(player.pickup_radius))],
 		["护甲 · 回血", "%s · %s/s" % [Upgrades._amount_text(player.armor), Upgrades._amount_text(player.regen)]],
 		["运气", str(roundi(player.luck))],
-		["返聘（本局已用）" if game.revived else "返聘", str(Progress.revives_left())],
 		["刷新（本局还剩）", str(player.rerolls)],
-		# 加班申请 signed this run (.99): enemy health and bonus pay both up.
-		["加班申请", "×%d" % game.signed_forms],
+		# The picks the bosses (and the meeting room) gave this run (0.4.0), where 返聘 and 加班申请 were.
+		["boss 选卡", str(game.boss_picks)],
 	]:
 		var cell := VBoxContainer.new()
 		cell.add_theme_constant_override("separation", 0)
@@ -3402,19 +2546,10 @@ func _show_end(victory: bool) -> void:
 	_fit_to_screen(_end_holder)
 
 
-## What the run added to 局外成长, on gold: 工资 for 培训 (.44), landmarks checked in at and
-## achievements earned; null when nothing.
+## The achievements the run earned, on gold (with the 工资 for 培训 and the landmarks checked in at
+## until 0.4.0); null when none.
 func _earned_row() -> Control:
 	var parts := PackedStringArray()
-	if game.salary_earned > 0:
-		# With the 加班申请 signed (.99), which made it bigger.
-		parts.append(tr("工资 +¥%d") % game.salary_earned if game.signed_forms == 0 \
-			else tr("工资 +¥%d（加班申请 ×%d）") % [game.salary_earned, game.signed_forms])
-	var stamp_names := PackedStringArray()
-	for id in game.stamps.new_ids:
-		stamp_names.append(tr(Maps.current.STAMPS[id]["name"]))
-	if not stamp_names.is_empty():
-		parts.append(tr("打卡 ") + "、".join(stamp_names))
 	var achievement_names := PackedStringArray()
 	for id in game.achievements.new_ids:
 		achievement_names.append(tr(Achievements.data(id)["name"]))
@@ -3709,9 +2844,9 @@ func _open_settings() -> void:
 	_fit_to_screen(_settings_holder)
 
 
-## The 成就 and 个人 pages (one 收藏 page until .96): every landmark (checked in at or still to find, with where it is and what it
-## gives), every achievement (with progress for the counted ones) and the 图鉴, on three tabs.
-## The 成就 page (.96): achievements (with their 工资 prizes) and landmarks, side by side tabs.
+## The 成就 and 个人 pages (one 收藏 page until .96): every achievement (with progress for the
+## counted ones), and the player's 生涯, 战绩 and 图鉴 (every landmark too until 0.4.0).
+## The 成就 page (.96): the achievements (landmarks on a tab beside them until 0.4.0).
 func _open_awards(tab: int = 0) -> void:
 	_collection_kind = "awards"
 	_open_collection(tab)
@@ -3750,24 +2885,22 @@ func _open_collection(tab: int = -1) -> void:
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	var stamped := 0
-	for map_id: String in Maps.ORDER:
-		stamped += Maps.stamps_on(map_id)
-	# Only the achievements in play (a switched-off feature's one is hidden even if earned).
-	var earned := Achievements.earned_count()
-	var names: Array
 	if profile:
-		names = [tr("生涯"), tr("战绩"), "%s %d/%d" % [tr("图鉴"), Bestiary.seen_count(), Bestiary.ids().size()]]
+		var names := [tr("生涯"), tr("战绩"), "%s %d/%d" % [tr("图鉴"), Bestiary.seen_count(), Bestiary.ids().size()]]
+		var tabs := UiKit.segmented(names, _collection_tab, _open_collection, Art.PAPER_SUNK)
+		tabs.custom_minimum_size.x = 300.0
+		if portrait:
+			column.add_child(tabs)
+		else:
+			tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+			header.add_child(tabs)
 	else:
-		names = ["%s %d/%d" % [tr("成就"), earned, Achievements.shown().size()],
-			"%s %d/%d" % [tr("打卡"), stamped, Maps.stamp_count()]]
-	var tabs := UiKit.segmented(names, _collection_tab, _open_collection, Art.PAPER_SUNK)
-	tabs.custom_minimum_size.x = 300.0
-	if portrait:
-		column.add_child(tabs)
-	else:
-		tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		header.add_child(tabs)
+		# One tab left once 打卡 went (0.4.0), so no tabs: how many by the title instead. Only the
+		# achievements in play (a switched-off feature's one is hidden even if earned).
+		var count := UiKit.label("%d/%d" % [Achievements.earned_count(), Achievements.shown().size()], 15, "display", Art.INK_MUTED)
+		count.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		header.add_child(count)
 
 	var scroll := ScrollContainer.new()
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -3781,8 +2914,6 @@ func _open_collection(tab: int = -1) -> void:
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
 	match [_collection_kind, _collection_tab]:
-		["awards", 1]:
-			_fill_stamps(body, portrait)
 		["awards", _]:
 			_fill_achievements(body, portrait)
 		["profile", 1]:
@@ -3980,40 +3111,6 @@ func _map_record_row(map_id: String, wins: int, entries: Array) -> Control:
 	return strip
 
 
-func _fill_stamps(body: VBoxContainer, portrait: bool) -> void:
-	var totals := Stamps.total_text()
-	var summary := tr("地标按时开门，站进圈里满 10 秒就能打卡，每个地标都送一点永久加成") if totals.is_empty() \
-		else tr("已获得：") + "  ".join(totals)
-	body.add_child(_collection_note(summary))
-	# A section per map, the one in use first; a locked map's landmarks stay hidden behind what
-	# opens it.
-	var order: Array = Maps.ORDER.duplicate()
-	order.erase(Maps.current_id)
-	order.push_front(Maps.current_id)
-	for map_id: String in order:
-		var map := Maps.script_of(map_id)
-		var stamps: Dictionary = map.STAMPS
-		body.add_child(UiKit.label("%s %d/%d" % [tr(map.NAME), Maps.stamps_on(map_id), stamps.size()], 13, "strong", Art.INK_MUTED))
-		if not Maps.unlocked(map_id):
-			body.add_child(_collection_card("ui_info", tr("还没解锁"), [Maps.unlock_hint(map_id)], false, [], portrait))
-			continue
-		var grid := GridContainer.new()
-		# One column on an upright phone: two squeeze the names and notes into a few characters a line.
-		grid.columns = 1 if portrait else 3
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 8)
-		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.add_child(grid)
-		for id: String in stamps:
-			var stamp: Dictionary = stamps[id]
-			var done := Progress.has_stamp(id)
-			var block: Vector2i = stamp["block"]
-			var district := tr(map.DISTRICTS[map.district_of(block)]["name"])
-			var where := tr("%s · %s 和 %s 路口") % [district, map.north_south_name(block.x, block.y), map.east_west_name(block.y + 1)]
-			var lines := [tr(stamp["note"]) if done else where, (tr("已打卡 · ") if done else tr("打卡后 · ")) + Stamps.bonus_text(id)]
-			grid.add_child(_collection_card(stamp["art"], tr(stamp["name"]), lines, done, [], portrait))
-
-
 func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 	# The tiers at a glance, hardest first: 白金 0/3 · 黄金 1/8 · ...
 	var tallies := PackedStringArray()
@@ -4036,13 +3133,7 @@ func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 			var counted := Achievements.progress(entry["id"])
 			# With how many players have it, the way game stores show it.
 			var lines := [tr(entry["text"]), Achievements.rate_text(entry["id"])]
-			# Its prize (.96), always shown (.99, the user: 成就拿到了之后，怎么就不展示金钱了，也要展示啊),
-			# with 已入账 once paid; one earned before .96 wasn't paid (不用补发), so it's just the amount.
-			var prize := Achievements.prize_of(entry["id"])
-			if done and Progress.has_salary(Achievements.salary_id(entry["id"])):
-				lines.append(tr("奖金 ¥%d 已入账") % prize)
-			else:
-				lines.append(tr("奖金 ¥%d") % prize)
+			# No 奖金 line since 0.4.0 (the user: 不给任何东西只是成就); ¥ and 已入账 .96–0.3.x.
 			var tier := Achievements.tier_of(entry["id"])
 			var badge := [tr(tier["name"]), tier["color"]]
 			grid.add_child(_collection_card(entry["art"], tr(entry["name"]), lines, done, counted if not done else [], portrait, badge))
@@ -4052,7 +3143,7 @@ func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 ## regular ones; a boss's depend on when it comes), its attacks and how to dodge them, the maps it
 ## turns up on, and how many have been killed.
 ## 战绩 (66, the user: 支持查看历史战绩): the runs kept (RunHistory), newest first, under a line of
-## totals over them; tapping one opens its details (what did the damage, who ended it, 工资).
+## totals over them; tapping one opens its details (what did the damage, who ended it).
 func _fill_history(body: VBoxContainer) -> void:
 	var entries := RunHistory.entries()
 	if entries.is_empty():
@@ -4071,7 +3162,7 @@ func _fill_history(body: VBoxContainer) -> void:
 
 
 ## One run of 战绩: the job's face, map and job, how long it lasted, its grade and kills, how it
-## ended and when; opened, the damage ranking, who ended it and the 工资 it paid.
+## ended and when; opened, the damage ranking and who ended it (and the 工资 it paid, until 0.4.0).
 func _history_row(entry: Dictionary) -> Control:
 	var run_id: String = entry["id"]
 	var opened: bool = _history_open.has(run_id)
@@ -4148,8 +3239,6 @@ func _history_details(entry: Dictionary) -> Control:
 	var killer := str(entry.get("killer", ""))
 	if entry.get("result", "") == "died" and Spawner.ENEMY_TYPES.has(killer):
 		lines.append(tr("被%s裁掉") % tr(Spawner.ENEMY_TYPES[killer]["name"]))
-	if int(entry.get("salary", 0)) > 0:
-		lines.append(tr("工资 +¥%d") % int(entry["salary"]))
 	var details := UiKit.label("\n".join(lines) if not lines.is_empty() else tr("没有更多记录"), 12)
 	details.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -4334,7 +3423,7 @@ func _fill_reset(body: VBoxContainer) -> void:
 	var cloud := Cloud.shared()
 	var lines := PackedStringArray()
 	if _confirm_reset == 1:
-		lines.append(tr("重置会清空这台设备上的全部进度：打卡、成就、图鉴、工资和培训、返聘、各地图的通关记录，从头开始。"))
+		lines.append(tr("重置会清空这台设备上的全部进度：成就、图鉴、各地图的通关记录，从头开始。"))
 		if cloud != null and cloud.code != "":
 			lines.append(tr("这台设备会换一个新的存档码。原来的存档码 %s 还能用：别的设备上的进度不受影响，以后输入它还能把旧进度合并回来，先记下来。") % Cloud.format_code(cloud.code))
 		else:
@@ -4769,22 +3858,20 @@ func _send_clear() -> void:
 		return
 	_show_board_row(tr("正在上榜…"), false)
 	var answer: Dictionary = await Leaderboard.submit()
-	# 榜上有名 (0.3.18): top 3 on the board or the job's.
 	if answer.get("ok", false):
-		game.achievements.on_board_rank(Leaderboard.last_rank, Leaderboard.last_job_rank)
-	if answer.get("ok", false):
-		var line := tr("%s榜第 %d 名 · 最好 %s") % [_board_name(), Leaderboard.last_rank, Leaderboard.record_text(Leaderboard.last_best_ms, Leaderboard.last_best_cleared)]
-		# And among this job's (0.3.7; a server before says nothing).
-		if Leaderboard.last_job_rank > 0:
-			line += " · " + tr("%s第 %d 名") % [tr(Jobs.data(game.player.job)["name"]), Leaderboard.last_job_rank]
-		_show_board_row(line, false)
+		# 榜上有名 (0.3.18): top 3 on the job's board, the only one since 0.4.0.
+		game.achievements.on_board_rank(Leaderboard.last_rank)
+		_show_board_row(tr("%s榜第 %d 名 · 最好 %s") % [_board_name(), Leaderboard.last_rank,
+			Leaderboard.record_text(Leaderboard.last_best_ms, Leaderboard.last_best_cleared)], false)
 	else:
 		_show_board_row(Leaderboard.error_text(answer), not Leaderboard.has_name())
 
 
-## The map's name as its board is called on the result screen: 硅谷, or 硅谷无尽 for 无尽模式's.
+## The board the run went on, as the result screen calls it: the job's (0.4.0: 程序员), with the map
+## in front while there is more than one (硅谷程序员). The map's (硅谷, 硅谷无尽) until 0.4.0.
 func _board_name() -> String:
-	return tr("%s无尽") % tr(Maps.current.NAME) if game.endless else tr(Maps.current.NAME)
+	var job_name := tr(Jobs.data(game.player.job)["name"])
+	return tr(Maps.current.NAME) + job_name if Maps.ORDER.size() > 1 else job_name
 
 
 ## The result screen's board line: a note, and the 起个昵称 button while one is wanted.
@@ -5032,7 +4119,8 @@ func _open_board() -> void:
 		_board_answer = {}
 		_board_note = ""
 		_board_map = Maps.current_id
-		_board_job = ""
+		# The job picked for the next run first: there is no board of every job since 0.4.0.
+		_board_job = game.player.job if Jobs.JOBS.has(game.player.job) else Jobs.ORDER[0]
 		Telemetry.send_event("leaderboard", {"action": "open"})
 	_board_open = true
 	_clear(_board_holder)
@@ -5067,10 +4155,10 @@ func _open_board() -> void:
 func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 	if _board_map == "":
 		_board_map = Maps.current_id
-	# One board a map since 0.3.29 (the 普通 / 无尽 switch of 0.2.0 went with 无尽模式).
-	# All jobs or one (0.3.7, the user: 排行榜支持每个职业排行，两个模式都是).
+	# One board a map since 0.3.29 (the 普通 / 无尽 switch of 0.2.0 went with 无尽模式), and one a job
+	# (0.3.7); since 0.4.0 only the jobs', new ones (the user: 排行榜 只有职业; 新开).
 	body.add_child(_board_job_picker())
-	body.add_child(_collection_note(tr("按撑了多久排，越久越前；撑过 10:00 下班就算通关，撑过 1 分钟就上榜。每人留自己最好的一次")))
+	body.add_child(_collection_note(tr("0.4.0 起重新开榜，每个职业一个榜。按撑了多久排，越久越前；撑过 10:00 下班就算通关，撑过 1 分钟就上榜。每人每个职业留最好的一次")))
 	var names: Array = []
 	for map_id: String in Maps.ORDER:
 		names.append(tr(Maps.script_of(map_id).NAME))
@@ -5111,8 +4199,7 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 	var listed: Variant = _board_answer.get("records", [])
 	var records: Array = listed if listed is Array else []
 	if records.is_empty():
-		body.add_child(_collection_note(tr("还没人用%s上榜，第一个就是你") % tr(Jobs.data(_board_job)["name"]) if _board_job != "" \
-			else tr("还没人上榜，第一个就是你")))
+		body.add_child(_collection_note(tr("还没人用%s上榜，第一个就是你") % tr(Jobs.data(_board_job)["name"])))
 	for record: Dictionary in records:
 		body.add_child(_board_line(record))
 	var me: Variant = _board_answer.get("me")
@@ -5129,35 +4216,28 @@ func _load_board(map_id: String, job: String) -> void:
 	_open_board()
 
 
-## The 排行榜 page's job row (0.3.7): 全部, then each job's face; the picked one in the brand's colour.
+## The 排行榜 page's job row (0.3.7): each job's face, the picked one in the brand's colour (全部 first
+## until 0.4.0).
 func _board_job_picker() -> Control:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var choices: Array = [""]
-	choices.append_array(Jobs.ORDER)
-	for job_id: String in choices:
+	for job_id: String in Jobs.ORDER:
 		var picked := job_id == _board_job
 		var button := Button.new()
-		button.custom_minimum_size = Vector2(52.0 if job_id == "" else 40.0, 40.0)
+		button.custom_minimum_size = Vector2(40.0, 40.0)
 		button.focus_mode = Control.FOCUS_NONE
 		var resting := UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE_HEAVY, UiKit.PILL) if picked \
 			else UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.PILL)
 		for state in ["normal", "hover", "pressed", "focus"]:
 			button.add_theme_stylebox_override(state, resting)
-		if job_id == "":
-			button.text = tr("全部")
-			button.add_theme_font_override("font", Art.font(700))
-			button.add_theme_font_size_override("font_size", 13)
-			button.add_theme_color_override("font_color", Art.INK)
-		else:
-			button.tooltip_text = tr(Jobs.data(job_id)["name"])
-			var centre := CenterContainer.new()
-			centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			centre.add_child(UiKit.icon(Jobs.JOBS[job_id]["art"], 32))
-			button.add_child(centre)
+		button.tooltip_text = tr(Jobs.data(job_id)["name"])
+		var centre := CenterContainer.new()
+		centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		centre.add_child(UiKit.icon(Jobs.JOBS[job_id]["art"], 32))
+		button.add_child(centre)
 		button.pressed.connect(func() -> void:
 			Sound.play("click")
 			if _board_job == job_id:

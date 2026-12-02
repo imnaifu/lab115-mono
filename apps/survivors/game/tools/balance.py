@@ -13,9 +13,12 @@ into one of the inputs below (DESIGN.md 2.8's 换算表), never a new term.
     输出比 = (伤害 ÷ 冷却) ÷ (10:00 怪物生命倍率 × 地图生命 ÷ 3.5 × (刷怪倍率)^s)
     承伤比 = (生命 + k · 每秒回血 · 600) ÷ 100 ÷ 地图伤害
 
-Everything is measured against the reference: 硅谷, no landmarks or 培训, a 10:00 enemy-health
+Everything is measured against the reference: 硅谷, a run's starting stats, a 10:00 enemy-health
 multiplier of 3.5 and the spawn rate of when PARAMS were measured, the five jobs averaged (their own
 health, armour and speed as they are). Δ护甲 and Δ移速 are against the jobs' average.
+
+Since 0.4.0 (the user: 每个人每次进来都是平等的) there is no 局外成长: no landmarks' bonuses, no 培训,
+so every run starts the same and the table has one column a map (新手 / 培训 / 打卡 / 练满 before).
 """
 
 import json
@@ -59,10 +62,10 @@ def predict(stats: dict, job_avg: dict, pacing: dict, difficulty: dict, params: 
     enemy_hp = last["hp"] * difficulty["hp"] / p["ref_hp_at_10"]
     spawn = last["rate"] * difficulty["spawn"] / p["ref_spawn_at_10"]
     output = stats["might"] / stats["cooldown_scale"] / (enemy_hp * spawn ** p["s"])
-    # The job's own health is 100 for all of them; training and landmarks add to it.
+    # The job's own health is 100 for all of them (training and landmarks added to it until 0.4.0).
     health = job_avg["hp"] - 100.0 + stats["max_hp"] + p["k"] * stats["regen"] * 600.0
     survive = health / 100.0 / difficulty["damage"]
-    # Speed: the job's own times what the landmarks and 培训 multiply it by (they start from 62).
+    # Speed: the job's own times what `stats` multiplies it by (they start from 62).
     speed_gain = job_avg["speed"] * (stats["move_speed"] / 62.0 - 1.0)
     logit = (p["beta0"] + p["beta_off"] * math.log(output) + p["beta_def"] * math.log(survive)
              + p["beta_armor"] * stats["armor"] + p["beta_speed"] * speed_gain / 10.0)
@@ -77,29 +80,10 @@ def main(path: str) -> None:
     pacing = data["pacing"]
     print(f"version {data['version']}  ·  10:00 怪物生命 ×{pacing['minutes'][-1]['hp']}  刷怪 {pacing['minutes'][-1]['rate']}/秒")
     print("PARAMS " + ", ".join(f"{key}={value}" for key, value in PARAMS.items()))
-    profiles = ["新手", "培训各 1 级", "本图打卡 5/5", "培训练满", "全打卡 + 练满"]
-    print(f"\n{'地图':6}" + "".join(f"{name:>14}" for name in profiles))
+    # One profile since 0.4.0: every run starts the same.
+    print(f"\n{'地图':6}{'开局':>14}")
     for game_map in data["maps"]:
-        rows = {
-            "新手": stats["start"],
-            "培训各 1 级": stats["training_one"],
-            "本图打卡 5/5": stats["map_stamps"][game_map["id"]],
-            "培训练满": stats["all_training"],
-            "全打卡 + 练满": combine(stats["start"], stats["all_stamps"], stats["all_training"]),
-        }
-        cells = "".join(f"{predict(rows[name], job_avg, pacing, game_map['difficulty']):>14.0%}" for name in profiles)
-        print(f"{game_map['name']:6}{cells}")
-
-
-def combine(start: dict, *bonuses: dict) -> dict:
-    """Stats with several sets of bonuses together: additive ones add up, multipliers multiply."""
-    combined = dict(start)
-    for bonus in bonuses:
-        for key in ("max_hp", "armor", "regen", "luck", "might", "pickup_radius"):
-            combined[key] += bonus[key] - start[key]
-        for key in ("cooldown_scale", "move_speed"):
-            combined[key] *= bonus[key] / start[key]
-    return combined
+        print(f"{game_map['name']:6}{predict(stats['start'], job_avg, pacing, game_map['difficulty']):>14.0%}")
 
 
 if __name__ == "__main__":

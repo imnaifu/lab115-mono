@@ -1,10 +1,10 @@
 class_name Achievements
 extends RefCounted
-## 成就: goals across runs, kept for good (Progress). For now they are badges with a banner when
-## earned; the plan is for some to unlock new maps.
+## 成就: goals across runs, kept for good (Progress). Badges with a banner when earned, nothing
+## more: since 0.4.0 none pays anything (the user: 成就保留，不给任何东西只是成就; 工资 by tier .96–0.3.38).
 ##
 ## One of these follows a run: tick() checks what can be seen any time (minutes survived,
-## kills, weapons carried, landmarks checked in at), the on_* calls what happens at a moment, and
+## kills, weapons carried), the on_* calls what happens at a moment, and
 ## finish() what only the end tells (a win) and adds the run to the running totals.
 
 ## Shown in this order on the 成就 page, grouped, each with its picture and its tier (TIERS, set
@@ -45,7 +45,7 @@ const LIST := [
 	{"id": "bj_stamps_all", "tier": "gold", "art": "summer_palace", "group": "打卡", "name": "京城通", "text": "北京 5 个地标全部打卡", "goal": 5},
 	{"id": "train_hit", "tier": "bronze", "art": "caltrain", "group": "彩蛋", "name": "赶上了 Caltrain", "text": "被 Caltrain 或 13 号线撞飞一次"},
 	# 0.3.14 (the user: 成就再多加一些 → 全加，再来一些): 21 more, in the groups they belong to.
-	{"id": "all_four_bosses", "tier": "silver", "art": "ach_chest_stack", "group": "战斗", "name": "年终奖拿到手软", "text": "一局打掉 4 个 boss"},
+	{"id": "all_four_bosses", "tier": "silver", "art": "ach_chest_stack", "group": "战斗", "name": "四连斩", "text": "一局打掉 4 个 boss"},
 	{"id": "three_thousand", "tier": "gold", "art": "ach_skull_pile", "group": "战斗", "name": "三千人斩", "text": "一局打死 3000 个怪"},
 	{"id": "max_weapon", "tier": "bronze", "art": "ach_wrench_star", "group": "战斗", "name": "技术专家", "text": "一局有一把武器升到满级"},
 	{"id": "all_max", "tier": "gold", "art": "monitors", "group": "战斗", "name": "全栈专家", "text": "一局 6 把武器全部满级"},
@@ -86,20 +86,18 @@ const LIST := [
 	{"id": "endless_15", "tier": "gold", "art": "icon_infinity", "group": "加班", "name": "996", "text": "撑满 60 分钟"},
 ]
 ## 「加班」 was 「无尽」 until 0.3.29 (无尽模式 went into the one mode, its achievements with it).
-const GROUPS := ["生存", "战斗", "职业", "打卡", "地图", "加班", "彩蛋"]
+## 「打卡」 went in 0.4.0 with 打卡 (its achievements are RETIRED).
+const GROUPS := ["生存", "战斗", "职业", "地图", "加班", "彩蛋"]
 ## Achievement tiers (.31, the user's call: like trophies), hardest first, with their colours.
 ## One platinum: 大满贯 (everything) since 0.3.18 (the user: 白金改成一个，就是大满贯). 财务自由 (all_clear)
 ## was the only one from .42 (万人斩, 京城通 and 全图鉴 before), and 996 (无尽模式's full hour) a second
 ## from 0.3.0; both are gold now.
-## `prize` (.96, the user: 成就也加钱，按奖杯加钱; 200，400，800，8888): 工资 paid the moment one of
-## the tier is earned, for 培训, kept in the save as `ach-<id>` (Progress.add_salary) so a second
-## device merging the save never pays it twice. Achievements earned before .96 weren't paid
-## after (the user: 不用补发). All of them: ¥25,488 (技术升级, hidden, another ¥200).
+## Each tier paid 工资 for 培训 .96–0.3.38 (¥200 / 400 / 800 / 8,888); nothing since 0.4.0.
 const TIERS := {
-	"platinum": {"name": "白金", "color": Color("6c8ebf"), "prize": 8888},
-	"gold": {"name": "黄金", "color": Color("d49a12"), "prize": 800},
-	"silver": {"name": "白银", "color": Color("8a909c"), "prize": 400},
-	"bronze": {"name": "青铜", "color": Color("b8733a"), "prize": 200},
+	"platinum": {"name": "白金", "color": Color("6c8ebf")},
+	"gold": {"name": "黄金", "color": Color("d49a12")},
+	"silver": {"name": "白银", "color": Color("8a909c")},
+	"bronze": {"name": "青铜", "color": Color("b8733a")},
 }
 ## The 成就 page says how many players have each (rate()): from the live data (AchievementRates,
 ## written by tools/achievement_rates.py at each release) once it holds MIN_PLAYERS players; until
@@ -133,10 +131,8 @@ const KILLS_BIG_RUN := 3000
 const SKILLS_IN_A_RUN := 5
 const PARCELS_IN_A_RUN := 10
 const NAPS_IN_A_RUN := 3
-const RED_PACKETS_IN_A_RUN := 10
 const BOSSES_IN_A_RUN := 4
 const ENDLESS_BOSSES := 10
-const FORMS_TO_WIN := 3
 ## 0.3.18's: each job's wins for 职业满贯, the 无尽 time for 全员加班, the best rank for 榜上有名, the
 ## kills of each kind for 图鉴大师, the share of health 稳如老狗 never goes under.
 const JOB_WINS := 3
@@ -160,7 +156,7 @@ var _bosses := {}
 ## For the 怪物图鉴 (Bestiary): types met and killed this run.
 var _seen := {}
 var _kills_by_type := {}
-## Bosses killed this run (0.3.14: 年终奖拿到手软, 加班费, boss 收割机).
+## Bosses killed this run (0.3.14: 四连斩, 加班费, boss 收割机).
 var _boss_kills := 0
 ## Health went under STEADY_SHARE this run (稳如老狗, 0.3.18).
 var _below_half := false
@@ -180,8 +176,13 @@ static func data(id: String) -> Dictionary:
 	return {}
 
 
-## Achievements no run can earn any more, out of the list and the count (one earned stays in the save).
-const RETIRED := ["speedrun"]
+## Achievements no run can earn any more, out of the list and the count (one earned stays in the save):
+## 速通 with the clear (0.3.29); 0.4.0's with 打卡, 返聘, 工资 and 培训, 红包 and 加班申请.
+const RETIRED := [
+	"speedrun",
+	"stamps_all", "ldn_stamps_all", "sea_stamps_all", "sg_stamps_all", "bj_stamps_all", "stamps_run",
+	"rehired", "revives_10", "salary_100k", "training_full", "red_packets_10", "forms_win",
+]
 
 
 ## The achievements that belong to one map other than 硅谷 (its 敲钟 and 全部打卡), by map id.
@@ -199,7 +200,6 @@ static func shown() -> Array:
 	return LIST.filter(func(entry: Dictionary) -> bool:
 		if entry["id"] == "first_evolve" and not Upgrades.EVOLUTION_ON:
 			return false
-		# 速通 (11:00 内清完场) went with the clear (0.3.29: a run goes on past 10:00, nothing to clear).
 		if RETIRED.has(entry["id"]):
 			return false
 		# A hidden map's own (敲钟, 全部打卡) can't be earned while no run is on it (.99).
@@ -255,10 +255,6 @@ static func progress(id: String) -> Array:
 			done = Progress.stat("boss_kills", 0)
 		"runs_50", "runs_200":
 			done = Progress.stat("runs", 0)
-		"revives_10":
-			done = Progress.revives_spent()
-		"salary_100k":
-			done = Progress.salary_total()
 		"job_wins_3":
 			done = _jobs_won(Progress.stat("wins", {}))
 		"endless_all_jobs":
@@ -269,16 +265,6 @@ static func progress(id: String) -> Array:
 			done = (Progress.stat("bosses", []) as Array).size()
 		"bestiary_all":
 			done = Bestiary.seen_count()
-		"stamps_all":
-			done = Maps.stamps_on("sv")
-		"ldn_stamps_all":
-			done = Maps.stamps_on("ldn")
-		"sea_stamps_all":
-			done = Maps.stamps_on("sea")
-		"sg_stamps_all":
-			done = Maps.stamps_on("sg")
-		"bj_stamps_all":
-			done = Maps.stamps_on("bj")
 	return [mini(done, entry["goal"]), entry["goal"]]
 
 
@@ -314,21 +300,11 @@ func tick(delta: float) -> void:
 		_unlock("rooms_all")
 	if _game.naps >= NAPS_IN_A_RUN:
 		_unlock("naps_3")
-	if _game.red_packets >= RED_PACKETS_IN_A_RUN:
-		_unlock("red_packets_10")
-	if _game.stamps.done_count() >= Maps.current.STAMPS.size():
-		_unlock("stamps_run")
 	# 0.3.18's long haul, counting this run's share.
 	if Progress.stat("kills", 0) + _game.kills >= data("kills_100k")["goal"]:
 		_unlock("kills_100k")
 	if Progress.stat("boss_kills", 0) + _boss_kills >= data("boss_kills_200")["goal"]:
 		_unlock("boss_kills_200")
-	if Progress.salary_total() >= data("salary_100k")["goal"]:
-		_unlock("salary_100k")
-	if Progress.revives_spent() >= data("revives_10")["goal"]:
-		_unlock("revives_10")
-	if _training_full():
-		_unlock("training_full")
 	if player.hp < player.max_hp * STEADY_SHARE:
 		_below_half = true
 	if _game.elapsed >= ENDLESS_JOB_SECONDS:
@@ -350,16 +326,6 @@ func tick(delta: float) -> void:
 	for weapon in player.weapons:
 		if weapon.evolved:
 			_unlock("first_evolve")
-	if Maps.stamps_on("sv") >= BayArea.STAMPS.size():
-		_unlock("stamps_all")
-	if Maps.stamps_on("ldn") >= London.STAMPS.size():
-		_unlock("ldn_stamps_all")
-	if Maps.stamps_on("sea") >= Seattle.STAMPS.size():
-		_unlock("sea_stamps_all")
-	if Maps.stamps_on("sg") >= Singapore.STAMPS.size():
-		_unlock("sg_stamps_all")
-	if Maps.stamps_on("bj") >= Beijing.STAMPS.size():
-		_unlock("bj_stamps_all")
 	if _seen_listed() >= Bestiary.ids().size():
 		_unlock("bestiary_all")
 	_check_everything()
@@ -394,23 +360,11 @@ func on_train_hit() -> void:
 	_unlock("train_hit")
 
 
-## A 返聘 spent (Game.accept_revive, 0.3.14).
-func on_revive() -> void:
-	_unlock("rehired")
-
-
-## Where the run just put on a board stands there and on its job's (Hud._send_clear, 0.3.18).
-func on_board_rank(rank: int, job_rank: int) -> void:
-	if (rank > 0 and rank <= TOP_RANK) or (job_rank > 0 and job_rank <= TOP_RANK):
+## Where the run just put on its job's board stands there (Hud._send_clear, 0.3.18; the map's board
+## counted too until 0.4.0, when only the jobs' were left).
+func on_board_rank(rank: int) -> void:
+	if rank > 0 and rank <= TOP_RANK:
 		_unlock("top3")
-
-
-## Every 培训 rank bought (培训毕业, 0.3.18).
-static func _training_full() -> bool:
-	for stat: Dictionary in Training.STATS:
-		if not Training.maxed(stat["id"]):
-			return false
-	return true
 
 
 ## Jobs won with JOB_WINS times or more, from the saved wins.
@@ -467,8 +421,6 @@ func clock_out() -> void:
 		_unlock("no_passives")
 	if _game.player.hp >= _game.player.max_hp:
 		_unlock("full_hp_win")
-	if _game.signed_forms >= FORMS_TO_WIN:
-		_unlock("forms_win")
 	if not _below_half:
 		_unlock("steady_win")
 	if _game.player.hp <= CLOSE_CALL_HP:
@@ -558,19 +510,7 @@ func _unlock(id: String) -> void:
 	if Progress.has_achievement(id) or data(id).is_empty():
 		return
 	Progress.add_achievement(id)
-	# Its tier's 工资, saved at once like a year-end bonus's, and counted in the run's 本局收获.
-	var prize := prize_of(id)
-	Progress.add_salary(salary_id(id), prize)
-	_game.salary_earned += prize
 	new_ids.append(id)
 	unlocked.emit(id)
 
 
-## The 工资 earning `id` pays (its tier's `prize`).
-static func prize_of(id: String) -> int:
-	return int(tier_of(id)["prize"])
-
-
-## The save's 工资 entry for `id`'s prize: there only if it was earned from .96 on.
-static func salary_id(id: String) -> String:
-	return "ach-" + id

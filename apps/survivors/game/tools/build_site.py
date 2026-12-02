@@ -79,36 +79,27 @@ def tag(kind: dict) -> str:
 
 
 # The player's stats in the pause screen's order: the dump's key, the name, the stat passive that
-# raises it (Upgrades.STAT_STEPS), the landmark bonus that does (Stamps.BONUSES; None: no landmark
-# gives it), how the total of every landmark reads given the start and stamped values, and what it
-# does. Every number comes from the dump; only the words are written here.
+# raises it (Upgrades.STAT_STEPS) and what it does. Every number comes from the dump; only the words
+# are written here. Each landmark's bonus and 培训 had a line here too until 0.4.0 (no 局外成长 since).
 STAT_ROWS = [
-    ("max_hp", "生命上限", "vitality", "max_hp", lambda start, stamped: f"+{number(stamped - start)}", "生命归零，这一局就输了。"),
-    ("might", "伤害", "might", "might", lambda start, stamped: f"+{percent(stamped - start)}", "所有武器的伤害都乘上它。"),
-    ("cooldown_scale", "冷却", "haste", "haste", lambda start, stamped: f"-{percent(1 - stamped / start)}",
-     "所有武器的出手间隔都乘上它。武器升级不会让它打得更快，攻速只靠这一项。"),
-    ("move_speed", "移速", "swiftness", "speed", lambda start, stamped: f"+{percent(stamped / start - 1)}", "每秒走多少像素。"),
-    ("pickup_radius", "拾取范围", "magnet", "magnet", lambda start, stamped: f"+{percent(stamped / start - 1)}",
-     "经验星星进了这个范围（像素）才会飞过来。"),
-    ("armor", "护甲", "armor", None, None, "每点让每次受到的伤害 -1，但每次至少扣 1 点。"),
-    ("regen", "每秒回血", "regen", "regen", lambda start, stamped: f"+{number(round(stamped - start, 2))}", "每秒自动回这么多生命。"),
-    ("luck", "运气", "luck", "luck", lambda start, stamped: f"+{number(stamped - start)}",
-     '升级卡更容易出稀有的，升级时有几率多出一张卡（见<a href="#upgrades">升级</a>）。年终奖开出哪档绩效和运气无关。'),
+    ("max_hp", "生命上限", "vitality", "生命归零，这一局就输了。"),
+    ("might", "伤害", "might", "所有武器的伤害都乘上它。"),
+    ("cooldown_scale", "冷却", "haste", "所有武器的出手间隔都乘上它。武器升级不会让它打得更快，攻速只靠这一项。"),
+    ("move_speed", "移速", "swiftness", "每秒走多少像素。"),
+    ("pickup_radius", "拾取范围", "magnet", "经验星星进了这个范围（像素）才会飞过来。"),
+    ("armor", "护甲", "armor", "每点让每次受到的伤害 -1，但每次至少扣 1 点。"),
+    ("regen", "每秒回血", "regen", "每秒自动回这么多生命。"),
+    ("luck", "运气", "luck", '升级卡更容易出稀有的，升级时有几率多出一张卡（见<a href="#upgrades">升级</a>）。'),
 ]
-# Each STAT_ROWS key's 培训 stat (Training.STATS ids).
-TRAINING_OF = {"max_hp": "max_hp", "might": "might", "cooldown_scale": "haste", "move_speed": "speed",
-               "pickup_radius": "magnet", "armor": "armor", "regen": "regen", "luck": "luck"}
 
 
 def stats_section(data: dict) -> str:
     stats, jobs = data["stats"], data["jobs"]
     passives = {p["id"]: p for p in data["passives"]}
-    stamps = [stamp for game_map in data["maps"] for stamp in game_map["stamps"]]
-    training = {entry["id"]: entry for entry in data["training"]["stats"]}
     # What the jobs set for themselves; the rest start the same for everyone.
     by_job = {"max_hp": "hp", "armor": "armor", "move_speed": "speed"}
     cards = []
-    for key, name, passive_id, stamp_kind, total, note in STAT_ROWS:
+    for key, name, passive_id, note in STAT_ROWS:
         start = stats["start"][key]
         if key in by_job:
             values = [job[by_job[key]] for job in jobs]
@@ -119,27 +110,12 @@ def stats_section(data: dict) -> str:
             opening = number(start)
         passive = passives[passive_id]
         lines = [f'<p class="row">{art(passive["art"], 24, passive["name"])}<span><b>{esc(passive["name"])}</b>：{esc(passive["text"])}（每级）</span></p>']
-        # Each landmark's bonus of this kind, with how many give it (none for some since .44).
-        counts = {}
-        for stamp in stamps:
-            if stamp_kind and stamp["kind"] == stamp_kind:
-                counts[stamp["bonus"]] = counts.get(stamp["bonus"], 0) + 1
-        if counts:
-            given = "、".join(f"{esc(text)}（{count} 个）" for text, count in counts.items())
-            lines.append(f'<p class="row"><span class="pin">打卡</span><span>{given}，全部打满 '
-                         f'<b>{esc(total(start, stats["all_stamps"][key]))}</b></span></p>')
-        else:
-            lines.append('<p class="row"><span class="pin">打卡</span><span class="muted">没有地标加这一项</span></p>')
-        trained = training[TRAINING_OF[key]]
-        lines.append(f'<p class="row"><span class="pin">培训</span><span>每级 {esc(trained["step_text"])}，'
-                     f'最多 {trained["ranks"]} 级，练满 <b>{esc(trained["max_text"])}</b></span></p>')
         cards.append(f"""<article class="card stat"><h3>{esc(name)} <span class="start">开局 {esc(opening)}</span></h3>
 <p class="muted">{note}</p>{"".join(lines)}</article>""")
     cards.append(f"""<article class="card stat"><h3>受击无敌 <span class="start">{number(stats['invuln_seconds'])} 秒</span></h3>
 <p class="muted">挨一下之后这么久不再扣血，被一群怪围住也不会一下掉光。不能升级。</p></article>""")
     return section("stats", "属性", "主角就这几项属性，局里按暂停能看到当前的数。开局的生命、护甲、移速看职业；之后靠被动往上加（卡越稀有加得越多，见"
-                   '<a href="#upgrades">升级</a>）。局外还有两样永久加成：打卡，每个地标给一项；'
-                   '<a href="#training">培训</a>，用年终奖和红包发的工资练。',
+                   '<a href="#upgrades">升级</a>）。没有局外的永久加成：每局开局都一样，比的是这一局怎么选。',
                    f'<div class="grid wide">{"".join(cards)}</div>')
 
 
@@ -262,7 +238,7 @@ def upgrades_section(data: dict) -> str:
 <li>从头升到 {"、".join(f"L{level} 一共要 {amount}" for level, amount in reach.items())}</li>
 <li>等级就是职级：{ranks}</li>
 <li>每次升级三选一，运气好多一张；专属武器第 {job_levels} 级必出</li>
-<li>不想要这几张可以<b>刷新</b>换一批（张数不变，到点必出的专属武器那两张留着）：每局默认 1 次，<a href="#training">培训</a>每级多 1 次，最多 6 次，用完这局就没了</li></ul>
+<li>不想要这几张可以<b>刷新</b>换一批（张数不变，到点必出的专属武器那两张留着）：每局 1 次，打掉 boss 的选卡也能用，用完这局就没了</li></ul>
 <div class="scroll tall"><table class="nums"><thead><tr><th>等级</th><th>升下一级要</th><th>从 L1 累计</th></tr></thead><tbody>{"".join(xp_rows)}</tbody></table></div></article>"""
 
     rows = []
@@ -281,27 +257,19 @@ def upgrades_section(data: dict) -> str:
     card_rows = "".join(f"<tr><td><b>{number(row['luck'])}</b></td>" + "".join(f"<td>{percent(share)}</td>" for share in row["cards"]) + "</tr>" for row in luck)
     more_rows = "".join(f"<tr><td><b>{number(row['luck'])}</b></td><td>{percent(row['extra_card'])}</td></tr>" for row in luck)
     luck_card = f"""<article class="card"><h3>运气</h3>
-<p class="muted">运气来自被动「锦鲤」、打卡和培训。每点让优秀及以上每一档的几率多 1%，逐档复利，越稀有的涨得越多。运气最多 {number(data['max_luck'])}，打卡、培训和锦鲤加起来超过也按 {number(data['max_luck'])} 算（拉满时优秀也不会比普通多），到了以后升级不再出锦鲤。年终奖开出哪档绩效和运气无关。</p>
+<p class="muted">运气来自被动「锦鲤」和工位。每点让优秀及以上每一档的几率多 1%，逐档复利，越稀有的涨得越多。运气最多 {number(data['max_luck'])}，加起来超过也按 {number(data['max_luck'])} 算（拉满时优秀也不会比普通多），到了以后升级不再出锦鲤。</p>
 <div class="scroll"><table class="nums"><tr><th>运气</th>{head}</tr>{card_rows}</table></div>
 <div class="scroll"><table class="nums"><tr><th>运气</th><th>升级时多一张卡</th></tr>{more_rows}</table></div></article>"""
 
-    return section("upgrades", "升级", '打怪捡星星升级，升级时选卡；打掉 boss 开的年终奖还白送一个升级（见<a href="#drops">掉落</a>）。',
+    return section("upgrades", "升级", '打怪捡星星升级，升级时选卡；打掉 boss 也和升级一样选一张（见<a href="#drops">掉落</a>）。',
                    f'<div class="grid wide">{xp_card}{rarity_card}{luck_card}</div>')
-
-
-def salary_text(chest: dict) -> str:
-    """A year-end bonus rating's 工资: since .70 one amount per boss, the 1st to the 4th (just the one
-    when they're all the same, 绩效 S)."""
-    amounts = chest["salary"]
-    return f"¥{amounts[0]}" if min(amounts) == max(amounts) else "¥" + " / ".join(str(amount) for amount in amounts)
 
 
 def drops_section(data: dict) -> str:
     """What enemies drop, each with its art (its own section since .46: the user couldn't find 奶茶's
-    drop rate inside 升级; 午休 and 红包 since .61). A year-end bonus says what each rating gives and,
-    again from .60 (the user: 官网写上), how likely it is; .46–.59 left that out (年终奖的概率藏起来不要可见)."""
-    drops, rarities = data["drops"], data["rarities"]
-    revive = drops["revive"]
+    drop rate inside 升级; 午休 since .61). 红包, the year-end bonus and 返聘 went with 局外成长 in 0.4.0:
+    a boss down gives a pick like a level-up's (the user: 干掉 boss 和升级一样，给选择)."""
+    drops = data["drops"]
 
     def card(art_name: str, title: str, body: str) -> str:
         return f"""<article class="card"><div class="head">{art(art_name, 48, title)}<div><h3>{esc(title)}</h3>
@@ -312,30 +280,17 @@ def drops_section(data: dict) -> str:
         card("boba", "珍珠奶茶", f"只在地上的快递里开出来，boss 和普通怪都不掉。捡到回 {number(drops['heal_amount'])} 生命。"),
         card("magnet", "磁铁", f"升到 {drops['magnet_from_level']} 级以后，普通怪有 {percent(drops['magnet_chance'])} 的几率掉。捡到时屏幕里的星星一起飞过来（屏幕外的不算）。"),
         card("nap", "午休", f"升到 {drops['nap_from_level']} 级以后，普通怪有 {percent(drops['nap_chance'])} 的几率掉。捡到时全图的怪原地定住 {number(drops['nap_seconds'])} 秒，boss 也一样，这期间新来的怪也定住；定住的怪贴身照样扣血，boss 已经落地的圈照样会炸。"),
-        card("red_packet", "红包", f"从开局起，普通怪有 {percent(drops['red_packet_chance'])} 的几率掉。捡到发工资 "
-             + "、".join(f"¥{amount}" for amount in drops["red_packet_salary"]) + " 里随机一个，当场存进存档，和年终奖的工资一样在<a href=\"#training\">培训</a>里花。"),
     ]
-    # Every rating: its odds, its 工资 (one amount since .63; before, the range of the amounts it
-    # picked from, the whole list made the table too wide for its card) and its upgrade's colour.
-    chest_total = sum(chest["weight"] for chest in drops["chests"])
-    ratings = "".join(
-        f"<tr><td><b>{esc(chest['name'])}</b></td><td>{percent(chest['weight'] / chest_total)}</td><td>{salary_text(chest)}</td>"
-        f"<td>{esc(rarities[chest['rarity']]['colour'])} {rarity_tag(rarities[chest['rarity']])}</td></tr>"
-        for chest in drops["chests"])
-    chest_card = f"""<article class="card"><div class="head">{art("chest", 48, "年终奖")}<div><h3>年终奖</h3>
-<p class="muted">打掉 boss 就发：不掉在地上、不用捡，boss 倒下后自动开箱，开出一档绩效：按绩效发工资，同时白送一个局内升级。</p></div></div>
-<div class="scroll"><table class="nums"><tr><th>绩效</th><th>概率</th><th>工资（第 1 / 2 / 3 / 4 个 boss）</th><th>送的升级</th></tr>{ratings}</table></div>
-<p class="muted">送的升级当场生效：从身上已有、还没满级的武器和被动里随机挑一个，升一级，稀有度按绩效定；身上的都满了才出新的。工资看绩效，也看是第几个 boss（按出场顺序 2:00 / 4:00 / 6:00 / 8:00，不按打死的先后），越后面的发得越多，都是 66、88 结尾的吉利数，存进存档，在<a href="#training">培训</a>里花。开出哪档绩效和运气无关。</p></article>"""
-    rehire_card = card("rehire", "返聘", f"不是掉的，在<a href=\"#training\">培训</a>里买，¥{data['training']['revive_price']} 一个，存进存档，攒多少个都行。被裁（生命归零）时弹窗问你用不用："
-                       f"用就回到 {percent(revive['hp'])} 生命、{number(revive['invuln'])} 秒无敌，身边的怪被震开；不用就下班，返聘留着。每局最多用一个。")
-    return section("drops", "掉落", "打怪会掉东西，走近就捡；打掉 boss 自动开年终奖。地上还有快递、会议室这些，见<a href=\"#objects\">地图上的东西</a>。",
-                   f'<div class="grid">{"".join(small)}</div><div class="grid wide">{chest_card}{rehire_card}</div>')
+    boss_card = card("icon_trophy", "打掉 boss", "boss 倒下后弹出选卡，和升级一样：一样多张、一样的稀有度和运气、一样能刷新，选一张带走；"
+                     "但不算升级，不涨职级，专属武器也不会因为它到点。会议室打完也给一次。")
+    return section("drops", "掉落", "打怪会掉东西，走近就捡；打掉 boss 给一次选卡。地上还有快递、会议室这些，见<a href=\"#objects\">地图上的东西</a>。",
+                   f'<div class="grid">{"".join(small)}</div><div class="grid wide">{boss_card}</div>')
 
 
 def objects_section(data: dict) -> str:
     """The things laid about the map at random each run (.99, MapObjects), with their numbers."""
     objects = data["map_objects"]
-    loot_names = {"red_packet": "红包", "heal": "珍珠奶茶", "magnet": "磁铁", "nap": "午休"}
+    loot_names = {"heal": "珍珠奶茶", "magnet": "磁铁", "nap": "午休"}
     loot_total = sum(entry[1] for entry in objects["parcel_loot"])
     loot = "、".join(f"{loot_names[entry[0]]} {percent(entry[1] / loot_total)}" for entry in objects["parcel_loot"])
 
@@ -347,38 +302,13 @@ def objects_section(data: dict) -> str:
         card("parcel", "快递", f"地上一直有 {objects['parcels']} 个，碰一下就开：一定有一把经验（{objects['parcel_xp']} 点，每过一分钟多 {objects['parcel_xp_per_minute']} 点），"
              f"再加一样：{loot}。开掉一个，{number(objects['parcel_respawn'])} 秒后在别处补一个。"),
         card("meeting_room", "紧急会议室", f"每局 {objects['rooms']} 间。站进圈里就开会：四周围上来 {objects['room_elites']} 个金色精英（当时的小怪，生命 ×{number(objects['room_elite_health'])}），"
-             f"{number(objects['room_seconds'])} 秒内全打掉就开一个年终奖（按第 1 个 boss 的工资，也送一个升级）；没打完，精英留下，什么都不给。"),
-        card("paper", "加班申请", f"每局 {objects['forms']} 张。站进圈里 {number(objects['form_sign'])} 秒签字，签了不能撤："
-             f"之后来的怪生命 +{percent(objects['form_health'])}，这局的年终奖和红包 +{percent(objects['form_reward'])}；每签一张再叠一次。"),
+             f"{number(objects['room_seconds'])} 秒内全打掉就选一张卡（和打掉 boss 一样）；没打完，精英留下，什么都不给。"),
         card("monitors", "工位", f"每局 {objects['desks']} 个，{percent(objects['golden_desk_chance'])} 的局再多一个金色的。在圈里累计站满 {number(objects['desk_charge'])} 秒（出圈会往回退），"
              f"三选一拿一项属性：伤害、冷却、生命、护甲、移速、拾取、运气、回血里随机三项，数值是同名被动一级的 {percent(objects['desk_share'])}，稀有度照升级卡的规则抽，不占被动格；"
              f"金色工位三张都是史诗或传说（传说 {percent(objects['golden_desk_legendary'])}）。"),
     ]
-    return section("objects", "地图上的东西", "每局随机放在地图上，位置每局不同。左上角的小地图用圆点标出来：自己墨色、打卡点黄色、boss 红色、快递棕色、会议室蓝色（开会中闪红）、加班申请紫色、工位绿色（金色工位金色）；小怪不画。",
+    return section("objects", "地图上的东西", "每局随机放在地图上，位置每局不同。左上角的小地图用圆点标出来：自己墨色、boss 红色、快递棕色、会议室蓝色（开会中闪红）、工位绿色（金色工位金色）；小怪不画。",
                    f'<div class="grid">{"".join(cards)}</div>')
-
-
-def training_section(data: dict) -> str:
-    training = data["training"]
-    chests = data["drops"]["chests"]
-    salaries = "，".join(salary_text(chest) for chest in chests)
-    rating_letters = " / ".join(chest["name"].replace("绩效 ", "") for chest in chests)
-    rows = "".join(
-        f"<tr><td>{art(entry['art'], 24, entry['name'])}<b>{esc(entry['name'])}</b></td><td>{esc(entry['step_text'])}</td>"
-        f"<td>{entry['ranks']}</td><td>{' / '.join(f'¥{price}' for price in entry['prices'])}</td><td>{esc(entry['max_text'])}</td></tr>"
-        for entry in training["stats"])
-    card = f"""<article class="card"><h3>能练什么</h3>
-<div class="scroll"><table class="nums"><tr><th>属性</th><th>每级</th><th>级数</th><th>每级价格</th><th>练满</th></tr>{rows}</table></div>
-<p class="muted">每升一级比上一级多第 1 级价格的一半（第 1 / 2 / 3 / 4 / 5 级是第 1 级的 1 / 1.5 / 2 / 2.5 / 3 倍），练别的项不会让它变贵。全部练满一共 ¥{training['full_cost']:,}。</p></article>"""
-    how = f"""<article class="card"><h3>工资和退款</h3><ul>
-<li>工资主要从年终奖来，拿到<a href="#achievements">成就</a>也按档发一笔：绩效 {rating_letters} 分别发 {salaries}（第 1 / 2 / 3 / 4 个 boss，越后面的越多，都是 66、88 结尾的吉利数），boss 打得越多挣得越多；普通怪偶尔掉<b>红包</b>，一个 ¥{min(data["drops"]["red_packet_salary"])}–{max(data["drops"]["red_packet_salary"])}（见<a href="#drops">掉落</a>）</li>
-<li>工资存进存档，一局结束也不清零，在首页的「培训」里花</li>
-<li>练的等级每局开局都带着，和打卡的加成叠加</li>
-<li>「刷新」不是属性：每级让每局多刷新 1 次升级卡（默认 1 次，练满 6 次，见<a href="#upgrades">升级</a>）</li>
-<li>「全部退款」把练等级花掉的工资全部退回，可以重新分配</li>
-<li>这里还卖<b>返聘</b>：¥{training['revive_price']} 一个，被裁时可以选择回来（见<a href="#drops">掉落</a>），用掉就没了，退款不退</li></ul></article>"""
-    return section("training", "培训", "参考吸血鬼幸存者的局外商店：年终奖和红包发的工资攒下来，用来永久升级基础属性。",
-                   f'<div class="grid wide">{card}{how}</div>')
 
 
 def difficulty_section(data: dict) -> str:
@@ -447,14 +377,15 @@ def map_plan(game_map: dict) -> str:
     shapes.append(f'<rect x="{left}" y="{top}" width="{width}" height="{height}" fill="none" stroke="#2f3542" stroke-width="40"/>')
     svg = (f'<svg viewBox="{left:g} {top:g} {width:g} {height:g}" aria-hidden="true">' + "".join(shapes) + "</svg>")
     pins = []
-    for stamp in game_map["stamps"]:
-        column, row = stamp["block"]
+    # The landmarks, without an opening time since 0.4.0 (no 打卡).
+    for landmark in game_map["landmarks"]:
+        column, row = landmark["block"]
         x = ((column + 0.5) * block_w - left) / width * 100
         y = ((row + 0.5) * block_h - top) / height * 100
-        pins.append(f'<span class="pin" style="left:{x:.1f}%;top:{y:.1f}%" title="{esc(stamp["name"])}">'
-                    f'{art(stamp["art"], 30, stamp["name"])}<b>{clock(stamp["opens"])}</b></span>')
+        pins.append(f'<span class="pin" style="left:{x:.1f}%;top:{y:.1f}%" title="{esc(landmark["name"])}">'
+                    f'{art(landmark["art"], 30, landmark["name"])}</span>')
     return (f'<div class="plan">{svg}{"".join(pins)}</div>'
-            '<p class="muted plan-key">黄点是出生点；灰色宽路是高速，棕色虚线是铁轨；图标是 5 个打卡点和开门时间。</p>')
+            f'<p class="muted plan-key">黄点是出生点；灰色宽路是高速，棕色虚线是铁轨；图标是 {len(game_map["landmarks"])} 个地标。</p>')
 
 
 def maps_section(data: dict) -> str:
@@ -472,24 +403,26 @@ def maps_section(data: dict) -> str:
 <p><b>分区</b>：{esc('、'.join(game_map['districts']))}</p>
 <p><b>天气</b>（{clock(event['at'])} 起，持续 {number(event['seconds'])} 秒，每局从 {len(data['weathers'])} 种里随机抽一种）：</p><ul>{weathers}</ul>
 <p><b>boss</b>：2:00、4:00、6:00、8:00 各从 5 个里随机抽一个，见<a href="#bestiary">怪物图鉴</a></p>
-<p><a href="#stamps-{esc(game_map['id'])}">{len(game_map['stamps'])} 个打卡点 ›</a>　<a href="#bestiary">怪物 ›</a></p></article>""")
+<p><a href="#landmarks-{esc(game_map['id'])}">{len(game_map['landmarks'])} 个地标 ›</a>　<a href="#bestiary">怪物 ›</a></p></article>""")
     # Only 硅谷 is on offer since .99 (Maps.ORDER), so the text speaks of the one map and the
     # 还在装修 line goes when nothing is coming (Maps.COMING_SOON empty).
     soon = "、".join(COMING_SOON_NAMES.get(city, city) for city in data["coming_soon"])
     soon_line = f'<p class="muted soon">还在装修：{esc(soon)}</p>' if soon else ""
     return section("maps", "地图", "现在只有硅谷一张地图：一块空旷的方形地，四边是栅栏，哪里都能走；"
-                   "地上只有 5 个打卡点：中间是 Goggle 总部，四个角是湾区地标。5:00 来一次天气，天气和 4 个 boss 每局随机抽；地上还随机放着<a href=\"#objects\">快递、会议室这些</a>。"
+                   "地上有 5 个地标：中间是 Goggle 总部，四个角是湾区地标，只是风景。5:00 来一次天气，天气和 4 个 boss 每局随机抽；地上还随机放着<a href=\"#objects\">快递、会议室这些</a>。"
                    "路上的车和火车不扣血，只会把人和怪推到路边；火车来之前铁轨会先闪。",
                    f'<div class="grid wide">{"".join(cards)}</div>{soon_line}')
 
 
-def stamps_section(data: dict) -> str:
+def landmarks_section(data: dict) -> str:
+    """Each map's landmarks: scenery since 0.4.0 (the 打卡点 section, with opening times and bonuses,
+    until then; the user: 打卡 这些都去掉; 地标留着)."""
     blocks = []
     for game_map in data["maps"]:
-        cards = "".join(f"""<article class="card stamp">{art(s['art'], 72, s['name'])}<h4>{esc(s['name'])}</h4>
-<p class="muted">{clock(s['opens'])} 开门 · {esc(s['note'])}</p><p class="bonus">{esc(s['bonus'])}</p></article>""" for s in game_map["stamps"])
-        blocks.append(f'<h3 class="sub" id="stamps-{esc(game_map["id"])}">{esc(game_map["name"])}</h3><div class="grid stamps">{cards}</div>')
-    return section("stamps", "打卡点", "地图上 5 个打卡点（中间是大厂总部，四角是城市地标），一局里按 1:00、3:00、5:00、7:00、9:00 依次开门（中间的先开，再从西北角顺时针），开门后地上出现一个黄圈，在圈里累计站满 10 秒就算打卡；出了圈进度会往回退，退得和涨得一样快，回来接着涨。第一次在某个地标打卡给一点永久加成，这一局和以后每一局都带着；每局都能再打，每次打卡都在脚边掉一把经验和一样东西（红包、珍珠奶茶、磁铁或午休，和快递里的一样），同一局里一个地标只能打一次。",
+        cards = "".join(f"""<article class="card stamp">{art(landmark['art'], 72, landmark['name'])}<h4>{esc(landmark['name'])}</h4>
+<p class="muted">{esc(landmark['note'])}</p></article>""" for landmark in game_map["landmarks"])
+        blocks.append(f'<h3 class="sub" id="landmarks-{esc(game_map["id"])}">{esc(game_map["name"])}</h3><div class="grid stamps">{cards}</div>')
+    return section("landmarks", "地标", "地图上 5 个地标：中间是大厂总部，四角是城市地标。只是风景，不用打卡，也不给加成。",
                    "".join(blocks))
 
 
@@ -549,16 +482,11 @@ def achievements_section(data: dict) -> str:
             continue
         tier, color = TIERS.get(item["tier"], ("", "#ddd"))
         cards.append(f"""<article class="card small">{art(item['art'], 44, item['name'])}<h4>{esc(item['name'])} <span class="tier" style="background:{color}">{esc(tier)}</span></h4>
-<p class="muted">{esc(item['text'])}</p><p class="rate">奖金 ¥{item['prize']:,} · {esc(item['rate'])}</p></article>""")
+<p class="muted">{esc(item['text'])}</p><p class="rate">{esc(item['rate'])}</p></article>""")
     shown = [item for item in data["achievements"] if not item.get("hidden")]
     counts = " · ".join(f"{name} {sum(1 for item in shown if item['tier'] == tier_id)} 个" for tier_id, (name, _) in TIERS.items())
-    # Each tier's prize, as the cards say (Achievements.TIERS `prize`, .96).
-    prizes = {}
-    for item in shown:
-        prizes.setdefault(item["tier"], item["prize"])
-    prize_text = " / ".join(f"{name} ¥{prizes[tier_id]:,}" for tier_id, (name, _) in TIERS.items() if tier_id in prizes)
-    total = sum(item["prize"] for item in shown)
-    return section("achievements", "成就", f"一共 {len(shown)} 个，按难度分档：{counts}。不给属性加成，拿到时按档发一笔工资（{prize_text}，全部 ¥{total:,}），在<a href=\"#training\">培训</a>里花。达成率是游戏里显示的数。",
+    # No prize since 0.4.0 (the user: 成就保留，不给任何东西只是成就; a tier's 工资 .96–0.3.x).
+    return section("achievements", "成就", f"一共 {len(shown)} 个，按难度分档：{counts}。只是成就，不给任何东西。达成率是游戏里显示的数。",
                    f'<div class="grid">{"".join(cards)}</div>')
 
 
@@ -566,7 +494,7 @@ def faq_section(data: dict) -> str:
     # The save and the cloud save as DESIGN.md 2.10 / 2.11 describe them.
     items = [
         ("要注册吗？", "不用。打开就能玩，也不用登录。"),
-        ("进度存在哪？", "存在这个浏览器里，同时自动传一份到云端。打卡、成就、工资、培训和返聘一有变化就存，中途关掉页面也不丢；图鉴和累计数据在一局结束时存。"),
+        ("进度存在哪？", "存在这个浏览器里，同时自动传一份到云端。成就一拿到就存，中途关掉页面也不丢；图鉴和累计数据在一局结束时存。"),
         ("换手机、换浏览器怎么办？", "在游戏里的「个人 → 云存档」拿到 12 位存档码，在新设备上输入，两边的进度会合并在一起。"),
         ("清了浏览器数据，或者微信把存储清了，进度会丢吗？", "本机那份会丢，云端那份还在，但要输入存档码才能找回来。所以最好先在「个人 → 云存档」里把存档码记下来。"),
         ("不想要云存档了？", "「个人 → 云存档」里可以删除云存档，存档码当场作废，本机的进度保留。"),
@@ -585,9 +513,10 @@ def how_section(data: dict) -> str:
 <li>武器全自动攻击，你只管走位</li>
 <li>打死的怪掉经验星星，走近才会吸过来</li>
 <li>升级时三选一：拿武器还是拿被动</li>
-<li>每两分钟来一个 boss，一局 4 个、每局随机抽，打掉自动开「年终奖」，按绩效发工资、白送一个局内升级，工资攒着在「培训」里永久升级属性，也能买「返聘」，被裁时可以选择回来</li>
+<li>每两分钟来一个 boss，一局 4 个、每局随机抽，打掉和升级一样选一张卡</li>
+<li>没有局外成长：每局开局都一样，比的是这一局怎么选</li>
 <li>10:00 下班就算通关（敲钟上市、职业敲钟这些成就当场给），然后接着「加班」：怪不停，刷怪一下子变成 1.5 倍、之后照样每 30 秒涨一档，每 2 分钟再来一个 boss（从五张图的 boss 里随机抽），怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%，一直打到倒下，撑满 60 分钟自动结束；还有撑到 20:00 / 30:00 和撑满 60 分钟的成就</li>
-<li>排行榜：按撑了多久排，越久越前，撑过 1 分钟就上榜；每张地图一个总榜，另外每个职业各一个榜（排行榜页点职业头像切换），每人留自己最好的一次；结算页写你在总榜和这个职业榜的名次</li>
+<li>排行榜：每个职业一个榜（0.4.0 起重新开榜，没有总榜），按撑了多久排，越久越前，撑过 1 分钟就上榜；排行榜页点职业头像切换，每人每个职业留最好的一次；结算页写你在这个职业榜的名次</li>
 <li>只有一个模式（0.3.29 起；之前的「无尽模式」并进来了，之前 10:00 后要清完场才算通关）</li></ul>
 <h3>操作</h3><ul><li>手机：按住屏幕任意处拖动（可选陀螺仪）</li><li>电脑：WASD 或方向键</li></ul></article>
 <article class="card"><h3>一局的节奏</h3><p class="muted">每局都一样（5:00 的天气和每个 boss 是谁每局随机）：</p><ol class="timeline">{rows}</ol></article>
@@ -698,19 +627,19 @@ show(0);
 
 def build(data: dict, art_dir: pathlib.Path) -> str:
     body = "".join([how_section(data), jobs_section(data), stats_section(data), weapons_section(data), passives_section(data),
-                    upgrades_section(data), drops_section(data), objects_section(data), training_section(data), maps_section(data), difficulty_section(data), stamps_section(data), bestiary_section(data),
+                    upgrades_section(data), drops_section(data), objects_section(data), maps_section(data), difficulty_section(data), landmarks_section(data), bestiary_section(data),
                     achievements_section(data), faq_section(data)])
-    hero_arts = "".join(art(name, 56) for name in [data["jobs"][0]["art"], "bug", "meeting", "deadline", "ai_boss", "chest", "bell"])
+    hero_arts = "".join(art(name, 56) for name in [data["jobs"][0]["art"], "bug", "meeting", "deadline", "ai_boss", "icon_trophy", "bell"])
     page = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>大厂幸存者 · Big Tech Survivors</title>
-<meta name="description" content="大厂幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，撑过 10 分钟就能敲钟上市，再看你能加班多久。职业、属性、武器、被动、升级、掉落、培训、地图、难度、打卡点和怪物图鉴。">
+<meta name="description" content="大厂幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，撑过 10 分钟就能敲钟上市，再看你能加班多久。职业、属性、武器、被动、升级、掉落、地图、难度、地标和怪物图鉴。">
 <meta property="og:title" content="大厂幸存者 Big Tech Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，撑过 10 分钟就能敲钟上市，再看你能加班多久。打开网页就能玩。">
 <meta property="og:image" content="https://survivors.lab115.com/index.png"><meta property="og:url" content="https://survivors.lab115.com/">
 <meta name="theme-color" content="#f7c948">
 <style>{STYLE}</style></head><body>
 <nav class="top"><div class="inner"><span class="brand">大厂幸存者</span>
-<a class="link" href="#how">怎么玩</a><a class="link" href="#jobs">职业</a><a class="link" href="#stats">属性</a><a class="link" href="#weapons">武器</a><a class="link" href="#passives">被动</a><a class="link" href="#upgrades">升级</a><a class="link" href="#drops">掉落</a><a class="link" href="#objects">地图上的东西</a><a class="link" href="#training">培训</a><a class="link" href="#maps">地图</a><a class="link" href="#difficulty">难度</a><a class="link" href="#stamps">打卡点</a><a class="link" href="#bestiary">图鉴</a><a class="link" href="#achievements">成就</a><a class="link" href="#faq">问答</a>
+<a class="link" href="#how">怎么玩</a><a class="link" href="#jobs">职业</a><a class="link" href="#stats">属性</a><a class="link" href="#weapons">武器</a><a class="link" href="#passives">被动</a><a class="link" href="#upgrades">升级</a><a class="link" href="#drops">掉落</a><a class="link" href="#objects">地图上的东西</a><a class="link" href="#maps">地图</a><a class="link" href="#difficulty">难度</a><a class="link" href="#landmarks">地标</a><a class="link" href="#bestiary">图鉴</a><a class="link" href="#achievements">成就</a><a class="link" href="#faq">问答</a>
 <a class="play" href="{PLAY_URL}">开始玩</a></div></nav>
 <main><header class="hero"><div class="hero-art">{hero_arts}</div>
 <h1>大厂幸存者</h1><div class="en">BIG TECH SURVIVORS</div>

@@ -104,33 +104,12 @@ static func cleared(id: String) -> bool:
 	return false
 
 
-## What opens a locked map, for the world map and the 打卡 page.
+## What opens a locked map, for the world map.
 static func unlock_hint(id: String) -> String:
 	var index := ORDER.find(id)
 	if index <= 0:
 		return ""
 	return TranslationServer.translate("在%s通关一次解锁") % TranslationServer.translate(script_of(ORDER[index - 1]).NAME)
-
-
-## Landmarks checked in at on the map `id`.
-static func stamps_on(id: String) -> int:
-	var stamps: Dictionary = script_of(id).STAMPS
-	var count := 0
-	for stamp_id in Progress.stamp_ids():
-		if stamps.has(stamp_id):
-			count += 1
-	return count
-
-
-## A landmark's entry on whichever map it stands on (its bonus follows the player everywhere);
-## empty for an id no map has. Every map built (ALL), not only those on offer: a bonus earned on a
-## map hidden since keeps counting (.99).
-static func stamp(id: String) -> Dictionary:
-	for map_id: String in ALL:
-		var stamps: Dictionary = script_of(map_id).STAMPS
-		if stamps.has(id):
-			return stamps[id]
-	return {}
 
 
 ## The job grade a run's level reads as on the current map: L1, L2… on 硅谷, P1, P2… on 北京. Since
@@ -145,11 +124,3 @@ static func rank_of(level: int) -> String:
 static func label_of(id: String) -> String:
 	var map := script_of(id)
 	return "%s %s" % [TranslationServer.translate(map.NAME), "★".repeat(map.STARS)]
-
-
-## Every map's landmarks, all told.
-static func stamp_count() -> int:
-	var count := 0
-	for map_id: String in ORDER:
-		count += (script_of(map_id).STAMPS as Dictionary).size()
-	return count

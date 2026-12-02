@@ -10,9 +10,9 @@ extends "res://tests/smoke_test.gd"
 ## Its own options, each a multiplier or a bonus on the run, to measure what a step of it does:
 ## --enemy-hp=X, --enemy-damage=X, --spawn=X (times the map's DIFFICULTY, Maps.test_scale);
 ## --might=X (伤害 +X, as 0.4 for +40%), --max-hp=X (生命 +X), --regen=X (每秒回血 +X),
-## --armor=X, --speed=X (移速 ×(1+X)), --haste=X (冷却 ×(1−X)); --training=one (every 培训
-## stat one rank) or --training=full; --label=TEXT (copied into the JSON). The smoke test's
-## options work too (--map, --stamps, --meta=full …).
+## --armor=X, --speed=X (移速 ×(1+X)), --haste=X (冷却 ×(1−X)); --label=TEXT (copied into the
+## JSON). The smoke test's options work too (--map, --job …). --training=one|full went with 培训
+## in 0.4.0.
 
 ## How far it goes for a star: further than the smoke test's 160, as a player chasing levels does.
 const SEEK := 250.0
@@ -24,9 +24,7 @@ const ULTIMATE_BOSS_NEAR := 90.0
 
 var _label := "base"
 var _player_bonus := {}
-var _training := ""
 var _bonus_applied := false
-var _training_bought := false
 
 
 func _initialize() -> void:
@@ -42,22 +40,12 @@ func _initialize() -> void:
 				Maps.test_scale["spawn"] = float(value)
 			"--might", "--max-hp", "--regen", "--armor", "--speed", "--haste":
 				_player_bonus[arg.get_slice("=", 0).trim_prefix("--")] = float(value)
-			"--training":
-				_training = value
 			"--label":
 				_label = value
 
 
 func _process(delta: float) -> bool:
 	if _game != null and is_instance_valid(_game) and current_scene == _game:
-		# 培训 bought in the (in-memory) save before the run starts, so Training.apply sees it.
-		if _game.state == Game.State.TITLE and not _training_bought and _training != "":
-			_training_bought = true
-			Progress.add_salary("balance-bot", 10000000)
-			for entry: Dictionary in Training.STATS:
-				var ranks: int = 1 if _training == "one" else int(entry["ranks"])
-				for i in ranks:
-					Training.buy(entry["id"])
 		if _game.state == Game.State.PLAYING and not _bonus_applied:
 			_bonus_applied = true
 			_apply_bonus(_game.player)
