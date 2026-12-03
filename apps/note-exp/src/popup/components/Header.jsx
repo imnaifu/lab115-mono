@@ -6,18 +6,25 @@ import { markRated, reviewsUrl } from '../rate.js';
 import useInstallId from '../useInstallId.js';
 import { track } from '../stats.js';
 
-// Six languages don't fit a segmented toggle, so this is a native <select>
-// styled as a pill: keyboard and screen-reader support come for free, and the
-// option list is drawn by Chrome, so it isn't clipped by a narrow side panel.
-function LangSelect({ lang, setLang }) {
+// Language as the first row of the ⋯ menu (up to 1.5.0 it was a pill in the
+// header). The UI already follows the browser language and only ~3% of
+// installs ever switch, so the header slot went to the tip link. Still a native
+// <select>, laid invisibly over the whole row so a click anywhere opens it:
+// keyboard and screen-reader support come for free, and Chrome draws the option
+// list, so a narrow side panel doesn't clip it.
+function LangRow({ L, lang, setLang }) {
+  const current = LANGS.find(({ code }) => code === lang)?.label || lang;
   return (
-    <label className="relative flex items-center shrink-0 text-ink-muted hover:text-ink transition-colors duration-[120ms]">
-      <Icon name="globe" size={14} className="absolute left-2.5 z-[1] pointer-events-none" />
+    <div className="relative flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-ink hover:bg-paper-sunk focus-within:bg-paper-sunk transition-colors duration-[120ms]">
+      <Icon name="globe" size={12} className="text-ink-muted" />
+      {L.language}
+      <span className="ml-auto pl-6 text-ink-muted">{current}</span>
+      <Icon name="chevrondown" size={12} className="text-ink-muted" />
       <select
         value={lang}
         onChange={(e) => setLang(e.target.value)}
-        aria-label="Language"
-        className="appearance-none w-[132px] h-[30px] pl-7 pr-7 rounded-full bg-paper-sunk text-[12px] font-bold text-ink cursor-pointer"
+        aria-label={L.language}
+        className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
       >
         {LANGS.map(({ code, label }) => (
           <option key={code} value={code}>
@@ -25,15 +32,31 @@ function LangSelect({ lang, setLang }) {
           </option>
         ))}
       </select>
-      <Icon name="chevrondown" size={14} className="absolute right-2.5 z-[1] pointer-events-none" />
-    </label>
+    </div>
   );
 }
 
-// "…" menu: feedback, store rating, the privacy policy and the tip link. (Up to
+// "Buy me a coffee" up front (since 1.5.1). In the ⋯ menu it was hardly ever
+// seen; this keeps the old language pill's look so the bar weighs the same.
+function TipPill({ L, lang }) {
+  return (
+    <a
+      href={siteUrl(lang, 'support', 'header')}
+      target="_blank"
+      rel="noreferrer"
+      onClick={() => track('tip_click', { where: 'header' })}
+      className="flex items-center gap-1.5 min-w-0 h-[30px] pl-2.5 pr-3 rounded-full bg-paper-sunk text-[12px] font-bold text-ink hover:text-brand transition-colors duration-[120ms]"
+    >
+      <Icon name="coffee" size={14} />
+      <span className="truncate">{L.tip}</span>
+    </a>
+  );
+}
+
+// "…" menu: language, feedback, store rating and the privacy policy. (Up to
 // 1.4.3 it also held an anonymous-stats switch; since 1.5.0 stats are always
-// on, see background.ts.)
-function MoreMenu({ L, lang }) {
+// on, see background.ts. Up to 1.5.0 the tip link sat here too.)
+function MoreMenu({ L, lang, setLang }) {
   const [open, setOpen] = useState(false);
   const installId = useInstallId();
   const rootRef = useRef(null);
@@ -70,6 +93,8 @@ function MoreMenu({ L, lang }) {
           {/* one link per row with a hairline between; each has an icon so the
               labels line up. Plain ink, not link blue: these are menu items,
               and overflow-hidden keeps the hover fill inside the corners */}
+          <LangRow L={L} lang={lang} setLang={setLang} />
+          <div className="h-px bg-line" />
           <a
             href={feedbackUrl(lang, 'menu', installId)}
             target="_blank"
@@ -101,17 +126,6 @@ function MoreMenu({ L, lang }) {
             <Icon name="file" size={12} className="text-ink-muted" />
             {L.privacy}
           </a>
-          <div className="h-px bg-line" />
-          <a
-            href={siteUrl(lang, 'support', 'menu')}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => track('tip_click', { where: 'menu' })}
-            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
-          >
-            <Icon name="heart" size={12} className="text-ink-muted" />
-            {L.tip}
-          </a>
         </div>
       )}
     </div>
@@ -119,12 +133,12 @@ function MoreMenu({ L, lang }) {
 }
 
 // No logo or name here: Chrome's own side panel bar above already shows both,
-// so this row only carries the language menu and the ⋯ menu.
+// so this row only carries the tip link and the ⋯ menu.
 export default function Header({ L, lang, setLang }) {
   return (
-    <header className="flex items-center justify-between bg-paper px-4 h-[44px] shrink-0">
-      <LangSelect lang={lang} setLang={setLang} />
-      <MoreMenu L={L} lang={lang} />
+    <header className="flex items-center justify-between gap-3 bg-paper px-4 h-[44px] shrink-0">
+      <TipPill L={L} lang={lang} />
+      <MoreMenu L={L} lang={lang} setLang={setLang} />
     </header>
   );
 }

@@ -6,8 +6,9 @@
     <!--
       Chrome Web Store assets, rendered by render.sh with headless Chrome.
       One template for every asset: ?lang=zh|zh_TW|en|ko|ja|vi&id=s1..s5|small|marquee.
-      The popup mock mirrors src/popup (Sokosoko: white header, red tab
-      underline, same strings and icons) so the screenshots match what users actually see. All covers,
+      The side panel mock mirrors src/popup (Sokosoko: white header, red tab
+      underline, same strings and icons), docked in a Chrome window the way 1.5.0+
+      opens it, so the screenshots match what users actually see. All covers,
       names and numbers are made up — no real RedNote users or photos.
     -->
     <style>
@@ -85,13 +86,27 @@
       .url { margin-left: 14px; flex: 1; min-width: 0; height: 24px; border-radius: 6px; background: #fff; font-size: 12px; color: #9a9aa0; display: flex; align-items: center; padding: 0 10px; white-space: nowrap; overflow: hidden; }
       .wintitle { margin-left: 12px; font-size: 13px; font-weight: 600; color: #55555c; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-      /* ---------- popup mock (mirrors src/popup) ---------- */
-      .popup { width: 400px; height: 600px; background: var(--paper); display: flex; flex-direction: column; font-size: 13px; position: absolute; overflow: hidden; border-radius: 14px; box-shadow: 0 12px 32px rgba(47, 53, 66, 0.18), 0 0 0 1px var(--line); transform-origin: top left; }
-      .ph { display: flex; align-items: center; justify-content: space-between; background: var(--paper); height: 52px; padding: 0 16px; flex: none; }
-      .ph .b { display: flex; align-items: center; gap: 8px; color: var(--ink); font: 800 15px/1 var(--display); }
-      /* the popup's language menu: globe + current language + chevron in a pill */
-      .lang { display: flex; align-items: center; gap: 6px; width: 132px; height: 30px; padding: 0 10px; border-radius: 99px; background: var(--paper-sunk); color: var(--ink-muted); }
-      .lang .t { flex: 1; font-size: 12px; font-weight: 700; color: var(--ink); white-space: nowrap; }
+      /* ---------- Chrome window with the side panel docked on the right ---------- */
+      /* Drawn at a logical size and scaled, so the panel keeps its real 360px
+         layout (below 360 the extension hides its tab icons). */
+      .cw { position: absolute; display: flex; flex-direction: column; background: #f3f2f1; border-radius: 14px; overflow: hidden; box-shadow: 0 12px 32px rgba(47, 53, 66, 0.16), 0 0 0 1px var(--line); transform-origin: top left; }
+      .cw .winbar { flex: none; }
+      .tb { margin-left: 10px; display: flex; align-items: center; gap: 8px; color: #6b6b72; }
+      .tb .on { width: 28px; height: 28px; border-radius: 50%; background: #e2e0de; display: flex; align-items: center; justify-content: center; }
+      .cwbody { flex: 1; min-height: 0; display: flex; }
+      .page { flex: 1; min-width: 0; position: relative; overflow: hidden; background: #fff; }
+      /* Chrome's own side panel bar (extension icon + name, pin, close) on the
+         frame colour, then the extension's page as a rounded card under it. */
+      .spcol { flex: none; width: 376px; display: flex; flex-direction: column; padding: 0 8px 8px; border-left: 1px solid #e8e6e4; }
+      .sphead { flex: none; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 6px; font-size: 13px; font-weight: 600; color: #3a3a40; }
+      .sphead .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sphead svg { color: #6b6b72; }
+      .sp { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--paper); font-size: 13px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px #e6e4e2; }
+      /* the panel's own top row: tip link + ⋯ (no logo since 1.5.0; language moved into ⋯ in 1.5.1) */
+      .ph { display: flex; align-items: center; justify-content: space-between; background: var(--paper); height: 44px; padding: 0 16px; flex: none; }
+      .ph .more { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--ink-muted); }
+      /* the panel's "Buy me a coffee" pill: coffee cup + label */
+      .tip { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; border-radius: 99px; background: var(--paper-sunk); color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
       .tabs { display: flex; gap: 20px; background: var(--paper); padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; }
       .tabs div { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 13px; height: 44px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--ink-muted); white-space: nowrap; }
       .tabs div.on { color: var(--ink); border-bottom-color: var(--brand); }
@@ -151,7 +166,8 @@
       // the larger headline sizes; the rest get the "wide" sizes.
       const CJK = ["zh", "zh_TW", "ja"].includes(LANG);
       // The popup's language menu shows each language by its own name.
-      const LABELS = { zh: "简体中文", zh_TW: "繁體中文", en: "English", ko: "한국어", ja: "日本語", vi: "Tiếng Việt" };
+      // the panel header's tip link, as in src/popup/i18n.jsx (`tip`)
+      const TIP = { zh: "请作者喝杯咖啡", zh_TW: "請作者喝杯咖啡", en: "Buy me a coffee", ko: "커피 한 잔 사주기", ja: "コーヒーをおごる", vi: "Mời tác giả cà phê" };
       const ID = params.get("id") || "s1";
       const SIZES = { small: [440, 280], marquee: [1400, 560] };
       const [W, H] = SIZES[ID] || [1280, 800];
@@ -163,6 +179,7 @@
         list: '<path d="M9 6h12"/><path d="M9 12h12"/><path d="M9 18h12"/><circle cx="4.5" cy="6" r="0.5" fill="currentColor"/><circle cx="4.5" cy="12" r="0.5" fill="currentColor"/><circle cx="4.5" cy="18" r="0.5" fill="currentColor"/>',
         download: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
         heart: '<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/>',
+        coffee: '<path d="M4 9h12v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3v3M12 3v3"/>',
         comment: '<path d="M21 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-5.4A8 8 0 1 1 21 11.5z"/>',
         star: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16.9 6.8 19.2l1-5.9L3.5 9.2l5.9-.9z"/>',
         image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M21 16l-5-5L5 20"/>',
@@ -181,6 +198,8 @@
         globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
         puzzle: '<path d="M9 4.5a2 2 0 1 1 4 0V6h3.5a1.5 1.5 0 0 1 1.5 1.5V11h-1.5a2 2 0 1 0 0 4H18v3.5a1.5 1.5 0 0 1-1.5 1.5H13v-1.5a2 2 0 1 0-4 0V20H5.5A1.5 1.5 0 0 1 4 18.5V15h1.5a2 2 0 1 0 0-4H4V7.5A1.5 1.5 0 0 1 5.5 6H9z"/>',
         cursor: '<path d="M5 3l6.5 17 2.2-7.3L21 10.5z" fill="currentColor"/>',
+        dots: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
+        pin: '<path d="M9 3.5h6l-1 6.5 3.5 3.5v1.5h-11V13.5L10 10z"/><path d="M12 15v6"/>',
       };
       // `extra` may override fill/stroke: when it sets fill=, skip the default
       // fill="none" (a duplicate attribute would be ignored, hiding solid icons).
@@ -208,7 +227,9 @@
       const ART_OPEN = '<svg viewBox="0 0 96 96" fill="none" stroke="#2f3542" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" style="height:84%;width:auto">';
       const ART = {
         browser: `<rect x="8" y="16" width="80" height="64" rx="6" fill="#fff"/><path d="M8 22a6 6 0 0 1 6-6h68a6 6 0 0 1 6 6v6H8Z" fill="var(--fill-sky)"/><circle cx="16" cy="22" r="1.5" fill="#2f3542" stroke="none"/><circle cx="22" cy="22" r="1.5" fill="#2f3542" stroke="none"/><circle cx="28" cy="22" r="1.5" fill="#2f3542" stroke="none"/><rect x="16" y="35" width="18" height="22" rx="3" fill="var(--fill-pink)"/><rect x="39" y="35" width="18" height="30" rx="3" fill="var(--fill-mint)"/><rect x="62" y="35" width="18" height="17" rx="3" fill="var(--fill-yellow)"/><rect x="16" y="62" width="18" height="11" rx="3" fill="var(--fill-lilac)"/><rect x="62" y="57" width="18" height="16" rx="3" fill="var(--fill-sky)"/>`,
-        click: `<rect x="8" y="18" width="80" height="26" rx="13" fill="#fff"/><path d="M20 31h28"/><rect x="58" y="22" width="18" height="18" rx="5" fill="var(--fill-pink)"/><circle cx="67" cy="32" r="5" fill="#d94b5c" stroke-width="2"/><rect x="12" y="52" width="46" height="32" rx="5" fill="#fff"/><path d="M18 61h14" stroke="var(--brand)" stroke-width="4"/><path d="M38 61h14M18 71h34M18 78h22"/><path d="M66 40v26l6-6 5 11 5-2-5-11h8Z" fill="#fff"/>`,
+        // Step 2 since 1.5.0: the toolbar icon opens a side panel on the right
+        // of the window (red tab underline, a red button), not a popup.
+        click: `<rect x="8" y="14" width="80" height="68" rx="6" fill="#fff"/><path d="M8 20a6 6 0 0 1 6-6h68a6 6 0 0 1 6 6v6H8Z" fill="var(--fill-sky)"/><circle cx="78" cy="20" r="3.4" fill="#d94b5c" stroke-width="2"/><rect x="14" y="32" width="15" height="19" rx="3" fill="var(--fill-mint)"/><rect x="33" y="32" width="15" height="25" rx="3" fill="var(--fill-yellow)"/><rect x="14" y="56" width="15" height="19" rx="3" fill="var(--fill-lilac)"/><path d="M54 26v56"/><path d="M59 34h10" stroke="var(--brand)" stroke-width="4"/><path d="M73 34h9M59 44h23M59 52h23M59 60h15"/><rect x="66" y="68" width="16" height="8" rx="4" fill="var(--brand)" stroke-width="2"/><path d="M76 23v15.6l3.6-3.6 3 6.6 3-1.2-3-6.6h4.8Z" fill="#fff"/>`,
         saved: `<path d="M14 16h28l12 12v48a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V20a4 4 0 0 1 4-4Z" fill="#fff"/><path d="M42 16v12h12M17 42h30M17 53h30M17 64h30M30 36v34"/><rect x="50" y="26" width="30" height="36" rx="4" fill="var(--fill-pink)" transform="rotate(9 65 44)"/><rect x="44" y="32" width="30" height="36" rx="4" fill="var(--fill-sky)"/><circle cx="66" cy="41" r="3" fill="var(--brand)"/><path d="M44 62 53 51l6 6 4-4 11 10v1H44Z" fill="var(--fill-mint)"/><circle cx="74" cy="74" r="12" fill="var(--brand)"/><path d="M74 67v13m-5-5 5 5 5-5"/>`,
       };
       const art = (name) => `${ART_OPEN}${ART[name]}</svg>`;
@@ -258,13 +279,13 @@
             tag: ["download", "下载单帖资源"],
             h1: "图片和视频，<br><mark>一键</mark>全部保存",
             sub: "打开任意一篇笔记，勾选想要的图片和视频，点一下就下载到同一个文件夹。",
-            bullets: [["video", "视频优先下载无水印原片"], ["image", "实况图、正文（note.txt）也能存"], ["check", "只勾选你需要的那几张"]],
+            bullets: [["video", "视频优先下载无水印原片"], ["image", "实况图、正文（.txt）也能存"], ["check", "只勾选你需要的那几张"]],
           },
           s2: {
             tag: ["folder", "自动整理"],
             h1: "一篇笔记，<br><mark>一个</mark>文件夹",
-            sub: "文件夹按下载时间和笔记标题命名，视频和图片按顺序编号，不用再一张张重命名。",
-            bullets: [["folder", "下载时间 + 标题，自动建文件夹"], ["list", "image-1、image-2… 按原顺序编号"], ["check", "重名自动加序号，不覆盖旧文件"]],
+            sub: "文件夹和每个文件都用笔记标题命名、按顺序编号，拿出文件夹也认得出是哪篇，不用再一张张重命名。",
+            bullets: [["folder", "按笔记标题自动建文件夹"], ["list", "标题_1、标题_2… 按原顺序编号"], ["check", "重名自动加序号，不覆盖旧文件"]],
           },
           s3: {
             tag: ["list", "导出笔记列表"],
@@ -282,7 +303,7 @@
             title: "三步上手，文件<mark>只存在你的电脑</mark>",
             steps: [
               ["打开小红书", "首页推荐、搜索结果、用户主页、收藏页，或任意一篇笔记"],
-              ["点击扩展图标", "切换到「导出笔记列表」或「下载单帖资源」"],
+              ["点击扩展图标", "在右侧侧边栏切换「导出笔记列表」或「下载单帖资源」"],
               ["导出或下载", "CSV 表格和图片视频直接保存到你的电脑"],
             ],
             trust: [["lock", "插件无需注册登录"], ["shield", "文件不上传"], ["star", "免费无广告"], ["globe", "6 种语言界面"]],
@@ -302,7 +323,7 @@
           clear: "清空", exportCsv: "导出 CSV",
           exportDone: "导出完成", rows: "128 行", savedTo: "已保存到 下载文件夹",
           savedN: "已保存 10 个文件", downloads: "下载",
-          folder: "2026-10-15 14-32-08 秋天第一件风衣的 5 套通勤穿搭",
+          folder: "秋天第一件风衣的 5 套通勤穿搭",
           searchQ: "秋季穿搭",
           finder: ["个人收藏", "文稿", "图片"],
         },
@@ -324,13 +345,13 @@
             tag: ["download", "Download Single Post"],
             h1: "Every image &amp; video,<br>saved in <mark>one&nbsp;click</mark>",
             sub: "Open any RedNote post, tick what you want, and download it all into a single folder.",
-            bullets: [["video", "Watermark-free original video when available"], ["image", "Live Photos and the post text (note.txt) too"], ["check", "Pick only the files you need"]],
+            bullets: [["video", "Watermark-free original video when available"], ["image", "Live Photos and the post text (.txt) too"], ["check", "Pick only the files you need"]],
           },
           s2: {
             tag: ["folder", "Auto-organized"],
             h1: "One post,<br><mark>one tidy</mark> folder",
-            sub: "Each download goes into a folder named after the time and the post title, with files numbered in order.",
-            bullets: [["folder", "Folder named by time + post title"], ["list", "Files numbered image-1, image-2…"], ["check", "Never overwrites existing files"]],
+            sub: "Each download goes into a folder named after the post title, and every file carries the title and its number.",
+            bullets: [["folder", "Folder named after the post title"], ["list", "Files named title_1, title_2…"], ["check", "Never overwrites existing files"]],
           },
           s3: {
             tag: ["list", "Export Note List"],
@@ -348,7 +369,7 @@
             title: "Three steps. Files stay on <mark>your computer</mark>.",
             steps: [
               ["Open RedNote", "The home feed, search results, a profile, your Collections, or any post"],
-              ["Click the icon", "Choose Export Note List or Download Single Post"],
+              ["Click the icon", "It opens in the side panel: Export Note List or Download Single Post"],
               ["Export or download", "The CSV, images and video are saved to your computer"],
             ],
             trust: [["lock", "No sign-up"], ["shield", "Files never uploaded"], ["star", "Free, no ads"], ["globe", "6-language UI"]],
@@ -368,7 +389,7 @@
           clear: "Clear", exportCsv: "Export CSV",
           exportDone: "Export complete", rows: "128 rows", savedTo: "Saved to your Downloads folder",
           savedN: "Saved 10 files", downloads: "Downloads",
-          folder: "2026-10-15 14-32-08 5 easy fall trench coat looks",
+          folder: "5 easy fall trench coat looks",
           searchQ: "fall outfits",
           finder: ["Favorites", "Documents", "Pictures"],
         },
@@ -390,13 +411,13 @@
             tag: ["download", "下載單篇資源"],
             h1: "圖片和影片，<br><mark>一鍵</mark>全部儲存",
             sub: "打開任意一篇筆記，勾選想要的圖片和影片，點一下就下載到同一個資料夾。",
-            bullets: [["video", "影片優先下載無浮水印原檔"], ["image", "實況圖、內文（note.txt）也能存"], ["check", "只勾選你需要的那幾張"]],
+            bullets: [["video", "影片優先下載無浮水印原檔"], ["image", "實況圖、內文（.txt）也能存"], ["check", "只勾選你需要的那幾張"]],
           },
           s2: {
             tag: ["folder", "自動整理"],
             h1: "一篇筆記，<br><mark>一個</mark>資料夾",
-            sub: "資料夾依下載時間和筆記標題命名，影片和圖片依序編號，不用再一張張重新命名。",
-            bullets: [["folder", "下載時間 + 標題，自動建立資料夾"], ["list", "image-1、image-2… 依原順序編號"], ["check", "同名自動加序號，不覆蓋舊檔案"]],
+            sub: "資料夾和每個檔案都以筆記標題命名、依序編號，拿出資料夾也認得出是哪篇，不用再一張張重新命名。",
+            bullets: [["folder", "依筆記標題自動建立資料夾"], ["list", "標題_1、標題_2… 依原順序編號"], ["check", "同名自動加序號，不覆蓋舊檔案"]],
           },
           s3: {
             tag: ["list", "匯出筆記列表"],
@@ -414,7 +435,7 @@
             title: "三步上手，檔案<mark>只存在你的電腦</mark>",
             steps: [
               ["打開小紅書", "首頁推薦、搜尋結果、使用者主頁、收藏頁，或任意一篇筆記"],
-              ["點擊擴充功能圖示", "切換到「匯出筆記列表」或「下載單篇資源」"],
+              ["點擊擴充功能圖示", "在右側側邊欄切換「匯出筆記列表」或「下載單篇資源」"],
               ["匯出或下載", "CSV 表格和圖片影片直接儲存到你的電腦"],
             ],
             trust: [["lock", "不需註冊登入"], ["shield", "檔案不上傳"], ["star", "免費無廣告"], ["globe", "6 種語言介面"]],
@@ -434,7 +455,7 @@
           clear: "清空", exportCsv: "匯出 CSV",
           exportDone: "匯出完成", rows: "128 列", savedTo: "已儲存到「下載」資料夾",
           savedN: "已儲存 10 個檔案", downloads: "下載",
-          folder: "2026-10-15 14-32-08 秋天第一件風衣的 5 套通勤穿搭",
+          folder: "秋天第一件風衣的 5 套通勤穿搭",
           searchQ: "秋季穿搭",
           finder: ["喜好項目", "文件", "圖片"],
         },
@@ -456,13 +477,13 @@
             tag: ["download", "게시물 다운로드"],
             h1: "이미지와 동영상,<br><mark>한 번에</mark> 모두 저장",
             sub: "게시물을 열고 원하는 이미지와 동영상을 선택하면 한 폴더에 바로 다운로드됩니다.",
-            bullets: [["video", "워터마크 없는 원본 동영상 우선"], ["image", "라이브 포토와 본문(note.txt)도 저장"], ["check", "필요한 파일만 골라서 저장"]],
+            bullets: [["video", "워터마크 없는 원본 동영상 우선"], ["image", "라이브 포토와 본문(.txt)도 저장"], ["check", "필요한 파일만 골라서 저장"]],
           },
           s2: {
             tag: ["folder", "자동 정리"],
             h1: "게시물 하나에<br><mark>폴더 하나</mark>",
-            sub: "폴더 이름은 다운로드 시간과 게시물 제목으로 정해지고, 파일에는 순서대로 번호가 붙습니다.",
-            bullets: [["folder", "다운로드 시간 + 제목으로 폴더 생성"], ["list", "image-1, image-2… 원래 순서대로"], ["check", "같은 이름은 번호를 붙여 덮어쓰지 않음"]],
+            sub: "폴더와 모든 파일에 게시물 제목이 붙고, 파일에는 순서대로 번호가 붙습니다.",
+            bullets: [["folder", "게시물 제목으로 폴더 자동 생성"], ["list", "제목_1, 제목_2… 원래 순서대로"], ["check", "같은 이름은 번호를 붙여 덮어쓰지 않음"]],
           },
           s3: {
             tag: ["list", "노트 목록 내보내기"],
@@ -480,7 +501,7 @@
             title: "세 단계, 파일은 <mark>내 컴퓨터에만</mark>",
             steps: [
               ["샤오홍슈 열기", "홈 피드, 검색 결과, 프로필, 저장 탭 또는 아무 게시물"],
-              ["아이콘 클릭", "「노트 목록 내보내기」 또는 「게시물 다운로드」 선택"],
+              ["아이콘 클릭", "오른쪽 측면 패널에서 「노트 목록 내보내기」 또는 「게시물 다운로드」 선택"],
               ["내보내기·다운로드", "CSV와 이미지, 동영상이 컴퓨터에 저장됩니다"],
             ],
             trust: [["lock", "가입 불필요"], ["shield", "파일 업로드 없음"], ["star", "무료, 광고 없음"], ["globe", "6개 언어 지원"]],
@@ -500,7 +521,7 @@
           clear: "지우기", exportCsv: "CSV 내보내기",
           exportDone: "내보내기 완료", rows: "128행", savedTo: "다운로드 폴더에 저장됨",
           savedN: "파일 10개 저장됨", downloads: "다운로드",
-          folder: "2026-10-15 14-32-08 가을 트렌치코트 출근룩 5가지",
+          folder: "가을 트렌치코트 출근룩 5가지",
           searchQ: "가을 코디",
           finder: ["즐겨찾기", "문서", "사진"],
         },
@@ -522,13 +543,13 @@
             tag: ["download", "投稿をダウンロード"],
             h1: "画像も動画も、<br><mark>ワンクリック</mark>で保存",
             sub: "投稿を開いて、欲しい画像と動画にチェックを入れるだけ。1 つのフォルダにまとめてダウンロードします。",
-            bullets: [["video", "透かしなしの元動画を優先"], ["image", "Live Photos と本文（note.txt）も保存"], ["check", "必要なファイルだけ選べる"]],
+            bullets: [["video", "透かしなしの元動画を優先"], ["image", "Live Photos と本文（.txt）も保存"], ["check", "必要なファイルだけ選べる"]],
           },
           s2: {
             tag: ["folder", "自動で整理"],
             h1: "1 投稿に、<br><mark>1 フォルダ</mark>",
-            sub: "フォルダ名はダウンロード時刻と投稿タイトル。ファイルには順番どおりに番号が付きます。",
-            bullets: [["folder", "時刻 + タイトルでフォルダを自動作成"], ["list", "image-1、image-2… 元の順番で番号付け"], ["check", "同名ファイルは番号を付けて上書きしない"]],
+            sub: "フォルダにもファイルにも投稿タイトルが付き、ファイルには順番どおりに番号が付きます。",
+            bullets: [["folder", "投稿タイトルでフォルダを自動作成"], ["list", "タイトル_1、タイトル_2… 元の順番で番号付け"], ["check", "同名ファイルは番号を付けて上書きしない"]],
           },
           s3: {
             tag: ["list", "ノート一覧を出力"],
@@ -546,7 +567,7 @@
             title: "3 ステップ、ファイルは<mark>手元のパソコンだけ</mark>に",
             steps: [
               ["小紅書を開く", "ホーム、検索結果、プロフィール、コレクション、または任意の投稿"],
-              ["アイコンをクリック", "「ノート一覧を出力」か「投稿をダウンロード」を選択"],
+              ["アイコンをクリック", "右のサイドパネルで「ノート一覧を出力」か「投稿をダウンロード」を選択"],
               ["出力・ダウンロード", "CSV と画像・動画がパソコンに保存されます"],
             ],
             trust: [["lock", "登録不要"], ["shield", "ファイルはアップロードしない"], ["star", "無料・広告なし"], ["globe", "6 言語に対応"]],
@@ -566,7 +587,7 @@
           clear: "クリア", exportCsv: "CSV を出力",
           exportDone: "出力が完了しました", rows: "128 行", savedTo: "ダウンロードフォルダに保存しました",
           savedN: "10 個のファイルを保存しました", downloads: "ダウンロード",
-          folder: "2026-10-15 14-32-08 秋のトレンチコート通勤コーデ 5 選",
+          folder: "秋のトレンチコート通勤コーデ 5 選",
           searchQ: "秋コーデ",
           finder: ["よく使う項目", "書類", "ピクチャ"],
         },
@@ -588,13 +609,13 @@
             tag: ["download", "Tải bài viết"],
             h1: "Mọi ảnh &amp; video,<br>lưu chỉ <mark>một&nbsp;cú&nbsp;nhấp</mark>",
             sub: "Mở bất kỳ bài Xiaohongshu nào, chọn những gì bạn muốn và tải tất cả vào một thư mục.",
-            bullets: [["video", "Ưu tiên video gốc không logo"], ["image", "Cả Live Photo và nội dung bài (note.txt)"], ["check", "Chỉ chọn những tệp bạn cần"]],
+            bullets: [["video", "Ưu tiên video gốc không logo"], ["image", "Cả Live Photo và nội dung bài (.txt)"], ["check", "Chỉ chọn những tệp bạn cần"]],
           },
           s2: {
             tag: ["folder", "Tự động sắp xếp"],
             h1: "Một bài viết,<br><mark>một thư mục</mark>",
-            sub: "Mỗi lần tải vào một thư mục đặt tên theo thời gian và tiêu đề bài, tệp được đánh số theo thứ tự.",
-            bullets: [["folder", "Thư mục theo thời gian + tiêu đề"], ["list", "Tệp đánh số image-1, image-2…"], ["check", "Không bao giờ ghi đè tệp cũ"]],
+            sub: "Mỗi lần tải vào một thư mục đặt tên theo tiêu đề bài; mỗi tệp mang tiêu đề kèm số thứ tự.",
+            bullets: [["folder", "Thư mục theo tiêu đề bài"], ["list", "Tệp đặt tên tiêu đề_1, tiêu đề_2…"], ["check", "Không bao giờ ghi đè tệp cũ"]],
           },
           s3: {
             tag: ["list", "Xuất danh sách ghi chú"],
@@ -612,7 +633,7 @@
             title: "Ba bước. Tệp chỉ nằm trên <mark>máy của bạn</mark>.",
             steps: [
               ["Mở Xiaohongshu", "Trang chủ, kết quả tìm kiếm, trang cá nhân, mục đã lưu hoặc một bài viết"],
-              ["Nhấp vào biểu tượng", "Chọn Xuất danh sách ghi chú hoặc Tải bài viết"],
+              ["Nhấp vào biểu tượng", "Mở trong bảng điều khiển bên: chọn Xuất danh sách ghi chú hoặc Tải bài viết"],
               ["Xuất hoặc tải xuống", "CSV, ảnh và video được lưu vào máy tính của bạn"],
             ],
             trust: [["lock", "Không cần đăng ký"], ["shield", "Tệp không bị tải lên"], ["star", "Miễn phí, không quảng cáo"], ["globe", "Giao diện 6 ngôn ngữ"]],
@@ -632,7 +653,7 @@
           clear: "Xóa", exportCsv: "Xuất CSV",
           exportDone: "Đã xuất xong", rows: "128 dòng", savedTo: "Đã lưu vào thư mục Tải xuống",
           savedN: "Đã lưu 10 tệp", downloads: "Downloads",
-          folder: "2026-10-15 14-32-08 5 cách phối áo trench đi làm mùa thu",
+          folder: "5 cách phối áo trench đi làm mùa thu",
           searchQ: "phối đồ mùa thu",
           finder: ["Mục ưa thích", "Tài liệu", "Hình ảnh"],
         },
@@ -648,10 +669,23 @@
           <div class="bullets">${c.bullets.map(([i, t]) => `<div class="bullet"><span class="bi">${ic(i, 19, 2)}</span>${t}</div>`).join("")}</div>
         </div>`;
 
-      const popupShell = (tab, body, foot) => `
+      // What Chrome's side panel bar shows: the extension's name from
+      // _locales/<lang>/messages.json (appName), cut with an ellipsis.
+      const APP_NAMES = {
+        zh: "小红书下载器 - 图片和无水印视频一键下载、笔记列表导出 CSV (RedNote Exporter)",
+        zh_TW: "小紅書下載器 - 圖片和無浮水印影片一鍵下載、筆記列表匯出 CSV (RedNote Exporter)",
+        en: "RedNote Exporter - Xiaohongshu Image & Video Downloader, Export to CSV",
+        ko: "샤오홍슈 다운로더 - 레드노트 이미지·동영상 저장, 노트 목록 CSV 내보내기",
+        ja: "小紅書ダウンローダー - RED の画像・動画を一括保存、ノート一覧を CSV 出力",
+        vi: "Tải ảnh & video Xiaohongshu (Tiểu Hồng Thư, RedNote), xuất CSV",
+      };
+
+      // The panel's own top row (src/popup/components/Header.jsx): language
+      // menu and ⋯ only, since Chrome's bar above already names the extension.
+      const panelShell = (tab, body, foot) => `
         <div class="ph">
-          <div class="b">${logo(24)}${T.brand}</div>
-          <div class="lang">${ic("globe", 14)}<span class="t">${LABELS[LANG]}</span>${ic("chevrondown", 14)}</div>
+          <div class="tip">${ic("coffee", 14)}${TIP[LANG]}</div>
+          <span class="more">${ic("dots", 16)}</span>
         </div>
         <div class="tabs">
           <div class="${tab === "list" ? "on" : ""}">${ic("list", 16)}${T.tabList}</div>
@@ -659,9 +693,6 @@
         </div>
         <div class="pbody">${body}</div>
         ${foot ? `<div class="pfoot">${foot}</div>` : ""}`;
-
-      const popup = (inner, x, y, scale = 1, extra = "") =>
-        `<div class="popup abs" style="left:${x}px;top:${y}px;transform:scale(${scale});${extra}">${inner}</div>`;
 
       // Post tab, everything selected (1 video + 9 images).
       const postTab = () => {
@@ -696,7 +727,7 @@
         const foot = `
           <span style="display:flex;align-items:center;gap:8px;font-size:13px;font-weight:700;color:var(--ink);padding-left:4px"><span style="width:18px;height:18px;border-radius:4px;background:var(--brand);border:2px solid var(--brand-deep);color:var(--on-brand);display:flex;align-items:center;justify-content:center">${ic("check", 12, 3)}</span>${T.deselAll}</span>
           <span class="btn p" style="margin-left:auto">${ic("download", 16)}${T.dlSel(T.liveBadge ? 11 : 10)}</span>`;
-        return popupShell("post", body, foot);
+        return panelShell("post", body, foot);
       };
 
       // List tab, mid-capture.
@@ -729,44 +760,61 @@
           <span style="display:flex;align-items:center;gap:6px;font-size:13px;font-weight:700;color:var(--ink-muted)">${ic("file", 15)}<b style="font:800 13px var(--display);color:var(--ink)">128</b> ${T.unit}</span>
           <span class="btn s" style="margin-left:auto">${ic("x", 16)}${T.clear}</span>
           <span class="btn p">${ic("arrowdown", 16)}${T.exportCsv}</span>`;
-        return popupShell("list", body, foot);
+        return panelShell("list", body, foot);
       };
 
-      // Faded browser window behind the popup: a feed grid or a post page.
-      const browser = (kind, x, y, w, h) => {
-        const urlText = kind === "post" ? "www.xiaohongshu.com/explore/…" : kind === "search" ? `www.xiaohongshu.com/search_result?keyword=${T.searchQ}` : "www.xiaohongshu.com/explore";
-        let content;
+      // The RedNote page left of the panel, a narrow strip once the panel is
+      // open: a post (photo on top, text below) or a two-column search feed.
+      const pageContent = (kind) => {
         if (kind === "post") {
-          content = `<div style="display:flex;height:100%">
-            ${photo(0, "width:58%;height:100%")}
-            <div style="flex:1;padding:22px">
-              <div style="display:flex;align-items:center;gap:10px;margin-bottom:18px">${photo(6, "width:36px;height:36px;border-radius:50%")}<div style="height:10px;width:90px;border-radius:5px;background:#e9e7e6"></div><div style="margin-left:auto;height:28px;width:64px;border-radius:99px;background:#e9e7e6"></div></div>
-              ${[92, 80, 96, 70, 88, 60].map((wd) => `<div style="height:9px;width:${wd}%;border-radius:5px;background:#eeecea;margin-bottom:12px"></div>`).join("")}
-            </div></div>`;
-        } else {
-          const cols = Array.from({ length: 4 }, (_, c) => `<div style="flex:1;display:flex;flex-direction:column;gap:14px">${[0, 1, 2].map((r) => `
-            <div>${photo(c * 3 + r, `height:${[150, 190, 130, 170][(c + r) % 4]}px;border-radius:10px`)}
-              <div style="height:8px;width:85%;border-radius:4px;background:#eceae8;margin:9px 0 6px"></div>
-              <div style="height:8px;width:50%;border-radius:4px;background:#f0eeec"></div></div>`).join("")}</div>`).join("");
-          content = `<div style="display:flex;gap:14px;padding:18px">${cols}</div>`;
+          return `${photo(0, "height:56%")}
+            <div style="padding:16px">
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">${photo(6, "width:32px;height:32px;border-radius:50%")}<div style="height:10px;width:80px;border-radius:5px;background:#e9e7e6"></div></div>
+              ${[92, 80, 96, 70, 88].map((wd) => `<div style="height:9px;width:${wd}%;border-radius:5px;background:#eeecea;margin-bottom:12px"></div>`).join("")}
+            </div>`;
         }
-        return `<div class="win" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;opacity:.95">
-          <div class="winbar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="url">${urlText}</span></div>
-          <div style="height:calc(100% - 40px);overflow:hidden">${content}</div>
-          <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(250,247,240,.55),rgba(250,247,240,0) 45%)"></div>
+        const cols = Array.from({ length: 2 }, (_, c) => `<div style="flex:1;display:flex;flex-direction:column;gap:14px">${[0, 1, 2].map((r) => `
+          <div>${photo(c * 3 + r, `height:${[150, 190, 130, 170][(c + r) % 4]}px;border-radius:10px`)}
+            <div style="height:8px;width:85%;border-radius:4px;background:#eceae8;margin:9px 0 6px"></div>
+            <div style="height:8px;width:50%;border-radius:4px;background:#f0eeec"></div></div>`).join("")}</div>`).join("");
+        return `<div style="display:flex;gap:12px;padding:14px">${cols}</div>`;
+      };
+
+      // A Chrome window with the extension open in its side panel, the way
+      // 1.5.0+ works: toolbar (our icon pinned and active), the page faded a
+      // little, and the panel docked on the right. w/h are the logical size
+      // before `scale`; the panel column is always 376 wide (360 for the page).
+      const chromeWin = (kind, panel, x, y, w, h, scale) => {
+        const urlText = kind === "post" ? "www.xiaohongshu.com/explore/…" : `www.xiaohongshu.com/search_result?keyword=${T.searchQ}`;
+        return `<div class="cw" style="left:${x}px;top:${y}px;width:${w}px;height:${h}px;transform:scale(${scale})">
+          <div class="winbar"><span class="dot" style="background:#ff5f57"></span><span class="dot" style="background:#febc2e"></span><span class="dot" style="background:#28c840"></span><span class="url">${urlText}</span>
+            <span class="tb">${ic("puzzle", 16)}<span class="on">${logo(18)}</span></span></div>
+          <div class="cwbody">
+            <div class="page">${pageContent(kind)}<div style="position:absolute;inset:0;background:rgba(250,247,240,.4)"></div></div>
+            <div class="spcol">
+              <div class="sphead">${logo(16)}<span class="n">${APP_NAMES[LANG]}</span>${ic("pin", 15)}${ic("x", 15)}</div>
+              <div class="sp">${panel}</div>
+            </div>
+          </div>
         </div>`;
       };
 
       // ---------------------------------------------------------------- scenes
       const scenes = {
-        s1: () => `${copyCol(T.s1)}${browser("post", 590, 96, 640, 600)}${popup(postTab(), 780, 52, 1.16)}`,
+        // 600×670 at 1.08 → x 584–1232, y 50–774: roughly centred in the
+        // 548–1260 × 40–785 area site/build.py cuts the site's preview shots from.
+        s1: () => `${copyCol(T.s1)}${chromeWin("post", postTab(), 584, 50, 600, 670, 1.08)}`,
 
         s2: () => {
-          const files = [["video-1.mp4", 0, true], ...Array.from({ length: 9 }, (_, i) => [`image-${i + 1}.jpg`, i + 2, false])];
-          const tiles = files.map(([name, seed, isVideo]) => `
-            <div style="display:flex;flex-direction:column;align-items:center;gap:8px">
+          // Since 1.5.1 every file is "<title>_N" (src/popup/usePopup.js). A tile
+          // is too narrow for the whole title, so the title is cut with an
+          // ellipsis by width (Hangul and Latin differ too much for a character
+          // count) while the "_N.ext" tail, the part that matters, always shows.
+          const files = [["_1.mp4", 0, true], ...Array.from({ length: 9 }, (_, i) => [`_${i + 1}.jpg`, i + 2, false])];
+          const tiles = files.map(([tail, seed, isVideo]) => `
+            <div style="display:flex;flex-direction:column;align-items:center;gap:8px;min-width:0">
               ${photo(seed, "width:92px;height:92px;border-radius:8px;box-shadow:0 2px 6px rgba(0,0,0,.12)", isVideo ? `<span style="position:absolute;inset:0;display:flex;align-items:center;justify-content:center;color:#fff">${ic("play", 28, 0, 'fill="currentColor" style="filter:drop-shadow(0 1px 3px rgba(0,0,0,.4))"')}</span>` : "")}
-              <span style="font-size:12.5px;color:#3a3a40">${name}</span>
+              <span style="display:flex;max-width:100px;font-size:12.5px;color:#3a3a40;white-space:nowrap"><span style="min-width:0;overflow:hidden;text-overflow:ellipsis">${T.post.title}</span><span style="flex:none">${tail}</span></span>
             </div>`).join("");
           return `${copyCol(T.s2)}
             <div class="win" style="left:600px;top:110px;width:620px;height:520px">
@@ -789,7 +837,7 @@
             </div>`;
         },
 
-        s3: () => `${copyCol(T.s3)}${browser("search", 590, 96, 640, 600)}${popup(listTab(), 780, 52, 1.16)}`,
+        s3: () => `${copyCol(T.s3)}${chromeWin("search", listTab(), 584, 50, 600, 670, 1.08)}`,
 
         s4: () => {
           const headers = ["Title", "Author Name", "Publish Time", "Like Count", "Collect Count", "Comment Count", "Shared Count", "Cover URL"];
@@ -858,8 +906,7 @@
               <div style="font-size:19px;line-height:1.6;color:var(--ink-muted);margin-top:14px">${m.sub}</div>
               <div style="display:flex;gap:10px;margin-top:28px;flex-wrap:wrap">${m.chips.map(([i, t]) => `<span style="display:inline-flex;align-items:center;gap:7px;font-size:16px;font-weight:700;color:var(--ink);background:#fff;border-radius:99px;padding:9px 16px;box-shadow:0 0 0 1px var(--line)"><span style="color:var(--ink)">${ic(i, 17, 2.2)}</span>${t}</span>`).join("")}</div>
             </div>
-            ${popup(listTab(), 790, 72, 0.92)}
-            ${popup(postTab(), 1000, 36, 0.92)}`;
+            ${chromeWin("post", postTab(), 780, 34, 652, 546, 0.92)}`;
         },
       };
 

@@ -18,6 +18,7 @@ export const LANGS = [
 export const STR = {
   zh_CN: {
     menu: "更多",
+    language: "语言",
     privacy: "隐私政策",
     feedback: "意见反馈",
     rateMenu: "去商店评价",
@@ -109,6 +110,7 @@ export const STR = {
   },
   en: {
     menu: "More",
+    language: "Language",
     privacy: "Privacy policy",
     feedback: "Send feedback",
     rateMenu: "Rate on Chrome Web Store",
@@ -200,6 +202,7 @@ export const STR = {
   },
   zh_TW: {
     menu: "更多",
+    language: "語言",
     privacy: "隱私權政策",
     feedback: "意見回饋",
     rateMenu: "去商店評價",
@@ -272,6 +275,7 @@ export const STR = {
   // after the number in each language.
   ko: {
     menu: "더 보기",
+    language: "언어",
     privacy: "개인정보처리방침",
     feedback: "의견 보내기",
     rateMenu: "스토어에서 평가하기",
@@ -344,6 +348,7 @@ export const STR = {
   },
   ja: {
     menu: "その他",
+    language: "言語",
     privacy: "プライバシーポリシー",
     feedback: "フィードバック",
     rateMenu: "ストアで評価する",
@@ -414,6 +419,7 @@ export const STR = {
   },
   vi: {
     menu: "Thêm",
+    language: "Ngôn ngữ",
     privacy: "Chính sách quyền riêng tư",
     feedback: "Gửi góp ý",
     rateMenu: "Đánh giá trên cửa hàng",

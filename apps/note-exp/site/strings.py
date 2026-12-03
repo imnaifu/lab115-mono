@@ -36,7 +36,7 @@ S["en"] = {
     "feat_h": "What it does",
     "feats": [
         ("post", "fill-sky", "Download a whole post", "Tick the images, video and text you want — Live Photos keep their motion clip, and video is the watermark-free original when available."),
-        ("folder", "fill-yellow", "One folder per post", "Named after the time and post title, files numbered in order, nothing overwritten."),
+        ("folder", "fill-yellow", "One folder per post", "Folder and files named after the post title, numbered in order, nothing overwritten."),
         ("list", "fill-mint", "Capture as you scroll", "Home feed, search, a profile or your Collections — every note you pass is collected and de-duplicated."),
         ("csv", "fill-lilac", "Export to CSV", "Opens in Excel, Numbers or Google Sheets with titles, authors and engagement data."),
     ],
@@ -44,10 +44,10 @@ S["en"] = {
     "pv": [
         ("post", "Single post", "The Download Single Post tab listing a post's video and all of its images, each with a checkbox",
          "Every image &amp; video, saved in <mark>one&nbsp;click</mark>", "Open any RedNote post, tick what you want, and download it all into a single folder.",
-         ["Watermark-free original video when available", "Live Photos and the post text (note.txt) too", "Pick only the files you need"]),
-        ("folder", "Auto-organized", "A Downloads folder named after the time and post title, holding video-1.mp4 and image-1 to image-9",
-         "One post, <mark>one&nbsp;tidy</mark> folder", "Each download goes into a folder named after the time and the post title, with files numbered in order.",
-         ["Folder named by time + post title", "Files numbered image-1, image-2…", "Never overwrites existing files"]),
+         ["Watermark-free original video when available", "Live Photos and the post text (.txt) too", "Pick only the files you need"]),
+        ("folder", "Auto-organized", "A Downloads folder named after the post title, holding title_1.mp4 and title_1.jpg to title_9.jpg",
+         "One post, <mark>one&nbsp;tidy</mark> folder", "Each download goes into a folder named after the post title, and every file carries the title and its number.",
+         ["Folder named after the post title", "Files named title_1, title_2…", "Never overwrites existing files"]),
         ("list", "Note list", "The Export Note List tab: 128 notes captured, each with title, author, like, collect and comment counts and a date",
          "Scroll as usual, export <mark>anytime</mark>", "Browse the home feed, search results or a profile — every note you scroll past is captured and de-duplicated.",
          ["Home feed · Search · Profiles · Collections", "Auto de-dup with a live count", "Titles, authors and engagement data"]),
@@ -86,7 +86,7 @@ S["en"] = {
     "privacy_title": "Privacy Policy - RedNote Exporter",
     "privacy_description": "RedNote Exporter keeps your notes, images and videos in your browser. It only sends anonymous usage counts.",
     "privacy": """<h1>Privacy Policy</h1>
-      <p class="updated">For the Chrome extension “RedNote Exporter” · Last updated: December 1, 2026</p>
+      <p class="updated">For the Chrome extension “RedNote Exporter” · Last updated: December 2, 2026</p>
 
       <div class="summary">
         <p><strong>In short:</strong> the notes, images and videos you capture or download never leave your browser. The extension sends anonymous usage counts (which features are used, and how often) to our own statistics server so we know what to improve. They never include note content, links or your account.</p>
@@ -104,7 +104,7 @@ S["en"] = {
       <p>To learn which features people actually use, the extension reports a few anonymous events to our self-hosted statistics server (Umami, at stats.lab115.com):</p>
       <ul>
         <li><strong>When:</strong> the extension is installed or updated, and when you open its side panel, switch tabs, export a note list, download a post, clear the list, open the original post, change the interface language, click a “Send feedback”, “Buy me a coffee” or “Rate” link, and when it asks you to rate it.</li>
-        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com; counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Send feedback” or “Buy me a coffee” link was clicked (the menu, or the screen after a download or export); when it asks you for a rating, which time it is asking and whether you chose “Rate it” or “Later”; the interface and browser language; the extension version; and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
+        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com; counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Send feedback” or “Buy me a coffee” link was clicked (the top of the side panel, the menu, or the screen after a download or export); when it asks you for a rating, which time it is asking and whether you chose “Rate it” or “Later”; the interface and browser language; the extension version; and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
         <li><strong>What it never contains:</strong> note IDs, links, titles or text, author names, search words, file names, your RedNote account, cookies, or anything about other websites you visit.</li>
         <li><strong>Network details:</strong> like any web request, a report reaches the server with your IP address and browser user agent. The server uses them to work out the approximate country and the browser and operating system, and does not store the IP address.</li>
         <li><strong>No off switch:</strong> since version 1.5.0 the statistics are sent whenever the extension is installed and cannot be turned off; switching them off in an earlier version no longer applies. Removing the extension stops them.</li>
@@ -137,7 +137,7 @@ S["en"] = {
 
       <h2>Permissions</h2>
       <ul>
-        <li><code>downloads</code> — saves the images and video you select to your Downloads folder, grouped into one sub-folder named after the time and post title.</li>
+        <li><code>downloads</code> — saves the images and video you select to your Downloads folder, grouped into one sub-folder named after the post title.</li>
         <li><code>storage</code> — remembers the random install ID, and the count of successful downloads and exports with whether it has asked you for a rating.</li>
         <li><code>scripting</code> — if a xiaohongshu.com or rednote.com tab was already open when the extension was installed or updated, puts the extension's page script into that tab so it works without a reload. It is used on those two sites only.</li>
         <li><code>sidePanel</code> — clicking the extension’s toolbar icon opens it in Chrome’s side panel, which stays open while you browse and scroll.</li>
@@ -175,7 +175,7 @@ S["zh"] = {
     "feat_h": "能做什么",
     "feats": [
         ("post", "fill-sky", "一键下载单帖", "勾选想要的图片、视频和正文，实况图连动态一起存，视频优先无水印原片。"),
-        ("folder", "fill-yellow", "一帖一个文件夹", "按下载时间和标题建文件夹，文件按顺序编号，不覆盖旧文件。"),
+        ("folder", "fill-yellow", "一帖一个文件夹", "文件夹和文件都用笔记标题命名，按顺序编号，不覆盖旧文件。"),
         ("list", "fill-mint", "边刷边采集", "首页推荐、搜索结果、用户主页、收藏页往下滑，看过的笔记自动去重收集。"),
         ("csv", "fill-lilac", "导出 CSV 表格", "Excel、Numbers、Google 表格直接打开，标题、作者、互动数据都在。"),
     ],
@@ -183,10 +183,10 @@ S["zh"] = {
     "pv": [
         ("post", "下载单帖", "「下载单帖资源」标签页：列出笔记的视频和全部图片，可以逐张勾选",
          "图片和视频，<mark>一键</mark>全部保存", "打开任意一篇笔记，勾选想要的图片和视频，点一下就下载到同一个文件夹。",
-         ["视频优先下载无水印原片", "实况图、正文（note.txt）也能存", "只勾选你需要的那几张"]),
-        ("folder", "自动整理", "下载文件夹里：一个以时间和笔记标题命名的文件夹，里面是 video-1.mp4 和 image-1 到 image-9",
-         "一篇笔记，<mark>一个</mark>文件夹", "文件夹按下载时间和笔记标题命名，视频和图片按顺序编号，不用再一张张重命名。",
-         ["下载时间 + 标题，自动建文件夹", "image-1、image-2… 按原顺序编号", "重名自动加序号，不覆盖旧文件"]),
+         ["视频优先下载无水印原片", "实况图、正文（.txt）也能存", "只勾选你需要的那几张"]),
+        ("folder", "自动整理", "下载文件夹里：一个以笔记标题命名的文件夹，里面是「标题_1.mp4」和「标题_1.jpg」到「标题_9.jpg」",
+         "一篇笔记，<mark>一个</mark>文件夹", "文件夹和每个文件都用笔记标题命名、按顺序编号，拿出文件夹也认得出是哪篇，不用再一张张重命名。",
+         ["按笔记标题自动建文件夹", "标题_1、标题_2… 按原顺序编号", "重名自动加序号，不覆盖旧文件"]),
         ("list", "导出列表", "「导出笔记列表」标签页：已采集 128 条，列出每条笔记的标题、作者、点赞收藏评论数和日期",
          "边刷边采集，<mark>随时</mark>导出", "在首页推荐、搜索结果或用户主页正常往下滑，看过的笔记会被自动收集并去重。",
          ["首页推荐 · 搜索结果 · 用户主页 · 收藏", "自动去重，实时显示采集数量", "标题、作者、互动数据一起带上"]),
@@ -225,7 +225,7 @@ S["zh"] = {
     "privacy_title": "隐私政策 - 小红书导出工具 RedNote Exporter",
     "privacy_description": "小红书导出工具（RedNote Exporter）采集和下载的笔记、图片、视频只在你的浏览器里，只发送匿名的使用次数。",
     "privacy": """<h1>隐私政策</h1>
-      <p class="updated">适用于 Chrome 扩展「小红书导出工具（RedNote Exporter）」 · 最后更新：2026 年 12 月 1 日</p>
+      <p class="updated">适用于 Chrome 扩展「小红书导出工具（RedNote Exporter）」 · 最后更新：2026 年 12 月 2 日</p>
 
       <div class="summary">
         <p><strong>简单说：</strong>你采集和下载的笔记、图片、视频都只在你的浏览器里，不会离开你的电脑。扩展会把匿名的使用次数（用了哪些功能、用了多少次）发到我们自建的统计服务器，用来决定先改进什么。这些数据不含笔记内容、链接和账号信息。</p>
@@ -243,7 +243,7 @@ S["zh"] = {
       <p>为了了解大家实际在用哪些功能，扩展会向我们自建的统计服务器（Umami，地址 stats.lab115.com）发送少量匿名事件：</p>
       <ul>
         <li><strong>什么时候发：</strong>安装或更新扩展时；打开扩展侧边栏、切换标签页、导出笔记列表、下载单帖、清空列表、打开原帖、切换界面语言、点击「意见反馈」「请作者喝杯咖啡」或「去评价」时，以及扩展请你去商店评价时。</li>
-        <li><strong>包含什么：</strong>当前页面的类型（首页推荐、搜索、用户主页、单篇笔记或其他）以及是 xiaohongshu.com 还是 rednote.com；数量，例如导出了几条笔记，下载了几张图片、几个视频、几张实况图、几个文本文件，有几个没能开始下载；视频是原片还是网页播放用的视频流；「意见反馈」「请作者喝杯咖啡」链接是在哪里点的（菜单，或下载、导出完成后的页面）；请你评价时是第几次问、你选了「去评价」还是「以后再说」；界面语言和浏览器语言；扩展版本；以及安装时随机生成的安装 ID，用来统计有多少人在用、有没有人回来继续用。</li>
+        <li><strong>包含什么：</strong>当前页面的类型（首页推荐、搜索、用户主页、单篇笔记或其他）以及是 xiaohongshu.com 还是 rednote.com；数量，例如导出了几条笔记，下载了几张图片、几个视频、几张实况图、几个文本文件，有几个没能开始下载；视频是原片还是网页播放用的视频流；「意见反馈」「请作者喝杯咖啡」链接是在哪里点的（侧边栏顶部、菜单，或下载、导出完成后的页面）；请你评价时是第几次问、你选了「去评价」还是「以后再说」；界面语言和浏览器语言；扩展版本；以及安装时随机生成的安装 ID，用来统计有多少人在用、有没有人回来继续用。</li>
         <li><strong>绝不包含：</strong>笔记 ID、链接、标题和正文，作者名，搜索词，文件名，你的小红书账号，Cookie，以及你访问其他网站的任何信息。</li>
         <li><strong>网络信息：</strong>和所有网络请求一样，统计服务器会收到你的 IP 地址和浏览器标识。服务器只用它们推断大致的国家和浏览器、操作系统类型，不保存 IP 地址。</li>
         <li><strong>不能关闭：</strong>从 1.5.0 版起，只要装着扩展就会发送这些统计，不能关闭；在旧版本里关掉的设置也不再生效。卸载扩展后就不再发送。</li>
@@ -276,7 +276,7 @@ S["zh"] = {
 
       <h2>权限说明</h2>
       <ul>
-        <li><code>downloads</code>：把你选中的图片、视频保存到下载文件夹，并按「时间 + 笔记标题」放进同一个子文件夹。</li>
+        <li><code>downloads</code>：把你选中的图片、视频保存到下载文件夹，并放进以笔记标题命名的同一个子文件夹。</li>
         <li><code>storage</code>：记住随机生成的安装 ID，以及成功下载 / 导出的次数和是否请你评价过。</li>
         <li><code>scripting</code>：安装或更新扩展时，如果已经开着小红书（xiaohongshu.com / rednote.com）的页面，把扩展的页面脚本补进这些页面，不用刷新就能用。只用于这两个网站。</li>
         <li><code>sidePanel</code>：点击工具栏上的扩展图标时，在浏览器右侧的侧边栏里打开扩展，浏览和滚动页面时它会一直开着。</li>
@@ -314,7 +314,7 @@ S["zh-tw"] = {
     "feat_h": "能做什麼",
     "feats": [
         ("post", "fill-sky", "一鍵下載單篇", "勾選想要的圖片、影片和內文，實況照片連動態一起存，影片優先無浮水印原檔。"),
-        ("folder", "fill-yellow", "一篇一個資料夾", "依下載時間和標題建立資料夾，檔案依序編號，不覆蓋舊檔案。"),
+        ("folder", "fill-yellow", "一篇一個資料夾", "資料夾和檔案都以筆記標題命名，依序編號，不覆蓋舊檔案。"),
         ("list", "fill-mint", "邊滑邊收集", "首頁推薦、搜尋結果、使用者主頁、收藏頁往下滑，看過的筆記自動去重收集。"),
         ("csv", "fill-lilac", "匯出 CSV 表格", "Excel、Numbers、Google 試算表直接開啟，標題、作者、互動數據都在。"),
     ],
@@ -322,10 +322,10 @@ S["zh-tw"] = {
     "pv": [
         ("post", "下載單篇", "「下載單篇資源」分頁：列出筆記的影片和全部圖片，可以逐張勾選",
          "圖片和影片，<mark>一鍵</mark>全部儲存", "打開任意一篇筆記，勾選想要的圖片和影片，點一下就下載到同一個資料夾。",
-         ["影片優先下載無浮水印原檔", "實況照片、內文（note.txt）也能存", "只勾選你需要的那幾張"]),
-        ("folder", "自動整理", "下載資料夾裡：一個以時間和筆記標題命名的資料夾，裡面是 video-1.mp4 和 image-1 到 image-9",
-         "一篇筆記，<mark>一個</mark>資料夾", "資料夾依下載時間和筆記標題命名，影片和圖片依序編號，不用再一張張重新命名。",
-         ["下載時間 + 標題，自動建立資料夾", "image-1、image-2… 依原順序編號", "同名自動加序號，不覆蓋舊檔案"]),
+         ["影片優先下載無浮水印原檔", "實況照片、內文（.txt）也能存", "只勾選你需要的那幾張"]),
+        ("folder", "自動整理", "下載資料夾裡：一個以筆記標題命名的資料夾，裡面是「標題_1.mp4」和「標題_1.jpg」到「標題_9.jpg」",
+         "一篇筆記，<mark>一個</mark>資料夾", "資料夾和每個檔案都以筆記標題命名、依序編號，拿出資料夾也認得出是哪篇，不用再一張張重新命名。",
+         ["依筆記標題自動建立資料夾", "標題_1、標題_2… 依原順序編號", "同名自動加序號，不覆蓋舊檔案"]),
         ("list", "匯出列表", "「匯出筆記列表」分頁：已收集 128 則，列出每則筆記的標題、作者、按讚收藏留言數和日期",
          "邊滑邊收集，<mark>隨時</mark>匯出", "在首頁推薦、搜尋結果或使用者主頁正常往下滑，看過的筆記會自動收集並去除重複。",
          ["首頁推薦 · 搜尋結果 · 使用者主頁 · 收藏", "自動去重，即時顯示收集數量", "標題、作者、互動數據一起帶上"]),
@@ -364,7 +364,7 @@ S["zh-tw"] = {
     "privacy_title": "隱私權政策 - 小紅書匯出工具 RedNote Exporter",
     "privacy_description": "小紅書匯出工具（RedNote Exporter）收集和下載的筆記、圖片、影片只在你的瀏覽器裡，只傳送匿名的使用次數。",
     "privacy": """<h1>隱私權政策</h1>
-      <p class="updated">適用於 Chrome 擴充功能「小紅書匯出工具（RedNote Exporter）」 · 最後更新：2026 年 12 月 1 日</p>
+      <p class="updated">適用於 Chrome 擴充功能「小紅書匯出工具（RedNote Exporter）」 · 最後更新：2026 年 12 月 2 日</p>
       <p class="updated">本頁為翻譯版本，內容如有出入，以<a href="/privacy/" hreflang="en" lang="en">英文版</a>為準。</p>
 
       <div class="summary">
@@ -383,7 +383,7 @@ S["zh-tw"] = {
       <p>為了了解大家實際在用哪些功能，擴充功能會向我們自建的統計伺服器（Umami，位址 stats.lab115.com）傳送少量匿名事件：</p>
       <ul>
         <li><strong>什麼時候傳：</strong>安裝或更新擴充功能時；開啟擴充功能側邊欄、切換分頁、匯出筆記列表、下載單篇筆記、清空列表、開啟原文、切換介面語言、點擊「意見回饋」「請作者喝杯咖啡」或「去評價」時，以及擴充功能請你去商店評價時。</li>
-        <li><strong>包含什麼：</strong>目前頁面的類型（首頁推薦、搜尋、使用者主頁、單篇筆記或其他）以及是 xiaohongshu.com 還是 rednote.com；數量，例如匯出了幾則筆記，下載了幾張圖片、幾部影片、幾張實況照片、幾個文字檔，有幾個沒能開始下載；影片是原檔還是網頁播放用的影片串流；「意見回饋」「請作者喝杯咖啡」連結是在哪裡點的（選單，或下載、匯出完成後的畫面）；請你評價時是第幾次問、你選了「去評價」還是「以後再說」；介面語言和瀏覽器語言；擴充功能版本；以及安裝時隨機產生的安裝 ID，用來統計有多少人在用、有沒有人回來繼續用。</li>
+        <li><strong>包含什麼：</strong>目前頁面的類型（首頁推薦、搜尋、使用者主頁、單篇筆記或其他）以及是 xiaohongshu.com 還是 rednote.com；數量，例如匯出了幾則筆記，下載了幾張圖片、幾部影片、幾張實況照片、幾個文字檔，有幾個沒能開始下載；影片是原檔還是網頁播放用的影片串流；「意見回饋」「請作者喝杯咖啡」連結是在哪裡點的（側邊欄頂部、選單，或下載、匯出完成後的畫面）；請你評價時是第幾次問、你選了「去評價」還是「以後再說」；介面語言和瀏覽器語言；擴充功能版本；以及安裝時隨機產生的安裝 ID，用來統計有多少人在用、有沒有人回來繼續用。</li>
         <li><strong>絕不包含：</strong>筆記 ID、連結、標題和內文，作者名稱，搜尋關鍵字，檔名，你的小紅書帳號，Cookie，以及你造訪其他網站的任何資訊。</li>
         <li><strong>網路資訊：</strong>和所有網路請求一樣，統計伺服器會收到你的 IP 位址和瀏覽器識別資訊。伺服器只用它們推斷大致的國家和瀏覽器、作業系統類型，不儲存 IP 位址。</li>
         <li><strong>無法關閉：</strong>從 1.5.0 版起，只要裝著擴充功能就會傳送這些統計，無法關閉；在舊版本裡關掉的設定也不再生效。移除擴充功能後就不再傳送。</li>
@@ -416,7 +416,7 @@ S["zh-tw"] = {
 
       <h2>權限說明</h2>
       <ul>
-        <li><code>downloads</code>：把你選取的圖片、影片儲存到下載資料夾，並依「時間 + 筆記標題」放進同一個子資料夾。</li>
+        <li><code>downloads</code>：把你選取的圖片、影片儲存到下載資料夾，並放進以筆記標題命名的同一個子資料夾。</li>
         <li><code>storage</code>：記住隨機產生的安裝 ID，以及成功下載／匯出的次數和是否請你評價過。</li>
         <li><code>scripting</code>：安裝或更新擴充功能時，如果已經開著小紅書（xiaohongshu.com / rednote.com）的頁面，把擴充功能的頁面腳本補進這些頁面，不用重新整理就能使用。只用於這兩個網站。</li>
         <li><code>sidePanel</code>：點擊工具列上的擴充功能圖示時，在瀏覽器右側的側邊欄開啟擴充功能，瀏覽和捲動頁面時它會一直開著。</li>
@@ -454,7 +454,7 @@ S["ko"] = {
     "feat_h": "주요 기능",
     "feats": [
         ("post", "fill-sky", "게시물 통째로 다운로드", "원하는 이미지, 동영상, 본문을 선택하세요. 라이브 포토는 움직이는 영상까지, 동영상은 워터마크 없는 원본을 우선 받습니다."),
-        ("folder", "fill-yellow", "게시물마다 폴더 하나", "다운로드 시간과 제목으로 폴더를 만들고, 파일은 순서대로 번호를 붙이며 덮어쓰지 않습니다."),
+        ("folder", "fill-yellow", "게시물마다 폴더 하나", "폴더와 파일 이름에 게시물 제목을 쓰고, 순서대로 번호를 붙이며 덮어쓰지 않습니다."),
         ("list", "fill-mint", "스크롤하며 수집", "홈 피드, 검색 결과, 프로필, 저장 탭을 내리기만 하면 본 노트가 중복 없이 모입니다."),
         ("csv", "fill-lilac", "CSV로 내보내기", "Excel, Numbers, Google 스프레드시트에서 바로 열리며 제목·작성자·반응 데이터가 담깁니다."),
     ],
@@ -462,10 +462,10 @@ S["ko"] = {
     "pv": [
         ("post", "게시물 다운로드", "「게시물 다운로드」 탭: 게시물의 동영상과 모든 이미지가 체크박스와 함께 표시됨",
          "이미지와 동영상, <mark>한 번에</mark> 모두 저장", "게시물을 열고 원하는 이미지와 동영상을 선택하면 한 폴더에 바로 다운로드됩니다.",
-         ["워터마크 없는 원본 동영상 우선", "라이브 포토와 본문(note.txt)도 저장", "필요한 파일만 골라서 저장"]),
-        ("folder", "자동 정리", "다운로드 폴더: 시간과 게시물 제목으로 이름 붙은 폴더 안에 video-1.mp4와 image-1~image-9",
-         "게시물 하나에 <mark>폴더 하나</mark>", "폴더 이름은 다운로드 시간과 게시물 제목으로 정해지고, 파일에는 순서대로 번호가 붙습니다.",
-         ["다운로드 시간 + 제목으로 폴더 생성", "image-1, image-2… 원래 순서대로", "같은 이름은 번호를 붙여 덮어쓰지 않음"]),
+         ["워터마크 없는 원본 동영상 우선", "라이브 포토와 본문(.txt)도 저장", "필요한 파일만 골라서 저장"]),
+        ("folder", "자동 정리", "다운로드 폴더: 게시물 제목으로 이름 붙은 폴더 안에 제목_1.mp4와 제목_1.jpg~제목_9.jpg",
+         "게시물 하나에 <mark>폴더 하나</mark>", "폴더와 모든 파일에 게시물 제목이 붙고, 파일에는 순서대로 번호가 붙습니다.",
+         ["게시물 제목으로 폴더 자동 생성", "제목_1, 제목_2… 원래 순서대로", "같은 이름은 번호를 붙여 덮어쓰지 않음"]),
         ("list", "노트 목록", "「노트 목록 내보내기」 탭: 128개 수집, 각 노트의 제목·작성자·좋아요·저장·댓글 수와 날짜",
          "스크롤만 하면 수집, <mark>언제든</mark> 내보내기", "홈 피드, 검색 결과, 프로필을 평소처럼 스크롤하면 본 노트가 자동으로 수집되고 중복은 제거됩니다.",
          ["홈 피드 · 검색 결과 · 프로필 · 저장", "자동 중복 제거, 실시간 개수 표시", "제목, 작성자, 반응 데이터까지"]),
@@ -504,7 +504,7 @@ S["ko"] = {
     "privacy_title": "개인정보처리방침 - RedNote Exporter",
     "privacy_description": "RedNote Exporter는 노트, 이미지, 동영상을 브라우저 안에만 두며, 익명 사용 횟수만 보냅니다.",
     "privacy": """<h1>개인정보처리방침</h1>
-      <p class="updated">Chrome 확장 프로그램 「RedNote Exporter」 · 최종 업데이트: 2026년 12월 1일</p>
+      <p class="updated">Chrome 확장 프로그램 「RedNote Exporter」 · 최종 업데이트: 2026년 12월 2일</p>
       <p class="updated">이 페이지는 번역본입니다. 내용이 다를 경우 <a href="/privacy/" hreflang="en" lang="en">영어 원문</a>이 우선합니다.</p>
 
       <div class="summary">
@@ -523,7 +523,7 @@ S["ko"] = {
       <p>사용자들이 실제로 어떤 기능을 쓰는지 알기 위해, 확장 프로그램은 저희가 직접 운영하는 통계 서버(Umami, stats.lab115.com)로 몇 가지 익명 이벤트를 보냅니다.</p>
       <ul>
         <li><strong>보내는 시점:</strong> 확장 프로그램을 설치하거나 업데이트할 때, 그리고 측면 패널을 열거나, 탭을 바꾸거나, 노트 목록을 내보내거나, 게시물을 다운로드하거나, 목록을 비우거나, 원본 게시물을 열거나, 인터페이스 언어를 바꾸거나, 「의견 보내기」, 「커피 한 잔 사주기」, 「평가하기」를 누를 때, 그리고 확장 프로그램이 스토어 평가를 요청할 때.</li>
-        <li><strong>포함되는 정보:</strong> 현재 페이지의 종류(홈 피드, 검색, 프로필, 게시물, 기타)와 xiaohongshu.com인지 rednote.com인지; 내보낸 노트 수, 다운로드한 이미지·동영상·라이브 포토·텍스트 파일 수와 다운로드를 시작하지 못한 수 같은 개수; 동영상이 원본이었는지, 웹 플레이어용 스트림이었는지; 「의견 보내기」·「커피 한 잔 사주기」 링크를 어디서 눌렀는지(메뉴, 또는 다운로드·내보내기 완료 화면); 평가를 몇 번째로 요청했는지와 「평가하기」·「나중에」 중 무엇을 골랐는지; 인터페이스 언어와 브라우저 언어; 확장 프로그램 버전; 그리고 설치할 때 무작위로 만들어지는 설치 ID(사용자 수와 재방문 여부를 세는 데 사용).</li>
+        <li><strong>포함되는 정보:</strong> 현재 페이지의 종류(홈 피드, 검색, 프로필, 게시물, 기타)와 xiaohongshu.com인지 rednote.com인지; 내보낸 노트 수, 다운로드한 이미지·동영상·라이브 포토·텍스트 파일 수와 다운로드를 시작하지 못한 수 같은 개수; 동영상이 원본이었는지, 웹 플레이어용 스트림이었는지; 「의견 보내기」·「커피 한 잔 사주기」 링크를 어디서 눌렀는지(측면 패널 상단, 메뉴, 또는 다운로드·내보내기 완료 화면); 평가를 몇 번째로 요청했는지와 「평가하기」·「나중에」 중 무엇을 골랐는지; 인터페이스 언어와 브라우저 언어; 확장 프로그램 버전; 그리고 설치할 때 무작위로 만들어지는 설치 ID(사용자 수와 재방문 여부를 세는 데 사용).</li>
         <li><strong>절대 포함하지 않는 정보:</strong> 노트 ID, 링크, 제목, 본문, 작성자 이름, 검색어, 파일 이름, 샤오홍슈 계정, 쿠키, 그리고 다른 웹사이트 방문에 관한 어떤 정보도.</li>
         <li><strong>네트워크 정보:</strong> 모든 웹 요청과 마찬가지로 통계 서버는 IP 주소와 브라우저 정보(User-Agent)를 받습니다. 서버는 이를 대략적인 국가와 브라우저·운영체제 종류를 파악하는 데만 쓰고, IP 주소는 저장하지 않습니다.</li>
         <li><strong>끌 수 없음:</strong> 1.5.0 버전부터는 확장 프로그램이 설치되어 있는 동안 항상 통계를 보내며 끌 수 없습니다. 이전 버전에서 끈 설정도 더 이상 적용되지 않습니다. 확장 프로그램을 제거하면 더 이상 보내지 않습니다.</li>
@@ -556,7 +556,7 @@ S["ko"] = {
 
       <h2>권한</h2>
       <ul>
-        <li><code>downloads</code> — 선택한 이미지와 동영상을 다운로드 폴더에 저장하며, 시간과 게시물 제목으로 이름 붙인 하위 폴더 하나에 모읍니다.</li>
+        <li><code>downloads</code> — 선택한 이미지와 동영상을 다운로드 폴더에 저장하며, 게시물 제목으로 이름 붙인 하위 폴더 하나에 모읍니다.</li>
         <li><code>storage</code> — 무작위 설치 ID와, 다운로드·내보내기 성공 횟수 및 평가를 요청했는지 여부를 기억합니다.</li>
         <li><code>scripting</code> — 확장 프로그램을 설치하거나 업데이트할 때 이미 열려 있던 샤오홍슈(xiaohongshu.com / rednote.com) 탭에 확장 프로그램의 페이지 스크립트를 넣어, 새로고침하지 않아도 바로 쓸 수 있게 합니다. 이 두 사이트에서만 사용합니다.</li>
         <li><code>sidePanel</code> — 툴바의 확장 프로그램 아이콘을 누르면 Chrome 측면 패널에서 열리며, 페이지를 둘러보거나 스크롤하는 동안에도 계속 열려 있습니다.</li>
@@ -594,7 +594,7 @@ S["ja"] = {
     "feat_h": "できること",
     "feats": [
         ("post", "fill-sky", "投稿をまるごと保存", "欲しい画像・動画・本文にチェックするだけ。ライブフォトは動く映像ごと、動画は透かしなしの元ファイルを優先します。"),
-        ("folder", "fill-yellow", "1 投稿に 1 フォルダ", "時刻とタイトルでフォルダを作り、ファイルは順番に番号付け。上書きはしません。"),
+        ("folder", "fill-yellow", "1 投稿に 1 フォルダ", "フォルダとファイルに投稿タイトルを付け、順番に番号付け。上書きはしません。"),
         ("list", "fill-mint", "スクロールしながら収集", "ホーム、検索、プロフィール、コレクションを下へスクロールするだけで、見たノートを重複なく集めます。"),
         ("csv", "fill-lilac", "CSV に出力", "Excel、Numbers、Google スプレッドシートでそのまま開け、タイトル・投稿者・反応数が入っています。"),
     ],
@@ -602,10 +602,10 @@ S["ja"] = {
     "pv": [
         ("post", "投稿を保存", "「投稿をダウンロード」タブ：投稿の動画とすべての画像がチェックボックス付きで並ぶ",
          "画像も動画も、<mark>ワンクリック</mark>で保存", "投稿を開いて、欲しい画像と動画にチェックを入れるだけ。1 つのフォルダにまとめてダウンロードします。",
-         ["透かしなしの元動画を優先", "ライブフォトと本文（note.txt）も保存", "必要なファイルだけ選べる"]),
-        ("folder", "自動で整理", "ダウンロードフォルダ：時刻と投稿タイトルの名前のフォルダに video-1.mp4 と image-1〜image-9",
-         "1 投稿に、<mark>1 フォルダ</mark>", "フォルダ名はダウンロード時刻と投稿タイトル。ファイルには順番どおりに番号が付きます。",
-         ["時刻 + タイトルでフォルダを自動作成", "image-1、image-2… 元の順番で番号付け", "同名ファイルは番号を付けて上書きしない"]),
+         ["透かしなしの元動画を優先", "ライブフォトと本文（.txt）も保存", "必要なファイルだけ選べる"]),
+        ("folder", "自動で整理", "ダウンロードフォルダ：投稿タイトルの名前のフォルダに タイトル_1.mp4 と タイトル_1.jpg〜タイトル_9.jpg",
+         "1 投稿に、<mark>1 フォルダ</mark>", "フォルダにもファイルにも投稿タイトルが付き、ファイルには順番どおりに番号が付きます。",
+         ["投稿タイトルでフォルダを自動作成", "タイトル_1、タイトル_2… 元の順番で番号付け", "同名ファイルは番号を付けて上書きしない"]),
         ("list", "ノート一覧", "「ノート一覧を出力」タブ：128 件を収集、各ノートのタイトル・投稿者・いいね・保存・コメント数と日付",
          "スクロールで収集、<mark>いつでも</mark>出力", "ホーム、検索結果、プロフィールを普段どおりスクロールすると、見たノートが自動で収集され、重複も除かれます。",
          ["ホーム · 検索結果 · プロフィール · コレクション", "重複を自動で除去、件数をリアルタイム表示", "タイトル、投稿者、反応数もまとめて"]),
@@ -644,7 +644,7 @@ S["ja"] = {
     "privacy_title": "プライバシーポリシー - RedNote Exporter",
     "privacy_description": "RedNote Exporter はノート、画像、動画をブラウザ内にとどめ、匿名の利用回数だけを送信します。",
     "privacy": """<h1>プライバシーポリシー</h1>
-      <p class="updated">Chrome 拡張機能「RedNote Exporter」 · 最終更新：2026 年 12 月 1 日</p>
+      <p class="updated">Chrome 拡張機能「RedNote Exporter」 · 最終更新：2026 年 12 月 2 日</p>
       <p class="updated">このページは翻訳版です。内容に相違がある場合は<a href="/privacy/" hreflang="en" lang="en">英語版</a>が優先します。</p>
 
       <div class="summary">
@@ -663,7 +663,7 @@ S["ja"] = {
       <p>実際にどの機能が使われているかを知るため、拡張機能は私たちが自前で運用する統計サーバー（Umami、stats.lab115.com）にいくつかの匿名イベントを送ります。</p>
       <ul>
         <li><strong>送るタイミング：</strong>拡張機能のインストール時と更新時、そしてサイドパネルを開いたとき、タブを切り替えたとき、ノート一覧を出力したとき、投稿をダウンロードしたとき、一覧をクリアしたとき、元の投稿を開いたとき、表示言語を変えたとき、「フィードバック」「コーヒーをおごる」「評価する」を押したとき、そして拡張機能がストアでの評価をお願いしたとき。</li>
-        <li><strong>含まれるもの：</strong>今いるページの種類（ホームフィード、検索、プロフィール、投稿、その他）と、xiaohongshu.com か rednote.com か。出力したノートの件数、ダウンロードした画像・動画・Live Photos・テキストファイルの数と開始できなかった数などの件数。動画が元ファイルだったか、Web プレーヤー用のストリームだったか。「フィードバック」「コーヒーをおごる」リンクをどこで押したか（メニュー、またはダウンロード・出力の完了画面）。評価のお願いが何回目か、「評価する」と「あとで」のどちらを選んだか。表示言語とブラウザの言語。拡張機能のバージョン。インストール時にランダムに作られるインストール ID（利用者数と再利用の有無を数えるため）。</li>
+        <li><strong>含まれるもの：</strong>今いるページの種類（ホームフィード、検索、プロフィール、投稿、その他）と、xiaohongshu.com か rednote.com か。出力したノートの件数、ダウンロードした画像・動画・Live Photos・テキストファイルの数と開始できなかった数などの件数。動画が元ファイルだったか、Web プレーヤー用のストリームだったか。「フィードバック」「コーヒーをおごる」リンクをどこで押したか（サイドパネル上部、メニュー、またはダウンロード・出力の完了画面）。評価のお願いが何回目か、「評価する」と「あとで」のどちらを選んだか。表示言語とブラウザの言語。拡張機能のバージョン。インストール時にランダムに作られるインストール ID（利用者数と再利用の有無を数えるため）。</li>
         <li><strong>決して含まないもの：</strong>ノートの ID、リンク、タイトルや本文、投稿者名、検索語、ファイル名、小紅書のアカウント、Cookie、ほかのウェブサイトの閲覧に関する情報。</li>
         <li><strong>通信に伴う情報：</strong>あらゆるウェブリクエストと同じく、統計サーバーには IP アドレスとブラウザの識別情報（User-Agent）が届きます。サーバーはこれらをおおよその国、ブラウザと OS の種類の判定にだけ使い、IP アドレスは保存しません。</li>
         <li><strong>オフにはできません：</strong>バージョン 1.5.0 以降、拡張機能がインストールされている間は常に統計を送信し、オフにすることはできません。以前のバージョンでオフにした設定も適用されなくなります。拡張機能を削除すると送信は止まります。</li>
@@ -696,7 +696,7 @@ S["ja"] = {
 
       <h2>権限</h2>
       <ul>
-        <li><code>downloads</code> — 選択した画像と動画をダウンロードフォルダに保存し、時刻と投稿タイトルの名前を付けたサブフォルダにまとめます。</li>
+        <li><code>downloads</code> — 選択した画像と動画をダウンロードフォルダに保存し、投稿タイトルの名前を付けたサブフォルダにまとめます。</li>
         <li><code>storage</code> — ランダムなインストール ID と、ダウンロード・出力の成功回数、評価をお願いしたかどうかを記憶します。</li>
         <li><code>scripting</code> — 拡張機能のインストールや更新の時点で小紅書（xiaohongshu.com / rednote.com）のタブがすでに開いていた場合、そのタブに拡張機能のページスクリプトを追加し、再読み込みしなくても使えるようにします。この 2 つのサイトでのみ使います。</li>
         <li><code>sidePanel</code> — ツールバーの拡張機能アイコンを押すと Chrome のサイドパネルで開きます。ページを見たりスクロールしたりする間も開いたままです。</li>
@@ -734,7 +734,7 @@ S["vi"] = {
     "feat_h": "Tính năng",
     "feats": [
         ("post", "fill-sky", "Tải trọn một bài", "Chọn ảnh, video và nội dung bạn muốn — ảnh Live giữ cả đoạn chuyển động, video ưu tiên bản gốc không logo."),
-        ("folder", "fill-yellow", "Mỗi bài một thư mục", "Đặt tên theo thời gian và tiêu đề, tệp đánh số theo thứ tự, không ghi đè."),
+        ("folder", "fill-yellow", "Mỗi bài một thư mục", "Thư mục và tệp đặt tên theo tiêu đề bài, đánh số theo thứ tự, không ghi đè."),
         ("list", "fill-mint", "Thu thập khi cuộn", "Trang chủ, tìm kiếm, trang cá nhân hay mục đã lưu — mọi ghi chú bạn lướt qua đều được gom lại, không trùng."),
         ("csv", "fill-lilac", "Xuất ra CSV", "Mở trong Excel, Numbers hoặc Google Sheets, có tiêu đề, tác giả và số tương tác."),
     ],
@@ -742,10 +742,10 @@ S["vi"] = {
     "pv": [
         ("post", "Tải bài viết", "Thẻ Tải bài viết liệt kê video và tất cả ảnh của bài, mỗi mục có ô chọn",
          "Mọi ảnh &amp; video, lưu chỉ <mark>một&nbsp;cú&nbsp;nhấp</mark>", "Mở bất kỳ bài Xiaohongshu nào, chọn những gì bạn muốn và tải tất cả vào một thư mục.",
-         ["Ưu tiên video gốc không logo", "Lưu cả ảnh Live và nội dung (note.txt)", "Chỉ chọn những tệp bạn cần"]),
-        ("folder", "Tự sắp xếp", "Thư mục Downloads: một thư mục đặt tên theo thời gian và tiêu đề bài, chứa video-1.mp4 và image-1 đến image-9",
-         "Một bài viết, <mark>một&nbsp;thư&nbsp;mục</mark>", "Mỗi lần tải vào một thư mục đặt tên theo thời gian và tiêu đề bài, tệp được đánh số theo thứ tự.",
-         ["Thư mục theo thời gian + tiêu đề", "Tệp đánh số image-1, image-2…", "Không bao giờ ghi đè tệp cũ"]),
+         ["Ưu tiên video gốc không logo", "Lưu cả ảnh Live và nội dung (.txt)", "Chỉ chọn những tệp bạn cần"]),
+        ("folder", "Tự sắp xếp", "Thư mục Downloads: một thư mục đặt tên theo tiêu đề bài, chứa tiêu đề_1.mp4 và tiêu đề_1.jpg đến tiêu đề_9.jpg",
+         "Một bài viết, <mark>một&nbsp;thư&nbsp;mục</mark>", "Mỗi lần tải vào một thư mục đặt tên theo tiêu đề bài; mỗi tệp mang tiêu đề kèm số thứ tự.",
+         ["Thư mục theo tiêu đề bài", "Tệp đặt tên tiêu đề_1, tiêu đề_2…", "Không bao giờ ghi đè tệp cũ"]),
         ("list", "Danh sách", "Thẻ Xuất danh sách ghi chú: đã thu thập 128 ghi chú, mỗi mục có tiêu đề, tác giả, số thích, lưu, bình luận và ngày",
          "Cuộn là thu thập, xuất <mark>bất cứ lúc nào</mark>", "Lướt trang chủ, kết quả tìm kiếm hoặc trang cá nhân — mọi ghi chú bạn lướt qua đều được thu thập và loại trùng.",
          ["Trang chủ · Tìm kiếm · Cá nhân · Đã lưu", "Tự loại trùng, đếm theo thời gian thực", "Tiêu đề, tác giả và số tương tác"]),
@@ -784,7 +784,7 @@ S["vi"] = {
     "privacy_title": "Chính sách quyền riêng tư - RedNote Exporter",
     "privacy_description": "RedNote Exporter giữ ghi chú, ảnh và video trong trình duyệt của bạn. Nó chỉ gửi số lần sử dụng ẩn danh.",
     "privacy": """<h1>Chính sách quyền riêng tư</h1>
-      <p class="updated">Dành cho tiện ích Chrome “RedNote Exporter” · Cập nhật lần cuối: 1 tháng 12, 2026</p>
+      <p class="updated">Dành cho tiện ích Chrome “RedNote Exporter” · Cập nhật lần cuối: 2 tháng 12, 2026</p>
       <p class="updated">Đây là bản dịch. Nếu có khác biệt, <a href="/privacy/" hreflang="en" lang="en">bản tiếng Anh</a> là bản có hiệu lực.</p>
 
       <div class="summary">
@@ -803,7 +803,7 @@ S["vi"] = {
       <p>Để biết mọi người thực sự dùng những tính năng nào, tiện ích gửi một vài sự kiện ẩn danh đến máy chủ thống kê do chúng tôi tự vận hành (Umami, tại stats.lab115.com):</p>
       <ul>
         <li><strong>Khi nào:</strong> khi cài đặt hoặc cập nhật tiện ích, và khi bạn mở bảng điều khiển bên của tiện ích, chuyển tab, xuất danh sách ghi chú, tải một bài viết, xóa danh sách, mở bài gốc, đổi ngôn ngữ giao diện, nhấn “Gửi góp ý”, “Mời tác giả một ly cà phê” hoặc “Đánh giá”, và khi tiện ích mời bạn đánh giá trên cửa hàng.</li>
-        <li><strong>Một sự kiện gồm:</strong> loại trang bạn đang xem (trang chủ, tìm kiếm, trang cá nhân, một bài viết hoặc khác) và đó là xiaohongshu.com hay rednote.com; các con số như đã xuất bao nhiêu ghi chú, đã tải bao nhiêu ảnh, video, Live Photo và tệp văn bản và bao nhiêu tệp không bắt đầu tải được; video là bản gốc hay luồng của trình phát web; liên kết “Gửi góp ý” hoặc “Mời tác giả một ly cà phê” được nhấn ở đâu (menu, hoặc màn hình sau khi tải hoặc xuất xong); lời mời đánh giá là lần thứ mấy và bạn chọn “Đánh giá” hay “Để sau”; ngôn ngữ giao diện và ngôn ngữ trình duyệt; phiên bản tiện ích; và một mã cài đặt ngẫu nhiên tạo ra khi cài, dùng để đếm số người dùng và xem họ có quay lại không.</li>
+        <li><strong>Một sự kiện gồm:</strong> loại trang bạn đang xem (trang chủ, tìm kiếm, trang cá nhân, một bài viết hoặc khác) và đó là xiaohongshu.com hay rednote.com; các con số như đã xuất bao nhiêu ghi chú, đã tải bao nhiêu ảnh, video, Live Photo và tệp văn bản và bao nhiêu tệp không bắt đầu tải được; video là bản gốc hay luồng của trình phát web; liên kết “Gửi góp ý” hoặc “Mời tác giả một ly cà phê” được nhấn ở đâu (phần trên cùng của bảng điều khiển bên, menu, hoặc màn hình sau khi tải hoặc xuất xong); lời mời đánh giá là lần thứ mấy và bạn chọn “Đánh giá” hay “Để sau”; ngôn ngữ giao diện và ngôn ngữ trình duyệt; phiên bản tiện ích; và một mã cài đặt ngẫu nhiên tạo ra khi cài, dùng để đếm số người dùng và xem họ có quay lại không.</li>
         <li><strong>Không bao giờ gồm:</strong> mã ghi chú, liên kết, tiêu đề hay nội dung, tên tác giả, từ khóa tìm kiếm, tên tệp, tài khoản Xiaohongshu của bạn, cookie, hay bất cứ điều gì về các trang web khác bạn truy cập.</li>
         <li><strong>Thông tin mạng:</strong> như mọi yêu cầu web, máy chủ thống kê nhận được địa chỉ IP và thông tin trình duyệt (user agent) của bạn. Máy chủ chỉ dùng chúng để suy ra quốc gia gần đúng, loại trình duyệt và hệ điều hành, và không lưu địa chỉ IP.</li>
         <li><strong>Không thể tắt:</strong> từ phiên bản 1.5.0, thống kê luôn được gửi khi tiện ích còn được cài đặt và không thể tắt; lựa chọn tắt ở phiên bản trước không còn hiệu lực. Gỡ tiện ích thì thống kê sẽ dừng.</li>
@@ -836,7 +836,7 @@ S["vi"] = {
 
       <h2>Quyền truy cập</h2>
       <ul>
-        <li><code>downloads</code> — lưu ảnh và video bạn chọn vào thư mục Tải xuống, gom vào một thư mục con đặt tên theo thời gian và tiêu đề bài.</li>
+        <li><code>downloads</code> — lưu ảnh và video bạn chọn vào thư mục Tải xuống, gom vào một thư mục con đặt tên theo tiêu đề bài.</li>
         <li><code>storage</code> — ghi nhớ mã cài đặt ngẫu nhiên, cùng số lần tải và xuất thành công và việc đã mời bạn đánh giá hay chưa.</li>
         <li><code>scripting</code> — khi cài đặt hoặc cập nhật tiện ích, nếu trang Xiaohongshu (xiaohongshu.com / rednote.com) đã được mở sẵn, tiện ích sẽ thêm tập lệnh của mình vào các trang đó để dùng được ngay mà không cần tải lại. Chỉ dùng trên hai trang web này.</li>
         <li><code>sidePanel</code> — khi bạn nhấn biểu tượng tiện ích trên thanh công cụ, tiện ích mở trong bảng điều khiển bên của Chrome và vẫn mở trong lúc bạn duyệt và cuộn trang.</li>
