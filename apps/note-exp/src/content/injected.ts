@@ -39,9 +39,44 @@
   // both image (图文) and video notes. We store raw items (mirroring
   // cachedListItems) and let the popup parse them with utils/video,
   // keeping this injected script dependency-free.
+  // One entry per note id, the note the user is viewing last (the panel shows
+  // the last one).
   let cachedPostItems: any[] = [];
-  // Dedupe posts by id; the same post can be re-fetched on revisit.
-  const seenPostIds = new Set<string>();
+
+  /**
+   * Stores a post, replacing any earlier copy of the same note and moving it
+   * to the end. The first copy is not always the whole note: a note opened
+   * from the feed shows up in __INITIAL_STATE__ with just the card's cover and
+   * title until the feed request returns, and the side panel (polling every
+   * second) often catches it in that gap. Keeping the first copy, as up to
+   * 1.5.1, left such posts at one image and no body.
+   */
+  function upsertPost(item: any) {
+    const id = item?.id;
+    if (!id) return;
+    cachedPostItems = [
+      ...cachedPostItems.filter((post) => post.id !== id),
+      item,
+    ];
+  }
+
+  /** How much of a note a snake_case note_card holds. */
+  function postSize(card: any) {
+    return {
+      images: Array.isArray(card?.image_list) ? card.image_list.length : 0,
+      desc: typeof card?.desc === "string" ? card.desc.length : 0,
+      video: !!card?.video,
+    };
+  }
+
+  /** Whether `next` holds more of the note than `prev` (see postSize). */
+  function isFuller(next: ReturnType<typeof postSize>, prev: ReturnType<typeof postSize>) {
+    return (
+      next.images > prev.images ||
+      next.desc > prev.desc ||
+      (next.video && !prev.video)
+    );
+  }
 
   // Note-list API endpoints we intercept (GET or POST):
   // - search:   so.xiaohongshu.com/api/sns/web/v2/search/notes
@@ -149,7 +184,8 @@
 
   /**
    * Seeds cachedPostItems from window.__INITIAL_STATE__ when the note the user
-   * is currently viewing isn't already captured. Detail pages opened directly
+   * is currently viewing isn't captured yet, or the page now holds more of it
+   * than the copy we have (see upsertPost). Detail pages opened directly
    * (or reached via SPA navigation from search) are server-rendered: the note
    * lives in note.noteDetailMap and NO feed API request fires, so the network
    * hooks never see it. Values are wrapped in Vue refs ({ __v_isRef, _value }),
@@ -172,13 +208,26 @@
         unref(noteStore.currentNoteId) ||
         unref(noteStore.firstNoteId) ||
         Object.keys(detailMap)[0];
-      // Cheap guard: skip the heavy serialization below once this note is cached
-      // (the 1s popup poll calls this repeatedly).
-      if (!currentId || seenPostIds.has(currentId)) return;
+      if (!currentId) return;
 
       const entry = unref(detailMap[currentId]);
       const rawNote = entry && unref(entry.note);
       if (!rawNote) return;
+
+      // Cheap guard (the panel polls every second): skip the heavy
+      // serialization below unless the page holds more of this note than the
+      // cached copy, e.g. the full note has replaced the feed card's preview.
+      const cached = cachedPostItems.find((post) => post.id === currentId);
+      if (cached) {
+        const images = unref(rawNote.imageList);
+        const desc = unref(rawNote.desc);
+        const live = {
+          images: Array.isArray(images) ? images.length : 0,
+          desc: typeof desc === "string" ? desc.length : 0,
+          video: !!unref(rawNote.video),
+        };
+        if (!isFuller(live, postSize(cached.note_card))) return;
+      }
 
       // Strip Vue refs/reactivity to a plain camelCase object, then convert to
       // the snake_case shape parseNoteDetail expects.
@@ -189,13 +238,8 @@
       );
       const noteCard = camelToSnakeDeep(plainNote);
       const id = noteCard.note_id ?? currentId;
-      if (seenPostIds.has(id)) return;
-      seenPostIds.add(id);
-      cachedPostItems = [
-        ...cachedPostItems,
-        // note-level xsec_token is the working, note-scoped token for the link.
-        { id, xsec_token: noteCard.xsec_token ?? "", note_card: noteCard },
-      ];
+      // note-level xsec_token is the working, note-scoped token for the link.
+      upsertPost({ id, xsec_token: noteCard.xsec_token ?? "", note_card: noteCard });
     } catch {
       // __INITIAL_STATE__ shape changed or unreadable — fail quietly.
     }
@@ -342,17 +386,12 @@
         if (isFeed) {
           // The feed endpoint returns the full note (image_list for 图文 posts,
           // and video.media.stream URLs for video posts). Keep every note that
-          // has a note_card — the popup decides what's downloadable — and dedupe
-          // by id so revisiting the same post doesn't add duplicates.
-          const postItems = allItems.filter((item: any) => item?.note_card);
-          const uniquePosts = postItems.filter((item: any) => {
-            const id = item?.id;
-            if (!id || seenPostIds.has(id)) return false;
-            seenPostIds.add(id);
-            return true;
-          });
-
-          cachedPostItems = [...cachedPostItems, ...uniquePosts];
+          // has a note_card — the popup decides what's downloadable. It always
+          // replaces an earlier copy of the same note: that one may be the feed
+          // card's preview from __INITIAL_STATE__ (see upsertPost).
+          allItems
+            .filter((item: any) => item?.note_card)
+            .forEach(upsertPost);
           sendToContentScript({
             type: "POST_CACHED",
             data: cachedPostItems,
@@ -419,7 +458,6 @@
         listCleared = true;
         // Also drop captured posts so Clear resets both lists together
         cachedPostItems = [];
-        seenPostIds.clear();
         sendToContentScript({
           type: "DATA_CACHED",
           data: cachedListItems,

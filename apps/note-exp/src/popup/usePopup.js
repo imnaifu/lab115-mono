@@ -153,6 +153,10 @@ export default function usePopup(lang) {
   pPhaseRef.current = pPhase;
   // Track which note the selection belongs to, to reset it when the post changes.
   const postIdRef = useRef(null);
+  // What that note held when the selection was made (allKeys joined): a note
+  // opened from the feed can first arrive as just its cover and title, then
+  // fill in a second later, and the new images must start selected too.
+  const postKeysRef = useRef("");
   // Tab the last poll read, to notice the user switching tabs under the panel.
   const tabIdRef = useRef(null);
   // Pending timeouts, cleared on unmount.
@@ -270,10 +274,15 @@ export default function usePopup(lang) {
         // only offers 'v' when the post actually has a video).
         if (latest && latest.noteId !== postIdRef.current) {
           postIdRef.current = latest.noteId;
+          postKeysRef.current = allKeys(latest).join();
           setSel(new Set(allKeys(latest)));
           // A finished download belongs to the previous note; the update just
           // below then shows the new one.
           if (pPhaseRef.current === "done") pPhaseRef.current = "error";
+        } else if (latest && allKeys(latest).join() !== postKeysRef.current) {
+          // Same note, now complete: select everything again.
+          postKeysRef.current = allKeys(latest).join();
+          setSel(new Set(allKeys(latest)));
         }
         if (pPhaseRef.current === "ready" || pPhaseRef.current === "error") {
           setPPhase(latest ? "ready" : "error");
