@@ -2,7 +2,7 @@
 
 `survivors.lab115.com` —— 大厂幸存者（Big Tech Survivors，原名「硅谷幸存者」），一个 Godot 4.7 做的割草游戏。
 
-**`.39` 起根路径是官网，游戏在 `/play/`**：官网是一页（玩法、职业、属性、武器、被动、升级、培训、地图、难度、打卡点、怪物图鉴、成就、问答），构建镜像时由 `game/tools/dump_compendium.gd` 从游戏数据导出、`game/tools/build_site.py` 拼成一个图片全部内嵌的 HTML，所以内容永远和线上游戏一致，存下来离线也能看。以前的游戏链接都带参数（战绩图二维码 `?from=share`、测试模式 `?debug=1`），nginx 把带参数的根路径 302 到 `/play/` 并保留参数，印出去的二维码不用换。存档在浏览器 IndexedDB 的 `/userfs` 库和 localStorage 里，按域名不按路径，挪路径不丢。清老 PWA 缓存的 `index.service.worker.js` 和分享预览图 `index.png` 在根路径各留一份。
+**`0.4.1` 起根路径直接进游戏，官网在 `/guide/`**（用户：首页改成直接进入游戏，现在的首页换个 path）：nginx 把根路径一律 302 到 `/play/`，参数原样带上（302 不是 301，浏览器不会永久记住，以后还能改）。`.39`–`0.4.0` 不带参数的根路径是官网、带参数的才进游戏；`.39` 前游戏就在根路径。官网是一页（玩法、职业、属性、武器、被动、升级、培训、地图、难度、打卡点、怪物图鉴、成就、问答），构建镜像时由 `game/tools/dump_compendium.gd` 从游戏数据导出、`game/tools/build_site.py` 拼成一个图片全部内嵌的 HTML，所以内容永远和线上游戏一致，存下来离线也能看。以前的游戏链接（战绩图二维码 `?from=share`、测试模式 `?debug=1`、各渠道的 `?from=`）照旧进游戏，印出去的二维码不用换。游戏里没有链到官网的地方，官网只能直接打开 `/guide/`。存档在浏览器 IndexedDB 的 `/userfs` 库和 localStorage 里，按域名不按路径，挪路径不丢。清老 PWA 缓存的 `index.service.worker.js` 和分享预览图 `index.png` 在根路径各留一份。
 
 本地预览官网：
 
@@ -12,8 +12,8 @@ cd game && godot --headless --path . -s tools/dump_compendium.gd -- /tmp/compend
 
 ```
 game/              # Godot 工程（玩法、素材、测试都在这里，见 game/README.md）
-Dockerfile         # 第一阶段装 Godot、从 game/ 导出 Web 版并生成官网；第二阶段 nginx:alpine 提供（官网在根路径、游戏在 /play/），wasm / pck / js 和官网页面预先 gzip
-nginx.conf         # gzip_static + no-cache（大多数文件名每次导出都一样，必须按 ETag 重新校验）；带哈希的游戏包 /play/index-<哈希>.pck 永久缓存；带参数的根路径 302 到 /play/
+Dockerfile         # 第一阶段装 Godot、从 game/ 导出 Web 版并生成官网；第二阶段 nginx:alpine 提供（游戏在 /play/、官网在 /guide/，0.4.1 前官网在根路径），wasm / pck / js 和官网页面预先 gzip
+nginx.conf         # gzip_static + no-cache（大多数文件名每次导出都一样，必须按 ETag 重新校验）；带哈希的游戏包 /play/index-<哈希>.pck 永久缓存；根路径 302 到 /play/（带着参数）
 check-project.mjs  # CI 的 "build"：检查工程文件齐全、地图用到的 soco-st 楼图和 sound.gd 用到的音效都已入库、裁剪过的字体收了脚本里的所有字
 ```
 
@@ -75,6 +75,6 @@ python3 game/tools/channel_report.py --days 30
 | itch.io | `https://survivors.lab115.com/?from=itch` |
 | 战绩图二维码（游戏自带） | `?from=share` |
 
-- 根路径带参数会 302 到 `/play/` 并保留参数，所以这些链接直接进游戏、不经过官网；想先给人看官网就发不带参数的根路径，那样记成 `ref:<来源网站>` 或 `direct`。
+- 根路径会 302 到 `/play/` 并保留参数，所以这些链接直接进游戏；想先给人看官网就发 `https://survivors.lab115.com/guide/`（`0.4.1` 前是不带参数的根路径），从官网点进游戏的记成 `ref:<来源网站>` 或 `direct`。
 - 同一个渠道发多次想分开看，就加后缀：`xhs-1104`。`from` 最长 40 个字符，只用小写字母、数字和 `-`。
 - 只算浏览器**第一次**打开时的渠道（网页存在 localStorage 的 `survivors-source`，之后不再改），所以第二天直接打开也算在原渠道；`.94` 前就玩过的浏览器记成 `old`。字段说明见 `game/scripts/telemetry.gd` 顶部。

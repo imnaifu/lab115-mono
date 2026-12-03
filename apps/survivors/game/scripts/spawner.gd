@@ -18,7 +18,7 @@ const RING_RADIUS := 210.0
 const SPAWN_START := 1.5
 const SPAWN_STEP := 0.225
 const SPAWN_STEP_SECONDS := 30.0
-## Past 10:00 (Game.RUN_SECONDS) the crowd keeps coming, the curve times this (0.3.29, the user: 十分钟后
+## Past 10:00 (Game.TEN_MINUTES) the crowd keeps coming, the curve times this (0.3.29, the user: 十分钟后
 ## 怪继续刷 → 跳一档再加 → 只留一个模式): 9.0 a second at 10:00, 12.4 at 15:00, 15.75 at 20:00 (the same
 ## staircase on, MAX_ALIVE unchanged). Until then nothing came after 10:00 but in 无尽模式, whose
 ## curve simply went on.
@@ -293,7 +293,7 @@ func spawn_rate() -> float:
 ## spawn_rate() `seconds` into a run on a map spawning `map_spawn` times as many (static so the
 ## 官网 can chart it).
 static func rate_at(seconds: float, map_spawn: float) -> float:
-	var overtime := OVERTIME_SPAWN if seconds >= Game.RUN_SECONDS else 1.0
+	var overtime := OVERTIME_SPAWN if seconds >= Game.TEN_MINUTES else 1.0
 	return (SPAWN_START + SPAWN_STEP * floorf(seconds / SPAWN_STEP_SECONDS)) * map_spawn * overtime
 
 

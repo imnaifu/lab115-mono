@@ -32,7 +32,6 @@ extends SceneTree
 ## --collection=0|2|3|4 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人 ·
 ## 生涯, 3 个人 · 战绩, 4 个人 · 图鉴; 1 was 打卡 until 0.4.0 and is 成就 again now; one 收藏 page with
 ## 打卡 / 成就 / 图鉴 / 战绩 tabs until .96),
-## --depart (with --shots, also screenshot the 出发 page, .96),
 ## --board (with --shots, also screenshot the title's 排行榜 page, .89),
 ## --map-picker[=city] (with --shots, also screenshot the title's map picker, with that
 ## city's card if given), --luck=N
@@ -79,7 +78,7 @@ var _perks := PackedStringArray()
 var _bosses := PackedStringArray()
 var _from_minute := 0
 var _weather := false
-## Kills by Game.RUN_SECONDS (-1 before): past it the crowd must keep dying (0.3.29).
+## Kills by Game.TEN_MINUTES (-1 before): past it the crowd must keep dying (0.3.29).
 var _kills_at_clock := -1
 var _luck := 0.0
 var _share := false
@@ -93,8 +92,6 @@ var _share_saved := false
 ## The 成就 / 个人 tab to screenshot at the title, or -1; and frames it has been open.
 var _collection_tab := -1
 var _collection_frames := 0
-var _depart_page := false
-var _depart_frames := 0
 var _board_page := false
 var _board_frames := 0
 var _map_picker := false
@@ -166,8 +163,6 @@ func _initialize() -> void:
 			_board_page = true
 		elif arg.begins_with("--collection="):
 			_collection_tab = int(value)
-		elif arg == "--depart":
-			_depart_page = true
 		elif arg == "--map-picker" or arg.begins_with("--map-picker="):
 			_map_picker = true
 			_map_picker_city = value if arg.contains("=") else ""
@@ -209,15 +204,6 @@ func _process(_delta: float) -> bool:
 					return false
 				if _title_frames == OVERLAY_SETTLE_FRAMES:
 					_save_shot("title")
-				if _depart_page:
-					if _depart_frames == 0:
-						_game.hud._open_depart()
-					_depart_frames += 1
-					if _depart_frames < OVERLAY_SETTLE_FRAMES:
-						return false
-					_save_shot("depart")
-					_game.hud._close_depart()
-					_depart_page = false
 				if _collection_tab >= 0:
 					if _collection_frames == 0:
 						if _collection_tab < 2:
@@ -333,7 +319,7 @@ func _process(_delta: float) -> bool:
 				# Without a window there is nothing to capture; just exercise the pause screen once.
 				_pause_shot_taken = _shot_dir == ""
 	_peak_enemies = maxi(_peak_enemies, _game.enemies.size())
-	if _kills_at_clock < 0 and _game.elapsed >= Game.RUN_SECONDS:
+	if _kills_at_clock < 0 and _game.elapsed >= Game.TEN_MINUTES:
 		_kills_at_clock = _game.kills
 	for at: int in REPORT_TIMES:
 		if _game.elapsed >= at and not _levels_at.has(at):
@@ -437,6 +423,7 @@ func _report() -> int:
 		passive_levels.append("%s:%d" % [passive_id, _game.upgrades.passive_levels[passive_id]])
 	var wall_ms := (Time.get_ticks_usec() - _started_usec) / 1000.0
 	print("[smoke] job=%s map=%s" % [_game.player.job, Maps.current_id])
+	print("[smoke] jobs open=%s" % [Jobs.open_jobs()])
 	print("[smoke] result=%s elapsed=%.1fs level=%d kills=%d upgrades=%d peak_enemies=%d hp=%.0f/%.0f" % [
 		_outcome(), _game.elapsed, _game.level, _game.kills, _upgrades_taken, _peak_enemies,
 		_game.player.hp, _game.player.max_hp])
@@ -480,22 +467,25 @@ func _report() -> int:
 		problems.append("restart never happened")
 	if _reroll_problem != "":
 		problems.append(_reroll_problem)
-	# Past 10:00 (0.3.29, the one mode): won there and going on, the crowd still coming and a fifth
-	# boss at 10:00 (Spawner.ENDLESS_BOSS_EVERY).
-	if _game.elapsed >= Game.RUN_SECONDS:
-		if not _game.won:
-			problems.append("past 10:00 and not won")
+	# Past 10:00 (0.4.1: no win, the run simply going on; won there 0.3.29–0.4.0): the ten minutes
+	# counted, no job opened by it (Jobs.OPEN), the crowd still coming and a fifth boss at 10:00
+	# (Spawner.ENDLESS_BOSS_EVERY).
+	if _game.elapsed >= Game.TEN_MINUTES:
+		if not _game.past_ten:
+			problems.append("past 10:00 and past_ten not set")
 		if not Progress.has_achievement("ipo"):
 			problems.append("past 10:00 and no 敲钟上市")
-		if _game.elapsed >= Game.RUN_SECONDS + 30.0:
+		if not TestMode.on and Jobs.open_jobs() != Jobs.OPEN:
+			problems.append("past 10:00 and jobs open beyond Jobs.OPEN: %s" % [Jobs.open_jobs()])
+		if _game.elapsed >= Game.TEN_MINUTES + 30.0:
 			if _game.kills - _kills_at_clock < 50:
-				problems.append("only %d down in the %.0f s after 10:00" % [_game.kills - _kills_at_clock, _game.elapsed - Game.RUN_SECONDS])
+				problems.append("only %d down in the %.0f s after 10:00" % [_game.kills - _kills_at_clock, _game.elapsed - Game.TEN_MINUTES])
 			# The fifth comes at 10:00 (a run started later skipped it and may meet none).
-			if _from_minute * 60.0 <= Game.RUN_SECONDS and _game.telemetry._bosses_seen < 5 - BossKits.SLOT_AT.filter(func(at: float) -> bool: return at < _from_minute * 60.0).size():
+			if _from_minute * 60.0 <= Game.TEN_MINUTES and _game.telemetry._bosses_seen < 5 - BossKits.SLOT_AT.filter(func(at: float) -> bool: return at < _from_minute * 60.0).size():
 				problems.append("no boss after the fourth (%d seen)" % _game.telemetry._bosses_seen)
 		print("[smoke] 加班: %d down since 10:00, %d out now, %d bosses seen" % [_game.kills - maxi(_kills_at_clock, 0), _game.enemies.size(), _game.telemetry._bosses_seen])
-	elif _game.won:
-		problems.append("won before 10:00")
+	elif _game.past_ten:
+		problems.append("past_ten before 10:00")
 	# The job's pair is first due at level 3 (skipped when a test starts later): past it, the check
 	# must have run.
 	if _game.level > 3 and _from_minute == 0 and not _reroll_checked:
@@ -536,8 +526,8 @@ func _outcome() -> String:
 	# The full hour (Game.full_hour, 0.3.0) ends it by itself.
 	if _game.full_hour():
 		return "full_hour"
-	# Won at Game.RUN_SECONDS (0.3.29; when the field was cleared after it .78–0.3.28).
-	return "victory" if _game.won else "died"
+	# Every other run ends going down since 0.4.1 ("victory" for one past 10:00 0.3.29–0.4.0).
+	return "died"
 
 
 ## 刷新 on a level-up with the job's pair due: as many cards again, the pair still there, one 刷新

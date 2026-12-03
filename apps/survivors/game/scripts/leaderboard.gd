@@ -13,7 +13,7 @@ extends RefCounted
 ## no result screen to ask for one).
 ## 无尽模式 (Game.endless, 0.2.0) has boards of its own (the server's endless_<map>): every run that
 ## lasted MIN_SECONDS, ranked by how long, the longest first, each player's best; a record there is
-## `cleared` when it lasted Game.RUN_SECONDS. The usual boards never see an endless run.
+## `cleared` when it lasted Game.TEN_MINUTES. The usual boards never see an endless run.
 ## Since 0.3.29 (the user: 只留一个模式，无尽模式去掉) every run goes on the server's survive_<map> boards
 ## (MODE): how long it lasted, the longest first, each player's best, `cleared` from 10:00 (won), from
 ## a minute on. The clear and 无尽 boards stay on the server, no longer shown or written.
@@ -48,7 +48,6 @@ static var pending := {}
 ## (last_job_rank, 0.3.7-0.3.x, went with the boards of every job.)
 static var last_rank := 0
 static var last_best_ms := 0
-static var last_best_cleared := true
 
 
 ## Whether the boards can be reached at all: the cloud save is on and has signed in.
@@ -86,7 +85,6 @@ static func submit() -> Dictionary:
 		# The job board's rank: the server's `rank` for MODE "job" (it has no other board for it).
 		last_rank = int(answer.get("rank", 0))
 		last_best_ms = int(answer.get("best_ms", 0))
-		last_best_cleared = answer.get("best_cleared", true)
 		Telemetry.send_event("leaderboard", {"action": "submit", "map": pending["map"], "rank": last_rank, "mode": pending.get("mode", "normal")})
 		pending = {}
 	return answer
@@ -118,16 +116,8 @@ static func error_text(answer: Dictionary) -> String:
 	return ERRORS.get(str(answer.get("error", "offline")), ERRORS["offline"])
 
 
-## A record as a board shows it: a clear's time (11:23.4), or how long a run not won lasted
-## (撑到 7:42).
-static func record_text(milliseconds: int, cleared: bool) -> String:
-	if cleared:
-		return time_text(milliseconds)
-	var seconds := floori(milliseconds / 1000.0)
-	return TranslationServer.translate("撑到 %s") % ("%d:%02d" % [floori(seconds / 60.0), seconds % 60])
-
-
-## 11:23.4: a clear time in milliseconds.
+## 11:23.4: how long a run lasted, in milliseconds, as the boards show every record since 0.4.1
+## (record_text until then put one that never reached 10:00 as 撑到 7:42).
 static func time_text(milliseconds: int) -> String:
 	var tenths := roundi(milliseconds / 100.0)
 	return "%d:%02d.%d" % [floori(tenths / 600.0), floori(tenths / 10.0) % 60, tenths % 10]

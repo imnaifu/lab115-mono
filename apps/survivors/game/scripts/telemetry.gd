@@ -113,7 +113,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.4.0"
+const VERSION := "0.4.1"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.
@@ -240,7 +240,7 @@ func tick(delta: float) -> void:
 			_fps_count += 1
 			_fps_worst = minf(_fps_worst, fps)
 	if _game.elapsed >= _next_sample:
-		var late := _game.elapsed > Game.RUN_SECONDS
+		var late := _game.elapsed > Game.TEN_MINUTES
 		_next_sample += LATE_TIMELINE_SECONDS if late else TIMELINE_SECONDS
 		var sample := "%d:%d/%d/%d" % [roundi(_game.elapsed), _game.level, ceili(_game.player.hp), _game.enemies.size()]
 		if late:
@@ -332,8 +332,10 @@ func _summary(result: String) -> Dictionary:
 		# Enemies still up at 10:00, -1 for a run that ended before (.78–0.3.28: a win cleared them and
 		# its `seconds` was the clear time; 0.3.29: 10:00 is the win, `seconds` how long it lasted).
 		"left_at_end": _game.left_at_end,
-		# Past 10:00, won (0.3.29): `result` win / full (or restart / quit) is then a run that clocked out.
-		"won": _game.won,
+		# Past 10:00 (Game.past_ten). 0.3.29–0.4.0 that was the win and `result` was win for one that
+		# went down after; since 0.4.1 there is no win, `result` is died (or full, restart, quit) and
+		# this alone tells a run lasted ten minutes.
+		"won": _game.past_ten,
 		"mode": "endless" if _game.endless else "normal",
 		"job": player.job,
 		"map": Maps.current_id,

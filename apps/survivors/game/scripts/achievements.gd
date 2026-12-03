@@ -5,7 +5,7 @@ extends RefCounted
 ##
 ## One of these follows a run: tick() checks what can be seen any time (minutes survived,
 ## kills, weapons carried), the on_* calls what happens at a moment, and
-## finish() what only the end tells (a win) and adds the run to the running totals.
+## reach_ten_minutes() what is judged at 10:00, and finish() adds the run to the running totals.
 
 ## Shown in this order on the 成就 page, grouped, each with its picture and its tier (TIERS, set
 ## by hand from how hard it is, not from the live rates, so a tier doesn't shift as they come in).
@@ -20,11 +20,11 @@ const LIST := [
 	{"id": "first_day", "tier": "bronze", "art": "coffee", "group": "生存", "name": "第一天上班", "text": "打完第一局"},
 	{"id": "probation", "tier": "bronze", "art": "stock_options", "group": "生存", "name": "转正", "text": "一局撑过 5 分钟"},
 	{"id": "ipo", "tier": "silver", "art": "bell", "group": "生存", "name": "敲钟上市", "text": "撑过 10 分钟"},
-	{"id": "win_london", "tier": "gold", "art": "big_ben", "group": "生存", "name": "大本钟敲钟", "text": "在伦敦地图通关"},
-	{"id": "win_seattle", "tier": "gold", "art": "space_needle", "group": "生存", "name": "太空针敲钟", "text": "在西雅图地图通关"},
-	{"id": "win_singapore", "tier": "gold", "art": "merlion", "group": "生存", "name": "鱼尾狮敲钟", "text": "在新加坡地图通关"},
-	{"id": "win_beijing", "tier": "gold", "art": "subway_13", "group": "生存", "name": "后厂村敲钟", "text": "在北京地图通关"},
-	{"id": "close_call", "tier": "gold", "art": "heart", "group": "生存", "name": "极限上市", "text": "剩不到 10 点血通关"},
+	{"id": "win_london", "tier": "gold", "art": "big_ben", "group": "生存", "name": "大本钟敲钟", "text": "在伦敦地图撑过 10 分钟"},
+	{"id": "win_seattle", "tier": "gold", "art": "space_needle", "group": "生存", "name": "太空针敲钟", "text": "在西雅图地图撑过 10 分钟"},
+	{"id": "win_singapore", "tier": "gold", "art": "merlion", "group": "生存", "name": "鱼尾狮敲钟", "text": "在新加坡地图撑过 10 分钟"},
+	{"id": "win_beijing", "tier": "gold", "art": "subway_13", "group": "生存", "name": "后厂村敲钟", "text": "在北京地图撑过 10 分钟"},
+	{"id": "close_call", "tier": "gold", "art": "heart", "group": "生存", "name": "极限上市", "text": "撑过 10 分钟时剩不到 10 点血"},
 	{"id": "untouched", "tier": "silver", "art": "firewall", "group": "生存", "name": "毫发无损", "text": "开局 3 分钟一滴血没掉"},
 	{"id": "thousand", "tier": "silver", "art": "skull", "group": "战斗", "name": "千人斩", "text": "一局打死 1000 个怪"},
 	{"id": "ten_thousand", "tier": "gold", "art": "skull", "group": "战斗", "name": "万人斩", "text": "累计打死 10000 个怪", "goal": 10000},
@@ -33,11 +33,11 @@ const LIST := [
 	{"id": "bestiary_all", "tier": "gold", "art": "bug", "group": "战斗", "name": "全图鉴", "text": "图鉴里的怪全都遇到过", "goal": 27},
 	{"id": "first_evolve", "tier": "bronze", "art": "star_gold", "group": "战斗", "name": "技术升级", "text": "第一次进化武器"},
 	{"id": "full_kit", "tier": "silver", "art": "keyboard", "group": "战斗", "name": "全栈", "text": "一局带满 6 把武器"},
-	{"id": "win_coder", "tier": "gold", "art": "coder", "group": "职业", "name": "程序员敲钟", "text": "用程序员通关", "job": "coder"},
-	{"id": "win_pm", "tier": "gold", "art": "pm", "group": "职业", "name": "产品经理敲钟", "text": "用产品经理通关", "job": "pm"},
-	{"id": "win_designer", "tier": "gold", "art": "designer", "group": "职业", "name": "设计师敲钟", "text": "用设计师通关", "job": "designer"},
-	{"id": "win_ops", "tier": "gold", "art": "ops", "group": "职业", "name": "运维敲钟", "text": "用运维通关", "job": "ops"},
-	{"id": "win_data_scientist", "tier": "gold", "art": "data_scientist", "group": "职业", "name": "数据科学家敲钟", "text": "用数据科学家通关", "job": "data_scientist"},
+	{"id": "win_coder", "tier": "gold", "art": "coder", "group": "职业", "name": "程序员敲钟", "text": "用程序员撑过 10 分钟", "job": "coder"},
+	{"id": "win_pm", "tier": "gold", "art": "pm", "group": "职业", "name": "产品经理敲钟", "text": "用产品经理撑过 10 分钟", "job": "pm"},
+	{"id": "win_designer", "tier": "gold", "art": "designer", "group": "职业", "name": "设计师敲钟", "text": "用设计师撑过 10 分钟", "job": "designer"},
+	{"id": "win_ops", "tier": "gold", "art": "ops", "group": "职业", "name": "运维敲钟", "text": "用运维撑过 10 分钟", "job": "ops"},
+	{"id": "win_data_scientist", "tier": "gold", "art": "data_scientist", "group": "职业", "name": "数据科学家敲钟", "text": "用数据科学家撑过 10 分钟", "job": "data_scientist"},
 	{"id": "stamps_all", "tier": "gold", "art": "golden_gate", "group": "打卡", "name": "湾区通", "text": "硅谷 5 个地标全部打卡", "goal": 5},
 	{"id": "ldn_stamps_all", "tier": "gold", "art": "tower_bridge", "group": "打卡", "name": "伦敦通", "text": "伦敦 5 个地标全部打卡", "goal": 5},
 	{"id": "sea_stamps_all", "tier": "gold", "art": "pike_place", "group": "打卡", "name": "西雅图通", "text": "西雅图 5 个地标全部打卡", "goal": 5},
@@ -52,10 +52,10 @@ const LIST := [
 	{"id": "skill_five", "tier": "silver", "art": "enter_key", "group": "战斗", "name": "技能控", "text": "一局放 5 次技能"},
 	{"id": "boss_kills_50", "tier": "silver", "art": "elimination", "group": "战斗", "name": "boss 收割机", "text": "累计打掉 50 个 boss", "goal": 50},
 	{"id": "speedrun", "tier": "gold", "art": "ach_stopwatch", "group": "生存", "name": "速通", "text": "普通模式 11:00 内清完场通关"},
-	{"id": "no_passives", "tier": "gold", "art": "frugality", "group": "生存", "name": "极简主义", "text": "不拿任何被动通关"},
+	{"id": "no_passives", "tier": "gold", "art": "frugality", "group": "生存", "name": "极简主义", "text": "不拿任何被动撑过 10 分钟"},
 	{"id": "rehired", "tier": "bronze", "art": "rehire", "group": "生存", "name": "回来上班", "text": "用一次返聘复活"},
 	{"id": "runs_50", "tier": "silver", "art": "day1", "group": "生存", "name": "老员工", "text": "累计打 50 局", "goal": 50},
-	{"id": "full_hp_win", "tier": "gold", "art": "tea_time", "group": "生存", "name": "满血下班", "text": "生命满着通关"},
+	{"id": "full_hp_win", "tier": "gold", "art": "tea_time", "group": "生存", "name": "满血十分钟", "text": "撑过 10 分钟时生命是满的"},
 	{"id": "parcels_10", "tier": "bronze", "art": "parcel", "group": "地图", "name": "拆快递", "text": "一局开 10 个快递"},
 	{"id": "rooms_all", "tier": "silver", "art": "meeting_room", "group": "地图", "name": "会议之王", "text": "一局 3 间紧急会议室全部打赢"},
 	{"id": "forms_win", "tier": "gold", "art": "forms", "group": "地图", "name": "卷到底", "text": "签满 3 张加班申请并通关"},
@@ -70,12 +70,12 @@ const LIST := [
 	{"id": "boss_kills_200", "tier": "gold", "art": "ach_crosshair", "group": "战斗", "name": "老板杀手", "text": "累计打掉 200 个 boss", "goal": 200},
 	{"id": "bestiary_100", "tier": "gold", "art": "ach_magnifier", "group": "战斗", "name": "图鉴大师", "text": "图鉴里每种怪都打死过 100 只", "goal": 27},
 	{"id": "runs_200", "tier": "gold", "art": "ach_cake", "group": "生存", "name": "十年老员工", "text": "累计打 200 局", "goal": 200},
-	{"id": "steady_win", "tier": "gold", "art": "ach_shield_heart", "group": "生存", "name": "稳如老狗", "text": "生命一直在一半以上，通关"},
+	{"id": "steady_win", "tier": "gold", "art": "ach_shield_heart", "group": "生存", "name": "稳如老狗", "text": "前 10 分钟生命一直在一半以上"},
 	{"id": "revives_10", "tier": "silver", "art": "ach_rehire_loop", "group": "生存", "name": "返聘专家", "text": "累计用 10 次返聘", "goal": 10},
 	{"id": "salary_100k", "tier": "gold", "art": "ach_coins", "group": "生存", "name": "小富翁", "text": "累计挣 ¥100,000 工资", "goal": 100000},
 	{"id": "training_full", "tier": "gold", "art": "dumbbell", "group": "生存", "name": "培训毕业", "text": "培训全部练满"},
 	{"id": "top3", "tier": "gold", "art": "ach_podium", "group": "生存", "name": "榜上有名", "text": "进任意一个排行榜的前 3 名"},
-	{"id": "job_wins_3", "tier": "gold", "art": "ach_medal", "group": "职业", "name": "职业满贯", "text": "5 个职业各通关 3 次", "goal": 5},
+	{"id": "job_wins_3", "tier": "gold", "art": "ach_medal", "group": "职业", "name": "职业满贯", "text": "5 个职业各撑过 10 分钟 3 次", "goal": 5},
 	{"id": "endless_all_jobs", "tier": "gold", "art": "ach_night_office", "group": "加班", "name": "全员加班", "text": "5 个职业都撑到 20:00", "goal": 5},
 	# 无尽模式 (Game.endless, 0.2.0, the user: 加更多的成就; picked 无尽撑到 11 / 12 / 15 分钟).
 	# 20 / 30 / 60 minutes from 0.3.0 (the user: 成就改难点了 → 20 30 60; 11 / 12 / 15 until then); the
@@ -161,8 +161,8 @@ var _boss_kills := 0
 ## Health went under STEADY_SHARE this run (稳如老狗, 0.3.18).
 var _below_half := false
 var _finished := false
-## Won at 10:00 (clock_out), its achievements and totals in.
-var _clocked_out := false
+## Past 10:00 (reach_ten_minutes), its achievements and totals in.
+var _reached_ten := false
 
 
 func _init(game: Game) -> void:
@@ -192,15 +192,24 @@ const MAP_OF := {
 }
 
 
+## The achievements that need every job (职业满贯, 全员加班): out while any is hidden (Jobs.OPEN).
+const ALL_JOBS := ["job_wins_3", "endless_all_jobs"]
+
+
 ## The achievements in play, as the 成就 page lists and counts them: LIST without those for a
-## feature that is switched off (技术升级 while Upgrades.EVOLUTION_ON is false) or for a map not on
-## offer (.99: all but 硅谷's). One already earned stays in the save, just out of the list and the
-## count.
+## feature that is switched off (技术升级 while Upgrades.EVOLUTION_ON is false), for a map not on
+## offer (.99: all but 硅谷's) or for a job not on offer (0.4.1: all but the programmer's, Jobs.OPEN).
+## One already earned stays in the save, just out of the list and the count.
 static func shown() -> Array:
 	return LIST.filter(func(entry: Dictionary) -> bool:
 		if entry["id"] == "first_evolve" and not Upgrades.EVOLUTION_ON:
 			return false
 		if RETIRED.has(entry["id"]):
+			return false
+		# A hidden job's own 敲钟, and those that need all five (0.4.1, the user: 其他职业先完全隐藏).
+		if entry.has("job") and not Jobs.is_open(entry["job"]):
+			return false
+		if ALL_JOBS.has(entry["id"]) and Jobs.open_jobs().size() < Jobs.ORDER.size():
 			return false
 		# A hidden map's own (敲钟, 全部打卡) can't be earned while no run is on it (.99).
 		return not MAP_OF.has(entry["id"]) or Maps.ORDER.has(MAP_OF[entry["id"]]))
@@ -339,6 +348,11 @@ func on_hurt() -> void:
 		_below_half = true
 
 
+## Bosses killed this run so far (the result screen's 打掉 boss, 0.4.1).
+func boss_kills() -> int:
+	return _boss_kills
+
+
 func on_boss_killed(type_id: String) -> void:
 	_bosses[type_id] = true
 	_boss_kills += 1
@@ -407,15 +421,16 @@ static func _maxed(weapon: Weapon) -> bool:
 	return weapon.level >= Upgrades.MAX_LEVEL
 
 
-## 10:00, 下班 (0.3.29, the user: 只留一个模式 — the run is won there and goes on): the achievements
-## only a win tells, judged at this moment (满血下班 on the health now, 稳如老狗 on the ten minutes),
-## and the win into the totals (each job's, each map's: a win opens the next map), saved at once so
-## a page closed in the 加班 after keeps it. Once a run; finish() does it for a run that never got
-## here (a test's).
-func clock_out() -> void:
-	if _clocked_out:
+## 10:00 (Game.reach_ten_minutes; 下班, the win, 0.3.29–0.4.0): the achievements judged on lasting
+## ten minutes, at this moment (满血十分钟 on the health now, 稳如老狗 on the ten minutes; 0.4.1, the
+## user's pick: 改成在撑过 10 分钟那一刻判定), and the ten minutes into the totals: each job's `wins`
+## (kept, though no job opens there now, Jobs.OPEN) and each map's (which open the next map), saved
+## at once so a page closed later keeps them. Once a run; finish() does it for a run that never got here
+## (a test's).
+func reach_ten_minutes() -> void:
+	if _reached_ten:
 		return
-	_clocked_out = true
+	_reached_ten = true
 	_unlock("ipo")
 	if _game.upgrades.passive_levels.is_empty():
 		_unlock("no_passives")
@@ -437,26 +452,26 @@ func clock_out() -> void:
 	var wins: Dictionary = Progress.stat("wins", {})
 	wins[_game.player.job] = wins.get(_game.player.job, 0) + 1
 	Progress.set_stat("wins", wins)
-	# Per map too (.34): a win opens the next map on the world map (Maps.unlocked).
+	# Per map too (.34): ten minutes there opens the next map on the world map (Maps.unlocked).
 	var map_wins: Dictionary = Progress.stat("map_wins", {})
 	map_wins[Maps.current_id] = int(map_wins.get(Maps.current_id, 0)) + 1
 	Progress.set_stat("map_wins", map_wins)
-	# After map_wins has this run's win: a last map won is what usually completes it.
+	# After map_wins has this run's: a last map's ten minutes is what usually completes it.
 	if _jobs_won(Progress.stat("wins", {})) >= Jobs.ORDER.size():
 		_unlock("job_wins_3")
 	_check_everything()
 	Progress.save()
 
 
-## The run is over (won, lost or given up): the run's kills, bosses and the rest go into the totals.
-## A win (`victory`: past 10:00) was counted at clock_out(). Only once, however the run ended.
-func finish(victory: bool) -> void:
+## The run is over (gone down, the full hour or given up): the run's kills, bosses and the rest go
+## into the totals. Ten minutes was counted at reach_ten_minutes(). Only once, however it ended.
+func finish() -> void:
 	if _finished:
 		return
 	_finished = true
 	_unlock("first_day")
-	if victory:
-		clock_out()
+	if _game.past_ten:
+		reach_ten_minutes()
 	Progress.set_stat("runs", Progress.stat("runs", 0) + 1)
 	Progress.set_stat("boss_kills", Progress.stat("boss_kills", 0) + _boss_kills)
 	if Progress.stat("runs", 0) >= data("runs_50")["goal"]:

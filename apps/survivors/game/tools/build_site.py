@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Builds the 官网 (survivors.lab115.com/, the game being at /play/) as one self-contained HTML
+"""Builds the 官网 (survivors.lab115.com/guide/ since 0.4.1, the root before; the game being at
+/play/, where the root now sends people) as one self-contained HTML
 file: every picture inlined, no fonts or scripts from anywhere else, so the same file also works
 saved and opened offline. The words and numbers come from the game itself, dumped by
 tools/dump_compendium.gd, so the site can't drift from what is live:
@@ -70,7 +71,13 @@ def jobs_section(data: dict) -> str:
 <p class="weapon">技能 <b>{esc(job['ultimate']['name'])}</b>（击杀充能）：{esc(job['ultimate']['text'])}</p>
 {fixed_list([["技能数值", line] for line in job.get('ultimate_numbers', [])[1:]])}
 <p class="quote">口头禅：{lines}</p></article>""")
-    return section("jobs", "职业", "开局选一个职业，带着它的专属武器上班。生命都是 100；近身打的护甲多一点，打得远的跑得快一点。每个职业还有一个技能，开局是空的，靠打怪充能：一只小怪 1 点、一个 boss 20 点，攒满 500 点放一次，生效期间不充（手机点右上角的按钮，电脑按空格），什么时候放自己挑；放的时候画面先停一下、播一段技能动画再生效，屏幕上方写着它干什么，持续的技能按钮上有倒计时。",
+    # The dump has only the jobs on offer (Jobs.OPEN): since 0.4.1 just the programmer (the user:
+    # 其他职业先完全隐藏), the others left out here as in the game until they come back.
+    if len(data["jobs"]) == 1:
+        intro = f"现在只有{esc(data['jobs'][0]['name'])}一个职业：点「开始搬砖」直接开局，带着它的专属武器上班。它还有一个技能，"
+    else:
+        intro = "首页点头像换职业，点「开始搬砖」直接开局，带着它的专属武器上班。生命都是 100；近身打的护甲多一点，打得远的跑得快一点。每个职业还有一个技能，"
+    return section("jobs", "职业", intro + "开局是空的，靠打怪充能：一只小怪 1 点、一个 boss 20 点，攒满 500 点放一次，生效期间不充（手机点右上角的按钮，电脑按空格），什么时候放自己挑；放的时候画面先停一下、播一段技能动画再生效，屏幕上方写着它干什么，持续的技能按钮上有倒计时。",
                    f'<div class="grid wide">{"".join(cards)}</div>')
 
 
@@ -103,7 +110,10 @@ def stats_section(data: dict) -> str:
         start = stats["start"][key]
         if key in by_job:
             values = [job[by_job[key]] for job in jobs]
-            opening = span(values) + ("（看职业）" if min(values) != max(values) else "（各职业一样）")
+            if len(jobs) == 1:
+                opening = span(values)
+            else:
+                opening = span(values) + ("（看职业）" if min(values) != max(values) else "（各职业一样）")
         elif key in ("might", "cooldown_scale"):
             opening = f"×{number(start)}"
         else:
@@ -114,7 +124,8 @@ def stats_section(data: dict) -> str:
 <p class="muted">{note}</p>{"".join(lines)}</article>""")
     cards.append(f"""<article class="card stat"><h3>受击无敌 <span class="start">{number(stats['invuln_seconds'])} 秒</span></h3>
 <p class="muted">挨一下之后这么久不再扣血，被一群怪围住也不会一下掉光。不能升级。</p></article>""")
-    return section("stats", "属性", "主角就这几项属性，局里按暂停能看到当前的数。开局的生命、护甲、移速看职业；之后靠被动往上加（卡越稀有加得越多，见"
+    by_job_note = "" if len(jobs) == 1 else "开局的生命、护甲、移速看职业；"
+    return section("stats", "属性", f"主角就这几项属性，局里按暂停能看到当前的数。{by_job_note}之后靠被动往上加（卡越稀有加得越多，见"
                    '<a href="#upgrades">升级</a>）。没有局外的永久加成：每局开局都一样，比的是这一局怎么选。',
                    f'<div class="grid wide">{"".join(cards)}</div>')
 
@@ -191,7 +202,9 @@ def weapons_section(data: dict) -> str:
         return "".join(f"""<article class="card">
 <div class="head">{art(w['art'], 48, w['name'])}<div><h3>{esc(w['name'])}</h3><p>{tag(k)} {owner}</p></div></div>{detail}</article>"""
                        for w, k, detail, owner in items)
-    return section("weapons", "武器", "全部自动攻击，你只管走位和升级时选卡。一局最多带 6 把：本职业的专属武器开局自带，另外 10 把大家都能拿，每把 5 级。武器升级只加伤害、数量、范围，攻速只看被动「双屏显示器」。"
+    own_note = "专属武器开局自带" if len(data["jobs"]) == 1 else "本职业的专属武器开局自带"
+    public_note = f"另外 {len(public)} 把升级时能拿到" if len(data["jobs"]) == 1 else f"另外 {len(public)} 把大家都能拿"
+    return section("weapons", "武器", f"全部自动攻击，你只管走位和升级时选卡。一局最多带 6 把：{own_note}，{public_note}，每把 5 级。武器升级只加伤害、数量、范围，攻速只看被动「双屏显示器」。"
                    "下面的数值是没有任何加成时的：伤害还要乘上伤害属性和这把武器的稀有度加成，间隔乘上冷却（局里升级卡上写的是乘过以后的）。",
                    f'<h3 class="sub">专属武器</h3><div class="grid">{cards(own)}</div><h3 class="sub">公共武器</h3><div class="grid">{cards(public)}</div>')
 
@@ -440,7 +453,7 @@ def bestiary_section(data: dict) -> str:
     total = sum(len(group["enemies"]) for group in groups)
     speeds = [job["speed"] for job in data["jobs"]]
     return section("bestiary", "怪物图鉴", f"一共 {total} 种。boss 一局 4 个，2:00、4:00、6:00、8:00 各从 5 个里随机抽一个，招式固定。"
-                   f"boss 的伤害还要减去你的护甲；距离是游戏里的像素，人物每秒走 {number(min(speeds))}–{number(max(speeds))}。",
+                   f"boss 的伤害还要减去你的护甲；距离是游戏里的像素，人物每秒走 {span(speeds)}。",
                    f'<h3 class="sub">小怪</h3><div class="grid">{mobs}</div><h3 class="sub">boss</h3><div class="tabs">{"".join(tabs)}</div>{"".join(panels)}')
 
 
@@ -506,18 +519,23 @@ def faq_section(data: dict) -> str:
 
 def how_section(data: dict) -> str:
     rows = "".join(f'<li><span class="at">{clock(e["at"])}</span>{esc(e["text"])}</li>' for e in data["events"])
-    # 10:00 isn't one of the spawner's events: it is the win, and the run goes on (0.3.29).
-    rows += f'<li><span class="at">{clock(data["run_seconds"])}</span>下班：算通关，之后加班，怪 ×1.5、每 2 分钟一个 boss</li>'
+    # 10:00 isn't one of the spawner's events: no win since 0.4.1 (0.3.29–0.4.0 it was), the crowd
+    # steps up there.
+    rows += f'<li><span class="at">{clock(data["ten_minutes"])}</span>怪 ×1.5、之后每 2 分钟一个 boss</li>'
+    if len(data["jobs"]) == 1:
+        board = "<li>排行榜：0.4.0 起重新开榜，按撑了多久排，越久越前，撑过 1 分钟就上榜；每人留最好的一次，结算页写你的名次</li>"
+    else:
+        board = "<li>排行榜：每个职业一个榜（0.4.0 起重新开榜，没有总榜），按撑了多久排，越久越前，撑过 1 分钟就上榜；排行榜页点职业头像切换，每人每个职业留最好的一次；结算页写你在这个职业榜的名次</li>"
     return section("how", "怎么玩", "", f"""<div class="grid wide how">
-<article class="card"><h3>撑到 10:00 就通关</h3><ul>
+<article class="card"><h3>撑得越久越好</h3><ul>
 <li>武器全自动攻击，你只管走位</li>
 <li>打死的怪掉经验星星，走近才会吸过来</li>
 <li>升级时三选一：拿武器还是拿被动</li>
 <li>每两分钟来一个 boss，一局 4 个、每局随机抽，打掉和升级一样选一张卡</li>
 <li>没有局外成长：每局开局都一样，比的是这一局怎么选</li>
-<li>10:00 下班就算通关（敲钟上市、职业敲钟这些成就当场给），然后接着「加班」：怪不停，刷怪一下子变成 1.5 倍、之后照样每 30 秒涨一档，每 2 分钟再来一个 boss（从五张图的 boss 里随机抽），怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%，一直打到倒下，撑满 60 分钟自动结束；还有撑到 20:00 / 30:00 和撑满 60 分钟的成就</li>
-<li>排行榜：每个职业一个榜（0.4.0 起重新开榜，没有总榜），按撑了多久排，越久越前，撑过 1 分钟就上榜；排行榜页点职业头像切换，每人每个职业留最好的一次；结算页写你在这个职业榜的名次</li>
-<li>只有一个模式（0.3.29 起；之前的「无尽模式」并进来了，之前 10:00 后要清完场才算通关）</li></ul>
+<li>没有通关，一直打到倒下，撑得越久越好，撑满 60 分钟自动结束。10:00 起刷怪一下子变成 1.5 倍、之后照样每 30 秒涨一档，每 2 分钟再来一个 boss（从五张图的 boss 里随机抽），怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%；撑过 10 分钟、撑到 20:00 / 30:00、撑满 60 分钟都有成就</li>
+{board}
+<li>只有一个模式，没有通关（0.4.1 起；0.3.29–0.4.0 撑到 10:00 算通关，更早要清完场；之前的「无尽模式」0.3.29 并进来了）</li></ul>
 <h3>操作</h3><ul><li>手机：按住屏幕任意处拖动（可选陀螺仪）</li><li>电脑：WASD 或方向键</li></ul></article>
 <article class="card"><h3>一局的节奏</h3><p class="muted">每局都一样（5:00 的天气和每个 boss 是谁每局随机）：</p><ol class="timeline">{rows}</ol></article>
 </div>""")
@@ -633,9 +651,9 @@ def build(data: dict, art_dir: pathlib.Path) -> str:
     page = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>大厂幸存者 · Big Tech Survivors</title>
-<meta name="description" content="大厂幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，撑过 10 分钟就能敲钟上市，再看你能加班多久。职业、属性、武器、被动、升级、掉落、地图、难度、地标和怪物图鉴。">
-<meta property="og:title" content="大厂幸存者 Big Tech Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，撑过 10 分钟就能敲钟上市，再看你能加班多久。打开网页就能玩。">
-<meta property="og:image" content="https://survivors.lab115.com/index.png"><meta property="og:url" content="https://survivors.lab115.com/">
+<meta name="description" content="大厂幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，看你能撑多久。职业、属性、武器、被动、升级、掉落、地图、难度、地标和怪物图鉴。">
+<meta property="og:title" content="大厂幸存者 Big Tech Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，看你能撑多久。打开网页就能玩。">
+<meta property="og:image" content="https://survivors.lab115.com/index.png"><meta property="og:url" content="https://survivors.lab115.com/guide/">
 <meta name="theme-color" content="#f7c948">
 <style>{STYLE}</style></head><body>
 <nav class="top"><div class="inner"><span class="brand">大厂幸存者</span>
@@ -643,7 +661,7 @@ def build(data: dict, art_dir: pathlib.Path) -> str:
 <a class="play" href="{PLAY_URL}">开始玩</a></div></nav>
 <main><header class="hero"><div class="hero-art">{hero_arts}</div>
 <h1>大厂幸存者</h1><div class="en">BIG TECH SURVIVORS</div>
-<p class="tagline">躲开 Bug、会议和 Deadline，撑过 10 分钟就能敲钟上市，再看你能加班多久。<br>打开网页就能玩，手机单手、电脑键盘都行。</p>
+<p class="tagline">躲开 Bug、会议和 Deadline，看你能撑多久。<br>打开网页就能玩，手机单手、电脑键盘都行。</p>
 <a class="btn primary" href="{PLAY_URL}">开始搬砖</a>
 <span class="version">版本 {esc(data['version'])} · 本页内容由游戏数据生成</span></header>
 {body}</main>

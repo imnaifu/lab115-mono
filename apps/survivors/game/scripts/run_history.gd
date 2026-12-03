@@ -11,16 +11,17 @@ const MIN_SECONDS := 30.0
 const TOP_SOURCES := 3
 ## How a run ended, as listed: its words and the pill's colour and text colour.
 const RESULTS := {
+	# Runs kept from before 0.4.1, the last version with a win (past 10:00, then down).
 	"win": ["通关", Color("4caf6a"), Color.WHITE],
 	"died": ["被裁", Art.BOSS_RED, Color.WHITE],
 	"quit": ["下班", Art.PAPER_SUNK, Art.INK_MUTED],
-	# A 无尽模式 run that lasted the full hour (Game.full_hour, 0.3.0).
+	# A run that lasted the full hour (Game.full_hour, 0.3.0; 无尽模式's only until 0.3.29).
 	"full": ["撑满", Color("4caf6a"), Color.WHITE],
 }
 
 
-## Keeps the run `game` is playing, which ended as `result` (win / died, or quit when it was given
-## up from the pause screen). Nothing in 测试模式, whose runs leave no trace.
+## Keeps the run `game` is playing, which ended as `result` (died / full, or quit when it was given
+## up from the pause screen; win until 0.4.1). Nothing in 测试模式, whose runs leave no trace.
 static func record(game: Game, result: String) -> void:
 	if TestMode.on or game.elapsed < MIN_SECONDS:
 		return

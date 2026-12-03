@@ -27,7 +27,7 @@ func _initialize() -> void:
 	Progress.reset()
 	var data := {
 		"version": Telemetry.VERSION,
-		"run_seconds": Game.RUN_SECONDS,
+		"ten_minutes": Game.TEN_MINUTES,
 		"jobs": _jobs(),
 		"weapon_types": _weapon_types(),
 		"weapons": _weapons(),
@@ -65,9 +65,13 @@ func _initialize() -> void:
 	quit(0)
 
 
+## Only the jobs on offer (Jobs.OPEN; 0.4.1, the user: 其他职业先完全隐藏), and in _weapons() only
+## their own weapons: the site leaves the hidden ones out as the game does.
 func _jobs() -> Array:
 	var jobs := []
 	for id: String in Jobs.ORDER:
+		if not Jobs.OPEN.has(id):
+			continue
 		var job: Dictionary = Jobs.JOBS[id]
 		jobs.append({"id": id, "name": job["name"], "art": job["art"], "weapon": job["weapon"], "hp": job["hp"],
 			"armor": job["armor"], "speed": job["speed"], "pitch": job["pitch"], "lines": job["lines"],
@@ -110,6 +114,9 @@ func _weapons() -> Array:
 	var weapons := []
 	for id: String in Upgrades.WEAPONS:
 		var weapon: Dictionary = Upgrades.WEAPONS[id]
+		# A hidden job's own weapon is out, as its job is (Jobs.OPEN).
+		if weapon.get("job", "") != "" and not Jobs.OPEN.has(weapon["job"]):
+			continue
 		var entry := {"id": id, "name": weapon["name"], "art": weapon["art"], "type": weapon["type"],
 			"job": weapon.get("job", ""), "levels": weapon["levels"], "detail": _weapon_detail(id)}
 		if Upgrades.BRANCHES.has(id):
@@ -383,7 +390,7 @@ func _xp() -> Array:
 ## strength (BossKits.SLOT_STATS, whichever map's boss it is) and rhythm.
 func _pacing() -> Dictionary:
 	var minutes := []
-	for minute in range(0, int(Game.RUN_SECONDS / 60.0) + 1):
+	for minute in range(0, int(Game.TEN_MINUTES / 60.0) + 1):
 		minutes.append({"minute": minute, "rate": Spawner.rate_at(minute * 60.0, 1.0), "hp": Spawner.hp_scale_at(minute * 60.0, 1.0)})
 	var waves := []
 	for wave: Dictionary in Spawner.WAVES:
@@ -580,10 +587,10 @@ func _event_detail(id: String, damage_scale: float) -> String:
 				_num(MapEvents.QUAKE_STRIKE_GAP), _num(MapEvents.QUAKE_REACH), _num(MapEvents.QUAKE_RADIUS), _num(MapEvents.QUAKE_WARNING),
 				_hit(MapEvents.QUAKE_DAMAGE * damage_scale), _hit(MapEvents.QUAKE_CROWD_DAMAGE)]
 		"sandstorm":
-			# Against the jobs' own walking speeds, so the wind reads as something to lean into.
-			var speeds := Jobs.ORDER.map(func(job_id: String) -> float: return Jobs.data(job_id)["speed"])
-			return "风一直往东刮：把你和怪都每秒吹走 %s（你自己每秒走 %s–%s）" % [
-				_num(MapEvents.SAND_SPEED), _num(speeds.min()), _num(speeds.max())]
+			# Against the open jobs' own walking speeds, so the wind reads as something to lean into.
+			var speeds := Jobs.OPEN.map(func(job_id: String) -> float: return Jobs.data(job_id)["speed"])
+			var walk := _num(speeds.min()) if speeds.min() == speeds.max() else "%s–%s" % [_num(speeds.min()), _num(speeds.max())]
+			return "风一直往东刮：把你和怪都每秒吹走 %s（你自己每秒走 %s）" % [_num(MapEvents.SAND_SPEED), walk]
 		"rain":
 			return "每 %s 秒在你身边 %s 内开一个水坑（半径 %s–%s，最多同时 %d 个）；在水坑里你和怪都慢 %s；雨停 %s 秒后水坑干" % [
 				_num(MapEvents.RAIN_PUDDLE_GAP), _num(MapEvents.RAIN_REACH), _num(MapEvents.RAIN_PUDDLE_RADIUS[0]), _num(MapEvents.RAIN_PUDDLE_RADIUS[1]),

@@ -60,19 +60,24 @@ const KILLER_ROASTS := {
 	"apac_cut": "被亚太区优化了",
 	"thunderstorm": "被午后雷暴劈中",
 }
-const WIN_ROASTS := ["上市敲钟，期权终于能卖了", "活过了 10 分钟，比大多数创业公司都久", "建议把这段写进简历"]
+## By how long the run lasted (0.4.1: no win, so no lines about falling short of 10:00 — 倒在了 IPO
+## 前夜, 就差最后几分钟 — and none about 下班): under EARLY_SECONDS, under 10:00, past it, and past
+## ENDLESS_SECONDS (or the full hour).
 const EARLY_ROASTS := ["试用期都没过", "入职第一天就被优化了"]
-const LATE_ROASTS := ["倒在了 IPO 前夜", "就差最后几分钟，可惜"]
-const MIDDLE_ROASTS := ["差一点就上市了，再融一轮？", "项目黄了，但经验还在"]
+const MIDDLE_ROASTS := ["项目黄了，但经验还在", "再融一轮，下次撑更久"]
+const LONG_ROASTS := ["上市敲钟，期权终于能卖了", "活过了 10 分钟，比大多数创业公司都久", "建议把这段写进简历"]
+const ENDLESS_ROASTS := ["老板都走了，你还在卷", "卷到最后的人，就是你", "通宵到天亮，工位就是家"]
+const EARLY_SECONDS := 180.0
+const ENDLESS_SECONDS := 1200.0
 ## Shared from the pause screen, mid-run.
 const ONGOING_ROASTS := ["还在搬砖，你能撑多久？", "人还在，项目也还在", "先截个图，万一待会儿没了"]
-## A 无尽模式 run (0.2.0; from 0.3.0 any, not only one past 10:00).
-const ENDLESS_ROASTS := ["老板都走了，你还在卷", "下班了还在加班，这就是福报", "通宵到天亮，工位就是家"]
 
 
 ## Lays the card out for the run `game` just finished, or with `ongoing` for the run so far (the
 ## pause screen's 分享); capture() then renders it.
-func build(game: Game, victory: bool, theme: Theme, ongoing: bool = false) -> void:
+func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
+	# Only the full hour ends without going down (0.4.1: no win before it).
+	var survived := game.full_hour()
 	size = SIZE
 	transparent_bg = false
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -101,26 +106,19 @@ func build(game: Game, victory: bool, theme: Theme, ongoing: bool = false) -> vo
 	headline.alignment = BoxContainer.ALIGNMENT_CENTER
 	headline.add_theme_constant_override("separation", 8 * SCALE)
 	column.add_child(headline)
-	# The bell is the IPO's; a run that folded goes without.
-	if victory and not ongoing:
+	# The bell for the full hour; one that went down goes without (0.3.29–0.4.0 the 10:00 win had
+	# it too, 敲钟上市！).
+	if survived and not ongoing:
 		headline.add_child(UiKit.icon("bell", 40 * SCALE))
-	# 无尽模式 never wins and only ends one way (0.3.0: no 10:00 to have passed).
-	# A win clocked out at 10:00 (0.3.29) and may have gone on to the full hour.
-	var headline_text := "还在搬砖…" if ongoing else "撑满 60 分钟！" if game.full_hour() else "敲钟上市！" if victory else "无尽加班！" if game.endless else "项目黄了…"
+	var headline_text := "还在搬砖…" if ongoing else "撑满 60 分钟！" if survived else "项目黄了…"
 	headline.add_child(UiKit.label(headline_text, 32 * SCALE, "heavy"))
 
 	column.add_child(UiKit.gap(10 * SCALE))
 	var seconds := floori(game.elapsed)
 	column.add_child(_centered(UiKit.label("%02d:%02d" % [floori(seconds / 60.0), seconds % 60], 64 * SCALE, "display")))
-	var left := maxi(0, roundi(Game.RUN_SECONDS) - seconds)
-	var sub := tr("离上市还差 %s") % ("%02d:%02d" % [floori(left / 60.0), left % 60])
-	# Past 10:00 (0.3.29) the run is won and the clock is the 加班 after it (a clear's time .78–0.3.28).
-	if game.won:
-		var extra := seconds - roundi(Game.RUN_SECONDS)
-		sub = tr("10:00 下班，又加班 %s") % ("%02d:%02d" % [floori(extra / 60.0), extra % 60])
-	elif game.endless:
-		sub = tr("无尽模式：怪越来越多，撑到倒下为止")
-	column.add_child(_centered(UiKit.label(sub, 13 * SCALE, "muted")))
+	# What the big clock is (0.4.1; 离上市还差 3:21 under 10:00 and 10:00 下班，又加班 2:10 past it
+	# until then).
+	column.add_child(_centered(UiKit.label("存活时间", 13 * SCALE, "muted")))
 
 	column.add_child(UiKit.gap(12 * SCALE))
 	var grade_pill := UiKit.panel(UiKit.box(Art.INK, Color.TRANSPARENT, 0, UiKit.PILL, Vector4(16, 6, 16, 6) * SCALE))
@@ -150,11 +148,11 @@ func build(game: Game, victory: bool, theme: Theme, ongoing: bool = false) -> vo
 	var killer := game.telemetry.last_hurt_by
 	if Spawner.ENEMY_TYPES.has(killer) and not ongoing:
 		column.add_child(UiKit.gap(8 * SCALE))
-		column.add_child(_culprit(Spawner.ENEMY_TYPES[killer], victory))
+		column.add_child(_culprit(Spawner.ENEMY_TYPES[killer], survived))
 
 	column.add_child(UiKit.gap(14 * SCALE))
 	var roast := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(14, 10, 14, 10) * SCALE))
-	var roast_text: String = ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game, victory, killer)
+	var roast_text: String = ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game, survived, killer)
 	var roast_line := UiKit.label(tr("「%s」") % tr(roast_text), 14 * SCALE, "heavy")
 	roast_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	roast_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -218,15 +216,16 @@ static func _total_damage(game: Game) -> float:
 	return maxf(total, 1.0)
 
 
-static func _roast(game: Game, victory: bool, killer: String) -> String:
-	var lines: Array = WIN_ROASTS
-	# A minute or more of 加班 after the 10:00 win (0.3.29) gets 无尽模式's lines.
-	if game.endless or (victory and game.elapsed >= Game.RUN_SECONDS + 60.0):
+static func _roast(game: Game, survived: bool, killer: String) -> String:
+	if not survived and KILLER_ROASTS.has(killer):
+		return KILLER_ROASTS[killer]
+	var lines: Array = EARLY_ROASTS
+	if survived or game.elapsed >= ENDLESS_SECONDS:
 		lines = ENDLESS_ROASTS
-	elif not victory:
-		if KILLER_ROASTS.has(killer):
-			return KILLER_ROASTS[killer]
-		lines = EARLY_ROASTS if game.elapsed < 180.0 else LATE_ROASTS if game.elapsed >= 420.0 else MIDDLE_ROASTS
+	elif game.elapsed >= Game.TEN_MINUTES:
+		lines = LONG_ROASTS
+	elif game.elapsed >= EARLY_SECONDS:
+		lines = MIDDLE_ROASTS
 	return lines[randi() % lines.size()]
 
 
@@ -242,8 +241,8 @@ func _fact(caption: String, value: Control) -> Control:
 	return cell
 
 
-## Who ended the run (or, after a win, came closest), with its face on a pink disc.
-func _culprit(data: Dictionary, victory: bool) -> Control:
+## Who ended the run (or, after the full hour, came closest), with its face on a pink disc.
+func _culprit(data: Dictionary, survived: bool) -> Control:
 	var cell := UiKit.panel(UiKit.box(Art.PAPER_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(10, 10, 10, 10) * SCALE))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10 * SCALE)
@@ -259,7 +258,7 @@ func _culprit(data: Dictionary, victory: bool) -> Control:
 	text.add_theme_constant_override("separation", 0)
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(text)
-	text.add_child(UiKit.label("差点送走我的" if victory else "凶手", 11 * SCALE, "muted"))
+	text.add_child(UiKit.label("差点送走我的" if survived else "凶手", 11 * SCALE, "muted"))
 	text.add_child(UiKit.label(data["name"], 15 * SCALE, "heavy"))
 	return cell
 

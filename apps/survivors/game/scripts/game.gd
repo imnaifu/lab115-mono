@@ -1,12 +1,12 @@
 class_name Game
 extends Node2D
 ## One run of the game. Builds the world, drives enemies and pickups every frame, and tracks
-## XP, level-ups and the win/lose state. Weapons and UI reach shared state through here.
+## XP, level-ups and how the run ends. Weapons and UI reach shared state through here.
 
 signal inventory_changed
 ## `lucky`: luck added a card to these (Upgrades.lucky_card).
 signal level_up_offered(choices: Array, lucky: bool)
-signal run_ended(victory: bool)
+signal run_ended
 signal announced(text: String)
 ## A boss is starting one of its attacks (its form, BossKits.HINTS); the HUD explains how to dodge it.
 signal boss_move(form: String)
@@ -22,17 +22,22 @@ signal cut_in(art: String, title: String, line: String)
 ## CHEST (the year-end bonus's dialog) and REVIVE (返聘's) went with them in 0.4.0.
 enum State { TITLE, PLAYING, PAUSED, LEVEL_UP, ENDED }
 
-## 下班 at RUN_SECONDS (0.3.29, the user: 十分钟后怪继续刷 → 只留一个模式，无尽模式去掉): the run is won
-## there (clocked_out(), Achievements.clock_out) and goes on, the crowd 1.5 times the curve
-## (Spawner.OVERTIME_SPAWN) and a boss every two minutes, until the player goes down, gives up or
-## lasts ENDLESS_MAX_SECONDS; the boards rank how long (Leaderboard). .78–0.3.28 nothing new came
-## after it and the run was won when the last enemy left went down (a clear, timed for the board),
-## dying while clearing up a loss; until .77 it was won the moment the clock reached it.
-const RUN_SECONDS := 600.0
-## 加班 since 0.3.29: past RUN_SECONDS a new tier every OVERTIME_STEP seconds (overtime_tier), only the
-## red alarm light and the hurried music now (the user took 怪变快、伤害翻倍 out with the clear).
+## No 10:00 goal since 0.4.1 (the user: 去掉 10min 的概念，撑的越久越好，超过 10min 才解锁全职业): a run
+## goes on until the player goes down, gives up or lasts ENDLESS_MAX_SECONDS, and how long is all
+## that counts (the boards, the result screen). Ten minutes is still where things happen, unannounced
+## (`past_ten`, reach_ten_minutes()): the achievements judged on the ten minutes are
+## (Achievements.reach_ten_minutes; no jobs open there, Jobs.OPEN), the crowd steps up
+## to 1.5 times the curve (Spawner.OVERTIME_SPAWN) and the alarm light and hurried music start
+## (overtime_tier). Bosses come every two minutes after the fourth (Spawner.ENDLESS_BOSS_EVERY).
+## 0.3.29–0.4.0 the run was won there (下班, a cut-in, 加班 after); .78–0.3.28 nothing new came after
+## it and the run was won when the last enemy left went down (a clear, timed for the board), dying
+## while clearing up a loss; until .77 it was won the moment the clock reached it.
+const TEN_MINUTES := 600.0
+## 加班 since 0.3.29: past TEN_MINUTES a new tier every OVERTIME_STEP seconds (overtime_tier), only the
+## red alarm light and the hurried music now (the user took 怪变快、伤害翻倍 out with the clear; kept
+## without the 下班 in 0.4.1, the user's pick: 灯光和音乐照旧，只去掉「下班」这些字).
 ## The rest of this is .78–0.3.28's (the user: 10:00 后所有怪加一下数值; 屏幕也可以变红之类的，提升紧张度): while clearing
-## up, a new tier every OVERTIME_STEP seconds (the first at RUN_SECONDS). From the first, every
+## up, a new tier every OVERTIME_STEP seconds (the first at TEN_MINUTES). From the first, every
 ## enemy walks OVERTIME_SPEED faster, OVERTIME_SPEED_STEP more each tier after, a boss walks only
 ## BossKits.OVERTIME_WALK_SECONDS between attacks, and all damage to the player is
 ## OVERTIME_DAMAGE_START times, OVERTIME_DAMAGE more each tier after (×3 at 11:00, ×4 at 12:00).
@@ -51,9 +56,6 @@ const RUN_SECONDS := 600.0
 const ALLY_FIGHT_EVERY := 0.5
 const ALLY_SEEK := 400.0
 const OVERTIME_STEP := 30.0
-## What the first tiers say (the first is the clock-out itself, a cut-in when one can play); past the
-## list, nothing (a line every 30 seconds for an hour would only be noise).
-const OVERTIME_LINES := ["下班了！老板还没走，继续加班", "加班中…怪越来越多", "全员加班！怪越来越多", "通宵了！撑住"]
 ## 无尽模式 (0.2.0, the user: 十分钟后继续出怪，只不过数量上再多一些; 改成无尽模式，新加，原来的模式不动):
 ## picked on the 出发 page (Settings "endless"), open from the first run. Since 0.3.0 (the user:
 ## 无尽模式去掉十分钟的描述，就是怪一直线性加下去) it has no 10:00 at all: no clock-out, no clear and no
@@ -172,10 +174,10 @@ var screen_turned := false
 var state := State.TITLE
 var elapsed := 0.0
 var kills := 0
-## How many enemies were still up at RUN_SECONDS (-1 before then), and whether the run was won
-## (clocked out at 10:00 since 0.3.29, cleared before): for the result screen, the board and the data.
+## How many enemies were still up at TEN_MINUTES (-1 before then), and whether the run lasted past
+## it (0.3.29–0.4.0 that was the win, `won`; still sent as `won` in the run's data).
 var left_at_end := -1
-var won := false
+var past_ten := false
 ## This run is 无尽模式 (ENDLESS_LINES), as last picked on the 出发 page.
 var endless := false
 ## The 出发 page's demo is playing (PREVIEW_CROWD); `_previewed` once it has, so 上班 starts afresh.
@@ -185,8 +187,6 @@ var _preview_home := Vector2.ZERO
 var _preview_clock := 0.0
 var _preview_spawn_left := 0.0
 var _preview_cast_left := 0.0
-## The 加班 tier last announced (0 before RUN_SECONDS).
-var _overtime_shown := 0
 var level := 1
 var xp := 0
 var queued_level_ups := 0
@@ -361,27 +361,14 @@ func _process(delta: float) -> void:
 		elapsed = ENDLESS_MAX_SECONDS
 		# Checked now, not at the next of its half-second checks: the run ends this frame.
 		achievements.tick(Achievements.CHECK_GAP)
-		_end_run(won)
+		_end_run()
 		return
-	if clocked_out():
-		# 下班 (0.3.29): won here, its achievements and totals in at once, and the run goes on.
-		if not won:
-			won = true
-			left_at_end = hostile_count()
-			achievements.clock_out()
-		var tier := overtime_tier()
-		if tier > _overtime_shown:
-			_overtime_shown = tier
-			# The clock-out itself as a cut-in (0.3.20); a line at the top when one can't play.
-			if tier == 1:
-				if not play_cut_in("ach_stopwatch", tr("下班了！"), tr("老板还没走，继续加班")):
-					announce(tr(OVERTIME_LINES[0]))
-			elif tier <= OVERTIME_LINES.size():
-				announce(tr(OVERTIME_LINES[tier - 1]))
+	if elapsed >= TEN_MINUTES and not endless and not past_ten:
+		reach_ten_minutes()
 	nap_left = maxf(0.0, nap_left - delta)
 	if not has_moved and player.velocity.length_squared() > 1.0:
 		has_moved = true
-	# Past RUN_SECONDS the crowd and the bosses keep coming (0.3.29; .78–0.3.28 nothing did).
+	# Past TEN_MINUTES the crowd and the bosses keep coming (0.3.29; .78–0.3.28 nothing did).
 	spawner.tick(delta)
 	telemetry.tick(delta)
 	flow_field.update(delta, player.position)
@@ -1271,7 +1258,7 @@ func change_map(map_id: String, start: bool = false) -> void:
 ## job or map), a run still going counted as given up.
 func change_job() -> void:
 	_record_given_up()
-	achievements.finish(won)
+	achievements.finish()
 	telemetry.finish("restart")
 	skip_title = false
 	get_tree().paused = false
@@ -1285,7 +1272,7 @@ func _record_given_up() -> void:
 		RunHistory.record(self, "quit")
 		# On its board too once it lasted a minute (.96, the user: 下班也算), sent now since no result
 		# screen follows; not awaited: it finishes on the Cloud node, which outlives the scene.
-		if Leaderboard.record_run(self, won) and Leaderboard.online() and Leaderboard.has_name():
+		if Leaderboard.record_run(self, past_ten) and Leaderboard.online() and Leaderboard.has_name():
 			Leaderboard.submit()
 
 
@@ -1369,9 +1356,9 @@ func set_paused(value: bool) -> void:
 
 
 func restart() -> void:
-	# A run given up from the pause screen; after a death or a win it was already sent.
+	# A run given up from the pause screen; after it ended it was already sent.
 	_record_given_up()
-	achievements.finish(won)
+	achievements.finish()
 	telemetry.finish("restart")
 	skip_title = true
 	get_tree().paused = false
@@ -1380,8 +1367,7 @@ func restart() -> void:
 
 ## Going down ends the run (返聘 brought a player back once until 0.4.0).
 func _on_player_died() -> void:
-	# Past 10:00 the run was won already (0.3.29): going down ends the 加班.
-	_end_run(won)
+	_end_run()
 
 
 ## The enemies still against the player (the relabelled ones are on their side).
@@ -1443,18 +1429,21 @@ func _dismiss_ally(enemy: Enemy) -> void:
 	_corpses.append(enemy)
 
 
-## Past RUN_SECONDS: 下班, the run won and going on (0.3.29). Never in 无尽模式 (0.3.0), which has no
-## 10:00. (clearing() until 0.3.28: nothing new came then, the enemies still up were left to clear.)
-func clocked_out() -> bool:
-	return elapsed >= RUN_SECONDS and not endless
+## The run reached TEN_MINUTES (0.4.1; 下班 and the win 0.3.29–0.4.0): nothing said about the time
+## itself, the ten minutes' achievements and totals in at once (saved, so a page closed later keeps
+## them). Never in 无尽模式 (0.3.0), which has no 10:00.
+func reach_ten_minutes() -> void:
+	past_ten = true
+	left_at_end = hostile_count()
+	achievements.reach_ten_minutes()
 
 
-## The 加班 tier: 0 before RUN_SECONDS, then 1, 2, 3… every OVERTIME_STEP seconds (the alarm light and
+## The 加班 tier: 0 before TEN_MINUTES, then 1, 2, 3… every OVERTIME_STEP seconds (the alarm light and
 ## the music); always 0 in 无尽模式 (0.3.0: its pressure is the crowd growing, not 加班).
 func overtime_tier() -> int:
-	if not clocked_out():
+	if elapsed < TEN_MINUTES or endless:
 		return 0
-	return 1 + floori((elapsed - RUN_SECONDS) / OVERTIME_STEP)
+	return 1 + floori((elapsed - TEN_MINUTES) / OVERTIME_STEP)
 
 
 ## Whether this run lasted the full hour (ENDLESS_MAX_SECONDS): it ended there by itself.
@@ -1462,25 +1451,24 @@ func full_hour() -> bool:
 	return elapsed >= ENDLESS_MAX_SECONDS
 
 
-func _end_run(victory: bool) -> void:
+func _end_run() -> void:
 	if state == State.ENDED:
 		return
 	state = State.ENDED
-	won = victory
-	# A clear, or from .96 a run that lasted a minute, goes on its map's board (Leaderboard; the
-	# result screen sends it, and asks for a 昵称 first when there is none).
-	Leaderboard.record_run(self, victory)
+	# A run that lasted a minute (.96) goes on its job's board (Leaderboard; the result screen sends
+	# it, and asks for a 昵称 first when there is none).
+	Leaderboard.record_run(self, past_ten)
 	get_tree().paused = true
 	# Before the run's data goes out and the result screen is built: both list what it earned.
-	achievements.finish(victory)
-	# A run that lasted the full hour ended there, not by going down (0.3.0); `win` is one that
-	# clocked out at 10:00 and went down after (0.3.29: a clear before).
-	var result := "full" if full_hour() else "win" if victory else "died"
+	achievements.finish()
+	# A run that lasted the full hour ended there, not by going down (0.3.0). Every other run ends
+	# by going down since 0.4.1 (`win` 0.3.29–0.4.0: one that went down past 10:00).
+	var result := "full" if full_hour() else "died"
 	telemetry.finish(result)
 	RunHistory.record(self, result)
 	Sound.stop_music()
-	Sound.play("win" if victory or full_hour() else "lose")
-	run_ended.emit(victory)
+	Sound.play("win" if full_hour() else "lose")
+	run_ended.emit()
 
 
 func _add_layer(z: int) -> Node2D:

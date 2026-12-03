@@ -40,8 +40,6 @@ const BOSS_BAR_WIDTH_PORTRAIT := 80.0
 const LEVEL_UP_CARD_MIN_WIDTH := 112.0
 ## The next-boss countdown under the clock shows this many seconds ahead.
 const NEXT_BOSS_WARNING := 20.0
-## How long before Game.RUN_SECONDS the 离下班 countdown shows.
-const CLEAR_WARNING := 30.0
 ## The landmark on the title screen's map button (_map_button), fitted inside this square.
 const MAP_ICON := 26.0
 ## How long the 昵称 dialog waits after the last keystroke before asking the server (.97).
@@ -115,8 +113,6 @@ var _time_label: Label
 var _center_column: VBoxContainer
 var _next_boss_pill: Control
 var _next_boss_time: Label
-## 离下班 0:23 in the last CLEAR_WARNING seconds, then 清场中 · 剩 37 until the last enemy is down
-## (.78: nothing new comes after Game.RUN_SECONDS; the user: 10:00 到了给个提示).
 ## The 大招 (Ultimates, .81): a round button with the job's face and the ultimate's name, top
 ## right under the pause button (.83, the user: 大招放上面，下面不好按; at the bottom right in
 ## .81-.82); grey while it charges (.95, kills fill it; grey once used before); and whether its
@@ -139,22 +135,8 @@ var _ultimate_sparks_at := -INF
 var _spark_rng := RandomNumberGenerator.new()
 ## The cut-in playing while a 技能 is set off (0.1.1), freed when it is over.
 var _cut_in: SkillCutIn
-## The 出发 page's demo (Game.start_preview, 0.2.1): the view of the world under the job card, the
-## camera in it that follows the player, and the stage over it the skill's cut-in plays on.
-var _preview_camera: Camera2D
-var _preview_stage: Control
-## How large it is drawn on a phone held upright, and sideways (logical pixels).
-const PREVIEW_SIZE := Vector2(312, 168)
-const PREVIEW_SIZE_LANDSCAPE := Vector2(356, 132)
-## How much of the world it shows: the game's own 1:1 (under 1 would zoom out; 0.8 left the
-## people too small to make out on a phone).
-const PREVIEW_ZOOM := 1.0
-## The cut-in is built for the whole screen; in the view it plays this much smaller.
-const PREVIEW_CUT_IN_SCALE := 0.55
 ## The top bar's right-hand column (kills and pause, the district), where the 大招 button sits.
 var _top_right: VBoxContainer
-var _clear_pill: Control
-var _clear_label: Label
 ## The result screen's line about the clear-time board (.78): its rank, or a button to pick a 昵称.
 var _board_row: VBoxContainer
 ## The 收藏 page's 排行榜 tab (.78): which map's board, and what came back for it.
@@ -198,12 +180,6 @@ var _joystick: Joystick
 var _touch_index := -1
 var _title_overlay: Control
 var _title_holder: Control
-## The 出发 page (.96): over the home screen, still Game.State.TITLE.
-var _depart_overlay: Control
-var _depart_holder: Control
-var _depart_open := false
-## Open the 出发 page when the scene comes back (a map picked there with 只换地图 restarts the scene).
-static var reopen_depart := false
 var _title_heading: Control
 var _level_up_overlay: Control
 var _cards_holder: CenterContainer
@@ -211,7 +187,6 @@ var _pause_overlay: Control
 var _pause_holder: CenterContainer
 var _end_overlay: Control
 var _end_holder: Control
-var _victory := false
 var _sharing := false
 var _settings_overlay: Control
 var _settings_holder: Control
@@ -305,8 +280,6 @@ func _ready() -> void:
 	_title_overlay = _overlay(Art.PAPER_SOFT)
 	_title_holder = _full(_title_overlay)
 	_add_corner_version(_title_overlay)
-	_depart_overlay = _overlay(Art.PAPER_SOFT)
-	_depart_holder = _full(_depart_overlay)
 	# Dialogs that pause play darken the world; the result and settings are pages of their own.
 	_level_up_overlay = _overlay(Art.SCRIM)
 	_cards_holder = _centered(_level_up_overlay)
@@ -328,8 +301,6 @@ func _ready() -> void:
 	# Opened from the settings, over them.
 	_save_overlay = _overlay(Art.PAPER_SOFT)
 	_save_holder = _full(_save_overlay)
-	_depart_open = reopen_depart
-	reopen_depart = false
 	_show_title()
 
 	game.inventory_changed.connect(_refresh_inventory)
@@ -367,7 +338,6 @@ func _process(delta: float) -> void:
 	_kills_label.text = str(game.kills)
 	_update_next_boss()
 	_update_ultimate()
-	_update_clear_pill()
 	_update_weather()
 	_update_boss_bar()
 	# The announcements drop in under whatever the centre column shows right now.
@@ -390,12 +360,11 @@ func _process(delta: float) -> void:
 	var glow := maxf(danger * (0.75 + 0.25 * sin(_clock * 6.0)), game.player.hurt_glow() * HURT_FLASH)
 	_vignette.modulate.a = glow if game.state == Game.State.PLAYING else 0.0
 	# The music follows the screen: it steps back under a dialog, the heartbeat goes with the
-	# vignette, and the last minute plays faster (dialogs included, so it doesn't slow and
-	# speed up again around every level-up).
+	# vignette, and past 10:00 the alarm's tiers hurry it. The last minute before 10:00 played
+	# faster until 0.4.1, when 10:00 stopped being a goal to count down to.
 	var playing := game.state == Game.State.PLAYING
 	var dialog := game.state in [Game.State.PAUSED, Game.State.LEVEL_UP]
-	var last_minute := (playing or dialog) and game.elapsed >= Game.RUN_SECONDS - 60.0 and not game.endless
-	Sound.set_mix(dialog, danger if playing else 0.0, last_minute, game.overtime_tier())
+	Sound.set_mix(dialog, danger if playing else 0.0, false, game.overtime_tier())
 	_update_overtime()
 
 	var state := game.state
@@ -418,16 +387,6 @@ func _process(delta: float) -> void:
 	if state != Game.State.TITLE:
 		_collection_open = false
 		_world_open = false
-		_depart_open = false
-	_depart_overlay.visible = _depart_open
-	# The demo plays while the 出发 page is up, however it was opened (_open_depart, or back from
-	# the map picker), and stops when it goes.
-	if _depart_open and state == Game.State.TITLE:
-		game.start_preview()
-	elif game.previewing:
-		game.stop_preview()
-	if is_instance_valid(_preview_camera):
-		_preview_camera.position = game.player.position
 	if state != Game.State.TITLE and state != Game.State.ENDED:
 		_board_open = false
 	_board_overlay.visible = _board_open
@@ -481,21 +440,16 @@ func _unhandled_input(event: InputEvent) -> void:
 		if key == KEY_ESCAPE:
 			_world_open = false
 		return
-	if _depart_open:
-		if key == KEY_ESCAPE:
-			_close_depart()
-		elif key == KEY_LEFT or key == KEY_A:
-			_step_job(-1)
-		elif key == KEY_RIGHT or key == KEY_D:
-			_step_job(1)
-		elif key == KEY_ENTER or key == KEY_KP_ENTER or key == KEY_SPACE:
-			game.start_run()
-		return
 	match game.state:
 		Game.State.TITLE:
-			# Home: on to the 出发 page (.96; the run started from here before).
+			# Home: straight into a run (0.4.1; on to the 出发 page .96–0.4.0), the arrow keys
+			# changing the job among the open ones (none to change while only one is, Jobs.OPEN).
 			if key == KEY_ENTER or key == KEY_KP_ENTER or key == KEY_SPACE:
-				_open_depart()
+				game.start_run()
+			elif key == KEY_LEFT or key == KEY_A:
+				_step_job(-1)
+			elif key == KEY_RIGHT or key == KEY_D:
+				_step_job(1)
 		Game.State.PLAYING:
 			if key == KEY_ESCAPE or key == KEY_P:
 				game.set_paused(true)
@@ -703,14 +657,6 @@ func _build_top_bar() -> void:
 	countdown.add_child(_next_boss_time)
 	_center_column.add_child(_next_boss_pill)
 
-	_clear_pill = UiKit.panel(UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE, UiKit.PILL, Vector4(8, 1, 8, 2)))
-	_clear_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	_clear_pill.visible = false
-	_clear_label = UiKit.label("", 10, "strong", Art.INK)
-	_clear_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_clear_pill.add_child(_clear_label)
-	_center_column.add_child(_clear_pill)
-
 	# 湾区地震 12 秒 · 躲开地上的红圈, for as long as the weather lasts (the user wanted it said on
 	# screen, not only in the toast as it starts).
 	_weather_pill = UiKit.panel(UiKit.box(Art.SKY_LIGHT, Art.LINK, UiKit.OUTLINE, UiKit.PILL, Vector4(8, 1, 8, 2)))
@@ -855,7 +801,7 @@ func _update_ultimate() -> void:
 	_ultimate_button.get_parent().visible = playing
 	# Under the pause screen opened halfway through, it waits unseen (SkillCutIn).
 	if is_instance_valid(_cut_in):
-		_cut_in.visible = playing or game.previewing
+		_cut_in.visible = playing
 	if not playing:
 		return
 	# The job picked on the title screen, after the button was built.
@@ -995,17 +941,6 @@ func _play_game_cut_in(art: String, title: String, line: String) -> void:
 ## Set off (0.1.1): the cut-in over the HUD while the game stands still (SkillCutIn).
 func _play_cut_in() -> void:
 	_cut_in = SkillCutIn.new()
-	# The 出发 page's demo plays it in its view, smaller, as if that were the screen.
-	if game.previewing and is_instance_valid(_preview_stage):
-		var holder := Control.new()
-		holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		holder.scale = Vector2.ONE * PREVIEW_CUT_IN_SCALE
-		holder.size = _preview_stage.size / PREVIEW_CUT_IN_SCALE
-		_preview_stage.add_child(holder)
-		holder.add_child(_cut_in)
-		_cut_in.tree_exited.connect(holder.queue_free)
-		_cut_in.play(game.player.job, holder.size)
-		return
 	_root.add_child(_cut_in)
 	_cut_in.play(game.player.job, _root.size)
 
@@ -1015,19 +950,6 @@ func _play_cut_in() -> void:
 func _on_ultimate_went_off() -> void:
 	var ultimate := Jobs.ultimate(game.player.job)
 	_queue_badge([Jobs.data(game.player.job)["art"], tr("技能「%s」") % tr(ultimate["name"]), tr(ultimate["brief"]), Art.BRAND_DEEP, false, ""], true)
-
-
-func _update_clear_pill() -> void:
-	var seconds_left := Game.RUN_SECONDS - game.elapsed
-	# 无尽模式 has no 10:00 (0.3.0): no countdown to it, no 加班 after.
-	_clear_pill.visible = seconds_left <= CLEAR_WARNING and not game.endless
-	if not _clear_pill.visible:
-		return
-	# 0.3.29: 下班 is the win, and the run goes on (no clearing up any more).
-	if seconds_left > 0.0:
-		_clear_label.text = tr("离下班 %s · 撑到就算通关") % ("0:%02d" % ceili(seconds_left))
-	else:
-		_clear_label.text = tr("加班中 · 撑得越久排名越高")
 
 
 func _update_boss_bar() -> void:
@@ -1344,9 +1266,12 @@ func _build_vignette() -> void:
 
 ## The home screen (.96, the user: 点击开始游戏后，再选择职业; 战绩拿出来放首页，首页重新整理下; 做个个人页
 ## …入口放首页，打卡和成就放一起，单独一个入口): the 个人 chip (top left) and 设置 (top right), the name,
-## 开始搬砖 (to the 出发 page, where the job and the map are picked), and tiles for what to come back
-## to: 成就 and 排行榜 (培训 too, and 打卡 under 成就, until 0.4.0). Until .96 the jobs, the map, 培训 /
-## 收藏 / 设置 buttons and a two-line pitch were all on it.
+## the five jobs' faces, 开始搬砖, and tiles for what to come back to: 成就 and 排行榜 (培训 too, and
+## 打卡 under 成就, until 0.4.0). Since 0.4.1 (the user: 去掉选职业的页面，第一页点击直接开局; 整个游戏
+## 设计成轻量，rouglike) 开始搬砖 starts the run, the job picked here by its face while more than one
+## is open (only the programmer is for now, Jobs.OPEN); .96–0.4.0 it led to the 出发 page, where the job
+## (with a card and a demo) and the map were picked. Until .96 the jobs, the map, 培训 / 收藏 / 设置
+## buttons and a two-line pitch were all on it.
 func _show_title() -> void:
 	_clear(_title_holder)
 	var portrait := _is_portrait()
@@ -1377,13 +1302,25 @@ func _show_title() -> void:
 	# same thing twice.
 	_title_heading = _heading("大厂幸存者", TITLE_SIZE if portrait else 40)
 	column.add_child(_title_heading)
-	column.add_child(UiKit.gap(40 if portrait else 18))
+	# The jobs' faces only while there is more than one to pick (0.4.1, the user: 其他职业先完全隐藏).
+	# Sideways the page is 360 high: with them, the gaps tighten.
+	var picking := Jobs.open_jobs().size() > 1
+	if picking:
+		column.add_child(UiKit.gap(32 if portrait else 6))
+		column.add_child(_job_picker(portrait))
+		column.add_child(UiKit.gap(16 if portrait else 6))
+	else:
+		column.add_child(UiKit.gap(40 if portrait else 18))
+	# The map button only while there is more than one map to pick (.99, the user: 地图不用选择).
+	if Maps.ORDER.size() > 1:
+		column.add_child(_map_button(portrait))
+		column.add_child(UiKit.gap(12 if portrait else 6))
 
-	var start := UiKit.primary_button("开始搬砖", _open_depart, 60.0 if portrait else 50.0, 21)
+	var start := UiKit.primary_button("开始搬砖", game.start_run, 60.0 if portrait else (46.0 if picking else 50.0), 21)
 	start.custom_minimum_size.x = 312.0 if portrait else 300.0
 	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(start)
-	column.add_child(UiKit.gap(18 if portrait else 12))
+	column.add_child(UiKit.gap(18 if portrait else (8 if picking else 12)))
 
 	var tiles := HBoxContainer.new()
 	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1393,8 +1330,8 @@ func _show_title() -> void:
 	var tile_width := 98.0 if portrait else 96.0
 	# 培训 (.44) went with 局外成长 in 0.4.0 (the user: 培训 返聘 打卡 这些都去掉).
 	tiles.add_child(_home_tile("star_gold", "成就", "%d/%d" % [Achievements.earned_count(), Achievements.shown().size()], _open_awards, tile_width))
-	# Only the jobs' boards since 0.4.0 (the user: 排行榜 只有职业).
-	var board_status := tr("每个职业一个榜")
+	# Only the jobs' boards since 0.4.0 (the user: 排行榜 只有职业); with one job open, just its board.
+	var board_status := tr("每个职业一个榜") if picking else tr("比谁撑得久")
 	tiles.add_child(_home_tile("icon_trophy", "排行榜", board_status, _open_board, tile_width))
 	if TestMode.on:
 		column.add_child(UiKit.gap(8 if portrait else 4))
@@ -1406,11 +1343,9 @@ func _show_title() -> void:
 	# frame can happen, so only a start button still on screen takes the focus.
 	if game.state == Game.State.TITLE:
 		(func() -> void:
-			if is_instance_valid(start) and start.is_inside_tree() and not _depart_open:
+			if is_instance_valid(start) and start.is_inside_tree():
 				_focus(start)).call_deferred()
 	_fit_title()
-	if _depart_open:
-		_open_depart()
 
 
 ## The home screen's way into the 个人 page: the job's face, the 昵称 (or 我的 without one) and ›.
@@ -1491,67 +1426,6 @@ func _mode_picker(portrait: bool) -> Control:
 func _mode_note(endless: bool) -> String:
 	return "怪一直越来越多，打到倒下为止，比谁撑得久" if endless else "撑到 10:00 下班，清完场上的怪才算通关"
 
-
-## The 出发 page (.96), from 开始搬砖: the five jobs and the picked one's card, the map (its picker
-## opens over this page and, picking 只换地图, comes back to it), and 上班 to start (the 返聘 saved
-## too, until 0.4.0).
-## The title state still: closing it goes back home.
-func _open_depart() -> void:
-	if game.state != Game.State.TITLE:
-		return
-	_depart_open = true
-	_clear(_depart_holder)
-	var portrait := _is_portrait()
-	var page := _page(Vector4(16, 20, 16, 24) if portrait else Vector4(24, 12, 24, 12))
-	_depart_holder.add_child(page)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 0)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	page.add_child(column)
-
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
-	column.add_child(header)
-	header.add_child(UiKit.round_button("ui_back", _close_depart, 44.0, Art.INK))
-	var title := UiKit.label("选职业", 22, "heavy")
-	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	header.add_child(title)
-	column.add_child(UiKit.gap(20 if portrait else 8))
-	column.add_child(_job_picker(portrait))
-	column.add_child(UiKit.gap(16 if portrait else 8))
-	# No 普通 / 无尽 switch since 0.3.29 (the user: 只留一个模式); _mode_picker is left for the record.
-	# The map button only while there is more than one map to pick (.99, the user: 地图不用选择).
-	if Maps.ORDER.size() > 1:
-		column.add_child(_map_button(portrait))
-	if TestMode.on:
-		column.add_child(UiKit.gap(8 if portrait else 4))
-		column.add_child(_test_row())
-	column.add_child(UiKit.filler())
-
-	var go := UiKit.primary_button("上班", game.start_run, 56.0 if portrait else 48.0, 20)
-	go.custom_minimum_size.x = 312.0 if portrait else 240.0
-	go.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	column.add_child(go)
-	column.add_child(UiKit.gap(12 if portrait else 6))
-	var hint := HBoxContainer.new()
-	hint.alignment = BoxContainer.ALIGNMENT_CENTER
-	hint.add_theme_constant_override("separation", 8)
-	hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hint.add_child(UiKit.icon("ui_hand", 18, Art.INK_MUTED))
-	var hint_label := UiKit.label("按住屏幕任意处拖动来走位，武器会自动攻击" if Device.is_handheld() else "WASD 或方向键走位，武器会自动攻击；左右键换职业，回车上班", 12, "muted")
-	hint_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	hint_label.custom_minimum_size = Vector2(minf(300.0, _root.size.x - 80.0), 0)
-	hint.add_child(hint_label)
-	column.add_child(hint)
-	(func() -> void:
-		if is_instance_valid(go) and go.is_inside_tree():
-			_focus(go)).call_deferred()
-	_fit_to_screen(_depart_holder)
-
-
-func _close_depart() -> void:
-	_depart_open = false
-	_show_title()
 
 ## The map in use, with its stars (how hard it is: 北京 ★★★; until .60 its working week) and its
 ## landmark, on a button that opens the map picker to pick another (.38; .34–.37 a world map,
@@ -1746,10 +1620,7 @@ func _show_map_card(id: String) -> void:
 	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	actions.add_child(start)
 	if id != Maps.current_id:
-		var switch := UiKit.secondary_button("只换地图", func() -> void:
-			# Back on the 出发 page it was picked from once the scene has restarted on the map.
-			reopen_depart = _depart_open
-			game.change_map(id), 44.0, 13)
+		var switch := UiKit.secondary_button("只换地图", func() -> void: game.change_map(id), 44.0, 13)
 		actions.add_child(switch)
 
 
@@ -1783,64 +1654,35 @@ func _blob(color: Color, alpha: float, diameter: float, offset: Vector2, from_ri
 	return disc
 
 
-## The five jobs as round faces to tap, and what the picked one plays like: side by side when
-## the screen lies sideways.
+## Home's jobs (0.4.1): the open ones (Jobs.open_jobs) as round faces to tap, the picked one's name
+## and own weapon under them. Shown only while more than one is open.
 func _job_picker(portrait: bool) -> Control:
 	var picked := game.player.job
-	var face_size := 52.0 if portrait else 36.0
+	var face_size := 48.0 if portrait else 32.0
+	var holder := VBoxContainer.new()
+	holder.add_theme_constant_override("separation", 6 if portrait else 3)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var faces := HBoxContainer.new()
 	faces.alignment = BoxContainer.ALIGNMENT_CENTER
 	faces.add_theme_constant_override("separation", 8 if portrait else 6)
 	faces.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for job_id: String in Jobs.ORDER:
-		faces.add_child(_job_face(job_id, job_id == picked, face_size))
-	# The card and under it the demo (0.2.1, the user: 缩小职业卡、放在卡下面).
-	var detail := VBoxContainer.new()
-	detail.add_theme_constant_override("separation", 6)
-	detail.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	detail.add_child(_job_detail(picked, portrait))
-	detail.add_child(_preview_view(PREVIEW_SIZE if portrait else PREVIEW_SIZE_LANDSCAPE))
-	var holder: BoxContainer = VBoxContainer.new() if portrait else HBoxContainer.new()
-	holder.alignment = BoxContainer.ALIGNMENT_CENTER
-	holder.add_theme_constant_override("separation", 10 if portrait else 14)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(faces)
-	holder.add_child(detail)
+	for job_id: String in Jobs.open_jobs():
+		faces.add_child(_job_face(job_id, job_id == picked, face_size))
+	var job_data := Jobs.data(picked)
+	var weapon: Dictionary = Upgrades.WEAPONS[job_data["weapon"]]
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 6)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(line)
+	line.add_child(UiKit.label(job_data["name"], 14, "heavy", Art.INK))
+	line.add_child(UiKit.icon(weapon["art"], 16))
+	line.add_child(UiKit.label(weapon["name"], 13, "strong", Art.INK_MUTED))
 	return holder
 
 
-## The demo's view (Game.start_preview): the game's own world, seen by a camera of its own on the
-## player, in a rounded frame. Drawn at the screen's pixel density (the view's pixels times how
-## many real pixels a logical one is), then shrunk back, so it is as sharp as the game itself.
-func _preview_view(view_size: Vector2) -> Control:
-	var density := maxf(1.0, maxf(get_window().size.x, get_window().size.y) / maxf(_root.size.x, _root.size.y))
-	var frame := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(3, 3, 3, 3)))
-	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var stage := Control.new()
-	stage.custom_minimum_size = view_size
-	stage.clip_contents = true
-	stage.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	frame.add_child(stage)
-	var container := SubViewportContainer.new()
-	container.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	container.scale = Vector2.ONE / density
-	stage.add_child(container)
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i((view_size * density).round())
-	viewport.world_2d = game.get_viewport().world_2d
-	viewport.gui_disable_input = true
-	viewport.canvas_item_default_texture_filter = get_viewport().canvas_item_default_texture_filter
-	container.add_child(viewport)
-	_preview_camera = Camera2D.new()
-	_preview_camera.zoom = Vector2.ONE * density * PREVIEW_ZOOM
-	_preview_camera.position = game.player.position
-	_preview_camera.process_mode = Node.PROCESS_MODE_ALWAYS
-	viewport.add_child(_preview_camera)
-	_preview_stage = stage
-	return frame
-
-
+## A job's face, to tap to pick it.
 func _job_face(job_id: String, picked: bool, face_size: float) -> Button:
 	var face := Button.new()
 	face.custom_minimum_size = Vector2(face_size, face_size)
@@ -1857,44 +1699,9 @@ func _job_face(job_id: String, picked: bool, face_size: float) -> Button:
 	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	centre.add_child(UiKit.icon(Jobs.JOBS[job_id]["art"], face_size * 0.82))
 	face.add_child(centre)
+	face.tooltip_text = tr(Jobs.data(job_id)["name"])
 	face.pressed.connect(_pick_job.bind(job_id))
 	return face
-
-
-## The picked job: name and its weapon's type, its own weapon and its build (sideways the build goes
-## on the name's line).
-func _job_detail(job_id: String, portrait: bool) -> Control:
-	var job_data := Jobs.data(job_id)
-	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(12, 8, 12, 8)))
-	card.custom_minimum_size = Vector2(312.0 if portrait else 356.0, 0.0)
-	card.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 2)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(column)
-	var name_row := HBoxContainer.new()
-	name_row.add_theme_constant_override("separation", 6)
-	name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(name_row)
-	name_row.add_child(UiKit.label(job_data["name"], 16, "heavy"))
-	name_row.add_child(_type_tag(Upgrades.WEAPONS[job_data["weapon"]]["type"]))
-	var stats := UiKit.label(tr("生命 %d · 护甲 %d · 移速 %d") % [job_data["hp"], job_data["armor"], job_data["speed"]], 11, "muted")
-	stats.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	if not portrait:
-		name_row.add_child(UiKit.filler())
-		name_row.add_child(stats)
-	var weapon_row := HBoxContainer.new()
-	weapon_row.add_theme_constant_override("separation", 4)
-	weapon_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(weapon_row)
-	var weapon: Dictionary = Upgrades.WEAPONS[job_data["weapon"]]
-	weapon_row.add_child(UiKit.icon(weapon["art"], 16))
-	weapon_row.add_child(UiKit.label(tr("专属武器：%s") % tr(weapon["name"]), 12, "strong"))
-	if portrait:
-		column.add_child(stats)
-	# 0.2.1 (the user: 选职业下面只用职业名和武器和数值): the pitch and the 技能 line (.81, .93) gave
-	# way to the demo under the card, which shows the weapon and the skill at work.
-	return card
 
 
 ## A weapon type as a coloured tag: 射击, 近战, 区域, 召唤.
@@ -1904,18 +1711,21 @@ func _type_tag(type: String) -> Control:
 
 
 func _pick_job(job_id: String) -> void:
-	if game.state != Game.State.TITLE:
+	if game.state != Game.State.TITLE or not Jobs.is_open(job_id):
 		return
 	game.set_job(job_id)
 	Sound.play("click")
-	# The 出发 page redrawn with it (and home behind, whose chip shows the job's face).
+	# Home redrawn with it (its faces, and the chip's face).
 	_show_title()
 
 
-## Arrow keys on the title screen: the job before or after the picked one.
+## Arrow keys on the title screen: the open job before or after the picked one.
 func _step_job(step: int) -> void:
-	var index := Jobs.ORDER.find(game.player.job)
-	_pick_job(Jobs.ORDER[(index + step + Jobs.ORDER.size()) % Jobs.ORDER.size()])
+	var open_jobs := Jobs.open_jobs()
+	if open_jobs.size() < 2:
+		return
+	var index := open_jobs.find(game.player.job)
+	_pick_job(open_jobs[(index + step + open_jobs.size()) % open_jobs.size()])
 
 
 ## Which build this is, in the bottom-right corner of the title, pause and result screens, so a
@@ -2446,8 +2256,7 @@ func _chip_grid(entries: Array, fill: Color) -> Control:
 
 # --- Result --------------------------------------------------------------------------------
 
-func _show_end(victory: bool) -> void:
-	_victory = victory
+func _show_end() -> void:
 	_clear(_end_holder)
 	var portrait := _is_portrait()
 	var page := _page(Vector4(16, 22, 16, 26) if portrait else Vector4(24, 16, 24, 24))
@@ -2468,10 +2277,10 @@ func _show_end(victory: bool) -> void:
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.add_child(right)
 
-	# A win clocked out at 10:00 and went on (0.3.29): the title says how long. 无尽模式 never won.
-	left.add_child(UiKit.kicker("IPO DAY" if victory else "ENDLESS" if game.endless else "GAME OVER"))
-	var title_text := tr("撑满 60 分钟！") if game.full_hour() else tr("加班到 %s") % _clock_text(game.elapsed) if victory \
-		else tr("无尽加班！") if game.endless else tr("项目黄了…")
+	# How long it lasted is the headline (0.4.1, the user: 撑的越久越好): no win any more (IPO DAY,
+	# 加班到 12:34 for one past 10:00 0.3.29–0.4.0; 项目黄了… for the rest).
+	left.add_child(UiKit.kicker("FULL HOUR" if game.full_hour() else "GAME OVER"))
+	var title_text := tr("撑满 60 分钟！") if game.full_hour() else tr("撑了 %s") % _clock_text(game.elapsed)
 	var title := UiKit.label(title_text, 30, "heavy")
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2486,8 +2295,8 @@ func _show_end(victory: bool) -> void:
 	var stats := HBoxContainer.new()
 	stats.add_theme_constant_override("separation", 8)
 	left.add_child(stats)
-	# How long it lasted is what the board ranks (0.3.29; a clear's time .78–0.3.28).
-	for stat: Array in [["撑了" if victory or game.endless else "存活", _clock_text(game.elapsed)], ["职级", Maps.rank_of(game.level)], ["击杀", str(game.kills)]]:
+	# The time is the title now (0.4.1): the cards are the rest (存活 first until then).
+	for stat: Array in [["职级", Maps.rank_of(game.level)], ["击杀", str(game.kills)], ["打掉 boss", str(game.achievements.boss_kills())]]:
 		var card := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(4, 6, 4, 6)))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var card_column := VBoxContainer.new()
@@ -2509,13 +2318,13 @@ func _show_end(victory: bool) -> void:
 		_board_row.add_theme_constant_override("separation", 6)
 		left.add_child(_board_row)
 		_send_clear()
-	var culprit := _culprit_row(victory)
+	var culprit := _culprit_row()
 	if culprit != null:
 		left.add_child(culprit)
 	var earned := _earned_row()
 	if earned != null:
 		left.add_child(earned)
-	var advice := _end_advice(victory)
+	var advice := _end_advice()
 	if not advice.is_empty():
 		left.add_child(_advice_card(advice))
 	var feedback := _end_feedback_row()
@@ -2570,8 +2379,9 @@ func _earned_row() -> Control:
 	return row
 
 
-## Who ended the run and how, on pink (or, after a win, who came closest).
-func _culprit_row(victory: bool) -> Control:
+## Who ended the run and how, on pink (or, after the full hour, who came closest).
+func _culprit_row() -> Control:
+	var survived := game.full_hour()
 	var killer := game.telemetry.last_hurt_by
 	if not Spawner.ENEMY_TYPES.has(killer):
 		return null
@@ -2589,11 +2399,11 @@ func _culprit_row(victory: bool) -> Control:
 	face.add_child(face_centre)
 	face_centre.add_child(UiKit.icon(data["art"], 22))
 	row.add_child(face)
-	row.add_child(UiKit.label("差点送走我的" if victory else "凶手", 14, "muted"))
+	row.add_child(UiKit.label("差点送走我的" if survived else "凶手", 14, "muted"))
 	var name_label := UiKit.label(data["name"], 14, "heavy")
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
-	if not victory:
+	if not survived:
 		# A boss has the last word (BossKits): 「项目延期，责任在你」.
 		var last_word: String = BossKits.KITS[killer]["lines"].get("kill", "") if BossKits.has(killer) else ""
 		var how := game.telemetry.last_hurt_how
@@ -2605,8 +2415,8 @@ func _culprit_row(victory: bool) -> Control:
 
 ## The next run's one tip after a loss, as [headline, detail]: what most likely went wrong (the
 ## live data's early deaths were mostly one-weapon builds).
-func _end_advice(victory: bool) -> Array:
-	if victory:
+func _end_advice() -> Array:
+	if game.full_hour():
 		return []
 	var weapons := game.player.weapons.size()
 	if weapons <= 2:
@@ -2724,7 +2534,7 @@ func _make_share_image() -> void:
 	var card := ShareCard.new()
 	add_child(card)
 	# From the pause screen it is the run so far.
-	card.build(game, _victory, _root.theme, game.state != Game.State.ENDED)
+	card.build(game, _root.theme, game.state != Game.State.ENDED)
 	var image: Image = await card.capture()
 	card.queue_free()
 	_sharing = false
@@ -3004,11 +2814,6 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	var longest := 0
 	for entry: Dictionary in entries:
 		longest = maxi(longest, int(entry.get("seconds", 0)))
-	var wins_by_job: Dictionary = Progress.stat("wins", {})
-	var map_wins: Dictionary = Progress.stat("map_wins", {})
-	var wins := 0
-	for count: Variant in map_wins.values():
-		wins += int(count)
 	# Bosses: every 怪物图鉴 group after the first (小怪), the maps' four each.
 	var boss_kills := 0
 	for group: Dictionary in Bestiary.GROUPS.slice(1):
@@ -3016,12 +2821,11 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 			boss_kills += Bestiary.kills(type_id)
 	body.add_child(UiKit.label("生涯数据", 13, "strong", Art.INK_MUTED))
 	var grid := GridContainer.new()
-	grid.columns = 3 if portrait else 5
+	grid.columns = 2 if portrait else 4
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	for stat: Array in [
 		["局数", str(runs)],
-		["通关", str(wins)],
 		["累计击杀", str(int(Progress.stat("kills", 0)))],
 		["打掉 boss", str(boss_kills)],
 		["最长存活", _clock_text(longest) if longest > 0 else "-"],
@@ -3029,27 +2833,14 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		grid.add_child(_stat_cell(stat[0], stat[1]))
 	body.add_child(grid)
 
-	body.add_child(UiKit.label("各职业通关", 13, "strong", Art.INK_MUTED))
-	var jobs := HBoxContainer.new()
-	jobs.add_theme_constant_override("separation", 6)
-	for job_id: String in Jobs.ORDER:
-		var cell := VBoxContainer.new()
-		cell.add_theme_constant_override("separation", 0)
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var face := UiKit.icon(Jobs.data(job_id)["art"], 34)
-		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		cell.add_child(face)
-		var count := UiKit.label("×%d" % int(wins_by_job.get(job_id, 0)), 13, "strong", Art.INK)
-		count.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cell.add_child(count)
-		jobs.add_child(cell)
-	body.add_child(jobs)
+	# Each open job's longest of the kept runs (0.4.1; how many wins until then), "-" for none yet;
+	# only while more than one is open (the one there is has 最长存活 above).
+	if Jobs.open_jobs().size() > 1:
+		body.add_child(_job_records_row(entries))
 
 	body.add_child(UiKit.label("各地图" if Maps.ORDER.size() > 1 else "地图", 13, "strong", Art.INK_MUTED))
 	for map_id: String in Maps.ORDER:
-		body.add_child(_map_record_row(map_id, int(map_wins.get(map_id, 0)), entries))
+		body.add_child(_map_record_row(map_id, entries))
 
 	if cloud != null and cloud.status != Cloud.Status.OFF:
 		body.add_child(UiKit.label("云存档", 13, "strong", Art.INK_MUTED))
@@ -3076,9 +2867,40 @@ func _stat_cell(caption: String, value: String) -> Control:
 	return cell
 
 
-## A map on the 个人 page: its landmark, name, how many clears, and the best of the kept runs there
-## (the fastest clear, or the longest run when none was won), as the boards put it.
-func _map_record_row(map_id: String, wins: int, entries: Array) -> Control:
+## The 个人 page's 各职业最长存活 (0.4.1): a caption, then each open job's face over its longest of
+## the kept runs, "-" for none yet.
+func _job_records_row(entries: Array) -> Control:
+	var longest_by_job := {}
+	for entry: Dictionary in entries:
+		var entry_job := str(entry.get("job", ""))
+		longest_by_job[entry_job] = maxi(int(longest_by_job.get(entry_job, 0)), int(entry.get("seconds", 0)))
+	var holder := VBoxContainer.new()
+	holder.add_theme_constant_override("separation", 6)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(UiKit.label("各职业最长存活", 13, "strong", Art.INK_MUTED))
+	var jobs := HBoxContainer.new()
+	jobs.add_theme_constant_override("separation", 6)
+	holder.add_child(jobs)
+	for job_id: String in Jobs.open_jobs():
+		var cell := VBoxContainer.new()
+		cell.add_theme_constant_override("separation", 0)
+		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var face := UiKit.icon(Jobs.data(job_id)["art"], 34)
+		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		cell.add_child(face)
+		var job_longest := int(longest_by_job.get(job_id, 0))
+		var count := UiKit.label(_clock_text(job_longest) if job_longest > 0 else "-", 13, "strong", Art.INK)
+		count.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		cell.add_child(count)
+		jobs.add_child(cell)
+	return holder
+
+
+## A map on the 个人 page: its landmark, name and the longest of the kept runs there (0.4.1; how many
+## clears and the fastest until then).
+func _map_record_row(map_id: String, entries: Array) -> Control:
 	var strip := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, 1, UiKit.RADIUS_MD, Vector4(10, 6, 10, 6)))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
@@ -3089,22 +2911,11 @@ func _map_record_row(map_id: String, wins: int, entries: Array) -> Control:
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(name)
-	var fastest := 0
 	var longest := 0
 	for entry: Dictionary in entries:
-		if str(entry.get("map", "")) != map_id:
-			continue
-		var seconds := int(entry.get("seconds", 0))
-		if entry.get("result", "") == "win":
-			fastest = seconds if fastest == 0 else mini(fastest, seconds)
-		else:
-			longest = maxi(longest, seconds)
-	var best := "-"
-	if fastest > 0:
-		best = Leaderboard.record_text(fastest * 1000, true)
-	elif longest > 0:
-		best = Leaderboard.record_text(longest * 1000, false)
-	var numbers := UiKit.label(tr("通关 %d 次 · 最好 %s") % [wins, best], 12, "muted")
+		if str(entry.get("map", "")) == map_id:
+			longest = maxi(longest, int(entry.get("seconds", 0)))
+	var numbers := UiKit.label(tr("最长存活 %s") % (_clock_text(longest) if longest > 0 else "-"), 12, "muted")
 	numbers.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	numbers.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(numbers)
@@ -3147,16 +2958,14 @@ func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 func _fill_history(body: VBoxContainer) -> void:
 	var entries := RunHistory.entries()
 	if entries.is_empty():
-		body.add_child(_collection_note(tr("还没有战绩：打满 30 秒的局（通关、被裁、下班）都会记在这里，留最近 %d 局") % Progress.RUNS_KEPT))
+		body.add_child(_collection_note(tr("还没有战绩：打满 30 秒的局都会记在这里，留最近 %d 局") % Progress.RUNS_KEPT))
 		return
-	var wins := 0
 	var longest := 0
 	var most_kills := 0
 	for entry: Dictionary in entries:
-		wins += 1 if entry.get("result", "") == "win" else 0
 		longest = maxi(longest, int(entry.get("seconds", 0)))
 		most_kills = maxi(most_kills, int(entry.get("kills", 0)))
-	body.add_child(_collection_note(tr("最近 %d 局 · 通关 %d 次 · 最长存活 %s · 最多击杀 %d") % [entries.size(), wins, _clock_text(longest), most_kills]))
+	body.add_child(_collection_note(tr("最近 %d 局 · 最长存活 %s · 最多击杀 %d") % [entries.size(), _clock_text(longest), most_kills]))
 	for entry: Dictionary in entries:
 		body.add_child(_history_row(entry))
 
@@ -3423,7 +3232,7 @@ func _fill_reset(body: VBoxContainer) -> void:
 	var cloud := Cloud.shared()
 	var lines := PackedStringArray()
 	if _confirm_reset == 1:
-		lines.append(tr("重置会清空这台设备上的全部进度：成就、图鉴、各地图的通关记录，从头开始。"))
+		lines.append(tr("重置会清空这台设备上的全部进度：成就、图鉴和战绩，从头开始。"))
 		if cloud != null and cloud.code != "":
 			lines.append(tr("这台设备会换一个新的存档码。原来的存档码 %s 还能用：别的设备上的进度不受影响，以后输入它还能把旧进度合并回来，先记下来。") % Cloud.format_code(cloud.code))
 		else:
@@ -3862,7 +3671,7 @@ func _send_clear() -> void:
 		# 榜上有名 (0.3.18): top 3 on the job's board, the only one since 0.4.0.
 		game.achievements.on_board_rank(Leaderboard.last_rank)
 		_show_board_row(tr("%s榜第 %d 名 · 最好 %s") % [_board_name(), Leaderboard.last_rank,
-			Leaderboard.record_text(Leaderboard.last_best_ms, Leaderboard.last_best_cleared)], false)
+			Leaderboard.time_text(Leaderboard.last_best_ms)], false)
 	else:
 		_show_board_row(Leaderboard.error_text(answer), not Leaderboard.has_name())
 
@@ -4120,7 +3929,7 @@ func _open_board() -> void:
 		_board_note = ""
 		_board_map = Maps.current_id
 		# The job picked for the next run first: there is no board of every job since 0.4.0.
-		_board_job = game.player.job if Jobs.JOBS.has(game.player.job) else Jobs.ORDER[0]
+		_board_job = game.player.job if Jobs.is_open(game.player.job) else Jobs.DEFAULT
 		Telemetry.send_event("leaderboard", {"action": "open"})
 	_board_open = true
 	_clear(_board_holder)
@@ -4157,8 +3966,13 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 		_board_map = Maps.current_id
 	# One board a map since 0.3.29 (the 普通 / 无尽 switch of 0.2.0 went with 无尽模式), and one a job
 	# (0.3.7); since 0.4.0 only the jobs', new ones (the user: 排行榜 只有职业; 新开).
-	body.add_child(_board_job_picker())
-	body.add_child(_collection_note(tr("0.4.0 起重新开榜，每个职业一个榜。按撑了多久排，越久越前；撑过 10:00 下班就算通关，撑过 1 分钟就上榜。每人每个职业留最好的一次")))
+	# Faces to switch boards only while more than one job is open (Jobs.OPEN).
+	if Jobs.open_jobs().size() > 1:
+		body.add_child(_board_job_picker())
+	if Jobs.open_jobs().size() > 1:
+		body.add_child(_collection_note(tr("0.4.0 起重新开榜，每个职业一个榜。按撑了多久排，越久越前；撑过 1 分钟就上榜。每人每个职业留最好的一次")))
+	else:
+		body.add_child(_collection_note(tr("0.4.0 起重新开榜。按撑了多久排，越久越前；撑过 1 分钟就上榜。每人留最好的一次")))
 	var names: Array = []
 	for map_id: String in Maps.ORDER:
 		names.append(tr(Maps.script_of(map_id).NAME))
@@ -4216,14 +4030,14 @@ func _load_board(map_id: String, job: String) -> void:
 	_open_board()
 
 
-## The 排行榜 page's job row (0.3.7): each job's face, the picked one in the brand's colour (全部 first
-## until 0.4.0).
+## The 排行榜 page's job row (0.3.7): each open job's face, the picked one in the brand's colour
+## (全部 first until 0.4.0).
 func _board_job_picker() -> Control:
 	var row := HBoxContainer.new()
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_theme_constant_override("separation", 6)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for job_id: String in Jobs.ORDER:
+	for job_id: String in Jobs.open_jobs():
 		var picked := job_id == _board_job
 		var button := Button.new()
 		button.custom_minimum_size = Vector2(40.0, 40.0)
@@ -4268,10 +4082,9 @@ func _board_line(record: Dictionary) -> Control:
 	shown_name.clip_text = true
 	shown_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(shown_name)
-	# How long a run lasted (0.3.29): one past 10:00 (won) in the bold 12:34.5, one short of it muted,
-	# 撑到 7:42.
-	var cleared: bool = record.get("cleared", true)
-	var time := UiKit.label(Leaderboard.record_text(int(record.get("ms", 0)), cleared), 14 if cleared else 13, "display" if cleared else "strong", Art.INK if cleared else Art.INK_MUTED)
+	# How long a run lasted, 12:34.5, all alike since 0.4.1 (0.3.29–0.4.0 one short of 10:00 muted,
+	# 撑到 7:42).
+	var time := UiKit.label(Leaderboard.time_text(int(record.get("ms", 0))), 14, "display", Art.INK)
 	time.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	row.add_child(time)
 	# 举报 (.78–.96) is gone with changing names (.97, the user: 去掉).

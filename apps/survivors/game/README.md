@@ -1,6 +1,6 @@
 # survivors
 
-大厂幸存者（Big Tech Survivors，`.18` 以前叫「硅谷幸存者」）—— Godot 4 做的割草类 roguelike（Vampire Survivors 风）。武器全自动攻击，你只管走位、捡经验、升级三选一，躲开 Bug、会议和 Deadline，撑过 10 分钟就能敲钟上市。中英双语，电脑和手机（触屏摇杆 / 陀螺仪）都能玩。
+大厂幸存者（Big Tech Survivors，`.18` 以前叫「硅谷幸存者」）—— Godot 4 做的割草类 roguelike（Vampire Survivors 风）。武器全自动攻击，你只管走位、捡经验、升级三选一，躲开 Bug、会议和 Deadline，没有通关，撑得越久越好（`0.4.1` 起；之前撑过 10 分钟算通关）。中英双语，电脑和手机（触屏摇杆 / 陀螺仪）都能玩。
 
 线上：<https://survivors.lab115.com>。这个目录是游戏的 Godot 工程；上一级 `apps/survivors/` 的 Dockerfile 在部署时从这里导出 Web 版并用 nginx 提供（见那里的 README）。
 
@@ -15,7 +15,7 @@ godot -e --path apps/survivors/game           # 用编辑器打开
 ## 玩法
 
 - **操作**：WASD / 方向键 / 手柄左摇杆移动；手机按住屏幕任意处拖动（虚拟摇杆），或在「设置」里打开陀螺仪后倾斜手机（可选，默认关，默认用手指）。陀螺仪左右以真水平为准；前后以开局 / 从暂停回来时拿手机的角度为准（取开头 0.5 秒的平均），玩的时候右上角的手机按钮可随时重新校准。Esc / P / 右上角按钮暂停；升级时按数字键或点卡片；暂停或结束时按 R 重开。窗口失焦会自动暂停。
-- **职业**（`jobs.gd`）：开局在开始画面选，记住上次的选择，新玩家默认程序员。程序员（回车键）、产品经理（激光笔）、设计师（网格线）、运维（防火墙）、数据科学家（抽样）。职业之间只差专属武器和体质：生命都是 100，打得近的（激光笔、抽样）护甲 2、移速 60，打得远的（回车键、网格线）护甲 0、移速 66，运维护甲 1、移速 63。专属武器每次升级是一对卡，两个方向二选一（比如 激光笔「更长」或「更宽」），`.35` 起两个方向各算各的等级，各能升 4 次。
+- **职业**（`jobs.gd`）：`0.4.1` 起只开放程序员（`Jobs.OPEN`，用户：其他职业先完全隐藏），另外 4 个先藏起来，首页、排行榜、个人页、成就、官网都不出现，撑多久都不解锁，测试模式全开；不止一个开放时首页点头像换职业，点「开始搬砖」直接开局（`.96`–`0.4.0` 中间有一页「出发」选职业），记住上次的选择。程序员（回车键）、产品经理（激光笔）、设计师（网格线）、运维（防火墙）、数据科学家（抽样）。职业之间只差专属武器和体质：生命都是 100，打得近的（激光笔、抽样）护甲 2、移速 60，打得远的（回车键、网格线）护甲 0、移速 66，运维护甲 1、移速 63。专属武器每次升级是一对卡，两个方向二选一（比如 激光笔「更长」或「更宽」），`.35` 起两个方向各算各的等级，各能升 4 次。
 - **武器**（15 把，各 5 级，分射击 / 近战 / 区域 / 召唤四类；数值和参考来源见 `DESIGN.md` 2.2）：每个职业一把专属（回车键、激光笔、网格线、防火墙、抽样），另外 10 把公共：屏保、复制粘贴、机械键盘、邮件抄送、钢笔工具、Wi-Fi 信号、云端部署、拉会、无人机、外包团队。武器格 6 个，能拿的比格子多，要取舍。武器进化（满级 + 带着对应被动，开年终奖时变成更强的形态）从 `.27` 起暂时关闭、之后重新设计，开关是 `upgrades.gd` 的 `EVOLUTION_ON`，进化表和各武器的进化形态代码都还在。
 - **被动**（一局最多带 6 种，各 5 级）：加数值的有冰美式（伤害）、降噪耳机（减伤）、撸铁（生命上限）、电动滑板（移速）、双屏显示器（冷却）、人脉名片（拾取范围）、工位绿植（回血）、锦鲤（运气）；有自己玩法的有股票期权（拿到后每撑 1 分钟伤害再涨一点，越早拿越赚）、背锅侠（挨打时按受到伤害的几倍炸伤身边的怪）、降本增效（打死的怪有几率爆炸，能连环炸）、开源项目（打死怪有几率留下一个小炮台打 8 秒）、站会（每隔一阵震开并定住身边的怪）、午休（站着不动 1 秒后快速回血，头上冒 Zz）。这几个的逻辑在 `perks.gd`。
 - **升级卡**：卡上除了文案，还用蓝字写出具体数字（「伤害 14 → 18 · 数量 1 → 2」，武器最多列两项；伤害和间隔已算上当前的加成，和飘出来的伤害数字对得上）。每局头两次升级保底给新武器卡（第一次至少 2 张、第二次至少 1 张），手上不到 3 把武器时新武器卡标「推荐」—— 线上数据里新手常常前几次全拿被动，只有 1 把武器，3、4 分钟就死。
@@ -77,7 +77,7 @@ scripts/
 ├── telemetry.gd       # 匿名对局数据，发到 stats.lab115.com 的 Umami（见下文「对局数据」）
 ├── boss_pointers.gd   # 屏幕边缘指向屏幕外 boss 和已开门地标的箭头
 ├── pickup.gd / projectile.gd / effects.gd
-├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页 / 出发 / 成就 / 个人（生涯、战绩、图鉴、云存档）/ 排行榜（`0.4.0` 起只有职业榜）/ 升级（含 boss 选卡）/ 暂停 / 结算 / 设置画面
+├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页（开始搬砖；不止一个职业开放时上面有职业头像）/ 成就 / 个人（生涯、战绩、图鉴、云存档）/ 排行榜（`0.4.0` 起只有职业榜）/ 升级（含 boss 选卡）/ 暂停 / 结算 / 设置画面
 ├── ui/ui_kit.gd       # 界面控件：按钮、卡片、分段选择、开关、标签、等级点（照设计画布）
 ├── ui/share_card.gd   # 结算页的战绩图
 ├── ui/departures.gd   # 选目的地的出发大屏（.38）：一行一座城，点选、新开放时翻牌
@@ -94,7 +94,7 @@ assets/audio/          # sfx/ 音效（按用途命名）、music/ 标题和战�
 assets/soco-st/        # soco-st 的楼（入库；tools/fetch_soco_st.sh 记录来源、可重新下载）
 ```
 
-**平衡公式**（`.72`）：改数值前后各跑一次 `godot --headless --path . -s tools/dump_compendium.gd -- /tmp/compendium.json && python3 tools/balance.py /tmp/compendium.json`，它按 DESIGN.md 2.8 的固定公式算各地图开局的预测通关率（`0.4.0` 起没有局外成长，只剩这一列；之前还有培训 / 打卡 / 练满）；公式不改，只在用 `tests/balance_bot.gd` 重新校准时改它顶部的 `PARAMS`。
+**平衡公式**（`.72`）：改数值前后各跑一次 `godot --headless --path . -s tools/dump_compendium.gd -- /tmp/compendium.json && python3 tools/balance.py /tmp/compendium.json`，它按 DESIGN.md 2.8 的固定公式算各地图开局的预测撑过 10 分钟的比例（`0.4.0` 起没有局外成长，只剩这一列；之前还有培训 / 打卡 / 练满）；公式不改，只在用 `tests/balance_bot.gd` 重新校准时改它顶部的 `PARAMS`。
 
 **渠道报表**（`.94`）：`python3 tools/channel_report.py [--days 30]`，同样走只读查询脚本，按浏览器第一次打开时的渠道（`source`）出设备数、次日 / 7 日内回访、人均局数、撑到 10:00 的比例；每个渠道的链接见 `../README.md`「渠道链接」。
 
@@ -111,8 +111,9 @@ assets/soco-st/        # soco-st 的楼（入库；tools/fetch_soco_st.sh 记录
 线上每一局都会匿名上报到自建的 Umami（stats.lab115.com，和 daily 共用一个实例），用来看难度和平衡：
 - `game_ready`：每次打开页面、开始画面出来时发一次，带 `load_ms`（从开始加载页面算起的毫秒数）。有浏览量没有它的，就是加载时流失的人；`.30` 起还带 `from`、`runs_before`、`lang`，好按来源和新老玩家看谁在开始画面就走了。
 - `run_start`：职业（`job`）、设备（手机 / 电脑）、屏幕尺寸、横竖屏、语言、陀螺仪 / 音效 / 音乐开关、这台设备之前玩过几局、`from`（链接上的 `?from=`，战绩图二维码带进来的是 `share`），页面打开后的第一局还带 `page_ms`（开局时距离打开页面多久）；`.19` 起带 `stamps`、`achievements`（这台设备打过几个卡、拿了几个成就：打卡有永久加成，比强度时要按它分开看），`.20` 起带 `map`（`sv` 硅谷 / `bj` 北京），`.28` 起带 `cloud`（这台设备云存档的状态：`synced` / `offline` / `connecting` / `disabled` / `off`，用来看微信等内置浏览器里连不连得上；不带账号），`.30` 起带 `page_run`（这一局是这次打开页面的第几局，2 以上就是「再来一局」）。
-- `run_end`：职业（`job`）、结局（`win` / `died` / `restart` 从暂停页重开或结算页回主页（`.46` 前叫换职业） / `quit` 中途关页面）、存活秒数、等级、击杀、最后伤到玩家的怪（死了就是凶手）和那一下是怎么打中的（`killer_how`：contact / charge / bullet / pie）、武器和被动等级、进化了的武器（`evolved`）、各武器伤害占比（`dmg_*`，百分比，只有打出过伤害的才有）、选卡顺序（专属武器的方向卡记成 `prd:b` 这样）、`offered`（每张卡被拿出来几次，和选卡顺序一起算选中率）、`chests`（年终奖开出的绩效：`angel` / `series_a` / `ipo` 是绩效 B / A / S，沿用钱袋时代的 id）、`.46` 起的 `chest_upgrades`（年终奖送的升级，按顺序的卡 id，写法同 `picks`）、每 30 秒一个「秒:等级/血量/敌人数」的时间线、遇到和打掉的 boss 数、结束时所在的区（`district`）、平均和最差帧率；`.19` 起带 `new_stamps`、`new_achievements`（这局新打卡的地标和新拿的成就，逗号分隔），`.20` 起带 `map`，`.21` 起带 `boss_rolls`（这局的 boss 排期：出场秒数、种类、`+` 额外招式、`!` 词条，如 `62:layoff+quake!996`），`.27` 起带 `luck`（结束时的运气）、`rarities`（这局拿到的升级按稀有度计数，普通,优秀,稀有,史诗,传说，如 `14,5,2,1,0`）和 `lucky_cards`（运气多给了一张卡的升级次数），`.96` 起带 `rerolls`（这局刷新了几次升级卡，刷出来的卡也算进 `offered`；买了几级刷新在 `run_start` 的 `training` 里，如 `reroll:2`）。每局带一个随机 id，用来去重。
+- `run_end`：职业（`job`）、结局（`died` / `full` 撑满 60 分钟 / `win`（`0.3.29`–`0.4.0`：撑过 10:00 后倒下）/ `restart` 从暂停页重开或结算页回主页（`.46` 前叫换职业） / `quit` 中途关页面）、存活秒数、等级、击杀、最后伤到玩家的怪（死了就是凶手）和那一下是怎么打中的（`killer_how`：contact / charge / bullet / pie）、武器和被动等级、进化了的武器（`evolved`）、各武器伤害占比（`dmg_*`，百分比，只有打出过伤害的才有）、选卡顺序（专属武器的方向卡记成 `prd:b` 这样）、`offered`（每张卡被拿出来几次，和选卡顺序一起算选中率）、`chests`（年终奖开出的绩效：`angel` / `series_a` / `ipo` 是绩效 B / A / S，沿用钱袋时代的 id）、`.46` 起的 `chest_upgrades`（年终奖送的升级，按顺序的卡 id，写法同 `picks`）、每 30 秒一个「秒:等级/血量/敌人数」的时间线、遇到和打掉的 boss 数、结束时所在的区（`district`）、平均和最差帧率；`.19` 起带 `new_stamps`、`new_achievements`（这局新打卡的地标和新拿的成就，逗号分隔），`.20` 起带 `map`，`.21` 起带 `boss_rolls`（这局的 boss 排期：出场秒数、种类、`+` 额外招式、`!` 词条，如 `62:layoff+quake!996`），`.27` 起带 `luck`（结束时的运气）、`rarities`（这局拿到的升级按稀有度计数，普通,优秀,稀有,史诗,传说，如 `14,5,2,1,0`）和 `lucky_cards`（运气多给了一张卡的升级次数），`.96` 起带 `rerolls`（这局刷新了几次升级卡，刷出来的卡也算进 `offered`；买了几级刷新在 `run_start` 的 `training` 里，如 `reroll:2`）。每局带一个随机 id，用来去重。
 - **`0.4.0` 起**（去掉局外成长）：`run_start` 不再带 `stamps`、`revives`、`training`、`salary`；`run_end` 不再带 `chests`、`chest_upgrades`、`salary`、`red_packets`、`new_stamps`、`checkins`、`forms`、`revive`、`revive_at`，加 `boss_picks`（这局 boss 和会议室给的选卡拿了几次）。上面两条里提到这些字段的是 `0.3.x` 及以前的数据。
+- **`0.4.1` 起**（去掉 10 分钟的通关）：`run_end` 的 `result` 不再有 `win`，倒下都是 `died`；`won` 字段还在，意思不变：这局撑过了 10:00（要数撑过 10 分钟的局就看它）。
 - `load_abandoned`（`.30`，网页发）：游戏还没加载出来（没到 `game_ready`）页面就被切走或关掉，带 `ms`（等了多久）和 `progress`（下载到百分之几，不知道时是 -1）。手机只是临时切到别的 App 也会发，同一个 `page` 后面有 `game_ready` 的就是回来了。连统计脚本都还没加载好时存进 localStorage，下次打开再补发。
 - `cloud_action`（`.30`）：云存档和「个人 → 云存档」页（`.96` 前在「设置」里），`action` 加 `result`：`connect`（每次打开页面第一次同步完时一条：`synced` / `offline`，带 `ms`、`merged` 云端有没有带来进度）、`open`（打开「存档」页，带 `status`）、`code`（生成存档码：`ok` / `offline`）、`copy`（点了「复制」）、`copied`（网页浮层里的复制按钮：`ok` / `hold`，`hold` 是只能长按复制）、`redeem`（输入存档码：`ok` / `invalid` / `not_found` / `offline`，`previous` 是换之前的账号）、`redeem_cancelled`（输入框点了取消）、`delete`（`ok` / `offline`，`account` 是被删的那个）、`enable`。
 - `share`（`.30`）：战绩图。`open` 由游戏发，带 `where`（`end` 结算页 / `pause` 暂停页）；之后网页浮层发 `share`（点了分享）、`shared` / `share_cancelled`（系统分享面板的结果）、`save`、`close`。微信里长按图片保存看不到。
@@ -180,7 +181,7 @@ godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=60 
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --lang=zh --seconds=80 --god --die-at=75 --pause-at=40 --shots=/tmp/shots --shot-every=30
 ```
 
-玩北京 / 西雅图 / 伦敦 / 新加坡：`--map=bj` / `--map=sea` / `--map=ldn` / `--map=sg`（不管解锁没有）。开局马上来这张图的天气：`--weather`；截选目的地页：`--departures`，带某座城的登机牌 `--departures=sea`（配 `--shots`）。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人 · 生涯）、`3`（个人 · 战绩）、`4`（个人 · 图鉴）；`--depart` 截出发页。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。机器人的成就只记在内存里，不会写进你本机的存档。
+玩北京 / 西雅图 / 伦敦 / 新加坡：`--map=bj` / `--map=sea` / `--map=ldn` / `--map=sg`（不管解锁没有）。开局马上来这张图的天气：`--weather`；截选目的地页：`--departures`，带某座城的登机牌 `--departures=sea`（配 `--shots`）。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人 · 生涯）、`3`（个人 · 战绩）、`4`（个人 · 图鉴）；出发页和它的 `--depart` `0.4.1` 去掉了。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。机器人的成就只记在内存里，不会写进你本机的存档。
 
 ```bash
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window=405x720 --handheld --seconds=3 --collection=0 --shots=/tmp/shots

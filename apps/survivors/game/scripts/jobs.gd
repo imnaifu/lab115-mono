@@ -70,10 +70,31 @@ const TYPES := {
 ## Weapon slots, the same for every job.
 const MAX_WEAPONS := 6
 
-## The job picked last on this device (the title screen remembers it), or the programmer.
+## The jobs a player can pick (0.4.1, the user: 其他职业先完全隐藏, 暂时只留程序员): only the
+## programmer, however long any run has lasted. The four others are left out of every page (home,
+## 排行榜, 我的, 成就, the site) until they are put back here; their code stays as it is. 测试模式 has
+## all five, to try any. (0.4.1 first had them all open after a run past 10:00; that was taken out
+## before it went live. Each job's `wins` are still counted, Achievements.reach_ten_minutes.)
+const OPEN := ["coder"]
+
+
+## The job picked last on this device (the title screen remembers it), or the programmer; the
+## programmer too while that one isn't open (a save from before 0.4.1 may have picked any). A job
+## the smoke test asks for (Settings.overrides) is played whatever is open.
 static func saved() -> String:
 	var job: String = Settings.get_value("job", DEFAULT)
-	return job if JOBS.has(job) else DEFAULT
+	if not JOBS.has(job) or not (is_open(job) or Settings.overrides.has("job")):
+		return DEFAULT
+	return job
+
+
+static func is_open(job: String) -> bool:
+	return TestMode.on or OPEN.has(job)
+
+
+## The jobs on offer, in title-screen order.
+static func open_jobs() -> Array:
+	return ORDER.filter(func(job: String) -> bool: return is_open(job))
 
 
 static func data(job: String) -> Dictionary:
