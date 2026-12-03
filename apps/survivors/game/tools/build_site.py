@@ -650,22 +650,22 @@ def build(data: dict, art_dir: pathlib.Path) -> str:
     hero_arts = "".join(art(name, 56) for name in [data["jobs"][0]["art"], "bug", "meeting", "deadline", "ai_boss", "icon_trophy", "bell"])
     page = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>大厂幸存者 · Big Tech Survivors</title>
-<meta name="description" content="大厂幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，看你能撑多久。职业、属性、武器、被动、升级、掉落、地图、难度、地标和怪物图鉴。">
-<meta property="og:title" content="大厂幸存者 Big Tech Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，看你能撑多久。打开网页就能玩。">
+<title>硅谷幸存者 · Silicon Valley Survivors</title>
+<meta name="description" content="硅谷幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，看你能撑多久。职业、属性、武器、被动、升级、掉落、地图、难度、地标和怪物图鉴。">
+<meta property="og:title" content="硅谷幸存者 Silicon Valley Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，看你能撑多久。打开网页就能玩。">
 <meta property="og:image" content="https://survivors.lab115.com/index.png"><meta property="og:url" content="https://survivors.lab115.com/guide/">
 <meta name="theme-color" content="#f7c948">
 <style>{STYLE}</style></head><body>
-<nav class="top"><div class="inner"><span class="brand">大厂幸存者</span>
+<nav class="top"><div class="inner"><span class="brand">硅谷幸存者</span>
 <a class="link" href="#how">怎么玩</a><a class="link" href="#jobs">职业</a><a class="link" href="#stats">属性</a><a class="link" href="#weapons">武器</a><a class="link" href="#passives">被动</a><a class="link" href="#upgrades">升级</a><a class="link" href="#drops">掉落</a><a class="link" href="#objects">地图上的东西</a><a class="link" href="#maps">地图</a><a class="link" href="#difficulty">难度</a><a class="link" href="#landmarks">地标</a><a class="link" href="#bestiary">图鉴</a><a class="link" href="#achievements">成就</a><a class="link" href="#faq">问答</a>
 <a class="play" href="{PLAY_URL}">开始玩</a></div></nav>
 <main><header class="hero"><div class="hero-art">{hero_arts}</div>
-<h1>大厂幸存者</h1><div class="en">BIG TECH SURVIVORS</div>
+<h1>硅谷幸存者</h1><div class="en">SILICON VALLEY SURVIVORS</div>
 <p class="tagline">躲开 Bug、会议和 Deadline，看你能撑多久。<br>打开网页就能玩，手机单手、电脑键盘都行。</p>
 <a class="btn primary" href="{PLAY_URL}">开始搬砖</a>
 <span class="version">版本 {esc(data['version'])} · 本页内容由游戏数据生成</span></header>
 {body}</main>
-<footer>大厂幸存者 · 所有公司名、招牌都是自己画的谐音梗，与真实公司无关 · <a href="{PLAY_URL}">survivors.lab115.com/play</a></footer>
+<footer>硅谷幸存者 · 所有公司名、招牌都是自己画的谐音梗，与真实公司无关 · <a href="{PLAY_URL}">survivors.lab115.com/play</a></footer>
 <script>var ART = {json.dumps(_arts(data, body + hero_arts, art_dir), ensure_ascii=False)};{SCRIPT}</script>
 </body></html>"""
     return page

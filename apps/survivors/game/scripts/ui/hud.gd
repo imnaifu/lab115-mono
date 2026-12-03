@@ -1300,7 +1300,7 @@ func _show_title() -> void:
 	column.add_child(UiKit.filler())
 	# No kicker over the name (.98, the user: 上面那个灰色中英文版本都去掉吧): in English it said the
 	# same thing twice.
-	_title_heading = _heading("大厂幸存者", TITLE_SIZE if portrait else 40)
+	_title_heading = _heading("硅谷幸存者", TITLE_SIZE if portrait else 40)
 	column.add_child(_title_heading)
 	# The jobs' faces only while there is more than one to pick (0.4.1, the user: 其他职业先完全隐藏).
 	# Sideways the page is 360 high: with them, the gaps tighten.
@@ -1779,7 +1779,7 @@ func _size_heading(holder: Control, font_size: int) -> void:
 
 
 ## Shrinks the title when its name in the current language is too wide for one line on this
-## screen (Big Tech Survivors on an upright phone).
+## screen (Silicon Valley Survivors on an upright phone).
 func _fit_title() -> void:
 	if _title_heading == null or not is_instance_valid(_title_heading) or _root.size.x <= 0.0:
 		return

@@ -10,7 +10,7 @@ const LANGUAGES := ["zh", "en"]
 
 const EN := {
 	# Title and HUD
-	"大厂幸存者": "Big Tech Survivors",
+	"硅谷幸存者": "Silicon Valley Survivors",
 	"开始搬砖": "Clock In",
 	"设置": "Settings",
 	"按数字键或点卡片选择": "Press a number key or tap a card",
@@ -1575,7 +1575,7 @@ static func current() -> String:
 static func apply(code: String) -> void:
 	TranslationServer.set_locale(code)
 	# On the web this is the tab title.
-	DisplayServer.window_set_title(TranslationServer.translate("大厂幸存者"))
+	DisplayServer.window_set_title(TranslationServer.translate("硅谷幸存者"))
 	# Mirrored for the loading page (web/loading.js), which shows the name before the game, and
 	# its saved settings, can be read.
 	if OS.has_feature("web"):

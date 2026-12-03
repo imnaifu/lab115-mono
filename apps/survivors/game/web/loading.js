@@ -7,39 +7,37 @@
 (function () {
 	var TEXT = {
 		zh: {
-			title: '大厂幸存者',
+			title: '硅谷幸存者',
 			tip: '小贴士',
 			booting: '下载完了，正在开机…',
+			// Kept to what the game has now (0.4.2): no 打卡, 培训, 年终奖 or 无尽模式 since 0.4.0 and
+			// no clear since 0.4.1.
 			tips: [
-				'站进黄色的圈里满 10 秒就能打卡，加成永久有效',
-				'地标在 1、3、5、7、9 分钟开门',
+				'没有通关，撑得越久越好',
+				'武器全自动攻击，你只管走位',
 				'技能靠击杀充能，充满了点右上角就能放',
-				'撑到 10:00 下班，清完场上的怪才算通关',
-				'出发页能选无尽模式：怪一直越来越多，比谁撑得久',
-				'打掉 boss 开年终奖，发的工资拿去培训',
-				'每局能刷新一次升级卡，培训能加次数',
+				'每两分钟来一个 boss，打掉和升级一样选一张卡',
+				'每局能刷新一次升级卡',
 				'星星走近就会自动吸过来，捡满就升级',
-				'捡到珍珠奶茶回血，捡到午休所有怪都定住',
+				'快递里有珍珠奶茶回血，午休让所有怪都定住',
 				'运气越高，越容易抽到稀有的升级卡',
-				'在哪张地图打的卡，加成在每张地图都算'
+				'每局开局都一样，比的是这一局怎么选'
 			]
 		},
 		en: {
-			title: 'Big Tech Survivors',
+			title: 'Silicon Valley Survivors',
 			tip: 'TIP',
 			booting: 'Downloaded. Booting up…',
 			tips: [
-				'Stand in a yellow ring for 10 seconds to check in: the bonus is yours for good',
-				'Landmarks open at 1, 3, 5, 7 and 9 minutes',
+				'There\'s no finish line: last as long as you can',
+				'Weapons fire on their own; you just move',
 				'Kills charge your skill; tap the button top right when it\'s full',
-				'Clock out at 10:00, then clear the floor to win',
-				'Pick Endless on the way in: more and more keep coming, last the longest',
-				'Beat a boss to open its year-end bonus, and spend the pay on Training',
-				'One reroll of the level-up cards a run; Training adds more',
+				'A boss every two minutes; beat one and pick a card, as on a level-up',
+				'One reroll of the level-up cards a run',
 				'Walk close to stars and they fly to you; enough of them and you level up',
-				'Bubble tea heals; a nap stops every enemy in its tracks',
+				'Parcels hold bubble tea to heal, and naps that stop every enemy in its tracks',
 				'The more Luck, the rarer the level-up cards',
-				'A check-in\'s bonus counts on every map'
+				'Every run starts the same; it\'s your picks that count'
 			]
 		}
 	};

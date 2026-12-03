@@ -1,5 +1,5 @@
 --[[
-大厂幸存者's server side (.78, the user: 加个排行榜，列出最短通关时间; 玩家自己起昵称; 每张地图一个榜).
+硅谷幸存者's server side (.78, the user: 加个排行榜，列出最短通关时间; 玩家自己起昵称; 每张地图一个榜).
 
 A run is won by clearing the floor after 10:00 (game/DESIGN.md 2.1); its time, from the start to
 the last enemy down, goes on its map's board, shortest first, best per player. From .96 (the user:

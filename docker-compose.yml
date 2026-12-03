@@ -204,7 +204,7 @@ services:
       # nginx listens on 80 inside the container
       - traefik.http.services.rednote.loadbalancer.server.port=80
 
-  # 大厂幸存者 (Big Tech Survivors), a Godot game (apps/survivors/game/). The image exports it to a web build and
+  # 硅谷幸存者 (Silicon Valley Survivors), a Godot game (apps/survivors/game/). The image exports it to a web build and
   # serves that with nginx, so building it downloads Godot (apps/survivors/README.md).
   survivors:
     build:

@@ -1,6 +1,6 @@
 # survivors
 
-大厂幸存者（Big Tech Survivors，`.18` 以前叫「硅谷幸存者」）—— Godot 4 做的割草类 roguelike（Vampire Survivors 风）。武器全自动攻击，你只管走位、捡经验、升级三选一，躲开 Bug、会议和 Deadline，没有通关，撑得越久越好（`0.4.1` 起；之前撑过 10 分钟算通关）。中英双语，电脑和手机（触屏摇杆 / 陀螺仪）都能玩。
+硅谷幸存者（Silicon Valley Survivors；`.18` 以前就叫这个，`.19`–`0.4.1` 叫「大厂幸存者」Big Tech Survivors）—— Godot 4 做的割草类 roguelike（Vampire Survivors 风）。武器全自动攻击，你只管走位、捡经验、升级三选一，躲开 Bug、会议和 Deadline，没有通关，撑得越久越好（`0.4.1` 起；之前撑过 10 分钟算通关）。中英双语，电脑和手机（触屏摇杆 / 陀螺仪）都能玩。
 
 线上：<https://survivors.lab115.com>。这个目录是游戏的 Godot 工程；上一级 `apps/survivors/` 的 Dockerfile 在部署时从这里导出 Web 版并用 nginx 提供（见那里的 README）。
 
