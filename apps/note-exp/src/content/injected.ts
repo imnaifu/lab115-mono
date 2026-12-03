@@ -214,7 +214,7 @@
       const rawNote = entry && unref(entry.note);
       if (!rawNote) return;
 
-      // Cheap guard (the panel polls every second): skip the heavy
+      // Cheap guard (the panel polls twice a second): skip the heavy
       // serialization below unless the page holds more of this note than the
       // cached copy, e.g. the full note has replaced the feed card's preview.
       const cached = cachedPostItems.find((post) => post.id === currentId);

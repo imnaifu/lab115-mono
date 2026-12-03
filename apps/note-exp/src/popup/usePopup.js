@@ -146,7 +146,7 @@ export default function usePopup(lang) {
 
   // Underlying PostData[] of the last list refresh, kept for CSV export.
   const parsedRef = useRef([]);
-  // Phase refs so the 1s poll doesn't stomp an active export/download overlay.
+  // Phase refs so the poll doesn't stomp an active export/download overlay.
   const sPhaseRef = useRef(sPhase);
   sPhaseRef.current = sPhase;
   const pPhaseRef = useRef(pPhase);
@@ -167,7 +167,7 @@ export default function usePopup(lang) {
     return id;
   };
 
-  // Poll the content script for both list and post data once per second.
+  // Poll the content script for both list and post data every 500 ms.
   useEffect(() => {
     let alive = true;
     // popup_open goes out once, after the first poll, so it can say what the
@@ -306,7 +306,10 @@ export default function usePopup(lang) {
     }
 
     refresh();
-    const id = setInterval(refresh, 1000);
+    // Twice a second (1 s up to 1.5.2): a newly opened note replaces the
+    // previous one in the panel sooner. A poll is a pair of in-page messages,
+    // cheap enough at this rate.
+    const id = setInterval(refresh, 500);
     return () => {
       alive = false;
       clearInterval(id);
@@ -360,14 +363,14 @@ export default function usePopup(lang) {
   // --- reload the active tab, for a page open since before install/update ---
   async function reloadPage() {
     const activeTab = await getActiveTab();
-    // The panel stays open; its 1s poll picks the page up once it has loaded.
+    // The panel stays open; its poll picks the page up once it has loaded.
     if (activeTab?.id) chrome.tabs.reload(activeTab.id);
   }
 
   // --- clear (drops the page-side caches; nothing auto-clears anymore) ---
   async function runClear() {
     track("clear", { notes: parsedRef.current.length });
-    // Ask the page to drop its caches first, so the next 1s poll doesn't
+    // Ask the page to drop its caches first, so the next poll doesn't
     // repopulate the UI from stale injected-script state.
     try {
       const activeTab = await getActiveTab();

@@ -75,7 +75,7 @@ export function SheetIcon({ ok }) {
 
 // Empty / not-on-the-right-page state (Sokosoko EmptyState): a 120px well with an
 // illustration, a short title, and a button only when there is something to do
-// here (reload). Waiting for a page needs none: the panel polls every second.
+// here (reload). Waiting for a page needs none: the panel polls twice a second.
 export function EmptyState({ art, title, sub, btn, onBtn }) {
   return (
     <div className="flex flex-col items-center justify-center text-center px-7 py-10 h-full gap-2">
