@@ -8,8 +8,11 @@
       One template for every asset: ?lang=zh|zh_TW|en|ko|ja|vi&id=s1..s5|small|marquee.
       The side panel mock mirrors src/popup (Sokosoko: white header, red tab
       underline, same strings and icons), docked in a Chrome window the way 1.5.0+
-      opens it, so the screenshots match what users actually see. All covers,
-      names and numbers are made up — no real RedNote users or photos.
+      opens it, so the screenshots match what users actually see. Details that
+      change often are left out on purpose so the store images don't go stale:
+      no panel header row (tip link, ⋯ menu) and no extension name in Chrome's
+      side panel bar, just a placeholder line. All covers, names and numbers
+      are made up — no real RedNote users or photos.
     -->
     <style>
       /* Sokosoko tokens — the same values as src/popup/index.css and the site's
@@ -95,18 +98,15 @@
       .tb .on { width: 28px; height: 28px; border-radius: 50%; background: #e2e0de; display: flex; align-items: center; justify-content: center; }
       .cwbody { flex: 1; min-height: 0; display: flex; }
       .page { flex: 1; min-width: 0; position: relative; overflow: hidden; background: #fff; }
-      /* Chrome's own side panel bar (extension icon + name, pin, close) on the
+      /* Chrome's own side panel bar (extension icon, pin, close; the name is a
+         placeholder line so a store rename doesn't date the images) on the
          frame colour, then the extension's page as a rounded card under it. */
       .spcol { flex: none; width: 376px; display: flex; flex-direction: column; padding: 0 8px 8px; border-left: 1px solid #e8e6e4; }
       .sphead { flex: none; height: 40px; display: flex; align-items: center; gap: 8px; padding: 0 4px 0 6px; font-size: 13px; font-weight: 600; color: #3a3a40; }
-      .sphead .n { flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+      .sphead .n { flex: 1; }
+      .sphead .n i { display: block; width: 150px; height: 9px; border-radius: 5px; background: #dddbd9; }
       .sphead svg { color: #6b6b72; }
       .sp { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--paper); font-size: 13px; border-radius: 10px; overflow: hidden; box-shadow: 0 0 0 1px #e6e4e2; }
-      /* the panel's own top row: tip link + ⋯ (no logo since 1.5.0; language moved into ⋯ in 1.5.1) */
-      .ph { display: flex; align-items: center; justify-content: space-between; background: var(--paper); height: 44px; padding: 0 16px; flex: none; }
-      .ph .more { width: 30px; height: 30px; border-radius: 50%; display: flex; align-items: center; justify-content: center; color: var(--ink-muted); }
-      /* the panel's "Buy me a coffee" pill: coffee cup + label */
-      .tip { display: flex; align-items: center; gap: 6px; height: 30px; padding: 0 12px 0 10px; border-radius: 99px; background: var(--paper-sunk); color: var(--ink); font-size: 12px; font-weight: 700; white-space: nowrap; }
       .tabs { display: flex; gap: 20px; background: var(--paper); padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; }
       .tabs div { flex: 1; display: flex; align-items: center; justify-content: center; gap: 6px; font-weight: 700; font-size: 13px; height: 44px; margin-bottom: -1px; border-bottom: 3px solid transparent; color: var(--ink-muted); white-space: nowrap; }
       .tabs div.on { color: var(--ink); border-bottom-color: var(--brand); }
@@ -166,8 +166,6 @@
       // the larger headline sizes; the rest get the "wide" sizes.
       const CJK = ["zh", "zh_TW", "ja"].includes(LANG);
       // The popup's language menu shows each language by its own name.
-      // the panel header's tip link, as in src/popup/i18n.jsx (`tip`)
-      const TIP = { zh: "请作者喝杯咖啡", zh_TW: "請作者喝杯咖啡", en: "Buy me a coffee", ko: "커피 한 잔 사주기", ja: "コーヒーをおごる", vi: "Mời tác giả cà phê" };
       const ID = params.get("id") || "s1";
       const SIZES = { small: [440, 280], marquee: [1400, 560] };
       const [W, H] = SIZES[ID] || [1280, 800];
@@ -179,7 +177,6 @@
         list: '<path d="M9 6h12"/><path d="M9 12h12"/><path d="M9 18h12"/><circle cx="4.5" cy="6" r="0.5" fill="currentColor"/><circle cx="4.5" cy="12" r="0.5" fill="currentColor"/><circle cx="4.5" cy="18" r="0.5" fill="currentColor"/>',
         download: '<path d="M12 3v12"/><path d="M7 10l5 5 5-5"/><path d="M5 21h14"/>',
         heart: '<path d="M20.8 5.6a5 5 0 0 0-7.1 0L12 7.3l-1.7-1.7a5 5 0 1 0-7.1 7.1L12 21.5l8.8-8.8a5 5 0 0 0 0-7.1z"/>',
-        coffee: '<path d="M4 9h12v7a4 4 0 0 1-4 4H8a4 4 0 0 1-4-4z"/><path d="M16 11h1.5a2.5 2.5 0 0 1 0 5H16"/><path d="M8 3v3M12 3v3"/>',
         comment: '<path d="M21 11.5a8 8 0 0 1-11.6 7.1L4 20l1.4-5.4A8 8 0 1 1 21 11.5z"/>',
         star: '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.9L12 16.9 6.8 19.2l1-5.9L3.5 9.2l5.9-.9z"/>',
         image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="9.5" r="1.6"/><path d="M21 16l-5-5L5 20"/>',
@@ -198,7 +195,6 @@
         globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3z"/>',
         puzzle: '<path d="M9 4.5a2 2 0 1 1 4 0V6h3.5a1.5 1.5 0 0 1 1.5 1.5V11h-1.5a2 2 0 1 0 0 4H18v3.5a1.5 1.5 0 0 1-1.5 1.5H13v-1.5a2 2 0 1 0-4 0V20H5.5A1.5 1.5 0 0 1 4 18.5V15h1.5a2 2 0 1 0 0-4H4V7.5A1.5 1.5 0 0 1 5.5 6H9z"/>',
         cursor: '<path d="M5 3l6.5 17 2.2-7.3L21 10.5z" fill="currentColor"/>',
-        dots: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>',
         pin: '<path d="M9 3.5h6l-1 6.5 3.5 3.5v1.5h-11V13.5L10 10z"/><path d="M12 15v6"/>',
       };
       // `extra` may override fill/stroke: when it sets fill=, skip the default
@@ -669,24 +665,9 @@
           <div class="bullets">${c.bullets.map(([i, t]) => `<div class="bullet"><span class="bi">${ic(i, 19, 2)}</span>${t}</div>`).join("")}</div>
         </div>`;
 
-      // What Chrome's side panel bar shows: the extension's name from
-      // _locales/<lang>/messages.json (appName), cut with an ellipsis.
-      const APP_NAMES = {
-        zh: "小红书下载器 - 图片和无水印视频一键下载、笔记列表导出 CSV (RedNote Exporter)",
-        zh_TW: "小紅書下載器 - 圖片和無浮水印影片一鍵下載、筆記列表匯出 CSV (RedNote Exporter)",
-        en: "RedNote Exporter - Xiaohongshu Image & Video Downloader, Export to CSV",
-        ko: "샤오홍슈 다운로더 - 레드노트 이미지·동영상 저장, 노트 목록 CSV 내보내기",
-        ja: "小紅書ダウンローダー - RED の画像・動画を一括保存、ノート一覧を CSV 出力",
-        vi: "Tải ảnh & video Xiaohongshu (Tiểu Hồng Thư, RedNote), xuất CSV",
-      };
-
-      // The panel's own top row (src/popup/components/Header.jsx): language
-      // menu and ⋯ only, since Chrome's bar above already names the extension.
+      // The panel from its tabs down. Its own top row (tip link, ⋯ menu in
+      // src/popup/components/Header.jsx) is left out: it changes too often.
       const panelShell = (tab, body, foot) => `
-        <div class="ph">
-          <div class="tip">${ic("coffee", 14)}${TIP[LANG]}</div>
-          <span class="more">${ic("dots", 16)}</span>
-        </div>
         <div class="tabs">
           <div class="${tab === "list" ? "on" : ""}">${ic("list", 16)}${T.tabList}</div>
           <div class="${tab === "post" ? "on" : ""}">${ic("download", 16)}${T.tabPost}</div>
@@ -792,7 +773,7 @@
           <div class="cwbody">
             <div class="page">${pageContent(kind)}<div style="position:absolute;inset:0;background:rgba(250,247,240,.4)"></div></div>
             <div class="spcol">
-              <div class="sphead">${logo(16)}<span class="n">${APP_NAMES[LANG]}</span>${ic("pin", 15)}${ic("x", 15)}</div>
+              <div class="sphead">${logo(16)}<span class="n"><i></i></span>${ic("pin", 15)}${ic("x", 15)}</div>
               <div class="sp">${panel}</div>
             </div>
           </div>
