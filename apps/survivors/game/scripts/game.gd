@@ -453,7 +453,6 @@ func spawn_enemy(type_name: String, at: Vector2) -> Enemy:
 	if nap_left > 0.0:
 		enemy.stun(nap_left, 1.0)
 	telemetry.on_enemy_spawned(enemy)
-	achievements.on_spawned(type_name)
 	return enemy
 
 
@@ -770,7 +769,6 @@ func _kill(enemy: Enemy) -> void:
 		_corpses.append(enemy)
 		return
 	ultimates.on_killed(enemy)
-	achievements.on_killed(enemy.type_name)
 	enemies.erase(enemy)
 	telemetry.on_enemy_killed(enemy)
 	if enemy.is_elite:
@@ -1279,11 +1277,10 @@ func change_job() -> void:
 	get_tree().reload_current_scene()
 
 
-## A run left from the pause screen (重新开始, 下班) goes into 战绩 as 下班; one that already ended
-## was recorded then, and the title screen has no run to record.
+## A run left from the pause screen (重新开始, 下班) goes on its board (it went into 战绩 as 下班
+## until 0.4.4); one that already ended was recorded then, and the title screen has no run to record.
 func _record_given_up() -> void:
 	if state == State.PLAYING or state == State.PAUSED:
-		RunHistory.record(self, "quit")
 		# On its board too once it lasted a minute (.96, the user: 下班也算), sent now since no result
 		# screen follows; not awaited: it finishes on the Cloud node, which outlives the scene.
 		if Leaderboard.record_run(self, past_ten) and Leaderboard.online() and Leaderboard.has_name():
@@ -1497,7 +1494,6 @@ func _end_run() -> void:
 	# by going down since 0.4.1 (`win` 0.3.29–0.4.0: one that went down past 10:00).
 	var result := "full" if full_hour() else "died"
 	telemetry.finish(result)
-	RunHistory.record(self, result)
 	Sound.stop_music()
 	Sound.play("win" if full_hour() else "lose")
 	run_ended.emit()

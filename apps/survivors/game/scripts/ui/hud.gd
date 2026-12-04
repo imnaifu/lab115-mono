@@ -227,8 +227,6 @@ var _save_note := ""
 var _save_note_ok := true
 var _save_busy := false
 var _confirm_delete := false
-## 重置进度's questions on the 云存档 page: 0 none, 1 the warning, 2 the last confirmation.
-var _confirm_reset := 0
 ## A 存档码 is made the first time the view opens on a synced account; once per scene, so a failed
 ## try isn't repeated on every redraw.
 var _code_requested := false
@@ -2701,9 +2699,9 @@ func _open_awards(tab: int = 0) -> void:
 
 ## The 个人 page (.96): who the player is and how they've done (生涯), their runs (战绩), the
 ## 怪物图鉴 and, under 生涯, the cloud save.
-func _open_profile(tab: int = 0) -> void:
+func _open_profile() -> void:
 	_collection_kind = "profile"
-	_open_collection(tab)
+	_open_collection(0)
 
 
 func _open_collection(tab: int = -1) -> void:
@@ -2732,16 +2730,8 @@ func _open_collection(tab: int = -1) -> void:
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
-	if profile:
-		var names := [tr("生涯"), tr("战绩"), "%s %d/%d" % [tr("图鉴"), Bestiary.seen_count(), Bestiary.ids().size()]]
-		var tabs := UiKit.segmented(names, _collection_tab, _open_collection, Art.PAPER_SUNK)
-		tabs.custom_minimum_size.x = 300.0
-		if portrait:
-			column.add_child(tabs)
-		else:
-			tabs.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-			header.add_child(tabs)
-	else:
+	# 个人 is one page since 0.4.4 (the user: 个人那里优化下，能删就删): its 战绩 and 怪物图鉴 tabs went.
+	if not profile:
 		# One tab left once 打卡 went (0.4.0), so no tabs: how many by the title instead. Only the
 		# achievements in play (a switched-off feature's one is hidden even if earned).
 		var count := UiKit.label("%d/%d" % [Achievements.earned_count(), Achievements.shown().size()], 15, "display", Art.INK_MUTED)
@@ -2760,21 +2750,17 @@ func _open_collection(tab: int = -1) -> void:
 	body.add_theme_constant_override("separation", 10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	scroll.add_child(body)
-	match [_collection_kind, _collection_tab]:
-		["awards", _]:
-			_fill_achievements(body, portrait)
-		["profile", 1]:
-			_fill_history(body)
-		["profile", 2]:
-			_fill_bestiary(body, portrait)
-		_:
-			_fill_profile(body, portrait)
+	if profile:
+		_fill_profile(body, portrait)
+	else:
+		_fill_achievements(body, portrait)
 	_focus(back)
 
 
-## The 个人 page's 生涯 (.96): face, 昵称 and how long they've been at it; the trophies (to the 成就
-## page); the totals kept across runs; wins by job and by map; and the cloud save (moved here from
-## 设置, the user: 云存档放个人).
+## The 个人 page (.96; its 生涯 tab until 0.4.4): face, 昵称 and how long they've been at it; three
+## totals kept across runs; and the cloud save (moved here from 设置, the user: 云存档放个人). The
+## trophy strip, 局数, each job's and each map's longest went in 0.4.4 (the user: 能删就删): the
+## title screen has 成就, the 昵称 card says how many runs, the job is the day's, there is one map.
 func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	var cloud := Cloud.shared()
 	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, UiKit.OUTLINE, UiKit.RADIUS_CARD, Vector4(12, 10, 12, 10)))
@@ -2805,79 +2791,24 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	# Picked once (.97): only asked for while there's none.
 	if Leaderboard.online() and not has_name:
 		var pick := UiKit.secondary_button("起昵称", func() -> void:
-			_ask_name(func(_answer: Dictionary) -> void: _open_profile(0)), 34.0, 13)
+			_ask_name(func(_answer: Dictionary) -> void: _open_profile()), 34.0, 13)
 		pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		row.add_child(pick)
 	body.add_child(card)
 
-	# The trophies at a glance, on a strip that opens the 成就 page (the list is there). Narrow
-	# enough for an upright phone: anything wider than the screen widens the whole page.
-	var strip := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, 1, UiKit.RADIUS_MD, Vector4(10, 8, 10, 8)))
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 6)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.add_child(line)
-	# Wrapping onto a second line when the tier names are long (English: Platinum 0/1 Gold 0/17…).
-	var trophies := HFlowContainer.new()
-	trophies.add_theme_constant_override("h_separation", 10)
-	trophies.add_theme_constant_override("v_separation", 6)
-	trophies.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	trophies.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	line.add_child(trophies)
-	for count: Array in Achievements.tier_counts():
-		var tier: Dictionary = Achievements.TIERS[count[0]]
-		var cell := HBoxContainer.new()
-		cell.add_theme_constant_override("separation", 3)
-		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		cell.add_child(UiKit.tag(tr(tier["name"]), tier["color"], Art.PAPER))
-		var tally := UiKit.label("%d/%d" % [count[1], count[2]], 12, "strong", Art.INK)
-		tally.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		cell.add_child(tally)
-		trophies.add_child(cell)
-	var more := UiKit.label("›", 16, "heavy", Art.INK_MUTED)
-	more.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(more)
-	var tap := Button.new()
-	tap.flat = true
-	tap.focus_mode = Control.FOCUS_NONE
-	for look in ["normal", "hover", "pressed", "focus"]:
-		tap.add_theme_stylebox_override(look, StyleBoxEmpty.new())
-	tap.pressed.connect(func() -> void: _open_awards(0))
-	strip.add_child(tap)
-	body.add_child(strip)
-
-	# Totals over every run (Achievements.finish keeps them), then the best of the runs still kept.
-	var entries := RunHistory.entries()
-	var longest := 0
-	for entry: Dictionary in entries:
-		longest = maxi(longest, int(entry.get("seconds", 0)))
-	# Bosses: every 怪物图鉴 group after the first (小怪), the maps' four each.
-	var boss_kills := 0
-	for group: Dictionary in Bestiary.GROUPS.slice(1):
-		for type_id: String in group["ids"]:
-			boss_kills += Bestiary.kills(type_id)
 	body.add_child(UiKit.label("生涯数据", 13, "strong", Art.INK_MUTED))
 	var grid := GridContainer.new()
-	grid.columns = 2 if portrait else 4
+	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
+	var longest := Achievements.longest_seconds()
 	for stat: Array in [
-		["局数", str(runs)],
 		["累计击杀", str(int(Progress.stat("kills", 0)))],
-		["打掉 boss", str(boss_kills)],
+		["打掉 boss", str(int(Progress.stat("boss_kills", 0)))],
 		["最长存活", _clock_text(longest) if longest > 0 else "-"],
 	]:
 		grid.add_child(_stat_cell(stat[0], stat[1]))
 	body.add_child(grid)
-
-	# Each open job's longest of the kept runs (0.4.1; how many wins until then), "-" for none yet;
-	# only while more than one is open (the one there is has 最长存活 above).
-	if Jobs.open_jobs().size() > 1:
-		body.add_child(_job_records_row(entries))
-
-	body.add_child(UiKit.label("各地图" if Maps.ORDER.size() > 1 else "地图", 13, "strong", Art.INK_MUTED))
-	for map_id: String in Maps.ORDER:
-		body.add_child(_map_record_row(map_id, entries))
 
 	if cloud != null and cloud.status != Cloud.Status.OFF:
 		body.add_child(UiKit.label("云存档", 13, "strong", Art.INK_MUTED))
@@ -2902,61 +2833,6 @@ func _stat_cell(caption: String, value: String) -> Control:
 	column.add_child(number)
 	column.add_child(UiKit.label(caption, 11, "muted"))
 	return cell
-
-
-## The 个人 page's 各职业最长存活 (0.4.1): a caption, then each open job's face over its longest of
-## the kept runs, "-" for none yet.
-func _job_records_row(entries: Array) -> Control:
-	var longest_by_job := {}
-	for entry: Dictionary in entries:
-		var entry_job := str(entry.get("job", ""))
-		longest_by_job[entry_job] = maxi(int(longest_by_job.get(entry_job, 0)), int(entry.get("seconds", 0)))
-	var holder := VBoxContainer.new()
-	holder.add_theme_constant_override("separation", 6)
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.add_child(UiKit.label("各职业最长存活", 13, "strong", Art.INK_MUTED))
-	var jobs := HBoxContainer.new()
-	jobs.add_theme_constant_override("separation", 6)
-	holder.add_child(jobs)
-	for job_id: String in Jobs.open_jobs():
-		var cell := VBoxContainer.new()
-		cell.add_theme_constant_override("separation", 0)
-		cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		cell.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var face := UiKit.icon(Jobs.data(job_id)["art"], 34)
-		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-		cell.add_child(face)
-		var job_longest := int(longest_by_job.get(job_id, 0))
-		var count := UiKit.label(_clock_text(job_longest) if job_longest > 0 else "-", 13, "strong", Art.INK)
-		count.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		count.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		cell.add_child(count)
-		jobs.add_child(cell)
-	return holder
-
-
-## A map on the 个人 page: its landmark, name and the longest of the kept runs there (0.4.1; how many
-## clears and the fastest until then).
-func _map_record_row(map_id: String, entries: Array) -> Control:
-	var strip := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, 1, UiKit.RADIUS_MD, Vector4(10, 6, 10, 6)))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	strip.add_child(row)
-	row.add_child(UiKit.icon(MapList.icon_of(map_id), MAP_ICON))
-	var name := UiKit.label(Maps.label_of(map_id), 13, "strong", Art.INK)
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(name)
-	var longest := 0
-	for entry: Dictionary in entries:
-		if str(entry.get("map", "")) == map_id:
-			longest = maxi(longest, int(entry.get("seconds", 0)))
-	var numbers := UiKit.label(tr("最长存活 %s") % (_clock_text(longest) if longest > 0 else "-"), 12, "muted")
-	numbers.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	numbers.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(numbers)
-	return strip
 
 
 func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
@@ -2987,138 +2863,6 @@ func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 			grid.add_child(_collection_card(entry["art"], tr(entry["name"]), lines, done, counted if not done else [], portrait, badge))
 
 
-## The 怪物图鉴: each group's enemies, a silhouette until met; then what it is, its numbers (the
-## regular ones; a boss's depend on when it comes), its attacks and how to dodge them, the maps it
-## turns up on, and how many have been killed.
-## 战绩 (66, the user: 支持查看历史战绩): the runs kept (RunHistory), newest first, under a line of
-## totals over them; tapping one opens its details (what did the damage, who ended it).
-func _fill_history(body: VBoxContainer) -> void:
-	var entries := RunHistory.entries()
-	if entries.is_empty():
-		body.add_child(_collection_note(tr("还没有战绩：打满 30 秒的局都会记在这里，留最近 %d 局") % Progress.RUNS_KEPT))
-		return
-	var longest := 0
-	var most_kills := 0
-	for entry: Dictionary in entries:
-		longest = maxi(longest, int(entry.get("seconds", 0)))
-		most_kills = maxi(most_kills, int(entry.get("kills", 0)))
-	body.add_child(_collection_note(tr("最近 %d 局 · 最长存活 %s · 最多击杀 %d") % [entries.size(), _clock_text(longest), most_kills]))
-	for entry: Dictionary in entries:
-		body.add_child(_history_row(entry))
-
-
-## One run of 战绩: the job's face, map and job, how long it lasted, its grade and kills, how it
-## ended and when; opened, the damage ranking and who ended it (and the 工资 it paid, until 0.4.0).
-func _history_row(entry: Dictionary) -> Control:
-	var run_id: String = entry["id"]
-	var opened: bool = _history_open.has(run_id)
-	# A card that grows with what's in it (a Button doesn't), with a see-through button laid over
-	# it to take the tap.
-	var row := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, 1, UiKit.RADIUS_MD, Vector4(10, 8, 10, 8)))
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 6)
-	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(column)
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 10)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	column.add_child(line)
-	var job: Dictionary = Jobs.data(str(entry.get("job", "")))
-	var face := UiKit.well(job["art"], 34.0, Art.PAPER_SUNK, 10)
-	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(face)
-	var words := VBoxContainer.new()
-	words.add_theme_constant_override("separation", 0)
-	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(words)
-	var map_id := str(entry.get("map", "sv"))
-	var where := tr(Maps.script_of(map_id).NAME) if Maps.ORDER.has(map_id) else map_id
-	var heading := "%s · %s" % [where, tr(job["name"])]
-	if entry.get("endless", false):
-		heading += " · " + tr("无尽模式")
-	words.add_child(UiKit.label(heading, 13, "heavy"))
-	var numbers := UiKit.label(tr("存活 %s · %s · 击杀 %d") % [_clock_text(int(entry.get("seconds", 0))), RunHistory.rank_text(entry), int(entry.get("kills", 0))], 11, "muted")
-	numbers.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	words.add_child(numbers)
-	var ending := VBoxContainer.new()
-	ending.add_theme_constant_override("separation", 2)
-	ending.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ending.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	line.add_child(ending)
-	var look: Array = RunHistory.RESULTS.get(str(entry.get("result", "")), RunHistory.RESULTS["quit"])
-	var pill := UiKit.panel(UiKit.box(look[1], Color.TRANSPARENT, 0, UiKit.PILL, Vector4(8, 0, 8, 1)))
-	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	pill.size_flags_horizontal = Control.SIZE_SHRINK_END
-	pill.add_child(UiKit.label(look[0], 11, "heavy", look[2]))
-	ending.add_child(pill)
-	var date := UiKit.label(RunHistory.date_text(entry), 10, "muted")
-	date.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
-	ending.add_child(date)
-	if opened:
-		column.add_child(_history_details(entry))
-	var tap := Button.new()
-	tap.flat = true
-	tap.focus_mode = Control.FOCUS_NONE
-	for state in ["normal", "hover", "pressed", "focus"]:
-		tap.add_theme_stylebox_override(state, StyleBoxEmpty.new())
-	tap.pressed.connect(func() -> void:
-		if opened:
-			_history_open.erase(run_id)
-		else:
-			_history_open[run_id] = true
-		_open_collection(_collection_tab))
-	row.add_child(tap)
-	return row
-
-
-## A run's details: what did the damage, who ended it, what it paid.
-func _history_details(entry: Dictionary) -> Control:
-	var lines := PackedStringArray()
-	var evolved: Array = entry.get("evolved", [])
-	var damage := PackedStringArray()
-	for source: Array in entry.get("damage", []):
-		damage.append("%s %d%%" % [RunHistory.source_name(source[0], evolved), source[1]])
-	if not damage.is_empty():
-		lines.append(tr("伤害：") + " · ".join(damage))
-	var killer := str(entry.get("killer", ""))
-	if entry.get("result", "") == "died" and Spawner.ENEMY_TYPES.has(killer):
-		lines.append(tr("被%s裁掉") % tr(Spawner.ENEMY_TYPES[killer]["name"]))
-	var details := UiKit.label("\n".join(lines) if not lines.is_empty() else tr("没有更多记录"), 12)
-	details.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	details.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	return details
-
-
-func _fill_bestiary(body: VBoxContainer, portrait: bool) -> void:
-	# Bosses drawn per run since .99 (Spawner._draw_bosses), listed by the time they come.
-	body.add_child(_collection_note(tr("遇到过的怪会收进图鉴；每局 2:00、4:00、6:00、8:00 各从 5 个 boss 里抽一个")))
-	for group: Dictionary in Bestiary.shown_groups():
-		body.add_child(UiKit.label(group["name"], 13, "strong", Art.INK_MUTED))
-		var grid := GridContainer.new()
-		grid.columns = 1 if portrait else 2
-		grid.add_theme_constant_override("h_separation", 8)
-		grid.add_theme_constant_override("v_separation", 8)
-		grid.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		body.add_child(grid)
-		for id: String in group["ids"]:
-			var data: Dictionary = Spawner.ENEMY_TYPES[id]
-			if not Bestiary.seen(id):
-				grid.add_child(_collection_card(data["art"], "？？？", [tr("还没遇到")], false, [], portrait))
-				continue
-			var lines := [tr(Bestiary.NOTES[id])]
-			if BossKits.has(id):
-				# 招式：冲刺（近战）· 红带是它要冲的路线，横着躲开
-				for attack: Dictionary in BossKits.describe(id):
-					lines.append(tr("招式：") + "%s（%s）· %s" % [tr(attack["name"]), tr(attack["kind"]), tr(attack["hint"])])
-				lines.append(tr("出现在：") + "、".join(Bestiary.maps_of(id)))
-			else:
-				lines.append(tr("生命 %d · 速度 %d · 伤害 %d") % [data["hp"], data["speed"], data["damage"]])
-			lines.append(tr("累计击杀 %d") % Bestiary.kills(id))
-			grid.add_child(_collection_card(data["art"], tr(data["name"]), lines, true, [], portrait))
-
-
 ## The 云存档 page (Cloud), opened from the settings: whether the cloud save is on and synced, this
 ## account's 存档码 to copy, and on one row entering a code from another device and deleting the
 ## cloud save (asked twice).
@@ -3131,7 +2875,6 @@ func _open_save_page() -> void:
 	else:
 		_save_note = ""
 		_confirm_delete = false
-		_confirm_reset = 0
 		Telemetry.send_event("cloud_action", {"action": "open", "status": Cloud.status_name()})
 	_save_open = true
 	_clear(_save_holder)
@@ -3250,68 +2993,6 @@ func _fill_save(body: VBoxContainer, portrait: bool) -> void:
 			_confirm_delete = false
 			_open_save_page())]))
 		body.add_child(confirm)
-	_fill_reset(body)
-
-
-## 重置进度 (.56), at the bottom of the 云存档 page: on the title screen only (not over a paused run),
-## and not in 测试模式 (whose saves are thrown away anyway). Asks twice: first what goes and what
-## stays (the old 存档码 shown, to write down), then a last confirmation.
-func _fill_reset(body: VBoxContainer) -> void:
-	if game.state != Game.State.TITLE or TestMode.on:
-		return
-	body.add_child(UiKit.label(tr("重置进度"), 13, "strong", Art.INK_MUTED))
-	if _confirm_reset == 0:
-		body.add_child(_save_buttons([_save_button("重置进度", func() -> void:
-			_confirm_reset = 1
-			_open_save_page()
-			_scroll_after_layout(_save_scroll, 1 << 20))]))
-		return
-	var cloud := Cloud.shared()
-	var lines := PackedStringArray()
-	if _confirm_reset == 1:
-		lines.append(tr("重置会清空这台设备上的全部进度：成就、图鉴和战绩，从头开始。"))
-		if cloud != null and cloud.code != "":
-			lines.append(tr("这台设备会换一个新的存档码。原来的存档码 %s 还能用：别的设备上的进度不受影响，以后输入它还能把旧进度合并回来，先记下来。") % Cloud.format_code(cloud.code))
-		else:
-			lines.append(tr("这台设备还没有存档码，重置以后旧进度就找不回来了。"))
-	else:
-		lines.append(tr("最后确认：真的要清空这台设备上的全部进度吗？"))
-	var confirm := UiKit.panel(UiKit.box(Art.PINK_LIGHT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(12, 10, 12, 10)))
-	var confirm_column := VBoxContainer.new()
-	confirm_column.add_theme_constant_override("separation", 10)
-	confirm.add_child(confirm_column)
-	for line in lines:
-		var warning := UiKit.label(line, 13, "strong", Art.BOSS_RED)
-		warning.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		confirm_column.add_child(warning)
-	var go_on := _save_button("下一步" if _confirm_reset == 1 else "确定重置", func() -> void:
-		if _confirm_reset == 1:
-			_confirm_reset = 2
-			_open_save_page()
-			_scroll_after_layout(_save_scroll, 1 << 20)
-		else:
-			_reset_progress())
-	confirm_column.add_child(_save_buttons([go_on, _save_button("取消", func() -> void:
-		_confirm_reset = 0
-		_open_save_page())]))
-	body.add_child(confirm)
-
-
-## Clears this device's progress for a fresh account and 存档码 (Cloud.leave_account, then
-## Progress.clear_all, then Cloud.reconnect, in that order so the old copy can't merge back), and
-## starts the title screen over on the empty save.
-func _reset_progress() -> void:
-	_confirm_reset = 0
-	var cloud := Cloud.shared()
-	var account := cloud.account_id() if cloud != null else ""
-	if cloud != null:
-		await _save_action(cloud.leave_account)
-	Progress.clear_all()
-	Telemetry.send_event("cloud_action", {"action": "reset", "result": "ok", "account": account})
-	if cloud != null:
-		cloud.reconnect()
-	# Back to the title screen on the same map, rebuilt from the empty save.
-	game.change_map(Maps.current_id)
 
 
 ## The 存档码 field of a computer build.

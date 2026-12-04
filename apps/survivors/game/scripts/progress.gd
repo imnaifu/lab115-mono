@@ -20,10 +20,12 @@ extends RefCounted
 ## Nothing reads them now; they're kept (merge_text keeps what it doesn't know) and merged by the
 ## old rules, so a page still on an older build merges them right.
 ##
-## 战绩 (66, RunHistory) are the one thing that goes: `runs` has an entry per run (its id, a
-## summary that never changes), and only the newest RUNS_KEPT are kept, the rest dropped whenever
-## one is added or two saves merge. Which ones are newest is the same on every device (by time,
-## then id), so two devices merging still end up with the same list.
+## 战绩 (66–0.4.3, shown on 个人 until its tab went in 0.4.4) are the one thing that goes: `runs` has
+## an entry per run (its id, a summary that never changes), and only the newest RUNS_KEPT are kept,
+## the rest dropped whenever two saves merge. Which ones are newest is the same on every device (by
+## time, then id), so two devices merging still end up with the same list. Nothing adds to them now;
+## a page still on an older build may, and 最长存活 reads them for a save from before `longest`
+## (Achievements.longest_seconds).
 
 const PATH := "user://progress.cfg"
 ## Sections whose keys are ids with the time they were earned: merged by keeping the earliest
@@ -56,19 +58,12 @@ static func add_achievement(id: String) -> void:
 	_save()
 
 
-## Every run kept for 战绩: run id -> its summary (RunHistory.record says what's in it).
+## Every run kept for 战绩 (until 0.4.4): run id -> its summary (`seconds` among what's in it).
 static func runs() -> Dictionary:
 	var kept := {}
 	for id in _keys("runs"):
 		kept[id] = _load().get_value("runs", id)
 	return kept
-
-
-## A run's summary, saved at once (dropping the oldest past RUNS_KEPT).
-static func add_run(id: String, summary: Dictionary) -> void:
-	_load().set_value("runs", id, summary)
-	_prune_runs()
-	_save()
 
 
 ## Drops all but the newest RUNS_KEPT runs: by their `at`, then by id, so every device picks the same.
@@ -167,15 +162,6 @@ static func _merge_value(mine: Variant, theirs: Variant) -> Variant:
 static func _keys(section: String) -> PackedStringArray:
 	var config := _load()
 	return config.get_section_keys(section) if config.has_section(section) else PackedStringArray()
-
-
-## 重置进度 (.56): forgets everything kept here (achievements, the bestiary, map wins, the totals,
-## the 战绩, and whatever an older build left) and saves the empty save. Not uploaded from here: Cloud.leave_account
-## has taken the device off its account first, so that account keeps its copy, and Cloud.reconnect
-## gives the device a fresh one to upload to.
-static func clear_all() -> void:
-	_config = ConfigFile.new()
-	_save(false)
 
 
 ## `upload` false for a save that came from the cloud in the first place.

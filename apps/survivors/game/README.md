@@ -68,17 +68,17 @@ scripts/
 ├── art.gd             # 按名字取素材、楼的裁边、配色（界面用的 Sokosoko 色板）、字体
 ├── lang.gd            # 中→英翻译表（代码里的中文就是原文）与语言切换
 ├── settings.gd        # 存设置
-├── progress.gd        # 跨局存档（user://progress.cfg）：成就、图鉴和累计数据（`0.4.0` 前的打卡、返聘、工资、培训留着不读），两份存档的合并规则；测试机器人只记在内存里
+├── progress.gd        # 跨局存档（user://progress.cfg）：成就和累计数据（`0.4.0` 前的打卡、返聘、工资、培训，`0.4.4` 前的图鉴和战绩留着不读），两份存档的合并规则；测试机器人只记在内存里
 ├── cloud.gd           # 云存档：每台设备一个匿名 Nakama 账号、开局合并、存档后上传、存档码、删除（见下文「云存档」）
 ├── feedback.gd        # 提意见（.94）：发到 Nakama 的 survivors_feedback，只有管理后台能看（DESIGN.md 2.15）
-├── achievements.gd    # 成就：列表、跨局进度、什么时候算拿到；也记图鉴要的遇到过的怪、各类击杀、词条
-├── bestiary.gd        # 怪物图鉴：分组、每种怪的吐槽、从存档读遇到过和累计击杀
+├── achievements.gd    # 成就：列表、跨局进度、什么时候算拿到；也记累计击杀、打掉 boss、最长存活
+├── bestiary.gd        # 怪物图鉴：分组、每种怪的吐槽（给官网用；`0.4.4` 起游戏里没有图鉴页）
 ├── tilt.gd            # 陀螺仪：经 JavaScriptBridge 读浏览器的 deviceorientation
 ├── sound.gd           # 音效和音乐：挂在场景树根上（重开一局音乐不断），常见音效限频，连续捡星星音调递增；音乐和音效分两条 bus，HUD 每帧报告界面 / 血量 / 时间，音乐据此让位或提速，低血量响心跳
 ├── telemetry.gd       # 匿名对局数据，发到 stats.lab115.com 的 Umami（见下文「对局数据」）
 ├── boss_pointers.gd   # 屏幕边缘指向屏幕外 boss 和已开门地标的箭头
 ├── pickup.gd / projectile.gd / effects.gd
-├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页（开始搬砖；不止一个职业开放时上面有职业头像）/ 成就 / 个人（生涯、战绩、图鉴、云存档）/ 排行榜（`0.4.3` 起今日榜 + 总榜，之前是职业榜）/ 升级（含 boss 选卡）/ 暂停 / 结算 / 设置画面
+├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页（开始搬砖；不止一个职业开放时上面有职业头像）/ 成就 / 个人（`0.4.4` 起一页：名片、累计数据、云存档）/ 排行榜（`0.4.3` 起今日榜 + 总榜，之前是职业榜）/ 升级（含 boss 选卡）/ 暂停 / 结算 / 设置画面
 ├── ui/ui_kit.gd       # 界面控件：按钮、卡片、分段选择、开关、标签、等级点（照设计画布）
 ├── ui/share_card.gd   # 结算页的战绩图
 ├── ui/departures.gd   # 选目的地的出发大屏（.38）：一行一座城，点选、新开放时翻牌
@@ -184,7 +184,7 @@ godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=60 
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --lang=zh --seconds=80 --god --die-at=75 --pause-at=40 --shots=/tmp/shots --shot-every=30
 ```
 
-玩北京 / 西雅图 / 伦敦 / 新加坡：`--map=bj` / `--map=sea` / `--map=ldn` / `--map=sg`（不管解锁没有）。开局马上来这张图的天气：`--weather`；截选目的地页：`--departures`，带某座城的登机牌 `--departures=sea`（配 `--shots`）。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人 · 生涯）、`3`（个人 · 战绩）、`4`（个人 · 图鉴）；出发页和它的 `--depart` `0.4.1` 去掉了。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。看排行榜页：`--board`（今日榜）、`--board=total`（总榜），配 `--cloud=local` 才有数据。不加 `--seed` 时机器人玩的就是今天的今日局，同一天跑几次天气、boss、地图上的东西都一样；`tests/balance_bot.gd` 默认 `--seed=random`。机器人的成就只记在内存里，不会写进你本机的存档。
+玩北京 / 西雅图 / 伦敦 / 新加坡：`--map=bj` / `--map=sea` / `--map=ldn` / `--map=sg`（不管解锁没有）。开局马上来这张图的天气：`--weather`；截选目的地页：`--departures`，带某座城的登机牌 `--departures=sea`（配 `--shots`）。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人；`3` 战绩、`4` 图鉴 `0.4.4` 去掉了）；出发页和它的 `--depart` `0.4.1` 去掉了。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。看排行榜页：`--board`（今日榜）、`--board=total`（总榜），配 `--cloud=local` 才有数据。不加 `--seed` 时机器人玩的就是今天的今日局，同一天跑几次天气、boss、地图上的东西都一样；`tests/balance_bot.gd` 默认 `--seed=random`。机器人的成就只记在内存里，不会写进你本机的存档。
 
 ```bash
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window=405x720 --handheld --seconds=3 --collection=0 --shots=/tmp/shots

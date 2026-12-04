@@ -29,9 +29,9 @@ extends SceneTree
 ## starting weapon alone does), --hold-hp=R (keep the player's health at that share of the maximum, e.g. 0.2 to look at the
 ## low-health bar; they can't die), --job=coder|pm|designer|ops|data_scientist (play as that job; not saved), --evolve (start with every weapon the job can carry evolved,
 ## to look at the evolutions), --map=sv|ldn|sea|sg|bj (play that map, locked or not),
-## --collection=0|2|3|4 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人 ·
-## 生涯, 3 个人 · 战绩, 4 个人 · 图鉴; 1 was 打卡 until 0.4.0 and is 成就 again now; one 收藏 page with
-## 打卡 / 成就 / 图鉴 / 战绩 tabs until .96),
+## --collection=0|2 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人; 1 was 打卡
+## until 0.4.0 and is 成就 again now; 3 个人 · 战绩 and 4 个人 · 图鉴 until 0.4.4, when 个人 became one
+## page; one 收藏 page with 打卡 / 成就 / 图鉴 / 战绩 tabs until .96),
 ## --board (with --shots, also screenshot the title's 排行榜 page, .89),
 ## --map-picker[=city] (with --shots, also screenshot the title's map picker, with that
 ## city's card if given), --luck=N
@@ -226,7 +226,7 @@ func _process(_delta: float) -> bool:
 						if _collection_tab < 2:
 							_game.hud._open_awards(_collection_tab)
 						else:
-							_game.hud._open_profile(_collection_tab - 2)
+							_game.hud._open_profile()
 					_collection_frames += 1
 					if _collection_frames < OVERLAY_SETTLE_FRAMES:
 						return false

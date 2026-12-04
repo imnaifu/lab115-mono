@@ -87,7 +87,7 @@ extends RefCounted
 ##   offline), copy (复制 tapped), copied (the page's copy button: ok / hold, when only a long
 ##   press can copy), redeem (a code entered: ok / invalid / not_found / offline, with the
 ##   `previous` account), redeem_cancelled (the page's field closed), delete (ok / offline, with
-##   the deleted `account`), enable, reset (.56: 重置进度, with the `account` the device left).
+##   the deleted `account`), enable; reset (.56–0.4.3: 重置进度, with the `account` the device left).
 ## - share (.30): the result image. `open` from the game with `where` (end / pause); then from
 ##   the page's dialog share, shared / share_cancelled (the system share sheet's outcome), save,
 ##   close. A long press on the image (how WeChat saves) can't be seen.
@@ -116,7 +116,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.4.3"
+const VERSION := "0.4.4"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.

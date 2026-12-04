@@ -134,11 +134,10 @@ const NAPS_IN_A_RUN := 3
 const BOSSES_IN_A_RUN := 4
 const ENDLESS_BOSSES := 10
 ## 0.3.18's: each job's wins for 职业满贯, the 无尽 time for 全员加班, the best rank for 榜上有名, the
-## kills of each kind for 图鉴大师, the share of health 稳如老狗 never goes under.
+## share of health 稳如老狗 never goes under (the kills of each kind for 图鉴大师 until 0.4.4).
 const JOB_WINS := 3
 const ENDLESS_JOB_SECONDS := 1200.0
 const TOP_RANK := 3
-const BESTIARY_KILLS := 100
 const STEADY_SHARE := 0.5
 ## Seconds between the checks tick() makes.
 const CHECK_GAP := 0.5
@@ -153,9 +152,6 @@ var _check_left := 0.0
 var _hurt := false
 ## Boss types killed this run, added to the saved set when it ends.
 var _bosses := {}
-## For the 怪物图鉴 (Bestiary): types met and killed this run.
-var _seen := {}
-var _kills_by_type := {}
 ## Bosses killed this run (0.3.14: 四连斩, 加班费, boss 收割机).
 var _boss_kills := 0
 ## Health went under STEADY_SHARE this run (稳如老狗, 0.3.18).
@@ -182,6 +178,8 @@ const RETIRED := [
 	"speedrun",
 	"stamps_all", "ldn_stamps_all", "sea_stamps_all", "sg_stamps_all", "bj_stamps_all", "stamps_run",
 	"rehired", "revives_10", "salary_100k", "training_full", "red_packets_10", "forms_win",
+	# The 怪物图鉴's, gone with its page in 0.4.4 (the user: 个人那里优化下，能删就删).
+	"bestiary_all", "bestiary_100",
 ]
 
 
@@ -268,12 +266,8 @@ static func progress(id: String) -> Array:
 			done = _jobs_won(Progress.stat("wins", {}))
 		"endless_all_jobs":
 			done = (Progress.stat("endless_jobs", []) as Array).size()
-		"bestiary_100":
-			done = _kinds_at(Progress.stat("kills_by_type", {}))
 		"all_bosses":
 			done = (Progress.stat("bosses", []) as Array).size()
-		"bestiary_all":
-			done = Bestiary.seen_count()
 	return [mini(done, entry["goal"]), entry["goal"]]
 
 
@@ -335,8 +329,6 @@ func tick(delta: float) -> void:
 	for weapon in player.weapons:
 		if weapon.evolved:
 			_unlock("first_evolve")
-	if _seen_listed() >= Bestiary.ids().size():
-		_unlock("bestiary_all")
 	_check_everything()
 
 
@@ -361,15 +353,6 @@ func on_boss_killed(type_id: String) -> void:
 		_unlock("all_bosses")
 
 
-## An enemy turned up (Game.spawn_enemy): it goes in the 图鉴.
-func on_spawned(type_id: String) -> void:
-	_seen[type_id] = true
-
-
-func on_killed(type_id: String) -> void:
-	_kills_by_type[type_id] = _kills_by_type.get(type_id, 0) + 1
-
-
 func on_train_hit() -> void:
 	_unlock("train_hit")
 
@@ -384,15 +367,6 @@ func on_board_rank(rank: int) -> void:
 ## Jobs won with JOB_WINS times or more, from the saved wins.
 static func _jobs_won(wins: Dictionary) -> int:
 	return Jobs.ORDER.filter(func(job: String) -> bool: return int(wins.get(job, 0)) >= JOB_WINS).size()
-
-
-## 图鉴 kinds killed BESTIARY_KILLS times or more, from the saved kills.
-static func _kinds_at(kills: Dictionary) -> int:
-	var count := 0
-	for id in Bestiary.ids():
-		if int(kills.get(id, 0)) >= BESTIARY_KILLS:
-			count += 1
-	return count
 
 
 ## 大满贯 (0.3.18): every other achievement in play (shown()) earned.
@@ -478,38 +452,22 @@ func finish() -> void:
 		_unlock("runs_50")
 	Progress.set_stat("kills", Progress.stat("kills", 0) + _game.kills)
 	Progress.set_stat("bosses", Array(_all_bosses()))
-	Progress.set_stat("seen", Array(_all_seen()))
-	var kills_by_type: Dictionary = Progress.stat("kills_by_type", {})
-	for type_id: String in _kills_by_type:
-		kills_by_type[type_id] = kills_by_type.get(type_id, 0) + _kills_by_type[type_id]
-	Progress.set_stat("kills_by_type", kills_by_type)
-	# 0.3.18's, on the totals now that they hold this run.
-	if _kinds_at(Progress.stat("kills_by_type", {})) >= Bestiary.ids().size():
-		_unlock("bestiary_100")
+	# The longest run (0.4.4, for 个人's 最长存活 once 战绩 went), whole seconds; a count, so two
+	# devices' saves merge to the larger.
+	Progress.set_stat("longest", maxi(int(Progress.stat("longest", 0)), floori(_game.elapsed)))
 	if Progress.stat("runs", 0) >= data("runs_200")["goal"]:
 		_unlock("runs_200")
 	_check_everything()
 	Progress.save()
 
 
-## Enemy types met in any run so far, this one included.
-func _all_seen() -> PackedStringArray:
-	var all := PackedStringArray(Progress.stat("seen", []))
-	for type_id: String in _seen:
-		if not all.has(type_id):
-			all.append(type_id)
-	return all
-
-
-## How many of the 图鉴's enemies have been met: the save also remembers ones it no longer lists
-## (the bosses before .45), which don't count.
-func _seen_listed() -> int:
-	var all := _all_seen()
-	var count := 0
-	for type_id in Bestiary.ids():
-		if all.has(type_id):
-			count += 1
-	return count
+## The longest run in seconds, for 个人's 最长存活 (0.4.4): the saved `longest`, or the longest of the
+## 战绩 a save from before it still holds (Progress.runs), whichever is longer, 0 before any.
+static func longest_seconds() -> int:
+	var longest := int(Progress.stat("longest", 0))
+	for summary: Dictionary in Progress.runs().values():
+		longest = maxi(longest, int(summary.get("seconds", 0)))
+	return longest
 
 
 ## Boss types killed in any run so far, this one included.

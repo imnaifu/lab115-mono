@@ -1,9 +1,9 @@
 class_name Bestiary
 extends RefCounted
-## 怪物图鉴: every enemy a run can meet, grouped as the 收藏 page shows them, each with a line
-## about it. One goes in the first time it turns up in a run; kills are counted across runs. Both
-## are kept in Progress ("seen", "kills_by_type"), saved with the other totals when a run ends
-## (Achievements.finish).
+## 怪物图鉴: every enemy a run can meet, grouped, each with a line about it, as the 官网 lists them
+## (tools/dump_compendium.gd). The game's own 图鉴 page went in 0.4.4 (the user: 个人那里优化下，能删就
+## 删) with what it kept across runs, the enemies met and killed of each kind; saves still hold
+## them ("seen", "kills_by_type"), unread.
 
 ## The crowd, the same everywhere (.41; .36-.40 each map had its own), then each map's four bosses
 ## (.45; until .44 eleven a map).
@@ -103,22 +103,6 @@ static func ids() -> PackedStringArray:
 	for group: Dictionary in shown_groups():
 		all.append_array(group["ids"])
 	return all
-
-
-static func seen(id: String) -> bool:
-	return (Progress.stat("seen", []) as Array).has(id)
-
-
-static func seen_count() -> int:
-	var count := 0
-	for id in ids():
-		if seen(id):
-			count += 1
-	return count
-
-
-static func kills(id: String) -> int:
-	return (Progress.stat("kills_by_type", {}) as Dictionary).get(id, 0)
 
 
 ## The maps an enemy turns up on: since .99 every map on offer, bosses too (drawn at their slot
