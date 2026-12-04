@@ -60,14 +60,6 @@ const ULTIMATE_BLINK_HZ := 3.0
 const ULTIMATE_SPARKS := 4
 const ULTIMATE_SPARK_SECONDS := 0.08
 const ULTIMATE_SPARK_COLOR := Color("8fe3ff")
-## 加班's alarm lights (_build_overtime): their reach in from each side (a share of the width),
-## strength and sweep speed (radians a second) by tier.
-const ALARM_REACH := 0.32
-const ALARM_START := 0.6
-const ALARM_STEP := 0.1
-const ALARM_SPEED := 3.0
-const ALARM_SPEED_STEP := 1.0
-const ALARM_SPEED_MAX := 8.0
 ## A first few runs show how to move until the player does, after this long standing still.
 const MOVE_HINT_AFTER := 2.0
 const MOVE_HINT_RUNS := 3
@@ -172,11 +164,6 @@ var _warning_tween: Tween
 ## Boss moves already explained this run.
 var _warned := {}
 var _vignette: TextureRect
-## 加班 (Game.overtime_tier, .78): a red alarm light sweeping the screen's left and right edges in
-## turn, faster and brighter each tier (the user: 屏幕也可以变红; not darker, 屏幕不用变暗). Not
-## the low-health vignette's red all round the edge, so the two don't read the same.
-var _alarm_left: TextureRect
-var _alarm_right: TextureRect
 var _joystick: Joystick
 var _touch_index := -1
 var _title_overlay: Control
@@ -265,7 +252,6 @@ func _ready() -> void:
 	_root.theme = UiKit.build_theme()
 	add_child(_root)
 
-	_build_overtime()
 	_build_vignette()
 	_joystick = Joystick.new()
 	_joystick.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -359,12 +345,12 @@ func _process(delta: float) -> void:
 	var glow := maxf(danger * (0.75 + 0.25 * sin(_clock * 6.0)), game.player.hurt_glow() * HURT_FLASH)
 	_vignette.modulate.a = glow if game.state == Game.State.PLAYING else 0.0
 	# The music follows the screen: it steps back under a dialog, the heartbeat goes with the
-	# vignette, and past 10:00 the alarm's tiers hurry it. The last minute before 10:00 played
-	# faster until 0.4.1, when 10:00 stopped being a goal to count down to.
+	# vignette. The last minute before 10:00 played faster until 0.4.1, when 10:00 stopped being a
+	# goal to count down to; 加班's red alarm light at the sides and red clock went in 0.4.6 (the
+	# user: 都推荐来), with nothing left at 10:00 to mark.
 	var playing := game.state == Game.State.PLAYING
 	var dialog := game.state in [Game.State.PAUSED, Game.State.LEVEL_UP]
-	Sound.set_mix(dialog, danger if playing else 0.0, false, game.overtime_tier())
-	_update_overtime()
+	Sound.set_mix(dialog, danger if playing else 0.0, false)
 
 	var state := game.state
 	_title_overlay.visible = state == Game.State.TITLE
@@ -600,12 +586,8 @@ func _build_top_bar() -> void:
 			grid.add_child(slot)
 			slot_list.append(slot)
 			_fill_slot(slot, "", 0, Art.PAPER)
-	# The whole map under the slots (0.1.0): left, so the 大招 button keeps its place on the right
-	# (the user: 大招放原位，小地图放左边).
-	var minimap := Minimap.new()
-	minimap.game = game
-	minimap.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	slots.add_child(minimap)
+	# 0.1.0–0.4.5 had the whole map under the slots (Minimap, the user: 加小地图); out since 0.4.6
+	# (the user: 小地图去掉吧), when parcels, rooms and desks began to come by the player, on screen.
 
 	# XP, the clock and the boss readouts, top centre, stacked so a hidden one takes no room.
 	_center_column = VBoxContainer.new()
@@ -1196,49 +1178,6 @@ func _on_boss_move(ability: String) -> void:
 	_warning_tween.tween_interval(WARNING_SECONDS)
 	_warning_tween.tween_property(_warning, "modulate:a", 0.0, 0.4)
 	_warning_tween.tween_callback(func() -> void: _warning.visible = false)
-
-
-## The 加班 overlay (see _alarm_left): an alarm light on each side.
-func _build_overtime() -> void:
-	_alarm_left = _alarm_side(Vector2(0.0, 0.5), Vector2(ALARM_REACH, 0.5))
-	_alarm_right = _alarm_side(Vector2(1.0, 0.5), Vector2(1.0 - ALARM_REACH, 0.5))
-
-
-func _alarm_side(edge: Vector2, inner: Vector2) -> TextureRect:
-	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(Art.BOSS_RED, 0.9), Color(Art.BOSS_RED, 0.0)])
-	var texture := GradientTexture2D.new()
-	texture.gradient = gradient
-	texture.fill_from = edge
-	texture.fill_to = inner
-	var side := TextureRect.new()
-	side.texture = texture
-	side.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	side.stretch_mode = TextureRect.STRETCH_SCALE
-	side.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	side.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	side.modulate.a = 0.0
-	_root.add_child(side)
-	return side
-
-
-## The overlay, the red clock and its pulse, by tier; nothing outside play.
-func _update_overtime() -> void:
-	var tier := game.overtime_tier() if game.state != Game.State.TITLE and game.state != Game.State.ENDED else 0
-	if tier == 0:
-		_alarm_left.modulate.a = 0.0
-		_alarm_right.modulate.a = 0.0
-		_time_label.remove_theme_color_override("font_color")
-		_time_label.scale = Vector2.ONE
-		return
-	var step := tier - 1
-	var strength := minf(ALARM_START + ALARM_STEP * step, 1.0)
-	var sweep := sin(_clock * minf(ALARM_SPEED + ALARM_SPEED_STEP * step, ALARM_SPEED_MAX))
-	_alarm_left.modulate.a = strength * (0.5 + 0.5 * sweep)
-	_alarm_right.modulate.a = strength * (0.5 - 0.5 * sweep)
-	_time_label.add_theme_color_override("font_color", Art.BOSS_RED)
-	_time_label.pivot_offset = _time_label.size / 2.0
-	_time_label.scale = Vector2.ONE * (1.0 + 0.08 * maxf(0.0, sin(_clock * 6.0)))
 
 
 ## Red edges that pulse in as HP runs low.
@@ -2240,13 +2179,8 @@ func _show_pause() -> void:
 	stat_grid.add_theme_constant_override("h_separation", 10)
 	stat_grid.add_theme_constant_override("v_separation", 6)
 	stat_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# The minimap's colours under the numbers (0.1.0): what each dot is.
-	var stats_column := VBoxContainer.new()
-	stats_column.add_theme_constant_override("separation", 8)
-	stats_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	stats.add_child(stats_column)
-	stats_column.add_child(stat_grid)
-	stats_column.add_child(Minimap.legend())
+	# The minimap's colours sat under the numbers 0.1.0–0.4.5 (Minimap.legend), gone with it.
+	stats.add_child(stat_grid)
 	# Health as it is now only: the cap shows on the bar under the player anyway.
 	for stat: Array in [
 		["生命", str(ceili(player.hp))],
@@ -2927,6 +2861,9 @@ func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 		tallies.append("%s %d/%d" % [tr(Achievements.TIERS[count[0]]["name"]), count[1], count[2]])
 	body.add_child(_collection_note(" · ".join(tallies)))
 	for group: String in Achievements.GROUPS:
+		# A group with nothing shown gets no heading (职业 since 0.4.6: its 敲钟 and 职业满贯 retired).
+		if not Achievements.shown().any(func(entry: Dictionary) -> bool: return entry["group"] == group):
+			continue
 		# A plain label rather than a kicker: kickers stay Latin and untranslated, these are words.
 		body.add_child(UiKit.label(group, 13, "strong", Art.INK_MUTED))
 		var grid := GridContainer.new()

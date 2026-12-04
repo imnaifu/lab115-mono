@@ -39,11 +39,15 @@ func _initialize() -> void:
 		"events": _events(),
 		# .99: the weather drawn per run from every map's, and the things laid about the map.
 		"weathers": _weathers(),
-		"map_objects": {"parcels": MapObjects.PARCELS, "parcel_respawn": MapObjects.PARCEL_RESPAWN,
+		# 0.4.6: each kind on a clock (first, every, how long it waits), none laid out at the start.
+		"map_objects": {"parcel_first": MapObjects.PARCEL_FIRST, "parcel_every": MapObjects.PARCEL_EVERY,
+			"parcel_waits": MapObjects.PARCEL_WAITS,
 			"parcel_loot": MapObjects.PARCEL_LOOT, "parcel_xp": MapObjects.PARCEL_XP, "parcel_xp_per_minute": MapObjects.PARCEL_XP_PER_MINUTE,
-			"rooms": MapObjects.ROOMS, "room_elites": MapObjects.ROOM_ELITES, "room_seconds": MapObjects.ROOM_SECONDS,
-			"room_elite_health": MapObjects.ROOM_ELITE_HEALTH, "desks": MapObjects.DESKS,
-			"golden_desk_chance": MapObjects.GOLDEN_DESK_CHANCE, "desk_charge": MapObjects.DESK_CHARGE,
+			"room_first": MapObjects.ROOM_FIRST, "room_every": MapObjects.ROOM_EVERY, "room_waits": MapObjects.ROOM_WAITS,
+			"room_elites": MapObjects.ROOM_ELITES, "room_seconds": MapObjects.ROOM_SECONDS,
+			"room_elite_health": MapObjects.ROOM_ELITE_HEALTH,
+			"desk_first": MapObjects.DESK_FIRST, "desk_every": MapObjects.DESK_EVERY, "desk_waits": MapObjects.DESK_WAITS,
+			"desk_golden_chance": MapObjects.DESK_GOLDEN_CHANCE, "desk_charge": MapObjects.DESK_CHARGE,
 			"desk_share": Upgrades.DESK_SHARE, "golden_desk_legendary": Upgrades.GOLDEN_DESK_LEGENDARY},
 		# 0.4.5: the 规则卡 (three on offer before each run) and the 今日规则 (one a day), Rules.
 		"rule_cards": Rules.CARD_ORDER.map(func(id: String) -> Dictionary: return _rule_entry(id, Rules.CARDS[id])),

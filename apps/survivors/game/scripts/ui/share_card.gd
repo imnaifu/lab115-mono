@@ -65,7 +65,8 @@ const KILLER_ROASTS := {
 ## ENDLESS_SECONDS (or the full hour).
 const EARLY_ROASTS := ["试用期都没过", "入职第一天就被优化了"]
 const MIDDLE_ROASTS := ["项目黄了，但经验还在", "再融一轮，下次撑更久"]
-const LONG_ROASTS := ["上市敲钟，期权终于能卖了", "活过了 10 分钟，比大多数创业公司都久", "建议把这段写进简历"]
+# Two lines named 上市敲钟 and the 10 minutes until 0.4.6 (the user: 10 min 这个也去掉吧 → 都推荐来).
+const LONG_ROASTS := ["熬到期权能卖了", "比大多数创业公司活得都久", "建议把这段写进简历"]
 const ENDLESS_ROASTS := ["老板都走了，你还在卷", "卷到最后的人，就是你", "通宵到天亮，工位就是家"]
 const EARLY_SECONDS := 180.0
 const ENDLESS_SECONDS := 1200.0

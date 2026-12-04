@@ -324,15 +324,15 @@ def objects_section(data: dict) -> str:
 <p class="muted">{body}</p></div></div></article>"""
 
     cards = [
-        card("parcel", "快递", f"地上一直有 {objects['parcels']} 个，碰一下就开：一定有一把经验（{objects['parcel_xp']} 点，每过一分钟多 {objects['parcel_xp_per_minute']} 点），"
-             f"再加一样：{loot}。开掉一个，{number(objects['parcel_respawn'])} 秒后在别处补一个。"),
-        card("meeting_room", "紧急会议室", f"每局 {objects['rooms']} 间。站进圈里就开会：四周围上来 {objects['room_elites']} 个金色精英（当时的小怪，生命 ×{number(objects['room_elite_health'])}），"
+        card("parcel", "快递", f"{clock(objects['parcel_first'])} 起每 {number(objects['parcel_every'])} 秒在你身边空降一个，落地后留 {number(objects['parcel_waits'])} 秒，最后几秒会闪，没开就没了。碰一下就开：一定有一把经验（{objects['parcel_xp']} 点，每过一分钟多 {objects['parcel_xp_per_minute']} 点），"
+             f"再加一样：{loot}。"),
+        card("meeting_room", "紧急会议室", f"{clock(objects['room_first'])} 起每 {number(objects['room_every'] / 60)} 分钟在你身边出现一间，等你 {number(objects['room_waits'])} 秒（人在圈里不算），最后几秒会闪，不进就没了。站进圈里就开会：四周围上来 {objects['room_elites']} 个金色精英（当时的小怪，生命 ×{number(objects['room_elite_health'])}），"
              f"{number(objects['room_seconds'])} 秒内全打掉就选一张卡（和打掉 boss 一样）；没打完，精英留下，什么都不给。"),
-        card("monitors", "工位", f"每局 {objects['desks']} 个，{percent(objects['golden_desk_chance'])} 的局再多一个金色的。在圈里累计站满 {number(objects['desk_charge'])} 秒（出圈会往回退），"
+        card("monitors", "工位", f"{clock(objects['desk_first'])} 起每 {number(objects['desk_every'] / 60)} 分钟在你身边出现一个，等你 {number(objects['desk_waits'])} 秒（人在圈里不算），每个有 {percent(objects['desk_golden_chance'])} 是金色的。在圈里累计站满 {number(objects['desk_charge'])} 秒（出圈会往回退），"
              f"三选一拿一项属性：伤害、冷却、生命、护甲、移速、拾取、运气、回血里随机三项，数值是同名被动一级的 {percent(objects['desk_share'])}，稀有度照升级卡的规则抽，不占被动格；"
              f"金色工位三张都是史诗或传说（传说 {percent(objects['golden_desk_legendary'])}）。"),
     ]
-    return section("objects", "地图上的东西", "每天随机放在地图上，同一天每局位置一样。左上角的小地图用圆点标出来：自己墨色、boss 红色、快递棕色、会议室蓝色（开会中闪红）、工位绿色（金色工位金色）；小怪不画。",
+    return section("objects", "地图上的东西", "开局地图上什么都没有，快递、会议室、工位都是到点在你身边冒出来，就在屏幕里，过一会儿不用就没了。今日规则里有几条会让其中一样来得更勤。",
                    f'<div class="grid">{"".join(cards)}</div>')
 
 
@@ -345,7 +345,7 @@ def difficulty_section(data: dict) -> str:
     map_hp_note = f"；表里是每分钟的倍率，地图本身还要再 ×{number(map_hp)}" if map_hp != 1.0 else ""
     curve_card = f"""<article class="card"><h3>怪越来越多、越来越抗打</h3>
 <div class="scroll"><table class="nums"><tr><th>时间</th><th>每秒刷怪</th><th>怪物生命</th></tr>{minute_rows}</table></div>
-<p class="muted">每秒刷怪每 30 秒多 0.225 只，一档一档往上涨（表里是每分钟开头那一档）。怪物生命每分钟 +{percent(pacing['hp_per_minute'])}，boss 也一样{map_hp_note}。场上到了 {pacing['max_alive']} 只就先停刷。</p></article>"""
+<p class="muted">每秒刷怪每 30 秒多 0.225 只、8:00 起每 30 秒多 0.5 只，一档一档往上涨（表里是每分钟开头那一档）。怪物生命每分钟 +{percent(pacing['hp_per_minute'])}，boss 也一样{map_hp_note}。场上到了 {pacing['max_alive']} 只就先停刷。</p></article>"""
 
     start, wave_rows = 0.0, []
     for wave in pacing["waves"]:
@@ -434,7 +434,7 @@ def maps_section(data: dict) -> str:
     soon = "、".join(COMING_SOON_NAMES.get(city, city) for city in data["coming_soon"])
     soon_line = f'<p class="muted soon">还在装修：{esc(soon)}</p>' if soon else ""
     return section("maps", "地图", "现在只有硅谷一张地图：一块空旷的方形地，四边是栅栏，哪里都能走；"
-                   "地上有 5 个地标：中间是 Goggle 总部，四个角是湾区地标，只是风景。5:00 来一次天气，天气和 4 个 boss 每天换；地上还随机放着<a href=\"#objects\">快递、会议室这些</a>。"
+                   "地上有 5 个地标：中间是 Goggle 总部，四个角是湾区地标，只是风景。5:00 来一次天气，天气和 4 个 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
                    "路上的车和火车不扣血，只会把人和怪推到路边；火车来之前铁轨会先闪。",
                    f'<div class="grid wide">{"".join(cards)}</div>{soon_line}')
 
@@ -533,9 +533,10 @@ def faq_section(data: dict) -> str:
 
 def how_section(data: dict) -> str:
     rows = "".join(f'<li><span class="at">{clock(e["at"])}</span>{esc(e["text"])}</li>' for e in data["events"])
-    # 10:00 isn't one of the spawner's events: no win since 0.4.1 (0.3.29–0.4.0 it was), the crowd
-    # steps up there.
-    rows += f'<li><span class="at">{clock(data["ten_minutes"])}</span>怪 ×1.5、之后每 2 分钟一个 boss</li>'
+    # The bosses past the fourth aren't among the spawner's events: the fifth at 10:00, one every 2
+    # minutes after. Nothing else happens there since 0.4.6 (the crowd stepped up to 1.5 times
+    # 0.3.29–0.4.5; the run was won 0.3.29–0.4.0).
+    rows += f'<li><span class="at">{clock(data["ten_minutes"])}</span>之后每 2 分钟再来一个 boss</li>'
     if len(data["jobs"]) == 1:
         board = "<li>排行榜：0.4.0 起重新开榜，按撑了多久排，越久越前，撑过 1 分钟就上榜；每人留最好的一次，结算页写你的名次</li>"
     else:
@@ -547,9 +548,9 @@ def how_section(data: dict) -> str:
 <li>升级时三选一：拿武器还是拿被动</li>
 <li>开局前从 3 张<a href="#rules">规则卡</a>里选一张，这局一直有效；每天还有一条<a href="#daily-rules">今日规则</a></li>
 <li>每两分钟来一个 boss，一局 4 个、每天随机抽，打掉和升级一样选一张卡</li>
-<li>今日局：每天换一局，同一天每一局的职业、天气、boss、地图上的东西、规则卡和升级卡的抽法都一样</li>
+<li>今日局：每天换一局，同一天每一局的职业、天气、boss、规则卡和升级卡的抽法都一样</li>
 <li>没有局外成长：同一天大家的开局都一样，比的是这一局怎么选</li>
-<li>没有通关，一直打到倒下，撑得越久越好，撑满 60 分钟自动结束。10:00 起刷怪一下子变成 1.5 倍、之后照样每 30 秒涨一档，每 2 分钟再来一个 boss（从五张图的 boss 里随机抽），怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%；撑过 10 分钟、撑到 20:00 / 30:00、撑满 60 分钟都有成就</li>
+<li>没有通关，一直打到倒下，撑得越久越好，撑满 60 分钟自动结束。刷怪每 30 秒涨一档，8:00 起涨得快一倍多，不会突然跳；第 4 个 boss 之后每 2 分钟再来一个（从五张图的 boss 里随机抽）；怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%；撑过 5 分钟、15 分钟，撑到 20:00、30:00，撑满 60 分钟都有成就</li>
 {board}
 <li>只有一个模式，没有通关（0.4.1 起；0.3.29–0.4.0 撑到 10:00 算通关，更早要清完场；之前的「无尽模式」0.3.29 并进来了）</li></ul>
 <h3>操作</h3><ul><li>手机：按住屏幕任意处拖动（可选陀螺仪）</li><li>电脑：WASD 或方向键</li></ul></article>

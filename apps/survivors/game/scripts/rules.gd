@@ -53,8 +53,10 @@ const CARD_CHOICES := 3
 
 ## The 今日规则: `name`, `art`, `text` (one line, on home and the pause screen), and what it changes:
 ## `spawn` times the crowd's spawns, `xp` times every star, `mob_speed` / `mob_hp` times a regular
-## enemy's speed and health, `no_heal` no 珍珠奶茶 in the parcels, `parcels` / `rooms` / `desks` how
-## many of each (MapObjects' PARCELS / ROOMS / DESKS otherwise), `ring` times each ring's enemies
+## enemy's speed and health, `no_heal` no 珍珠奶茶 in the parcels, `parcel_every` / `room_every` /
+## `desk_every` seconds between each coming by the player (MapObjects' PARCEL_EVERY / ROOM_EVERY /
+## DESK_EVERY otherwise; 0.4.5 `parcels`, `rooms` and `desks`, how many lay about the map from the
+## start: parcels 15 for 10, rooms 6 for 3, desks 6 for 3), `ring` times each ring's enemies
 ## with `ring_magnet` a magnet by the player as one closes in, `boss_at` the four bosses' times
 ## (BossKits.SLOT_AT otherwise) with `boss_hp` times their health.
 const RULES := {
@@ -62,16 +64,16 @@ const RULES := {
 		"spawn": 1.3, "xp": 1.3},
 	"scope_change": {"name": "需求变更", "art": "scope_change", "text": "小怪移速 +15%，血量 −20%",
 		"mob_speed": 1.15, "mob_hp": 0.8},
-	"no_boba": {"name": "奶茶断供", "art": "boba", "text": "快递里没有奶茶，快递从 10 个变 15 个",
-		"no_heal": true, "parcels": 15},
+	"no_boba": {"name": "奶茶断供", "art": "boba", "text": "快递里没有奶茶，空降从每 30 秒一个变成每 20 秒一个",
+		"no_heal": true, "parcel_every": 20.0},
 	"double_ring": {"name": "合围加倍", "art": "at_here", "text": "合围的怪翻倍，每次合围身边掉一个磁铁",
 		"ring": 2, "ring_magnet": true},
-	"all_hands": {"name": "全员开会", "art": "all_hands", "text": "会议室从 3 间变 6 间",
-		"rooms": 6},
+	"all_hands": {"name": "全员开会", "art": "all_hands", "text": "会议室从每 3 分钟一间变成每 1.5 分钟一间",
+		"room_every": 90.0},
 	"inspection": {"name": "老板视察", "art": "inspection", "text": "boss 提前到 1:30、3:30、5:30、7:30，血量 −20%",
 		"boss_at": [90.0, 210.0, 330.0, 450.0], "boss_hp": 0.8},
-	"desks": {"name": "工位翻倍", "art": "monitors", "text": "工位从 3 个变 6 个",
-		"desks": 6},
+	"desks": {"name": "工位翻倍", "art": "monitors", "text": "工位从每 3 分钟一个变成每 1.5 分钟一个",
+		"desk_every": 90.0},
 }
 ## The days' rotation (rule_for) and the 官网's order.
 const RULE_ORDER := ["involution", "scope_change", "no_boba", "double_ring", "all_hands", "inspection", "desks"]
@@ -214,9 +216,10 @@ func ring_times() -> int:
 	return _rule_value("ring", 1)
 
 
-## How many `what` (parcels, rooms, desks) the map gets: the rule's, or `base` (MapObjects).
-func count_of(what: String, base: int) -> int:
-	return _rule_value(what, base)
+## Seconds between one `kind` (parcel, room, desk) coming by the player and the next: the rule's
+## (`<kind>_every`), or `base` (MapObjects' EVERY).
+func seconds_between(kind: String, base: float) -> float:
+	return _rule_value(kind + "_every", base)
 
 
 ## Whether the parcels may hold a 珍珠奶茶 (MapObjects).

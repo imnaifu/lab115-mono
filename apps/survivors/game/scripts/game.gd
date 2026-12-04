@@ -24,42 +24,31 @@ enum State { TITLE, PLAYING, PAUSED, LEVEL_UP, ENDED }
 
 ## No 10:00 goal since 0.4.1 (the user: 去掉 10min 的概念，撑的越久越好，超过 10min 才解锁全职业): a run
 ## goes on until the player goes down, gives up or lasts ENDLESS_MAX_SECONDS, and how long is all
-## that counts (the boards, the result screen). Ten minutes is still where things happen, unannounced
-## (`past_ten`, reach_ten_minutes()): the achievements judged on the ten minutes are
-## (Achievements.reach_ten_minutes; no jobs open there, Jobs.OPEN), the crowd steps up
-## to 1.5 times the curve (Spawner.OVERTIME_SPAWN) and the alarm light and hurried music start
-## (overtime_tier). Bosses come every two minutes after the fourth (Spawner.ENDLESS_BOSS_EVERY).
+## that counts (the boards, the result screen). Nothing happens at ten minutes any more (0.4.6, the
+## user: 10 min 这个也去掉吧 → 都推荐来): only some totals are counted there, unannounced (`past_ten`,
+## reach_ten_minutes(): each job's and map's, the map's opening the next one, Maps; the run's data,
+## `won`). Its achievements moved to fifteen minutes or went (Achievements.IPO_SECONDS), the crowd's
+## step to 1.5 times there became a steeper climb from 8:00 (Spawner.LATE_SPAWN_FROM), and the
+## alarm light went (加班, 0.3.29–0.4.5: a tier every 30 seconds past 10:00, the red light at the
+## screen's sides and the red clock; the hurried music too until 0.4.1). Bosses come every two
+## minutes after the fourth (Spawner.ENDLESS_BOSS_EVERY).
 ## 0.3.29–0.4.0 the run was won there (下班, a cut-in, 加班 after); .78–0.3.28 nothing new came after
 ## it and the run was won when the last enemy left went down (a clear, timed for the board), dying
 ## while clearing up a loss; until .77 it was won the moment the clock reached it.
 const TEN_MINUTES := 600.0
-## 加班 since 0.3.29: past TEN_MINUTES a new tier every OVERTIME_STEP seconds (overtime_tier), only the
-## red alarm light and the hurried music now (the user took 怪变快、伤害翻倍 out with the clear; kept
-## without the 下班 in 0.4.1, the user's pick: 灯光和音乐照旧，只去掉「下班」这些字).
-## The rest of this is .78–0.3.28's (the user: 10:00 后所有怪加一下数值; 屏幕也可以变红之类的，提升紧张度): while clearing
-## up, a new tier every OVERTIME_STEP seconds (the first at TEN_MINUTES). From the first, every
-## enemy walks OVERTIME_SPEED faster, OVERTIME_SPEED_STEP more each tier after, a boss walks only
-## BossKits.OVERTIME_WALK_SECONDS between attacks, and all damage to the player is
-## OVERTIME_DAMAGE_START times, OVERTIME_DAMAGE more each tier after (×3 at 11:00, ×4 at 12:00).
-## Their speed is capped as always (the crowd at Enemy.OVERTIME_CROWD_MAX, bosses at
-## BOSS_MAX_SPEED, under the slowest job's 60) until OVERTIME_UNCAP_TIER, and from there the cap
-## rises OVERTIME_CAP_STEP a tier: a boss can catch the slowest job from 11:30 and a base-speed
-## 66 one from 12:30, so kiting a clear out for minutes gets dangerous. (The user picked both, .78: the
-## first try, ×1.0 then +15% a tier and no uncapping, killed 1 in 21 bots that reached 10:00,
-## and two kited a last boss for 6 and 14 minutes, never caught, at up to ×5 damage. The user
-## asked for about 15% of those reaching 10:00 to die clearing; the bots that did: ×1.2 +0.2 3%,
-## ×1.5 +0.3 7%, ×2 +0.5 11%, nearly all in the first seconds, under a full floor. Bots dodge
-## far better than people, so these numbers start there, to be checked on the runs' data.) No
-## extra health: the board ranks speed, the pressure is on staying alive.
+## .78–0.3.28's 加班 (the user: 10:00 后所有怪加一下数值; 屏幕也可以变红之类的，提升紧张度), while clearing up
+## after 10:00: every enemy faster each 30-second tier, all damage to the player ×1.5 then +0.3 a
+## tier, bosses walking only BossKits.OVERTIME_WALK_SECONDS between attacks, speed caps rising late;
+## 0.3.29–0.4.5 only the red alarm light and (until 0.4.1) the hurried music were left. All gone in
+## 0.4.6 (see TEN_MINUTES; DESIGN.md 2.7).
 ## The relabelled crowd (Enemy.make_ally): how often one fighting another trades blows, and how far
 ## it looks for one to go after.
 const ALLY_FIGHT_EVERY := 0.5
 const ALLY_SEEK := 400.0
-const OVERTIME_STEP := 30.0
 ## 无尽模式 (0.2.0, the user: 十分钟后继续出怪，只不过数量上再多一些; 改成无尽模式，新加，原来的模式不动):
 ## picked on the 出发 page (Settings "endless"), open from the first run. Since 0.3.0 (the user:
 ## 无尽模式去掉十分钟的描述，就是怪一直线性加下去) it has no 10:00 at all: no clock-out, no clear and no
-## 加班 (clearing() and overtime_tier() stay off), the crowd's curve simply goes on and a boss comes
+## 加班 (clearing() stays off), the crowd's curve simply goes on and a boss comes
 ## every two minutes after the fourth (Spawner.ENDLESS_BOSS_EVERY), until the player goes down or
 ## clocks out. 0.2.0–0.2.3 played the usual run to 10:00 and then spawned 1.5 times more with the
 ## 加班 tiers. Kept apart from the usual mode (the user's call): never a win, so no map opened, no
@@ -1511,20 +1500,12 @@ func _dismiss_ally(enemy: Enemy) -> void:
 
 
 ## The run reached TEN_MINUTES (0.4.1; 下班 and the win 0.3.29–0.4.0): nothing said about the time
-## itself, the ten minutes' achievements and totals in at once (saved, so a page closed later keeps
-## them). Never in 无尽模式 (0.3.0), which has no 10:00.
+## itself, the ten minutes' totals in at once (saved, so a page closed later keeps them; its
+## achievements until 0.4.6). Never in 无尽模式 (0.3.0), which has no 10:00.
 func reach_ten_minutes() -> void:
 	past_ten = true
 	left_at_end = hostile_count()
 	achievements.reach_ten_minutes()
-
-
-## The 加班 tier: 0 before TEN_MINUTES, then 1, 2, 3… every OVERTIME_STEP seconds (the alarm light and
-## the music); always 0 in 无尽模式 (0.3.0: its pressure is the crowd growing, not 加班).
-func overtime_tier() -> int:
-	if elapsed < TEN_MINUTES or endless:
-		return 0
-	return 1 + floori((elapsed - TEN_MINUTES) / OVERTIME_STEP)
 
 
 ## Whether this run lasted the full hour (ENDLESS_MAX_SECONDS): it ended there by itself.

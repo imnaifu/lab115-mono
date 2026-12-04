@@ -3,25 +3,61 @@ extends Node2D
 ## Things laid about the map at random each run (.99, the user: 参考 Megabonk，给地图更多随机的设定;
 ## picked 快递, 紧急会议室, 加班申请 and 工位充电 from its pots and shrines; 加班申请 went in 0.4.0 with
 ## the 年终奖 and 红包 it made richer, the user: 加班去掉):
-## - 快递 (parcels, PARCELS on the map at a time): walking into one opens it (the user: 纸箱碰一下就开),
-##   and it always holds stars and one thing (the user: 100% 有掉落), drawn by PARCEL_LOOT; the
-##   map's only 珍珠奶茶 since .99 (the user: 奶茶放到快递里面，boss 不用了). Another turns up somewhere
-##   else PARCEL_RESPAWN seconds after one is opened.
-## - 紧急会议室 (meeting rooms, ROOMS a run): standing in one's ring for ROOM_ENTER starts a meeting:
+## - 快递 (parcels): walking into one opens it (the user: 纸箱碰一下就开), and it always holds stars
+##   and one thing (the user: 100% 有掉落), drawn by PARCEL_LOOT; the map's only 珍珠奶茶 since .99
+##   (the user: 奶茶放到快递里面，boss 不用了).
+## - 紧急会议室 (meeting rooms): standing in one's ring for ROOM_ENTER starts a meeting:
 ##   ROOM_ELITES gilded elites of the crowd of the moment (Enemy.make_champion) close in, and
 ##   clearing them within ROOM_SECONDS earns a pick like a boss's (Game.open_meeting_bonus; a
 ##   year-end bonus until 0.4.0). Too slow, and the meeting ends with them still out and nothing for it.
-## - 工位 (desks, DESKS a run and maybe a golden one): standing in one's ring for DESK_CHARGE all told
-##   (running back down outside it, like a landmark's) offers three stat cards to pick one from
-##   (Game.offer_desk, Upgrades.desk_choices), a golden desk's all 史诗 or 传说.
-## Each lies at least KEEP_APART from the others, KEEP_FROM_STAMP from a landmark (where its 打卡
-## ring was until 0.4.0) and KEEP_FROM_START from where the run starts, inside the map's BOUNDS by
-## EDGE. Drawn on the ground (rings and labels), the thing itself just above it, the crowd over both.
+## - 工位 (desks, some golden): standing in one's ring for DESK_CHARGE all told (running back down
+##   outside it, like a landmark's) offers three stat cards to pick one from (Game.offer_desk,
+##   Upgrades.desk_choices), a golden desk's all 史诗 or 传说.
+## Nothing lies on the map at the start since 0.4.6: all three come on the clock, by the player (the
+## user: 快递改成定时空降 → 其他的也改成动态刷，不要一开局就定死 → 快递改成 30s 一个，一个持续 30s). Each
+## kind's first comes at its FIRST and one more every EVERY after (the day's rule may make one more
+## often: 奶茶断供, 全员开会, 工位翻倍; Rules.seconds_between), within the screen (_drop_spot), and waits
+## its WAITS before it goes, blinking its last BLINK_SECONDS; a room's or a desk's clock stops while
+## the player stands in it. A parcel first falls for PARCEL_DROP_WARN over a ring of PARCEL_DROP_RING
+## on the ground (the parcels' warm yellow, not a boss move's red). .99–0.4.5 all were laid about the
+## map at the start, apart from each other, the landmarks and the start: ten parcels (another turning
+## up 60 seconds after one was opened, at least 500 from the player), three rooms and three desks,
+## and a golden desk more in a quarter of the runs. Drawn on the ground (rings and labels), the thing
+## itself just above it, the crowd over both.
 
-const PARCELS := 10
-const PARCEL_RESPAWN := 60.0
-## A new parcel turns up at least this far from the player, out of sight.
-const PARCEL_RESPAWN_AWAY := 500.0
+const PARCEL_FIRST := 30.0
+const PARCEL_EVERY := 30.0
+const PARCEL_WAITS := 30.0
+const ROOM_FIRST := 150.0
+const ROOM_EVERY := 180.0
+const ROOM_WAITS := 60.0
+const DESK_FIRST := 60.0
+const DESK_EVERY := 180.0
+const DESK_WAITS := 90.0
+## Each desk is golden at this chance (0.4.6: about a quarter of the runs see one by 10:00, as
+## the extra golden desk of a quarter of the runs did before).
+const DESK_GOLDEN_CHANCE := 0.1
+## Where each comes (_drop_spot): DROP_NEAREST to DROP_FARTHEST from the player, the farthest kept
+## DROP_MARGIN inside the screen's nearer edge, a ring's rim at least RING_CLEAR off the player (so a
+## room never comes with the player already in it).
+const DROP_NEAREST := 90.0
+const DROP_FARTHEST := 160.0
+const DROP_MARGIN := 40.0
+const RING_CLEAR := 40.0
+## The whole ring (or box) on screen, this far inside its edges: a room coming at the side had half
+## its ring and its label cut off.
+const RING_EDGE := 8.0
+## And at least this far from another's ring or box.
+const DROP_APART := 20.0
+## A label kept this far inside the screen's left and right edges (_draw_labels).
+const LABEL_EDGE := 6.0
+const PARCEL_DROP_WARN := 1.5
+const PARCEL_DROP_RING := 18.0
+## How high above its spot a falling parcel starts.
+const PARCEL_FALL_HEIGHT := 160.0
+const BLINK_SECONDS := 10.0
+## The blinking's on-off cycle, in seconds.
+const BLINK_GAP := 0.3
 ## Opened when the player comes this close.
 const PARCEL_REACH := 20.0
 const PARCEL_SIZE := 24.0
@@ -35,7 +71,6 @@ const PARCEL_LOOT := [["heal", 20.0], ["magnet", 15.0], ["nap", 15.0]]
 ## A parcel's stars: this much XP plus this much a minute into the run.
 const PARCEL_XP := 4
 const PARCEL_XP_PER_MINUTE := 2
-const ROOMS := 3
 const ROOM_RADIUS := 60.0
 const ROOM_ENTER := 1.0
 const ROOM_ELITES := 10
@@ -44,15 +79,13 @@ const ROOM_ELITE_HEALTH := 3.0
 ## The elites come in from a ring this far round the player.
 const ROOM_CLOSE_IN := 230.0
 const ROOM_SIZE := 44.0
-const DESKS := 3
-const GOLDEN_DESK_CHANCE := 0.25
 const DESK_RADIUS := 70.0
 const DESK_CHARGE := 8.0
 const DESK_SIZE := 34.0
 const GOLD := Color(1.0, 0.8, 0.25)
 ## A glow under each thing (0.3.10, the user: 快递什么的加个发光之类的明显一点 → 快递那些加发光), the soft disc
 ## the pickups lie on (Pickup.halo_texture): GLOW_SCALE times the thing's size, its kind's colour
-## (the minimap's, a little lighter; a golden desk's gold), swelling and shrinking by GLOW_PULSE and
+## (the minimap's until 0.4.6, a little lighter; a golden desk's gold), swelling and shrinking by GLOW_PULSE and
 ## brightening and dimming between GLOW_ALPHA, GLOW_SPEED radians a second; and every GLOW_FLASH_EVERY
 ## seconds the thing itself flashes brighter for a moment, like the pickups' twinkle. Each its own
 ## phase, so they don't pulse in step.
@@ -63,22 +96,23 @@ const GLOW_SPEED := 2.4
 const GLOW_FLASH_EVERY := 3.0
 const GLOW_FLASH_SECONDS := 0.3
 const GLOW_COLORS := {"parcel": Color("ffc46b"), "room": Color("7fb2ff"), "desk": Color("6fd68a")}
-const KEEP_APART := 260.0
-const KEEP_FROM_STAMP := 320.0
-const KEEP_FROM_START := 350.0
-const EDGE := 160.0
 const FONT_SIZE := 13
 const LABEL_DROP := 34.0
 const TRIES := 80
 
 var game: Game
 ## Every thing on the map: {kind: parcel / room / desk, at, sprite, held (seconds stood in
-## its ring), and for a room `state` (idle / on), `left` (seconds) and `elites`; a desk `golden`}.
+## its ring), `expires` (seconds till it goes unused, WAITS), and for a room `state` (idle / on),
+## `left` (the meeting's seconds) and `elites`; for a parcel `state` (falling / down) and `left`
+## (seconds till it lands); a desk `golden`}.
 var _things: Array[Dictionary] = []
 ## Seconds of play, for the glows (GLOW_SPEED).
 var _glow_clock := 0.0
-## Seconds until each opened parcel's replacement turns up.
-var _parcel_timers: Array[float] = []
+## Each kind's clock this run: {kind: {first, every (seconds, the day's rule's or EVERY), next (the
+## run time the next comes at)}}.
+var plans := {}
+## How many of each kind came this run, used or not (the run's data: `parcels_dropped`).
+var appeared := {"parcel": 0, "room": 0, "desk": 0}
 ## Desks charged while something else held the game (Game.offer_desk), offered in turn.
 var desk_waiting: Array[bool] = []
 var parcels_opened := 0
@@ -86,7 +120,6 @@ var rooms_won := 0
 var rooms_lost := 0
 var _labels: Node2D
 var _label_queue: Array = []
-var _start := Vector2.ZERO
 
 
 func _init() -> void:
@@ -100,19 +133,17 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	_start = game.player.position
-	# The day's rule may lay more of one (奶茶断供, 全员开会, 工位翻倍; Rules, 0.4.5).
-	for i in game.rules.count_of("parcels", PARCELS):
-		_add("parcel")
-	for i in game.rules.count_of("rooms", ROOMS):
-		_add("room")
-	for i in game.rules.count_of("desks", DESKS):
-		_add("desk")
-	if game.object_rng.randf() < GOLDEN_DESK_CHANCE:
-		_add("desk", true)
+	# The day's rule may bring one kind more often (奶茶断供, 全员开会, 工位翻倍; Rules, 0.4.5).
+	plans = {
+		"parcel": {"first": PARCEL_FIRST, "every": game.rules.seconds_between("parcel", PARCEL_EVERY)},
+		"room": {"first": ROOM_FIRST, "every": game.rules.seconds_between("room", ROOM_EVERY)},
+		"desk": {"first": DESK_FIRST, "every": game.rules.seconds_between("desk", DESK_EVERY)},
+	}
+	for kind: String in plans:
+		plans[kind]["next"] = plans[kind]["first"]
 
 
-## Everything laid about the map still there, for the minimap (read only).
+## Everything on the map now (read only; the smoke test's, the minimap's until 0.4.6).
 func things() -> Array[Dictionary]:
 	return _things
 
@@ -126,11 +157,12 @@ func _process(_delta: float) -> void:
 func tick(delta: float) -> void:
 	if not desk_waiting.is_empty():
 		game.offer_desk(desk_waiting.pop_front())
-	for i in range(_parcel_timers.size() - 1, -1, -1):
-		_parcel_timers[i] -= delta
-		if _parcel_timers[i] <= 0.0:
-			_parcel_timers.remove_at(i)
-			_add("parcel", false, PARCEL_RESPAWN_AWAY)
+	for kind: String in plans:
+		var plan: Dictionary = plans[kind]
+		if game.elapsed >= plan["next"]:
+			_come(kind)
+			# The next on the clock: one at a time even when a test starts the run late (--from).
+			plan["next"] = plan["first"] + (floorf((game.elapsed - plan["first"]) / plan["every"]) + 1.0) * plan["every"]
 	_glow_clock += delta
 	for thing in _things:
 		_tick_glow(thing)
@@ -140,16 +172,18 @@ func tick(delta: float) -> void:
 		var distance := player_at.distance_to(thing["at"])
 		match thing["kind"]:
 			"parcel":
-				if distance <= PARCEL_REACH:
-					_open_parcel(thing)
+				if _tick_parcel(thing, distance, delta):
 					_remove(i)
 			"desk":
-				if _stand(thing, distance <= DESK_RADIUS, delta) >= DESK_CHARGE:
+				var inside := distance <= DESK_RADIUS
+				if _stand(thing, inside, delta) >= DESK_CHARGE:
 					Effects.ring(game, thing["at"], DESK_RADIUS, GOLD if thing["golden"] else Art.GREEN)
 					_remove(i)
 					if thing["golden"]:
 						game.achievements.on_golden_desk()
 					game.offer_desk(thing["golden"])
+				elif _wait(thing, inside, delta):
+					_remove(i)
 			"room":
 				if _tick_room(thing, distance, delta):
 					_remove(i)
@@ -161,12 +195,26 @@ func _stand(thing: Dictionary, inside: bool, delta: float) -> float:
 	return thing["held"]
 
 
-## A room's meeting: waits for the player to stand in, then runs ROOM_SECONDS. True once it's over.
+## Counts a thing's WAITS down while the player isn't in its ring (a parcel's all along). True once
+## it's up: gone unused, with a puff.
+func _wait(thing: Dictionary, inside: bool, delta: float) -> bool:
+	if not inside:
+		thing["expires"] -= delta
+	if thing["expires"] > 0.0:
+		return false
+	Effects.poof(game, thing["at"], Art.INK_MUTED)
+	return true
+
+
+## A room's meeting: waits for the player to stand in (ROOM_WAITS at most), then runs ROOM_SECONDS.
+## True once it's over, or gone unused.
 func _tick_room(room: Dictionary, distance: float, delta: float) -> bool:
 	if room["state"] == "idle":
-		if _stand(room, distance <= ROOM_RADIUS, delta) >= ROOM_ENTER:
+		var inside := distance <= ROOM_RADIUS
+		if _stand(room, inside, delta) >= ROOM_ENTER:
 			_start_meeting(room)
-		return false
+			return false
+		return _wait(room, inside, delta)
 	room["left"] -= delta
 	var out := _elites_left(room)
 	if out == 0:
@@ -210,9 +258,26 @@ func _elites_left(room: Dictionary) -> int:
 	return count
 
 
+## A parcel's fall, its time on the ground and its opening. True once it's gone, opened or left.
+func _tick_parcel(parcel: Dictionary, distance: float, delta: float) -> bool:
+	if parcel["state"] == "falling":
+		parcel["left"] -= delta
+		if parcel["left"] > 0.0:
+			return false
+		parcel["state"] = "down"
+		var sprite: Sprite2D = parcel["sprite"]
+		sprite.position = parcel["at"]
+		sprite.z_index = 1
+		Effects.poof(game, parcel["at"], Color("c8a06a"))
+		Sound.play("click")
+	if distance <= PARCEL_REACH:
+		_open_parcel(parcel)
+		return true
+	return _wait(parcel, false, delta)
+
+
 func _open_parcel(parcel: Dictionary) -> void:
 	parcels_opened += 1
-	_parcel_timers.append(PARCEL_RESPAWN)
 	Sound.play("pick")
 	Effects.poof(game, parcel["at"], Color("c8a06a"))
 	drop_loot(parcel["at"])
@@ -238,10 +303,36 @@ func drop_loot(at: Vector2) -> String:
 	return kind
 
 
-## Lays a `kind` down at a free spot (at least `away` from the player too), with its picture.
-func _add(kind: String, golden := false, away := 0.0) -> void:
-	var at := _free_spot(away)
-	var thing := {"kind": kind, "at": at, "held": 0.0, "golden": golden, "state": "idle", "left": 0.0, "elites": []}
+## One `kind` coming by the player on its clock (plans): a parcel falls, a room or a desk turns up
+## with a ring, a desk golden at DESK_GOLDEN_CHANCE.
+func _come(kind: String) -> void:
+	var golden := kind == "desk" and game.object_rng.randf() < DESK_GOLDEN_CHANCE
+	var thing := _add(kind, golden, _drop_spot(_radius_of(kind)))
+	appeared[kind] += 1
+	if kind != "parcel":
+		Effects.ring(game, thing["at"], _radius_of(kind), GOLD if golden else GLOW_COLORS[kind])
+		Sound.play("click")
+
+
+## How far a `kind` reaches round its spot: a room's or a desk's ring, a parcel's box.
+static func _radius_of(kind: String) -> float:
+	match kind:
+		"room":
+			return ROOM_RADIUS
+		"desk":
+			return DESK_RADIUS
+	return PARCEL_SIZE / 2.0
+
+
+## Lays a `kind` down at `at` with its picture, and returns it; a parcel starts its fall there
+## (PARCEL_DROP_WARN).
+func _add(kind: String, golden: bool, at: Vector2) -> Dictionary:
+	var waits: float = {"parcel": PARCEL_WAITS, "room": ROOM_WAITS, "desk": DESK_WAITS}[kind]
+	var thing := {"kind": kind, "at": at, "held": 0.0, "golden": golden, "state": "idle", "left": 0.0,
+		"elites": [], "expires": waits}
+	if kind == "parcel":
+		thing["state"] = "falling"
+		thing["left"] = PARCEL_DROP_WARN
 	var sprite: Sprite2D
 	var size := PARCEL_SIZE
 	match kind:
@@ -267,11 +358,12 @@ func _add(kind: String, golden := false, away := 0.0) -> void:
 	thing["glow_phase"] = game.object_rng.randf() * TAU
 	thing["tint"] = sprite.modulate
 	sprite.position = at
-	# Just over the rings drawn on this node.
-	sprite.z_index = 1
+	# Just over the rings drawn on this node; a falling parcel over everyone (20 overall) till it lands.
+	sprite.z_index = 26 if thing["state"] == "falling" else 1
 	add_child(sprite)
 	thing["sprite"] = sprite
 	_things.append(thing)
+	return thing
 
 
 func _remove(index: int) -> void:
@@ -291,32 +383,51 @@ func _tick_glow(thing: Dictionary) -> void:
 	var since := fmod(_glow_clock + phase, GLOW_FLASH_EVERY)
 	var flash := clampf(1.0 - absf(since - GLOW_FLASH_SECONDS / 2.0) / (GLOW_FLASH_SECONDS / 2.0), 0.0, 1.0)
 	var tint: Color = thing["tint"]
-	(thing["sprite"] as Sprite2D).modulate = tint.lerp(Color(tint.r * 1.7, tint.g * 1.7, tint.b * 1.7, tint.a), flash)
+	var sprite: Sprite2D = thing["sprite"]
+	sprite.modulate = tint.lerp(Color(tint.r * 1.7, tint.g * 1.7, tint.b * 1.7, tint.a), flash)
+	if thing["kind"] == "parcel" and thing["state"] == "falling":
+		# Falling faster as it comes (1 at the top to 0 on the ground, squared), no glow yet.
+		var height: float = thing["left"] / PARCEL_DROP_WARN
+		sprite.position = thing["at"] - Vector2(0.0, PARCEL_FALL_HEIGHT * height * height)
+		halo.modulate.a = 0.0
+		return
+	if _blink_off(thing):
+		sprite.modulate.a = 0.3
+		halo.modulate.a *= 0.3
 
 
-## A random spot on the map clear of the rest (KEEP_*); after TRIES, the last one tried.
-func _free_spot(away: float) -> Vector2:
-	var bounds: Rect2 = Maps.current.BOUNDS.grow(-EDGE)
-	var spot := bounds.get_center()
+## Whether a thing about to go (its last BLINK_SECONDS) is in the off half of its blink: not while
+## a parcel falls or a meeting runs.
+func _blink_off(thing: Dictionary) -> bool:
+	if thing["state"] == "falling" or thing["state"] == "on" or thing["expires"] >= BLINK_SECONDS:
+		return false
+	return fmod(thing["expires"], BLINK_GAP) < BLINK_GAP / 2.0
+
+
+## Where the next of a kind reaching `radius` comes (DROP_*): a random direction from the player,
+## its whole ring on screen (RING_EDGE), its rim off the player, pushed out of buildings and the
+## map's edge (City.resolve), not in water and clear of the others; after TRIES, the last one tried.
+func _drop_spot(radius: float) -> Vector2:
+	var nearest := maxf(DROP_NEAREST, radius + RING_CLEAR)
+	var view := game.view_half()
+	var half := view - Vector2.ONE * DROP_MARGIN
+	var farthest := clampf(minf(half.x, half.y), nearest, maxf(DROP_FARTHEST, nearest))
+	var player_at := game.player.position
+	var spot := player_at
 	for attempt in TRIES:
-		spot = bounds.position + Vector2(game.object_rng.randf(), game.object_rng.randf()) * bounds.size
-		if _clear(spot, away):
+		var direction := Vector2.from_angle(game.object_rng.randf() * TAU)
+		var distance := lerpf(nearest, farthest, game.object_rng.randf())
+		spot = game.city.resolve(player_at + direction * distance, radius)
+		# A push out of a building may bring it close: still clear of the player, a ring's rim off them.
+		if game.city.is_water(spot) or spot.distance_to(player_at) < maxf(nearest / 2.0, radius + PARCEL_REACH):
+			continue
+		var offset := spot - player_at
+		if absf(offset.x) > view.x - radius - RING_EDGE or absf(offset.y) > view.y - radius - RING_EDGE:
+			continue
+		if _things.all(func(thing: Dictionary) -> bool:
+				return spot.distance_to(thing["at"]) >= radius + _radius_of(thing["kind"]) + DROP_APART):
 			return spot
 	return spot
-
-
-func _clear(spot: Vector2, away: float) -> bool:
-	if spot.distance_to(_start) < KEEP_FROM_START or game.city.is_water(spot):
-		return false
-	if away > 0.0 and spot.distance_to(game.player.position) < away:
-		return false
-	for id: String in Maps.current.STAMPS:
-		if spot.distance_to(game.city.stamp_spot(Maps.current.STAMPS[id]["block"])) < KEEP_FROM_STAMP:
-			return false
-	for thing in _things:
-		if spot.distance_to(thing["at"]) < KEEP_APART:
-			return false
-	return true
 
 
 func _draw() -> void:
@@ -331,13 +442,16 @@ func _draw() -> void:
 		# Each says what it is and what it's for, on two lines (0.3.11, the user: 紧急会议室是干啥的，地图上都标清楚).
 		match thing["kind"]:
 			"parcel":
-				if offset.length() <= PARCEL_LABEL_REACH:
+				if thing["state"] == "falling":
+					_draw_drop(thing)
+				elif offset.length() <= PARCEL_LABEL_REACH:
 					_label(thing["at"], PARCEL_SIZE * 0.5 + 12.0, tr("快递 · 碰一下就开") + "\n" + tr("必有经验，还有奶茶 / 磁铁 / 午休之一"), Color("a8743a"))
 			"room":
 				_draw_room(thing)
 			"desk":
 				var color: Color = GOLD if thing["golden"] else Art.GREEN
-				_draw_ring(thing["at"], DESK_RADIUS, thing["held"] / DESK_CHARGE, color, Art.MINT_LIGHT)
+				if not _blink_off(thing):
+					_draw_ring(thing["at"], DESK_RADIUS, thing["held"] / DESK_CHARGE, color, Art.MINT_LIGHT)
 				var name := tr("金色工位") if thing["golden"] else tr("工位")
 				var what := tr("站满 %d 秒选一张史诗 / 传说属性卡") if thing["golden"] else tr("站满 %d 秒选一张属性卡")
 				_label(thing["at"], DESK_RADIUS, tr("%s · 充电 %d/%d") % [name, floori(thing["held"]), roundi(DESK_CHARGE)] + "\n" \
@@ -346,13 +460,22 @@ func _draw() -> void:
 
 func _draw_room(room: Dictionary) -> void:
 	if room["state"] == "idle":
-		_draw_ring(room["at"], ROOM_RADIUS, room["held"] / ROOM_ENTER, Art.LINK, Art.SKY_LIGHT)
+		if not _blink_off(room):
+			_draw_ring(room["at"], ROOM_RADIUS, room["held"] / ROOM_ENTER, Art.LINK, Art.SKY_LIGHT)
 		_label(room["at"], ROOM_RADIUS, tr("紧急会议室 · 站进圈开会") + "\n" \
 			+ tr("%d 秒内打完 %d 个精英，选一张卡") % [roundi(ROOM_SECONDS), ROOM_ELITES], Art.LINK)
 		return
 	# The meeting on: the ring empties as the time runs out.
 	_draw_ring(room["at"], ROOM_RADIUS, room["left"] / ROOM_SECONDS, Art.BOSS_RED, Art.PINK_LIGHT)
 	_label(room["at"], ROOM_RADIUS, tr("会议中 %d 秒 · 还剩 %d 个") % [ceili(room["left"]), _elites_left(room)], Art.BOSS_RED)
+
+
+## Where a falling parcel will land (PARCEL_DROP_RING): a warm ring, its disc filling in as it comes.
+func _draw_drop(parcel: Dictionary) -> void:
+	var color: Color = GLOW_COLORS["parcel"]
+	var landed: float = 1.0 - parcel["left"] / PARCEL_DROP_WARN
+	draw_circle(parcel["at"], PARCEL_DROP_RING * (0.3 + 0.7 * landed), Color(color, 0.25 + 0.35 * landed))
+	draw_arc(parcel["at"], PARCEL_DROP_RING, 0.0, TAU, 32, Color(color.darkened(0.25), 0.9), 2.0, true)
 
 
 ## A ring on the ground, its rim filled `ratio` of the way round from the top.
@@ -369,6 +492,10 @@ func _label(center: Vector2, radius: float, text: String, color: Color) -> void:
 
 func _draw_labels() -> void:
 	var font := Art.font(700)
+	# Each line kept on screen (LABEL_EDGE; the camera sits on the player): a thing near the side
+	# had its label run off it.
+	var left := game.player.position.x - game.view_half().x + LABEL_EDGE
+	var right := game.player.position.x + game.view_half().x - LABEL_EDGE
 	for label: Array in _label_queue:
 		# Line by line, each centred (0.3.11: a name line and a what-it's-for line).
 		var lines: PackedStringArray = (label[1] as String).split("\n")
@@ -377,5 +504,6 @@ func _draw_labels() -> void:
 			var size := FONT_SIZE if i == 0 else FONT_SIZE - 2
 			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
 			var at: Vector2 = label[0] + Vector2(-width / 2.0, i * (FONT_SIZE + 3.0))
+			at.x = clampf(at.x, left, maxf(left, right - width))
 			_labels.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Art.PAPER)
 			_labels.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, label[2])

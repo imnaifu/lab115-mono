@@ -18,15 +18,18 @@ const RING_RADIUS := 210.0
 const SPAWN_START := 1.5
 const SPAWN_STEP := 0.225
 const SPAWN_STEP_SECONDS := 30.0
-## Past 10:00 (Game.TEN_MINUTES) the crowd keeps coming, the curve times this (0.3.29, the user: 十分钟后
-## 怪继续刷 → 跳一档再加 → 只留一个模式): 9.0 a second at 10:00, 12.4 at 15:00, 15.75 at 20:00 (the same
-## staircase on, MAX_ALIVE unchanged). Until then nothing came after 10:00 but in 无尽模式, whose
-## curve simply went on.
-const OVERTIME_SPAWN := 1.5
+## From LATE_SPAWN_FROM on, each step adds LATE_SPAWN_STEP instead of SPAWN_STEP (0.4.6, the user picked
+## 8:00 起涨得快一倍多 so that no moment stands out, 10:00 above all): 5.1 a second at 8:00, 7.1 at 10:00,
+## 9.1 at 12:00, 12.1 at 15:00, 17.1 at 20:00, MAX_ALIVE unchanged. Before 8:00 nothing changed: most
+## runs end before it. 0.3.29–0.4.5 the curve went on at 1.5 times past 10:00 instead (the user: 十分钟后
+## 怪继续刷 → 跳一档再加 → 只留一个模式): 5.8 a second just before 10:00, 9.0 at it, 12.4 at 15:00,
+## 15.75 at 20:00; until then nothing came after 10:00 but in 无尽模式, whose curve simply went on.
+const LATE_SPAWN_FROM := 480.0
+const LATE_SPAWN_STEP := 0.5
 ## How much tougher every enemy gets a minute (.40: 0.2 until then; the user wanted it harder
 ## after .39 made it much easier). The first minute's Bug still takes two of a job weapon's 7s.
 const HP_PER_MINUTE := 0.25
-## Every run since 0.3.29 (无尽模式's rules, but OVERTIME_SPAWN past 10:00) — 无尽模式 (Game.endless): the curve simply goes on (0.3.0, the user: 无尽模式去掉十分钟的描述，就是怪一直
+## Every run since 0.3.29 (无尽模式's rules, but a steeper crowd late: LATE_SPAWN_STEP) — 无尽模式 (Game.endless): the curve simply goes on (0.3.0, the user: 无尽模式去掉十分钟的描述，就是怪一直
 ## 线性加下去; picked 沿用普通曲线一直延长): 6.0 a second at 10:00, 8.25 at 15:00, 10.5 at 20:00 (0.3.23), health
 ## +25% a minute as ever, MAX_ALIVE unchanged. 0.2.0–0.2.3 jumped to 1.5 times the curve at 10:00
 ## and 0.25 more every 30 seconds. And past the last of the four bosses (BossKits.SLOT_AT) one
@@ -282,7 +285,7 @@ func _draw_bosses() -> Array[String]:
 	return bosses
 
 
-## Spawns per second: the staircase of SPAWN_START (0.3.23), 6.0 by the ten-minute mark. Kept lower
+## Spawns per second: the staircase of SPAWN_START (0.3.23), steeper from LATE_SPAWN_FROM (0.4.6). Kept lower
 ## than the crowd the game first had (9 a second by the end), since the bosses carry more of the pressure. .53–.58
 ## spawned more on top from 5:00 on (+19% a minute, 12.3 a second by 10:00); .59 took that out
 ## (the user: 这个逻辑去掉), partly because MAX_ALIVE likely cut much of it off late in a run anyway.
@@ -294,8 +297,9 @@ func spawn_rate() -> float:
 ## spawn_rate() `seconds` into a run on a map spawning `map_spawn` times as many (static so the
 ## 官网 can chart it).
 static func rate_at(seconds: float, map_spawn: float) -> float:
-	var overtime := OVERTIME_SPAWN if seconds >= Game.TEN_MINUTES else 1.0
-	return (SPAWN_START + SPAWN_STEP * floorf(seconds / SPAWN_STEP_SECONDS)) * map_spawn * overtime
+	var steps := floorf(seconds / SPAWN_STEP_SECONDS)
+	var late_steps := maxf(0.0, steps - LATE_SPAWN_FROM / SPAWN_STEP_SECONDS)
+	return (SPAWN_START + SPAWN_STEP * (steps - late_steps) + LATE_SPAWN_STEP * late_steps) * map_spawn
 
 
 ## Enemy HP multiplier so late enemies keep up with upgraded weapons: 1 + HP_PER_MINUTE a minute

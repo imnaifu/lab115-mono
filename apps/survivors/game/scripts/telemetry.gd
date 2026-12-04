@@ -83,6 +83,11 @@ extends RefCounted
 ##   (Daily.job_for) outside 测试模式.
 ##   From 0.4.5 (规则卡 and 今日规则, Rules): run_start and run_end have `card` (the 规则卡 taken, a
 ##   Rules.CARDS id) and `rule` (the day's 今日规则, a Rules.RULES id).
+##   From 0.4.6 (no 10:00: the crowd steeper from 8:00, no 加班): run_end has no `overtime` (the 加班
+##   tier, 0.3.29–0.4.5); 快递 come down every 30 seconds and go after 30, so `parcels` (opened)
+##   is out of `parcels_dropped` (come down), not comparable with 0.4.5's; rooms and desks come on
+##   the clock too (a room every 3 minutes from 2:30, a desk every 3 from 1:00), so `rooms_won`,
+##   `rooms_lost` and `desks` aren't either.
 ## - cloud_action (.30): the cloud save and its page (设置 → 云存档), `action` with a `result`: connect
 ##   (once per page when the first sync settles: synced / offline, `ms`, `merged` when the cloud
 ##   brought progress), open (the 云存档 page, with its `status`), code (a 存档码 made: ok /
@@ -118,7 +123,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.4.5"
+const VERSION := "0.4.6"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.
@@ -198,8 +203,6 @@ func start() -> void:
 		# Enemies still up at 10:00, -1 for a run that ended before (.78: a win is clearing them;
 		# `seconds` of a win is then the clear time the leaderboard ranks).
 		"left_at_end": _game.left_at_end,
-		# The 加班 tier the run ended in (0 before 10:00, Game.overtime_tier).
-		"overtime": _game.overtime_tier(),
 		# normal or endless (无尽模式, Game.endless, 0.2.0; runs before were all normal).
 		"mode": "endless" if _game.endless else "normal",
 		# When the 大招 first went off (Ultimates, .81), -1 when it didn't; since .95 kills charge it
@@ -384,6 +387,8 @@ func _summary(result: String) -> Dictionary:
 		"boss_rolls": _game.spawner.boss_rolls().left(MAX_TEXT),
 		"weather": _game.spawner.weather["id"],
 		"parcels": _game.map_objects.parcels_opened,
+		# Come down this run, opened or not (0.4.6: on the clock, gone unopened after 30 seconds).
+		"parcels_dropped": _game.map_objects.appeared["parcel"],
 		"rooms_won": _game.map_objects.rooms_won,
 		"rooms_lost": _game.map_objects.rooms_lost,
 		"desks": ",".join(_desks).left(MAX_TEXT),

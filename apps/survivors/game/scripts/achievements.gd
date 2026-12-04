@@ -4,8 +4,9 @@ extends RefCounted
 ## more: since 0.4.0 none pays anything (the user: 成就保留，不给任何东西只是成就; 工资 by tier .96–0.3.38).
 ##
 ## One of these follows a run: tick() checks what can be seen any time (minutes survived,
-## kills, weapons carried), the on_* calls what happens at a moment, and
-## reach_ten_minutes() what is judged at 10:00, and finish() adds the run to the running totals.
+## kills, weapons carried, fifteen minutes), the on_* calls what happens at a moment,
+## reach_ten_minutes() counts the ten minutes into the totals (its achievements until 0.4.6), and
+## finish() adds the run to the running totals.
 
 ## Shown in this order on the 成就 page, grouped, each with its picture and its tier (TIERS, set
 ## by hand from how hard it is, not from the live rates, so a tier doesn't shift as they come in).
@@ -19,7 +20,7 @@ const LIST := [
 	{"id": "everything", "tier": "platinum", "art": "ach_grand_trophy", "group": "生存", "name": "大满贯", "text": "拿到其他所有成就"},
 	{"id": "first_day", "tier": "bronze", "art": "coffee", "group": "生存", "name": "第一天上班", "text": "打完第一局"},
 	{"id": "probation", "tier": "bronze", "art": "stock_options", "group": "生存", "name": "转正", "text": "一局撑过 5 分钟"},
-	{"id": "ipo", "tier": "silver", "art": "bell", "group": "生存", "name": "敲钟上市", "text": "撑过 10 分钟"},
+	{"id": "ipo", "tier": "silver", "art": "bell", "group": "生存", "name": "敲钟上市", "text": "撑过 15 分钟"},
 	{"id": "win_london", "tier": "gold", "art": "big_ben", "group": "生存", "name": "大本钟敲钟", "text": "在伦敦地图撑过 10 分钟"},
 	{"id": "win_seattle", "tier": "gold", "art": "space_needle", "group": "生存", "name": "太空针敲钟", "text": "在西雅图地图撑过 10 分钟"},
 	{"id": "win_singapore", "tier": "gold", "art": "merlion", "group": "生存", "name": "鱼尾狮敲钟", "text": "在新加坡地图撑过 10 分钟"},
@@ -52,12 +53,12 @@ const LIST := [
 	{"id": "skill_five", "tier": "silver", "art": "enter_key", "group": "战斗", "name": "技能控", "text": "一局放 5 次技能"},
 	{"id": "boss_kills_50", "tier": "silver", "art": "elimination", "group": "战斗", "name": "boss 收割机", "text": "累计打掉 50 个 boss", "goal": 50},
 	{"id": "speedrun", "tier": "gold", "art": "ach_stopwatch", "group": "生存", "name": "速通", "text": "普通模式 11:00 内清完场通关"},
-	{"id": "no_passives", "tier": "gold", "art": "frugality", "group": "生存", "name": "极简主义", "text": "不拿任何被动撑过 10 分钟"},
+	{"id": "no_passives", "tier": "gold", "art": "frugality", "group": "生存", "name": "极简主义", "text": "不拿任何被动撑过 15 分钟"},
 	{"id": "rehired", "tier": "bronze", "art": "rehire", "group": "生存", "name": "回来上班", "text": "用一次返聘复活"},
 	{"id": "runs_50", "tier": "silver", "art": "day1", "group": "生存", "name": "老员工", "text": "累计打 50 局", "goal": 50},
 	{"id": "full_hp_win", "tier": "gold", "art": "tea_time", "group": "生存", "name": "满血十分钟", "text": "撑过 10 分钟时生命是满的"},
-	{"id": "parcels_10", "tier": "bronze", "art": "parcel", "group": "地图", "name": "拆快递", "text": "一局开 10 个快递"},
-	{"id": "rooms_all", "tier": "silver", "art": "meeting_room", "group": "地图", "name": "会议之王", "text": "一局 3 间紧急会议室全部打赢"},
+	{"id": "parcels_10", "tier": "bronze", "art": "parcel", "group": "地图", "name": "拆快递", "text": "一局开 5 个快递"},
+	{"id": "rooms_all", "tier": "silver", "art": "meeting_room", "group": "地图", "name": "会议之王", "text": "一局打赢 3 间紧急会议室"},
 	{"id": "forms_win", "tier": "gold", "art": "forms", "group": "地图", "name": "卷到底", "text": "签满 3 张加班申请并通关"},
 	{"id": "golden_desk", "tier": "bronze", "art": "ach_gold_chair", "group": "地图", "name": "金色工位", "text": "用一次金色工位"},
 	{"id": "naps_3", "tier": "bronze", "art": "nap", "group": "地图", "name": "午休达人", "text": "一局捡到 3 次午休"},
@@ -70,7 +71,7 @@ const LIST := [
 	{"id": "boss_kills_200", "tier": "gold", "art": "ach_crosshair", "group": "战斗", "name": "老板杀手", "text": "累计打掉 200 个 boss", "goal": 200},
 	{"id": "bestiary_100", "tier": "gold", "art": "ach_magnifier", "group": "战斗", "name": "图鉴大师", "text": "图鉴里每种怪都打死过 100 只", "goal": 27},
 	{"id": "runs_200", "tier": "gold", "art": "ach_cake", "group": "生存", "name": "十年老员工", "text": "累计打 200 局", "goal": 200},
-	{"id": "steady_win", "tier": "gold", "art": "ach_shield_heart", "group": "生存", "name": "稳如老狗", "text": "前 10 分钟生命一直在一半以上"},
+	{"id": "steady_win", "tier": "gold", "art": "ach_shield_heart", "group": "生存", "name": "稳如老狗", "text": "前 15 分钟生命一直在一半以上"},
 	{"id": "revives_10", "tier": "silver", "art": "ach_rehire_loop", "group": "生存", "name": "返聘专家", "text": "累计用 10 次返聘", "goal": 10},
 	{"id": "salary_100k", "tier": "gold", "art": "ach_coins", "group": "生存", "name": "小富翁", "text": "累计挣 ¥100,000 工资", "goal": 100000},
 	{"id": "training_full", "tier": "gold", "art": "dumbbell", "group": "生存", "name": "培训毕业", "text": "培训全部练满"},
@@ -106,36 +107,43 @@ const TIERS := {
 const MIN_PLAYERS := 30
 const RARE := 0.1
 const ESTIMATED_RATES := {
-	"first_day": 100.0, "probation": 45.0, "ipo": 15.0, "win_london": 6.0, "win_seattle": 5.0, "win_singapore": 4.0, "win_beijing": 3.0, "close_call": 4.0, "untouched": 8.0,
+	"first_day": 100.0, "probation": 45.0, "ipo": 8.0, "win_london": 6.0, "win_seattle": 5.0, "win_singapore": 4.0, "win_beijing": 3.0, "close_call": 4.0, "untouched": 8.0,
 	"thousand": 20.0, "ten_thousand": 2.0, "first_boss": 80.0, "all_bosses": 10.0, "bestiary_all": 1.0,
 	"first_evolve": 25.0, "full_kit": 30.0,
 	"win_coder": 8.0, "win_pm": 6.0, "win_designer": 5.0, "win_ops": 5.0, "win_data_scientist": 4.0,
 	"stamps_all": 25.0, "ldn_stamps_all": 8.0, "sea_stamps_all": 6.0, "sg_stamps_all": 5.0, "bj_stamps_all": 4.0, "train_hit": 40.0,
 	"endless_11": 3.0, "endless_12": 1.0, "endless_15": 0.2,
 	"all_four_bosses": 12.0, "three_thousand": 3.0, "max_weapon": 40.0, "all_max": 2.0, "skill_five": 10.0,
-	"boss_kills_50": 2.0, "speedrun": 4.0, "no_passives": 0.5, "rehired": 15.0, "runs_50": 3.0, "full_hp_win": 2.0,
-	"parcels_10": 20.0, "rooms_all": 5.0, "forms_win": 2.0, "golden_desk": 15.0, "naps_3": 5.0, "stamps_run": 10.0,
+	"boss_kills_50": 2.0, "speedrun": 4.0, "no_passives": 0.3, "rehired": 15.0, "runs_50": 3.0, "full_hp_win": 2.0,
+	"parcels_10": 40.0, "rooms_all": 5.0, "forms_win": 2.0, "golden_desk": 10.0, "naps_3": 5.0, "stamps_run": 10.0,
 	"endless_bosses": 1.0, "corner": 30.0, "red_packets_10": 3.0,
-	"kills_100k": 0.2, "boss_kills_200": 0.5, "bestiary_100": 0.5, "runs_200": 0.5, "steady_win": 3.0, "revives_10": 1.0,
+	"kills_100k": 0.2, "boss_kills_200": 0.5, "bestiary_100": 0.5, "runs_200": 0.5, "steady_win": 1.5, "revives_10": 1.0,
 	"salary_100k": 1.0, "training_full": 1.0, "top3": 2.0, "job_wins_3": 1.0, "endless_all_jobs": 0.3, "everything": 0.05,
 }
 const SURVIVE_SECONDS := 300.0
 const UNTOUCHED_SECONDS := 180.0
 const KILLS_IN_A_RUN := 1000
-const CLOSE_CALL_HP := 10.0
+## 敲钟上市, 极简主义 and 稳如老狗 on fifteen minutes (0.4.6, the user: 10 min 这个也去掉吧 → 都推荐来:
+## 留 3 个改成 15 分钟); ten until then, judged at 10:00 (Game.reach_ten_minutes), as were the ones
+## RETIRED with it. Earned at ten, they stay earned.
+const IPO_SECONDS := 900.0
 ## The 无尽 group's achievements by the second a run must reach: only in 无尽模式 until 0.3.29, in
 ## every run since (the user: 只留一个模式，无尽模式去掉 — runs go on past 10:00 now).
 const ENDLESS_AT := {"endless_11": 1200.0, "endless_12": 1800.0, "endless_15": 3600.0}
 ## 0.3.14's run goals.
 const KILLS_BIG_RUN := 3000
 const SKILLS_IN_A_RUN := 5
-const PARCELS_IN_A_RUN := 10
+## 拆快递's: 5 since 0.4.6 (the user: 按照你推荐的来), when parcels began to come on the clock and go
+## unopened (MapObjects.PARCEL_EVERY); 10 until then, with ten about the map at a time.
+const PARCELS_IN_A_RUN := 5
+## 会议之王's: rooms won in a run. Until 0.4.6 all of the map's (MapObjects.ROOMS, 3; 6 on 全员开会
+## days); 3 since rooms come on the clock, the third at 8:30 (MapObjects.ROOM_FIRST / ROOM_EVERY).
+const ROOMS_TO_WIN := 3
 const NAPS_IN_A_RUN := 3
 const BOSSES_IN_A_RUN := 4
 const ENDLESS_BOSSES := 10
-## 0.3.18's: each job's wins for 职业满贯, the 无尽 time for 全员加班, the best rank for 榜上有名, the
-## share of health 稳如老狗 never goes under (the kills of each kind for 图鉴大师 until 0.4.4).
-const JOB_WINS := 3
+## 0.3.18's: the 无尽 time for 全员加班, the best rank for 榜上有名, the share of health 稳如老狗 never
+## goes under (each job's wins for 职业满贯 until 0.4.6, the kills of each kind for 图鉴大师 until 0.4.4).
 const ENDLESS_JOB_SECONDS := 1200.0
 const TOP_RANK := 3
 const STEADY_SHARE := 0.5
@@ -157,7 +165,7 @@ var _boss_kills := 0
 ## Health went under STEADY_SHARE this run (稳如老狗, 0.3.18).
 var _below_half := false
 var _finished := false
-## Past 10:00 (reach_ten_minutes), its achievements and totals in.
+## Past 10:00 (reach_ten_minutes), its totals in.
 var _reached_ten := false
 
 
@@ -180,6 +188,12 @@ const RETIRED := [
 	"rehired", "revives_10", "salary_100k", "training_full", "red_packets_10", "forms_win",
 	# The 怪物图鉴's, gone with its page in 0.4.4 (the user: 个人那里优化下，能删就删).
 	"bestiary_all", "bestiary_100",
+	# Those on lasting ten minutes, 0.4.6 (the user: 10 min 这个也去掉吧 → 都推荐来): each job's 敲钟 and
+	# 职业满贯 (全员加班 asks all five jobs already), 满血十分钟 and 极限上市 (the health at 10:00, a
+	# moment no longer there) and the other maps' 敲钟 (hidden anyway, Maps.ORDER). 敲钟上市, 极简主义
+	# and 稳如老狗 went to fifteen minutes instead (IPO_SECONDS).
+	"win_coder", "win_pm", "win_designer", "win_ops", "win_data_scientist", "job_wins_3",
+	"full_hp_win", "close_call", "win_london", "win_seattle", "win_singapore", "win_beijing",
 ]
 
 
@@ -262,8 +276,6 @@ static func progress(id: String) -> Array:
 			done = Progress.stat("boss_kills", 0)
 		"runs_50", "runs_200":
 			done = Progress.stat("runs", 0)
-		"job_wins_3":
-			done = _jobs_won(Progress.stat("wins", {}))
 		"endless_all_jobs":
 			done = (Progress.stat("endless_jobs", []) as Array).size()
 		"all_bosses":
@@ -299,7 +311,7 @@ func tick(delta: float) -> void:
 		_unlock("skill_five")
 	if _game.map_objects.parcels_opened >= PARCELS_IN_A_RUN:
 		_unlock("parcels_10")
-	if _game.map_objects.rooms_won >= MapObjects.ROOMS:
+	if _game.map_objects.rooms_won >= ROOMS_TO_WIN:
 		_unlock("rooms_all")
 	if _game.naps >= NAPS_IN_A_RUN:
 		_unlock("naps_3")
@@ -310,6 +322,13 @@ func tick(delta: float) -> void:
 		_unlock("boss_kills_200")
 	if player.hp < player.max_hp * STEADY_SHARE:
 		_below_half = true
+	# Fifteen minutes (0.4.6), after the health check just above: 稳如老狗 on all of them.
+	if _game.elapsed >= IPO_SECONDS:
+		_unlock("ipo")
+		if _game.upgrades.passive_levels.is_empty():
+			_unlock("no_passives")
+		if not _below_half:
+			_unlock("steady_win")
 	if _game.elapsed >= ENDLESS_JOB_SECONDS:
 		var jobs: Array = (Progress.stat("endless_jobs", []) as Array).duplicate()
 		if not jobs.has(player.job):
@@ -364,11 +383,6 @@ func on_board_rank(rank: int) -> void:
 		_unlock("top3")
 
 
-## Jobs won with JOB_WINS times or more, from the saved wins.
-static func _jobs_won(wins: Dictionary) -> int:
-	return Jobs.ORDER.filter(func(job: String) -> bool: return int(wins.get(job, 0)) >= JOB_WINS).size()
-
-
 ## 大满贯 (0.3.18): every other achievement in play (shown()) earned.
 func _check_everything() -> void:
 	for entry: Dictionary in shown():
@@ -395,34 +409,15 @@ static func _maxed(weapon: Weapon) -> bool:
 	return weapon.level >= Upgrades.MAX_LEVEL
 
 
-## 10:00 (Game.reach_ten_minutes; 下班, the win, 0.3.29–0.4.0): the achievements judged on lasting
-## ten minutes, at this moment (满血十分钟 on the health now, 稳如老狗 on the ten minutes; 0.4.1, the
-## user's pick: 改成在撑过 10 分钟那一刻判定), and the ten minutes into the totals: each job's `wins`
-## (kept, though no job opens there now, Jobs.OPEN) and each map's (which open the next map), saved
-## at once so a page closed later keeps them. Once a run; finish() does it for a run that never got here
-## (a test's).
+## 10:00 (Game.reach_ten_minutes; 下班, the win, 0.3.29–0.4.0): the ten minutes into the totals, each
+## job's `wins` (职业满贯's until 0.4.6) and each map's (which open the next map), saved at once so a
+## page closed later keeps them. Its achievements were judged here 0.4.1–0.4.5 (the user's pick then:
+## 改成在撑过 10 分钟那一刻判定); since 0.4.6 three are on fifteen minutes (tick) and the rest RETIRED.
+## Once a run; finish() does it for a run that never got here (a test's).
 func reach_ten_minutes() -> void:
 	if _reached_ten:
 		return
 	_reached_ten = true
-	_unlock("ipo")
-	if _game.upgrades.passive_levels.is_empty():
-		_unlock("no_passives")
-	if _game.player.hp >= _game.player.max_hp:
-		_unlock("full_hp_win")
-	if not _below_half:
-		_unlock("steady_win")
-	if _game.player.hp <= CLOSE_CALL_HP:
-		_unlock("close_call")
-	_unlock("win_" + _game.player.job)
-	if Maps.current_id == "bj":
-		_unlock("win_beijing")
-	elif Maps.current_id == "sea":
-		_unlock("win_seattle")
-	elif Maps.current_id == "ldn":
-		_unlock("win_london")
-	elif Maps.current_id == "sg":
-		_unlock("win_singapore")
 	var wins: Dictionary = Progress.stat("wins", {})
 	wins[_game.player.job] = wins.get(_game.player.job, 0) + 1
 	Progress.set_stat("wins", wins)
@@ -430,10 +425,6 @@ func reach_ten_minutes() -> void:
 	var map_wins: Dictionary = Progress.stat("map_wins", {})
 	map_wins[Maps.current_id] = int(map_wins.get(Maps.current_id, 0)) + 1
 	Progress.set_stat("map_wins", map_wins)
-	# After map_wins has this run's: a last map's ten minutes is what usually completes it.
-	if _jobs_won(Progress.stat("wins", {})) >= Jobs.ORDER.size():
-		_unlock("job_wins_3")
-	_check_everything()
 	Progress.save()
 
 

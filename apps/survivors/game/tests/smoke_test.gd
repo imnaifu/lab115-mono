@@ -530,14 +530,38 @@ func _report() -> int:
 		problems.append("played as %s on a day of %s" % [_game.player.job, Daily.job()])
 	if _reroll_problem != "":
 		problems.append(_reroll_problem)
+	# The crowd's curve never jumps (0.4.6: no 1.5 times at 10:00, a steeper climb from 8:00): no
+	# 30-second step up to the full hour adds more than LATE_SPAWN_STEP.
+	for step in range(1, int(Game.ENDLESS_MAX_SECONDS / Spawner.SPAWN_STEP_SECONDS) + 1):
+		var at := step * Spawner.SPAWN_STEP_SECONDS
+		var rise := Spawner.rate_at(at, 1.0) - Spawner.rate_at(at - Spawner.SPAWN_STEP_SECONDS, 1.0)
+		if rise > Spawner.LATE_SPAWN_STEP + 0.001:
+			problems.append("the crowd jumps by %.2f a second at %.0f s" % [rise, at])
+			break
+	# 快递, rooms and desks come on the clock (0.4.6): none laid at the start, each kind's first at
+	# its `first` and one more every `every` seconds of the run (the day's rule's; a test started
+	# late skips the ones before), and a parcel gone PARCEL_WAITS after landing, so never more about
+	# at once than that holds.
+	var objects := _game.map_objects
+	for kind: String in objects.plans:
+		var plan: Dictionary = objects.plans[kind]
+		var due := 0 if _game.elapsed < plan["first"] else floori((_game.elapsed - plan["first"]) / plan["every"]) + 1
+		if _from_minute == 0 and absi(objects.appeared[kind] - due) > 1:
+			problems.append("%d %ss came in %.0f s, %d due" % [objects.appeared[kind], kind, _game.elapsed, due])
+	var parcels_about := objects.things().filter(func(thing: Dictionary) -> bool: return thing["kind"] == "parcel").size()
+	if parcels_about > ceili((MapObjects.PARCEL_DROP_WARN + MapObjects.PARCEL_WAITS) / objects.plans["parcel"]["every"]):
+		problems.append("%d parcels about at once" % parcels_about)
+	# 敲钟上市 on fifteen minutes (0.4.6; ten 0.4.1–0.4.5).
+	if _game.elapsed >= Achievements.IPO_SECONDS + Achievements.CHECK_GAP and not Progress.has_achievement("ipo"):
+		problems.append("past 15:00 and no 敲钟上市")
 	# Past 10:00 (0.4.1: no win, the run simply going on; won there 0.3.29–0.4.0): the ten minutes
-	# counted, no job opened by it (Jobs.OPEN), the crowd still coming and a fifth boss at 10:00
-	# (Spawner.ENDLESS_BOSS_EVERY).
+	# counted, no job opened by it (Jobs.OPEN), the crowd still coming, a fifth boss at 10:00
+	# (Spawner.ENDLESS_BOSS_EVERY), and no 加班 alarm: the clock stays as it was (0.4.6).
 	if _game.elapsed >= Game.TEN_MINUTES:
 		if not _game.past_ten:
 			problems.append("past 10:00 and past_ten not set")
-		if not Progress.has_achievement("ipo"):
-			problems.append("past 10:00 and no 敲钟上市")
+		if _game.hud._time_label.has_theme_color_override("font_color"):
+			problems.append("past 10:00 and the clock turned colour")
 		if not TestMode.on and Jobs.open_jobs() != Jobs.OPEN:
 			problems.append("past 10:00 and jobs open beyond Jobs.OPEN: %s" % [Jobs.open_jobs()])
 		if _game.elapsed >= Game.TEN_MINUTES + 30.0:
@@ -575,8 +599,9 @@ func _report() -> int:
 		var slot := _game.rules.boss_times().find(float(roll.get_slice(":", 0)))
 		if slot < 0 or BossKits.slot_of(boss_id) != slot:
 			problems.append("boss %s drawn at the wrong time" % roll)
-	print("[smoke] weather=%s parcels opened=%d rooms won/lost=%d/%d" % [_game.spawner.weather["id"],
-		_game.map_objects.parcels_opened, _game.map_objects.rooms_won, _game.map_objects.rooms_lost])
+	print("[smoke] weather=%s parcels opened=%d of %d come down rooms won/lost=%d/%d of %d desks %d" % [_game.spawner.weather["id"],
+		_game.map_objects.parcels_opened, _game.map_objects.appeared["parcel"], _game.map_objects.rooms_won, _game.map_objects.rooms_lost,
+		_game.map_objects.appeared["room"], _game.map_objects.appeared["desk"]])
 	if not problems.is_empty():
 		printerr("[smoke] FAIL: %s" % ", ".join(problems))
 		return 1
