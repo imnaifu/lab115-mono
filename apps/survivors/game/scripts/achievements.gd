@@ -57,11 +57,11 @@ const LIST := [
 	{"id": "rehired", "tier": "bronze", "art": "rehire", "group": "生存", "name": "回来上班", "text": "用一次返聘复活"},
 	{"id": "runs_50", "tier": "silver", "art": "day1", "group": "生存", "name": "老员工", "text": "累计打 50 局", "goal": 50},
 	{"id": "full_hp_win", "tier": "gold", "art": "tea_time", "group": "生存", "name": "满血十分钟", "text": "撑过 10 分钟时生命是满的"},
-	{"id": "parcels_10", "tier": "bronze", "art": "parcel", "group": "地图", "name": "拆快递", "text": "一局开 5 个快递"},
-	{"id": "rooms_all", "tier": "silver", "art": "meeting_room", "group": "地图", "name": "会议之王", "text": "一局打赢 3 间紧急会议室"},
+	{"id": "parcels_10", "tier": "silver", "art": "parcel", "group": "地图", "name": "拆快递", "text": "累计开 300 个快递", "goal": 300},
+	{"id": "rooms_all", "tier": "silver", "art": "meeting_room", "group": "地图", "name": "会议之王", "text": "累计打赢 25 间紧急会议室", "goal": 25},
 	{"id": "forms_win", "tier": "gold", "art": "forms", "group": "地图", "name": "卷到底", "text": "签满 3 张加班申请并通关"},
 	{"id": "golden_desk", "tier": "bronze", "art": "ach_gold_chair", "group": "地图", "name": "金色工位", "text": "用一次金色工位"},
-	{"id": "naps_3", "tier": "bronze", "art": "nap", "group": "地图", "name": "午休达人", "text": "一局捡到 3 次午休"},
+	{"id": "naps_3", "tier": "silver", "art": "nap", "group": "地图", "name": "午休达人", "text": "累计捡到 100 次午休", "goal": 100},
 	{"id": "stamps_run", "tier": "silver", "art": "first_coffee", "group": "打卡", "name": "全勤", "text": "一局把 5 个打卡点都打一遍"},
 	{"id": "endless_bosses", "tier": "silver", "art": "investor", "group": "加班", "name": "加班费", "text": "一局打掉 10 个 boss"},
 	{"id": "corner", "tier": "bronze", "art": "screensaver", "group": "彩蛋", "name": "撞角了", "text": "屏保撞进屏幕角落一次"},
@@ -115,7 +115,7 @@ const ESTIMATED_RATES := {
 	"endless_11": 3.0, "endless_12": 1.0, "endless_15": 0.2,
 	"all_four_bosses": 12.0, "three_thousand": 3.0, "max_weapon": 40.0, "all_max": 2.0, "skill_five": 10.0,
 	"boss_kills_50": 2.0, "speedrun": 4.0, "no_passives": 0.3, "rehired": 15.0, "runs_50": 3.0, "full_hp_win": 2.0,
-	"parcels_10": 40.0, "rooms_all": 5.0, "forms_win": 2.0, "golden_desk": 10.0, "naps_3": 5.0, "stamps_run": 10.0,
+	"parcels_10": 5.0, "rooms_all": 4.0, "forms_win": 2.0, "golden_desk": 10.0, "naps_3": 5.0, "stamps_run": 10.0,
 	"endless_bosses": 1.0, "corner": 30.0, "red_packets_10": 3.0,
 	"kills_100k": 0.2, "boss_kills_200": 0.5, "bestiary_100": 0.5, "runs_200": 0.5, "steady_win": 1.5, "revives_10": 1.0,
 	"salary_100k": 1.0, "training_full": 1.0, "top3": 2.0, "job_wins_3": 1.0, "endless_all_jobs": 0.3, "everything": 0.05,
@@ -133,13 +133,11 @@ const ENDLESS_AT := {"endless_11": 1200.0, "endless_12": 1800.0, "endless_15": 3
 ## 0.3.14's run goals.
 const KILLS_BIG_RUN := 3000
 const SKILLS_IN_A_RUN := 5
-## 拆快递's: 5 since 0.4.6 (the user: 按照你推荐的来), when parcels began to come on the clock and go
-## unopened (MapObjects.PARCEL_EVERY); 10 until then, with ten about the map at a time.
-const PARCELS_IN_A_RUN := 5
-## 会议之王's: rooms won in a run. Until 0.4.6 all of the map's (MapObjects.ROOMS, 3; 6 on 全员开会
-## days); 3 since rooms come on the clock, the third at 8:30 (MapObjects.ROOM_FIRST / ROOM_EVERY).
-const ROOMS_TO_WIN := 3
-const NAPS_IN_A_RUN := 3
+## 拆快递, 午休达人 and 会议之王 count over all runs since 0.4.7 (the user: 成就不应该几百几千个 → 改成累计的),
+## in the saved stats `parcels_opened`, `naps` and `rooms_won` (their goals in ACHIEVEMENTS: about
+## 50 runs of five minutes each, as 老员工's). In a run until then: parcels 10 (5 in 0.4.6, when
+## they began to come on the clock), naps 3, rooms all of the map's 3 (6 on 全员开会 days; 3 won in
+## 0.4.6).
 const BOSSES_IN_A_RUN := 4
 const ENDLESS_BOSSES := 10
 ## 0.3.18's: the 无尽 time for 全员加班, the best rank for 榜上有名, the share of health 稳如老狗 never
@@ -276,6 +274,12 @@ static func progress(id: String) -> Array:
 			done = Progress.stat("boss_kills", 0)
 		"runs_50", "runs_200":
 			done = Progress.stat("runs", 0)
+		"parcels_10":
+			done = Progress.stat("parcels_opened", 0)
+		"naps_3":
+			done = Progress.stat("naps", 0)
+		"rooms_all":
+			done = Progress.stat("rooms_won", 0)
 		"endless_all_jobs":
 			done = (Progress.stat("endless_jobs", []) as Array).size()
 		"all_bosses":
@@ -309,11 +313,12 @@ func tick(delta: float) -> void:
 		_unlock("endless_bosses")
 	if _game.ultimates.casts >= SKILLS_IN_A_RUN:
 		_unlock("skill_five")
-	if _game.map_objects.parcels_opened >= PARCELS_IN_A_RUN:
+	# Over all runs since 0.4.7, counting this run's share.
+	if Progress.stat("parcels_opened", 0) + _game.map_objects.parcels_opened >= data("parcels_10")["goal"]:
 		_unlock("parcels_10")
-	if _game.map_objects.rooms_won >= ROOMS_TO_WIN:
+	if Progress.stat("rooms_won", 0) + _game.map_objects.rooms_won >= data("rooms_all")["goal"]:
 		_unlock("rooms_all")
-	if _game.naps >= NAPS_IN_A_RUN:
+	if Progress.stat("naps", 0) + _game.naps >= data("naps_3")["goal"]:
 		_unlock("naps_3")
 	# 0.3.18's long haul, counting this run's share.
 	if Progress.stat("kills", 0) + _game.kills >= data("kills_100k")["goal"]:
@@ -443,6 +448,10 @@ func finish() -> void:
 		_unlock("runs_50")
 	Progress.set_stat("kills", Progress.stat("kills", 0) + _game.kills)
 	Progress.set_stat("bosses", Array(_all_bosses()))
+	# 0.4.7's counted map achievements (拆快递, 会议之王, 午休达人); counts, so two devices merge to the larger.
+	Progress.set_stat("parcels_opened", Progress.stat("parcels_opened", 0) + _game.map_objects.parcels_opened)
+	Progress.set_stat("rooms_won", Progress.stat("rooms_won", 0) + _game.map_objects.rooms_won)
+	Progress.set_stat("naps", Progress.stat("naps", 0) + _game.naps)
 	# The longest run (0.4.4, for 个人's 最长存活 once 战绩 went), whole seconds; a count, so two
 	# devices' saves merge to the larger.
 	Progress.set_stat("longest", maxi(int(Progress.stat("longest", 0)), floori(_game.elapsed)))

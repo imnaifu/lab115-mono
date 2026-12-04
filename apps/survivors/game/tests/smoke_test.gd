@@ -538,6 +538,20 @@ func _report() -> int:
 		if rise > Spawner.LATE_SPAWN_STEP + 0.001:
 			problems.append("the crowd jumps by %.2f a second at %.0f s" % [rise, at])
 			break
+	# 拆快递, 会议之王 and 午休达人 count over all runs (0.4.7): the run's share goes into the saved
+	# totals when it ends (finished here when the test ran out of time rather than the run), and the
+	# 成就 page shows how far along each is.
+	var total_keys := ["parcels_opened", "rooms_won", "naps"]
+	if not _game.achievements._finished:
+		var totals_before := total_keys.map(func(key: String) -> int: return int(Progress.stat(key, 0)))
+		var run_counts := [_game.map_objects.parcels_opened, _game.map_objects.rooms_won, _game.naps]
+		_game.achievements.finish()
+		for i in total_keys.size():
+			if int(Progress.stat(total_keys[i], 0)) != totals_before[i] + run_counts[i]:
+				problems.append("%s total %d, not %d + %d" % [total_keys[i], int(Progress.stat(total_keys[i], 0)), totals_before[i], run_counts[i]])
+	for id: String in ["parcels_10", "rooms_all", "naps_3"]:
+		if Achievements.progress(id)[1] == 0:
+			problems.append("%s isn't counted across runs" % id)
 	# 快递, rooms and desks come on the clock (0.4.6): none laid at the start, each kind's first at
 	# its `first` and one more every `every` seconds of the run (the day's rule's; a test started
 	# late skips the ones before), and a parcel gone PARCEL_WAITS after landing, so never more about
