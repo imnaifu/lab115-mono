@@ -44,6 +44,9 @@ extends SceneTree
 
 ## Overlays pop in with a short animation; screenshots wait this many frames for it to settle.
 const OVERLAY_SETTLE_FRAMES := 20
+## The result screen's rows pop in one after another, and its board line waits on the server: its
+## shot waits longer.
+const END_SETTLE_FRAMES := 90
 ## Run times (seconds) at which the report notes the player's level.
 const REPORT_TIMES := [60, 180, 300, 450, 600]
 
@@ -60,6 +63,10 @@ var _started_usec := 0
 var _die_at := -1.0
 var _restart_at := -1.0
 var _restarts := 0
+## The run's weather and bosses as the restart came (0.4.3, 今日局): the fresh run must draw the same.
+var _plan_before_restart := ""
+## --board=total: the 排行榜 page's 总榜 tab rather than the day's (0.4.3).
+var _board_total := false
 var _level_up_frames := 0
 var _end_frames := 0
 var _level_up_shot_taken := false
@@ -146,6 +153,13 @@ func _initialize() -> void:
 			_weather = true
 		elif arg == "--share":
 			_share = true
+		elif arg.begins_with("--seed="):
+			# 今日局 (0.4.3): draw the run from this text instead of the day's seed; "random" for a
+			# seed of its own, as every run had before.
+			Settings.overrides["seed"] = value
+		elif arg.begins_with("--day="):
+			# The day (days since 1970-01-01 UTC) instead of today's: its job and seed (the date's).
+			Settings.overrides["day"] = int(value)
 		elif arg.begins_with("--job="):
 			Settings.overrides["job"] = value
 			if Upgrades.WEAPONS[Jobs.data(value)["weapon"]]["type"] == "melee":
@@ -159,8 +173,10 @@ func _initialize() -> void:
 		elif arg.begins_with("--map="):
 			Settings.overrides["map"] = value
 			Maps.unlock_all = true
-		elif arg == "--board":
+		elif arg == "--board" or arg.begins_with("--board="):
+			# --board=total for the 总榜 tab (0.4.3), the day's otherwise.
 			_board_page = true
+			_board_total = value == "total"
 		elif arg.begins_with("--collection="):
 			_collection_tab = int(value)
 		elif arg == "--map-picker" or arg.begins_with("--map-picker="):
@@ -194,6 +210,7 @@ func _process(_delta: float) -> bool:
 	if _restart_at >= 0.0 and _restarts == 0 and _game.elapsed >= _restart_at:
 		_restarts += 1
 		print("[smoke] restarting at %.1fs" % _game.elapsed)
+		_plan_before_restart = _plan_text()
 		_game.restart()
 		return false
 	match _game.state:
@@ -217,8 +234,15 @@ func _process(_delta: float) -> bool:
 					_game.hud._collection_open = false
 					_collection_tab = -1
 				if _board_page:
+					# With a server (--cloud), the board once signed in: it can't be read before.
+					if Cloud.server_override != "" and not Leaderboard.online():
+						return false
 					if _board_frames == 0:
 						_game.hud._open_board()
+						if _board_total:
+							_game.hud._board_which = Leaderboard.BOARD_TOTAL
+							_game.hud._board_answer = {}
+							_game.hud._open_board()
 					_board_frames += 1
 					if _board_frames < OVERLAY_SETTLE_FRAMES:
 						return false
@@ -335,9 +359,9 @@ func _process(_delta: float) -> bool:
 		_save_shot("%03ds" % floori(_game.elapsed) if _shot_every_frames >= 60 else "%05.1fs" % _game.elapsed)
 	if _game.state == Game.State.ENDED and _shot_dir != "":
 		_end_frames += 1
-		if _end_frames < OVERLAY_SETTLE_FRAMES:
+		if _end_frames < END_SETTLE_FRAMES:
 			return false
-		if _end_frames == OVERLAY_SETTLE_FRAMES:
+		if _end_frames == END_SETTLE_FRAMES:
 			_save_shot("end")
 		if _share and DisplayServer.get_name() != "headless":
 			if not _share_started:
@@ -424,6 +448,8 @@ func _report() -> int:
 	var wall_ms := (Time.get_ticks_usec() - _started_usec) / 1000.0
 	print("[smoke] job=%s map=%s" % [_game.player.job, Maps.current_id])
 	print("[smoke] jobs open=%s" % [Jobs.open_jobs()])
+	print("[smoke] daily day=%d (%s) seed=%s job of the day=%s" % [Daily.today(), Daily.date_text(), Daily.seed_text(),
+		Daily.job()])
 	print("[smoke] result=%s elapsed=%.1fs level=%d kills=%d upgrades=%d peak_enemies=%d hp=%.0f/%.0f" % [
 		_outcome(), _game.elapsed, _game.level, _game.kills, _upgrades_taken, _peak_enemies,
 		_game.player.hp, _game.player.max_hp])
@@ -465,6 +491,11 @@ func _report() -> int:
 	# The kill check above already covers the fresh run working after a restart.
 	if _restart_at >= 0.0 and _restarts == 0:
 		problems.append("restart never happened")
+	# 今日局 (0.4.3): a run of the same day draws the same weather and bosses, and is the day's job.
+	if _restarts > 0 and Daily.seed_text() != "random" and _plan_text() != _plan_before_restart:
+		problems.append("the fresh run drew %s, the first %s" % [_plan_text(), _plan_before_restart])
+	if not TestMode.on and not Settings.overrides.has("job") and _game.player.job != Daily.job():
+		problems.append("played as %s on a day of %s" % [_game.player.job, Daily.job()])
 	if _reroll_problem != "":
 		problems.append(_reroll_problem)
 	# Past 10:00 (0.4.1: no win, the run simply going on; won there 0.3.29–0.4.0): the ten minutes
@@ -558,3 +589,8 @@ func _check_reroll() -> void:
 	if _game.player.rerolls != 0:
 		_reroll_problem = "刷新: went below none"
 	print("[smoke] 刷新 OK: %d used, %d cards each time" % [left, count])
+
+
+## The run's weather and bosses (0.4.3: the day's seed draws them), to compare two runs of a day.
+func _plan_text() -> String:
+	return "%s %s" % [_game.spawner.weather["id"], _game.spawner.boss_rolls()]

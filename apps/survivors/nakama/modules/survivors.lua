@@ -34,9 +34,26 @@ alone and its `rank` is the rank there (job_rank the same); a board call with mo
 a job. Everything else stays as it was: a client before 0.4.0 still writes survive_ and its jobs'.
 Deploy this before a 0.4.0 client: a server without mode "job" takes it as no mode (the clear boards).
 
+今日局 from 0.4.3 (the user: 每天去取个随机种子，然后去随机一些东西; 每局都是今日局; 去掉职业榜; 总榜记每天
+最高的时间汇总加起来，这样每天玩的就高). The day is the UTC one, as a number of days since 1970-01-01;
+the game seeds a day's runs from it alone (the user: 直接用 utc 时间戳，不用服务), so the server hands out
+no seed. A run goes on the boards from two minutes on (DAILY_MIN_MS; the user: 卡一个最低门槛，
+低于的不计入). Mode "daily" has two boards a map and none a job: daily_<map>, how long, the
+longest first, each player's best that day, started over every day at 00:00 UTC (Nakama's reset);
+and total_<map>, each player's best of every day added up (operator incr): a run longer than the
+player's best that day adds the difference, so playing every day ranks high. Each player's best per
+map and day is kept in the storage collection daily_best (owned by its player, permission 0/0),
+written against the version read, so two runs sent at once can't both add the same minutes. A run
+counts for the day it was started (`day`, the game's): that day or the one before (a run past
+midnight, or one held back until the player picked a 昵称); one from the day before goes on the
+total only, its day's board having started over. The job boards stay, no longer written by a 0.4.3
+client.
+
   survivors_set_name    {name}                    -> {ok, name} | {error}
   survivors_submit      {map, ms, job, run, cleared, mode} -> {ok, rank, job_rank, best_ms, best_cleared} | {error}
+                        mode "daily": {map, ms, job, run, day, mode} -> {ok, rank, best_ms, total_rank, total_ms} | {error}
   survivors_board       {map, mode, job}          -> {records: [...], me: {...}|null, name}
+                        (mode "daily" or "total": no job)
 
 `cleared` missing counts as true (a client before .96 sent clears only). A record comes back with
 `ms` (the clear time, or how long the run lasted) and `cleared`.
@@ -95,10 +112,24 @@ local BLOCKED = {
 
 -- Each mode's boards (`mode` as the client sends it; none is normal): the clear boards, 无尽模式's
 -- (0.2.0) and from 0.3.29 the one mode's. All but the clear boards rank how long, the longest first.
-local MODES = { normal = "clear_", endless = "endless_", survive = "survive_", job = "job_" }
-local LASTING = { endless = true, survive = true, job = true }
+local MODES = { normal = "clear_", endless = "endless_", survive = "survive_", job = "job_", daily = "daily_",
+  total = "total_" }
+local LASTING = { endless = true, survive = true, job = true, daily = true, total = true }
 -- Modes with no board of every job (0.4.0), only one a job.
 local JOB_ONLY = { job = true }
+-- Modes with no job boards (0.4.3): 今日局's day board and its total.
+local NO_JOBS = { daily = true, total = true }
+-- How each board is kept: every player's best, but the total adds each day's gain (0.4.3).
+local OPERATORS = { total = "incr" }
+-- Started over every day at 00:00 UTC (Nakama's cron is in UTC): the day board (0.4.3).
+local RESETS = { daily = "0 0 * * *" }
+
+local DAY_MS = 86400000
+-- Rounds of read and write of a player's best that day when another run's write comes in between.
+local DAILY_BEST_TRIES = 3
+-- A 今日局 run counts from two minutes on, on both boards (0.4.3, the user: 卡一个最低门槛，低于的不计入;
+-- 2 分钟: the first boss comes then); the job boards' minute stays for clients before it.
+local DAILY_MIN_MS = 120000
 
 local function mode_of(asked)
   return MODES[asked] and asked or "normal"
@@ -123,17 +154,20 @@ for map, _ in pairs(MAPS) do
       metadata.mode = mode
     end
     if not JOB_ONLY[mode] then
-      local ok, err = pcall(nk.leaderboard_create, board_id(map, mode), true, order, "best", nil, metadata, true)
+      local ok, err = pcall(nk.leaderboard_create, board_id(map, mode), true, order, OPERATORS[mode] or "best",
+        RESETS[mode], metadata, true)
       if not ok then
         nk.logger_warn(("leaderboard %s: %s"):format(board_id(map, mode), tostring(err)))
       end
     end
-    -- Each job's, the same (0.3.7).
-    for job, _ in pairs(JOBS) do
-      local ok, err = pcall(nk.leaderboard_create, board_id(map, mode, job), true, order, "best", nil,
-        { map = map, mode = mode, job = job }, true)
-      if not ok then
-        nk.logger_warn(("leaderboard %s: %s"):format(board_id(map, mode, job), tostring(err)))
+    -- Each job's, the same (0.3.7); none for 今日局's (0.4.3).
+    if not NO_JOBS[mode] then
+      for job, _ in pairs(JOBS) do
+        local ok, err = pcall(nk.leaderboard_create, board_id(map, mode, job), true, order, "best", nil,
+          { map = map, mode = mode, job = job }, true)
+        if not ok then
+          nk.logger_warn(("leaderboard %s: %s"):format(board_id(map, mode, job), tostring(err)))
+        end
       end
     end
   end
@@ -292,10 +326,69 @@ local function own_record(map, user_id, mode, job)
   return owner_records and owner_records[1] or nil
 end
 
+-- The UTC day of a time in milliseconds (nk.time()), as days since 1970-01-01.
+local function day_of(milliseconds)
+  return math.floor(milliseconds / DAY_MS)
+end
+
+-- A 今日局 run (mode "daily", 0.4.3): on its day's board while that day lasts, and what it adds to the
+-- player's best that day on the total.
+local function submit_daily(context, entry)
+  local map, ms, job, day = entry.map, tonumber(entry.ms), entry.job, tonumber(entry.day)
+  if not MAPS[map] or not JOBS[job] or ms == nil or ms < DAILY_MIN_MS or ms > ENDLESS_MAX_MS or day == nil then
+    return reply({ error = "invalid" })
+  end
+  local today = day_of(nk.time())
+  day = math.floor(day)
+  if day ~= today and day ~= today - 1 then
+    return reply({ error = "stale" })
+  end
+  if display_name(context.user_id) == "" then
+    return reply({ error = "no_name" })
+  end
+  ms = math.floor(ms)
+  local best_key = { collection = "daily_best", key = map .. "_" .. day, user_id = context.user_id }
+  local day_best = 0
+  for _ = 1, DAILY_BEST_TRIES do
+    local stored = nk.storage_read({ best_key })
+    local object = stored[1]
+    day_best = object and tonumber(object.value.ms) or 0
+    if ms <= day_best then
+      break
+    end
+    -- Against the version read ("*" for none yet): a write in between makes this fail, and the
+    -- next round reads it, so the same minutes never go on the total twice.
+    local written = pcall(nk.storage_write, { { collection = best_key.collection, key = best_key.key,
+      user_id = context.user_id, value = { ms = ms }, version = object and object.version or "*",
+      permission_read = 0, permission_write = 0 } })
+    if written then
+      nk.leaderboard_record_write(board_id(map, "total"), context.user_id, nil, ms - day_best, 0, {})
+      day_best = ms
+      break
+    end
+  end
+  local daily_record = nil
+  if day == today then
+    nk.leaderboard_record_write(board_id(map, "daily"), context.user_id, nil, ms, 0,
+      { job = job, run = tostring(entry.run or "") })
+    daily_record = own_record(map, context.user_id, "daily")
+  end
+  local total_record = own_record(map, context.user_id, "total")
+  return reply({ ok = true, rank = daily_record and daily_record.rank or 0, best_ms = day_best,
+    total_rank = total_record and total_record.rank or 0, total_ms = total_record and total_record.score or 0 })
+end
+
 local function submit(context, payload)
   local entry = decode(payload)
   local map, ms, job = entry.map, tonumber(entry.ms), entry.job
   local mode = mode_of(entry.mode)
+  if mode == "daily" then
+    return submit_daily(context, entry)
+  end
+  -- The total is only ever added to by a 今日局 run's gain.
+  if mode == "total" then
+    return reply({ error = "invalid" })
+  end
   local lasting = LASTING[mode]
   local cleared = entry.cleared ~= false
   local lowest = (cleared and not lasting) and MIN_MS or SURVIVE_MIN_MS
@@ -335,6 +428,10 @@ local function board(context, payload)
   local map, mode = asked.map, mode_of(asked.mode)
   -- A job's board (0.3.7) when one is asked for; anything else is the whole board.
   local job = JOBS[asked.job] and asked.job or nil
+  -- 今日局's boards (0.4.3) have no job boards.
+  if NO_JOBS[mode] then
+    job = nil
+  end
   -- Mode "job" (0.4.0) has no whole board to fall back on.
   if not MAPS[map] or (JOB_ONLY[mode] and job == nil) then
     return reply({ error = "invalid" })

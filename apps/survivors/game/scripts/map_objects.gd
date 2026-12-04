@@ -107,7 +107,7 @@ func _ready() -> void:
 		_add("room")
 	for i in DESKS:
 		_add("desk")
-	if game.rng.randf() < GOLDEN_DESK_CHANCE:
+	if game.object_rng.randf() < GOLDEN_DESK_CHANCE:
 		_add("desk", true)
 
 
@@ -225,7 +225,7 @@ func drop_loot(at: Vector2) -> String:
 	var weights := PackedFloat32Array()
 	for entry: Array in PARCEL_LOOT:
 		weights.append(entry[1])
-	var kind: String = PARCEL_LOOT[game.rng.rand_weighted(weights)][0]
+	var kind: String = PARCEL_LOOT[game.object_rng.rand_weighted(weights)][0]
 	match kind:
 		"heal":
 			game.drop(Pickup.Kind.HEAL, at, 1)
@@ -262,7 +262,7 @@ func _add(kind: String, golden := false, away := 0.0) -> void:
 	add_child(halo)
 	thing["halo"] = halo
 	thing["glow_scale"] = size * GLOW_SCALE / halo.texture.get_height()
-	thing["glow_phase"] = game.rng.randf() * TAU
+	thing["glow_phase"] = game.object_rng.randf() * TAU
 	thing["tint"] = sprite.modulate
 	sprite.position = at
 	# Just over the rings drawn on this node.
@@ -297,7 +297,7 @@ func _free_spot(away: float) -> Vector2:
 	var bounds: Rect2 = Maps.current.BOUNDS.grow(-EDGE)
 	var spot := bounds.get_center()
 	for attempt in TRIES:
-		spot = bounds.position + Vector2(game.rng.randf(), game.rng.randf()) * bounds.size
+		spot = bounds.position + Vector2(game.object_rng.randf(), game.object_rng.randf()) * bounds.size
 		if _clear(spot, away):
 			return spot
 	return spot

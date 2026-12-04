@@ -4,8 +4,9 @@ extends RefCounted
 ## own build; that is all that sets them apart (a damage bonus for the job's weapon type and the
 ## data scientist's uncapped weapon slots came and went in .9-.12, at the user's call).
 ##
-## The programmer stays the plain one on purpose: it is what a first run defaults to, so new
-## players learn the game on the simplest weapon.
+## The programmer stays the plain one on purpose: until 0.4.3 it was what a first run defaulted to,
+## so new players learnt the game on the simplest weapon; since then a first run is the day's job
+## (Daily.job_for), and the programmer is what's left when nothing else can be had.
 ##
 ## The build follows one rule (.39, the user's call): every job starts with 100 health, the
 ## close-range ones (激光笔, 抽样) get armor 2 and speed 60, the far-reaching ones (回车键, 网格线)
@@ -70,26 +71,31 @@ const TYPES := {
 ## Weapon slots, the same for every job.
 const MAX_WEAPONS := 6
 
-## The jobs a player can pick (0.4.1, the user: 其他职业先完全隐藏, 暂时只留程序员): only the
-## programmer, however long any run has lasted. The four others are left out of every page (home,
-## 排行榜, 我的, 成就, the site) until they are put back here; their code stays as it is. 测试模式 has
-## all five, to try any. (0.4.1 first had them all open after a run past 10:00; that was taken out
-## before it went live. Each job's `wins` are still counted, Achievements.reach_ten_minutes.)
-const OPEN := ["coder"]
+## The jobs in play: all five again since 0.4.3, one a day (Daily.job_for; the user: 可以保留职业，每天
+## 固定职业), so every page (排行榜 aside, which has no job boards any more, 我的, 成就, the site) shows
+## them all. 0.4.1–0.4.2 had the programmer alone (the user: 其他职业先完全隐藏, 暂时只留程序员); a job
+## left out here again drops out of those pages, its code staying as it is.
+const OPEN := ["coder", "pm", "designer", "ops", "data_scientist"]
 
 
-## The job picked last on this device (the title screen remembers it), or the programmer; the
-## programmer too while that one isn't open (a save from before 0.4.1 may have picked any). A job
-## the smoke test asks for (Settings.overrides) is played whatever is open.
+## The job the next run is played as: the day's (Daily.job, 0.4.3: nobody picks). A job the smoke
+## test asks for (Settings.overrides) instead, and in 测试模式 the one picked last on home (to try any).
+## 0.4.1–0.4.2 it was the one picked on home among the open ones.
 static func saved() -> String:
-	var job: String = Settings.get_value("job", DEFAULT)
-	if not JOBS.has(job) or not (is_open(job) or Settings.overrides.has("job")):
-		return DEFAULT
-	return job
+	if TestMode.on or Settings.overrides.has("job"):
+		var job: String = Settings.get_value("job", DEFAULT)
+		return job if JOBS.has(job) else DEFAULT
+	var today_job := Daily.job()
+	return today_job if is_open(today_job) else DEFAULT
 
 
 static func is_open(job: String) -> bool:
 	return TestMode.on or OPEN.has(job)
+
+
+## Whether home lets the player pick the job (0.4.3): only in 测试模式, every other run being the day's.
+static func can_pick() -> bool:
+	return TestMode.on
 
 
 ## The jobs on offer, in title-screen order.

@@ -187,7 +187,7 @@ func _tick_quake(delta: float) -> void:
 		_next_strike -= delta
 		if _next_strike <= 0.0:
 			_next_strike = QUAKE_STRIKE_GAP
-			var offset := Vector2.from_angle(game.rng.randf() * TAU) * sqrt(game.rng.randf()) * QUAKE_REACH
+			var offset := Vector2.from_angle(game.event_rng.randf() * TAU) * sqrt(game.event_rng.randf()) * QUAKE_REACH
 			var at := game.player.position + offset
 			if not game.city.is_water(at):
 				_strikes.append(at)
@@ -214,14 +214,14 @@ func _tick_rain(delta: float) -> void:
 		_next_puddle -= delta
 		if _next_puddle <= 0.0:
 			_next_puddle = RAIN_PUDDLE_GAP
-			var at := game.player.position + Vector2.from_angle(game.rng.randf() * TAU) * sqrt(game.rng.randf()) * RAIN_REACH
+			var at := game.player.position + Vector2.from_angle(game.event_rng.randf() * TAU) * sqrt(game.event_rng.randf()) * RAIN_REACH
 			if not game.city.is_water(at):
 				if _puddles.size() >= RAIN_MAX_PUDDLES:
 					_puddles.remove_at(0)
 					_puddle_radius.remove_at(0)
 					_puddle_age.remove_at(0)
 				_puddles.append(at)
-				_puddle_radius.append(game.rng.randf_range(RAIN_PUDDLE_RADIUS[0], RAIN_PUDDLE_RADIUS[1]))
+				_puddle_radius.append(game.event_rng.randf_range(RAIN_PUDDLE_RADIUS[0], RAIN_PUDDLE_RADIUS[1]))
 				_puddle_age.append(0.0)
 	for i in range(_puddles.size() - 1, -1, -1):
 		if _left > 0.0:
@@ -283,11 +283,11 @@ func _lay_hot_patches() -> void:
 		var at := bounds.get_center()
 		# A few tries for a spot on land.
 		for attempt in 8:
-			at = bounds.position + Vector2(game.rng.randf(), game.rng.randf()) * bounds.size
+			at = bounds.position + Vector2(game.event_rng.randf(), game.event_rng.randf()) * bounds.size
 			if not game.city.is_water(at):
 				break
 		_hot_patches.append(at)
-		_hot_radius.append(game.rng.randf_range(HEAT_PATCH_RADIUS[0], HEAT_PATCH_RADIUS[1]))
+		_hot_radius.append(game.event_rng.randf_range(HEAT_PATCH_RADIUS[0], HEAT_PATCH_RADIUS[1]))
 		_hot_age.append(0.0)
 
 

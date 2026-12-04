@@ -219,7 +219,20 @@ var naps := 0
 ## Seconds left of the 午休 under way: enemies that turn up meanwhile are stopped for the rest.
 var nap_left := 0.0
 
+## The run's randomness, the day's since 0.4.3 (今日局, Daily; every run its own until then): one
+## stream a system, so each draws the same on a day whatever the others draw (_seed_streams). `rng`
+## is the rest's: the town's look, where enemies come from, drops.
 var rng := RandomNumberGenerator.new()
+## The level-up and desk cards' (Upgrades).
+var card_rng := RandomNumberGenerator.new()
+## The spawner's: the run's weather and bosses, which enemy comes next (Spawner).
+var spawn_rng := RandomNumberGenerator.new()
+## Where the parcels, meeting rooms and desks lie (MapObjects).
+var object_rng := RandomNumberGenerator.new()
+## Where the weather strikes (MapEvents).
+var event_rng := RandomNumberGenerator.new()
+## The day this run is (Daily.today when the scene was laid out), its streams grown from that day's seed.
+var run_day := -1
 var player: Player
 var enemies: Array[Enemy] = []
 var pickups: Array[Pickup] = []
@@ -287,7 +300,8 @@ func _ready() -> void:
 	runs_before = Settings.get_value("runs_played", 0)
 	# The one mode since 0.3.29: the 出发 page's last 无尽 pick no longer counts.
 	endless = false
-	rng.randomize()
+	# The day's seed and job before anything is drawn or built (0.4.3).
+	_seed_streams()
 
 	# The world is built from the map, so it is settled before anything else.
 	Maps.use(Maps.saved())
@@ -1295,6 +1309,12 @@ func start_run() -> void:
 ## Zeroes the tilt to how the phone is held right now, and says so: without the hint, the first
 ## tilt player wonders why holding the phone at an angle doesn't send them running.
 func _on_run_started() -> void:
+	# The day turned (00:00 UTC) on the title screen (0.4.3): back to it on a fresh scene, laid out
+	# from the new day's seed and showing its job.
+	if Daily.today() != run_day:
+		skip_title = false
+		get_tree().reload_current_scene()
+		return
 	# Every run starts the same since 0.4.0 (the user: 每个人每次进来都是平等的): nothing from earlier
 	# runs (打卡's landmark bonuses, 培训) goes on the player any more.
 	# A test run (TestMode) isn't reported: it would skew the live numbers.
@@ -1306,6 +1326,16 @@ func _on_run_started() -> void:
 	Tilt.calibrate()
 	if Tilt.enabled():
 		announce("倾斜手机就能移动，前后以现在的角度为准")
+
+
+## Seeds the run's streams from today's seed (Daily), and notes the day.
+func _seed_streams() -> void:
+	run_day = Daily.today()
+	rng = Daily.stream("run")
+	card_rng = Daily.stream("cards")
+	spawn_rng = Daily.stream("spawns")
+	object_rng = Daily.stream("objects")
+	event_rng = Daily.stream("events")
 
 
 ## 测试模式: the run as if played up to `minute`: the clock there, the bosses before it skipped,
@@ -1360,7 +1390,9 @@ func restart() -> void:
 	_record_given_up()
 	achievements.finish()
 	telemetry.finish("restart")
-	skip_title = true
+	# Straight into the next run, unless the day turned (00:00 UTC, 0.4.3) since this one was laid out:
+	# then the title screen, to show the new day's job before its run.
+	skip_title = Daily.today() == run_day
 	get_tree().paused = false
 	get_tree().reload_current_scene()
 

@@ -15,7 +15,7 @@ godot -e --path apps/survivors/game           # 用编辑器打开
 ## 玩法
 
 - **操作**：WASD / 方向键 / 手柄左摇杆移动；手机按住屏幕任意处拖动（虚拟摇杆），或在「设置」里打开陀螺仪后倾斜手机（可选，默认关，默认用手指）。陀螺仪左右以真水平为准；前后以开局 / 从暂停回来时拿手机的角度为准（取开头 0.5 秒的平均），玩的时候右上角的手机按钮可随时重新校准。Esc / P / 右上角按钮暂停；升级时按数字键或点卡片；暂停或结束时按 R 重开。窗口失焦会自动暂停。
-- **职业**（`jobs.gd`）：`0.4.1` 起只开放程序员（`Jobs.OPEN`，用户：其他职业先完全隐藏），另外 4 个先藏起来，首页、排行榜、个人页、成就、官网都不出现，撑多久都不解锁，测试模式全开；不止一个开放时首页点头像换职业，点「开始搬砖」直接开局（`.96`–`0.4.0` 中间有一页「出发」选职业），记住上次的选择。程序员（回车键）、产品经理（激光笔）、设计师（网格线）、运维（防火墙）、数据科学家（抽样）。职业之间只差专属武器和体质：生命都是 100，打得近的（激光笔、抽样）护甲 2、移速 60，打得远的（回车键、网格线）护甲 0、移速 66，运维护甲 1、移速 63。专属武器每次升级是一对卡，两个方向二选一（比如 激光笔「更长」或「更宽」），`.35` 起两个方向各算各的等级，各能升 4 次。
+- **职业**（`jobs.gd`）：`0.4.3` 起每天固定一个职业（今日局，`Daily.job()`，只看日期：每 5 天一轮、五个职业各一天，相邻两天不重复），首页显示「今日局」和今天的职业，玩家不能换，测试模式照样能点头像换；`0.4.1`–`0.4.2` 只开放程序员，更早是首页点头像换、记住上次的选择。程序员（回车键）、产品经理（激光笔）、设计师（网格线）、运维（防火墙）、数据科学家（抽样）。职业之间只差专属武器和体质：生命都是 100，打得近的（激光笔、抽样）护甲 2、移速 60，打得远的（回车键、网格线）护甲 0、移速 66，运维护甲 1、移速 63。专属武器每次升级是一对卡，两个方向二选一（比如 激光笔「更长」或「更宽」），`.35` 起两个方向各算各的等级，各能升 4 次。
 - **武器**（15 把，各 5 级，分射击 / 近战 / 区域 / 召唤四类；数值和参考来源见 `DESIGN.md` 2.2）：每个职业一把专属（回车键、激光笔、网格线、防火墙、抽样），另外 10 把公共：屏保、复制粘贴、机械键盘、邮件抄送、钢笔工具、Wi-Fi 信号、云端部署、拉会、无人机、外包团队。武器格 6 个，能拿的比格子多，要取舍。武器进化（满级 + 带着对应被动，开年终奖时变成更强的形态）从 `.27` 起暂时关闭、之后重新设计，开关是 `upgrades.gd` 的 `EVOLUTION_ON`，进化表和各武器的进化形态代码都还在。
 - **被动**（一局最多带 6 种，各 5 级）：加数值的有冰美式（伤害）、降噪耳机（减伤）、撸铁（生命上限）、电动滑板（移速）、双屏显示器（冷却）、人脉名片（拾取范围）、工位绿植（回血）、锦鲤（运气）；有自己玩法的有股票期权（拿到后每撑 1 分钟伤害再涨一点，越早拿越赚）、背锅侠（挨打时按受到伤害的几倍炸伤身边的怪）、降本增效（打死的怪有几率爆炸，能连环炸）、开源项目（打死怪有几率留下一个小炮台打 8 秒）、站会（每隔一阵震开并定住身边的怪）、午休（站着不动 1 秒后快速回血，头上冒 Zz）。这几个的逻辑在 `perks.gd`。
 - **升级卡**：卡上除了文案，还用蓝字写出具体数字（「伤害 14 → 18 · 数量 1 → 2」，武器最多列两项；伤害和间隔已算上当前的加成，和飘出来的伤害数字对得上）。每局头两次升级保底给新武器卡（第一次至少 2 张、第二次至少 1 张），手上不到 3 把武器时新武器卡标「推荐」—— 线上数据里新手常常前几次全拿被动，只有 1 把武器，3、4 分钟就死。
@@ -50,7 +50,8 @@ scripts/
 ├── hostile_shot.gd    # boss 打出来的东西：直线飞的告警弹、抛过来的饼
 ├── flow_field.gd      # 绕楼寻路：以玩家为中心的网格做广度优先，被楼挡住的怪顺着步数绕过去
 ├── spawner.gd         # 敌人数据表、按时间的刷怪配比、脚本事件
-├── jobs.gd            # 五个职业：专属武器、体质；武器类型的名字和颜色
+├── jobs.gd            # 五个职业：专属武器、体质；武器类型的名字和颜色；这一局用哪个（今天的，测试模式能换）
+├── daily.gd           # 今日局（`0.4.3`）：今天的 UTC 日期就是种子，算出今天的职业，给各处发各自的随机数流（DESIGN.md 2.17）
 ├── upgrades.gd        # 升级池：武器（类型、归属职业）/ 被动的名字、素材、每级文案、卡上的数字，武器进化，保底武器卡，稀有度和运气，应用升级
 ├── perks.gd / turret.gd   # 有自己玩法的被动（股票期权、背锅侠、降本增效、开源项目的炮台、站会、午休）
 ├── weapons/           # weapon.gd 基类 + 15 种攻击方式（aimed / facing / bomber / strike / toss / aura / swing / poke / guides / trail / zone / orbit / squad / bounce / ricochet），各自带进化后的打法；专属武器的五种按两个方向的升级次数算数值
@@ -77,7 +78,7 @@ scripts/
 ├── telemetry.gd       # 匿名对局数据，发到 stats.lab115.com 的 Umami（见下文「对局数据」）
 ├── boss_pointers.gd   # 屏幕边缘指向屏幕外 boss 和已开门地标的箭头
 ├── pickup.gd / projectile.gd / effects.gd
-├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页（开始搬砖；不止一个职业开放时上面有职业头像）/ 成就 / 个人（生涯、战绩、图鉴、云存档）/ 排行榜（`0.4.0` 起只有职业榜）/ 升级（含 boss 选卡）/ 暂停 / 结算 / 设置画面
+├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页（开始搬砖；不止一个职业开放时上面有职业头像）/ 成就 / 个人（生涯、战绩、图鉴、云存档）/ 排行榜（`0.4.3` 起今日榜 + 总榜，之前是职业榜）/ 升级（含 boss 选卡）/ 暂停 / 结算 / 设置画面
 ├── ui/ui_kit.gd       # 界面控件：按钮、卡片、分段选择、开关、标签、等级点（照设计画布）
 ├── ui/share_card.gd   # 结算页的战绩图
 ├── ui/departures.gd   # 选目的地的出发大屏（.38）：一行一座城，点选、新开放时翻牌
@@ -170,6 +171,8 @@ godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --restart-at=40   # 验证重开
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=180 --god --all-weapons=5   # 职业能拿的武器全满级，看各自的伤害占比
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610 --job=pm   # 用某个职业玩一局
+godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --day=20791   # 玩某一天（1970-01-01 起的天数）的今日局：那天的职业和种子
+godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --seed=random   # 不用今天的种子，自己随机一个（--seed=文字 则用这段文字当种子）
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --job=ops --only-perks   # 升级只拿被动，只看开局武器本身的强度
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=30 --god --job=ops --evolve   # 职业能拿的武器全部满级并进化
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=60 --god --perks=standup:5,cost_cut:5 --boss=incident,pie_boss   # 开局带上这些被动、把这些 boss 叫到身边
@@ -181,7 +184,7 @@ godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=60 
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --lang=zh --seconds=80 --god --die-at=75 --pause-at=40 --shots=/tmp/shots --shot-every=30
 ```
 
-玩北京 / 西雅图 / 伦敦 / 新加坡：`--map=bj` / `--map=sea` / `--map=ldn` / `--map=sg`（不管解锁没有）。开局马上来这张图的天气：`--weather`；截选目的地页：`--departures`，带某座城的登机牌 `--departures=sea`（配 `--shots`）。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人 · 生涯）、`3`（个人 · 战绩）、`4`（个人 · 图鉴）；出发页和它的 `--depart` `0.4.1` 去掉了。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。机器人的成就只记在内存里，不会写进你本机的存档。
+玩北京 / 西雅图 / 伦敦 / 新加坡：`--map=bj` / `--map=sea` / `--map=ldn` / `--map=sg`（不管解锁没有）。开局马上来这张图的天气：`--weather`；截选目的地页：`--departures`，带某座城的登机牌 `--departures=sea`（配 `--shots`）。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人 · 生涯）、`3`（个人 · 战绩）、`4`（个人 · 图鉴）；出发页和它的 `--depart` `0.4.1` 去掉了。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。看排行榜页：`--board`（今日榜）、`--board=total`（总榜），配 `--cloud=local` 才有数据。不加 `--seed` 时机器人玩的就是今天的今日局，同一天跑几次天气、boss、地图上的东西都一样；`tests/balance_bot.gd` 默认 `--seed=random`。机器人的成就只记在内存里，不会写进你本机的存档。
 
 ```bash
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window=405x720 --handheld --seconds=3 --collection=0 --shots=/tmp/shots

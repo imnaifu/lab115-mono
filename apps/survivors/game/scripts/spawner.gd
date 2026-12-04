@@ -264,7 +264,7 @@ func _draw_weather() -> Dictionary:
 	var pool: Array[Dictionary] = []
 	for map_id: String in Maps.ALL:
 		pool.append(Maps.script_of(map_id).MAP_EVENT)
-	return pool[_game.rng.randi() % pool.size()]
+	return pool[_game.spawn_rng.randi() % pool.size()]
 
 
 ## The boss at each slot (BossKits.SLOT_AT) this run (.99, the user picked boss 随机): one of every
@@ -278,7 +278,7 @@ func _draw_bosses() -> Array[String]:
 			var line_up: Array = Maps.script_of(map_id).BOSSES
 			if slot < line_up.size():
 				pool.append(line_up[slot])
-		bosses.append(pool[_game.rng.randi() % pool.size()])
+		bosses.append(pool[_game.spawn_rng.randi() % pool.size()])
 	return bosses
 
 
@@ -399,7 +399,7 @@ func _plan_events() -> Array[Dictionary]:
 			pool.append(boss)
 	var at: float = BossKits.SLOT_AT[-1] + ENDLESS_BOSS_EVERY
 	while at <= ENDLESS_BOSSES_UNTIL:
-		events.append({"at": at, "kind": "elite", "type": pool[_game.rng.randi() % pool.size()], "count": 1,
+		events.append({"at": at, "kind": "elite", "type": pool[_game.spawn_rng.randi() % pool.size()], "count": 1,
 			"text": "空降：%s", "extra": true})
 		at += ENDLESS_BOSS_EVERY
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
@@ -421,7 +421,7 @@ func _pick_type() -> String:
 	var weights := PackedFloat32Array()
 	for type_name in names:
 		weights.append(mix[type_name])
-	return names[_game.rng.rand_weighted(weights)]
+	return names[_game.spawn_rng.rand_weighted(weights)]
 
 
 func _run_event(event: Dictionary) -> void:

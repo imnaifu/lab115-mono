@@ -23,12 +23,21 @@ extends RefCounted
 ## the server's job_<map>_<job> (MODE "job", scored as survive_'s), and every board read is a job's.
 ## The survive_ boards stay on the server, no longer shown or written by this client. The server must
 ## know MODE "job" before a client sends it: one that doesn't takes it as no mode (its clear boards).
+## Since 0.4.3 (今日局, Daily; the user: 去掉职业榜; 总榜记每天最高的时间汇总加起来，这样每天玩的就高) a run
+## goes on two boards (MODE "daily"): the day's (the server's daily_<map>, each player's best that
+## day, started over at 00:00 UTC) and the total (total_<map>, each player's best of every day added
+## up). A run counts for the day it started on (`day`). The job boards stay on the server, no longer
+## shown or written.
 
-## How long a run not won must last to go on a board (.96).
-const MIN_SECONDS := 60.0
-## The boards every run goes on: the server's job_<map>_<job> since 0.4.0 (survive_<map> and its
-## jobs' 0.3.29-0.3.x).
-const MODE := "job"
+## How long a run must last to go on a board: two minutes since 0.4.3 (the user: 卡一个最低门槛，低于的
+## 不计入; the first boss comes then), on both boards; a minute .96–0.4.2 (a won run went on whatever).
+const MIN_SECONDS := 120.0
+## The boards every run goes on: 今日局's since 0.4.3 (BOARD_DAY and BOARD_TOTAL; the jobs' 0.4.0–0.4.2,
+## survive_<map> and its jobs' 0.3.29-0.3.x).
+const MODE := "daily"
+## The two boards to read (board()): the day's, and the days' bests added up.
+const BOARD_DAY := "daily"
+const BOARD_TOTAL := "total"
 
 ## What the server's errors mean, said to the player.
 const ERRORS := {
@@ -40,14 +49,20 @@ const ERRORS := {
 	"has_name": "已经起过昵称了，起了就不能改",
 	"invalid": "没交上去，再试一次",
 	"offline": "没连上云端，稍后再试",
+	# A run from two days back or more (0.4.3): its day's board is long gone.
+	"stale": "这一局太早了，榜已经换过了",
 }
 
-## The last run not on its board yet: {map, ms, job, run, cleared, mode}; empty when there is none.
+## The last run not on its board yet: {map, ms, job, run, cleared, mode, day}; empty when there is none.
 static var pending := {}
-## Where the last submitted run stands on its job's board (its player's best there), 0 before.
-## (last_job_rank, 0.3.7-0.3.x, went with the boards of every job.)
+## Where the last submitted run stands on the day's board (its player's best that day, 0 for a run
+## from the day before, whose board has started over), 0 before. (last_job_rank, 0.3.7-0.3.x, went
+## with the boards of every job; last_rank was the job board's 0.4.0–0.4.2.)
 static var last_rank := 0
 static var last_best_ms := 0
+## And on the total (0.4.3): its rank and the player's days' bests added up.
+static var last_total_rank := 0
+static var last_total_ms := 0
 
 
 ## Whether the boards can be reached at all: the cloud save is on and has signed in.
@@ -66,11 +81,13 @@ static func has_name() -> bool:
 static func record_run(game: Game, cleared: bool) -> bool:
 	last_rank = 0
 	last_best_ms = 0
+	last_total_rank = 0
+	last_total_ms = 0
 	if not cleared and game.elapsed < MIN_SECONDS:
 		pending = {}
 		return false
 	pending = {"map": Maps.current_id, "ms": roundi(game.elapsed * 1000.0), "job": game.player.job,
-		"run": game.run_id, "cleared": cleared}
+		"run": game.run_id, "cleared": cleared, "day": game.run_day}
 	# A server before 0.3.29 takes "survive" as no mode, its clear board (where nothing is won any more).
 	pending["mode"] = "endless" if game.endless else MODE
 	return true
@@ -82,9 +99,11 @@ static func submit() -> Dictionary:
 		return {"error": "invalid"}
 	var answer := await Cloud.shared().call_rpc("survivors_submit", pending)
 	if answer.get("ok", false):
-		# The job board's rank: the server's `rank` for MODE "job" (it has no other board for it).
+		# The day's board's rank and the player's best that day, then the total's (0.4.3).
 		last_rank = int(answer.get("rank", 0))
 		last_best_ms = int(answer.get("best_ms", 0))
+		last_total_rank = int(answer.get("total_rank", 0))
+		last_total_ms = int(answer.get("total_ms", 0))
 		Telemetry.send_event("leaderboard", {"action": "submit", "map": pending["map"], "rank": last_rank, "mode": pending.get("mode", "normal")})
 		pending = {}
 	return answer
@@ -105,10 +124,10 @@ static func set_name(name: String) -> Dictionary:
 	return answer
 
 
-## A job's board on a map (MODE's; there is no board of every job since 0.4.0): {records: [{rank,
-## user, name, ms, cleared, job, me}], me: {...} or null, name}.
-static func board(map_id: String, job: String) -> Dictionary:
-	return await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": MODE, "job": job})
+## A map's board, BOARD_DAY or BOARD_TOTAL (0.4.3; a job's 0.4.0–0.4.2): {records: [{rank, user, name,
+## ms, cleared, job, me}], me: {...} or null, name}. A total's `ms` is the days' bests added up.
+static func board(map_id: String, which: String) -> Dictionary:
+	return await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": which})
 
 
 ## The error said to the player.
@@ -121,3 +140,11 @@ static func error_text(answer: Dictionary) -> String:
 static func time_text(milliseconds: int) -> String:
 	var tenths := roundi(milliseconds / 100.0)
 	return "%d:%02d.%d" % [floori(tenths / 600.0), floori(tenths / 10.0) % 60, tenths % 10]
+
+
+## 3:12:45 (12:34 under an hour): the total's days added up (0.4.3), to the second.
+static func total_text(milliseconds: int) -> String:
+	var seconds := floori(milliseconds / 1000.0)
+	if seconds < 3600:
+		return "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
+	return "%d:%02d:%02d" % [floori(seconds / 3600.0), floori(seconds / 60.0) % 60, seconds % 60]

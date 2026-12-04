@@ -289,7 +289,7 @@ func _set_rarity(choice: Dictionary) -> void:
 	var weights := PackedFloat32Array()
 	for tier in RARITIES.size():
 		weights.append(RARITIES[tier]["weight"] * luck_factor(_game.player.luck, tier))
-	_give_rarity(choice, _game.rng.rand_weighted(weights))
+	_give_rarity(choice, _game.card_rng.rand_weighted(weights))
 
 
 ## Makes `choice` a card of `rarity` and words it for it.
@@ -324,16 +324,16 @@ func desk_choices(golden: bool) -> Array:
 		ids.erase("luck")
 	var choices := []
 	while choices.size() < DESK_CHOICES and not ids.is_empty():
-		var passive_id: String = ids.pop_at(_game.rng.randi() % ids.size())
+		var passive_id: String = ids.pop_at(_game.card_rng.randi() % ids.size())
 		var choice := {"kind": "desk", "id": passive_id, "level": 0, "max": 0,
 			"name": PASSIVES[passive_id]["name"], "art": PASSIVES[passive_id]["art"]}
 		if golden:
-			choice["rarity"] = 4 if _game.rng.randf() < GOLDEN_DESK_LEGENDARY else 3
+			choice["rarity"] = 4 if _game.card_rng.randf() < GOLDEN_DESK_LEGENDARY else 3
 		else:
 			var weights := PackedFloat32Array()
 			for tier in RARITIES.size():
 				weights.append(RARITIES[tier]["weight"] * luck_factor(_game.player.luck, tier))
-			choice["rarity"] = _game.rng.rand_weighted(weights)
+			choice["rarity"] = _game.card_rng.rand_weighted(weights)
 		choice["step"] = desk_step(passive_id, choice["rarity"])
 		choice["text"] = _stat_text(passive_id, choice["step"])
 		choices.append(choice)
@@ -450,13 +450,13 @@ func _roll(count: int, new_weapons: int, skip_pair: String = "") -> Array:
 				fresh_weights.append(weights[index])
 		if fresh.is_empty():
 			break
-		var index := fresh[_game.rng.rand_weighted(fresh_weights)]
+		var index := fresh[_game.card_rng.rand_weighted(fresh_weights)]
 		picked.append(pool[index])
 		pool.remove_at(index)
 		weights.remove_at(index)
 	var forced := picked.size()
 	while picked.size() < count and not pool.is_empty():
-		var index := _game.rng.rand_weighted(weights)
+		var index := _game.card_rng.rand_weighted(weights)
 		var entry: Dictionary = pool[index]
 		pool.remove_at(index)
 		weights.remove_at(index)
@@ -495,7 +495,7 @@ func _pair_up(cards: Array) -> void:
 
 func _shuffle(items: Array) -> void:
 	for i in range(items.size() - 1, 0, -1):
-		var other := _game.rng.randi_range(0, i)
+		var other := _game.card_rng.randi_range(0, i)
 		var held = items[i]
 		items[i] = items[other]
 		items[other] = held
@@ -510,7 +510,7 @@ func choice_count(lucky: bool = false) -> int:
 ## Whether luck adds a card to this level-up (Vampire Survivors' fourth option): the one thing luck
 ## does that shows at once, so 锦鲤 doesn't feel like a card spent on nothing.
 func lucky_card() -> bool:
-	return _game.rng.randf() < extra_card_chance(_game.player.luck)
+	return _game.card_rng.randf() < extra_card_chance(_game.player.luck)
 
 
 ## 1 - 1/(1 + luck/100), Vampire Survivors' formula: luck 10 gives 9%, 20 gives 17%, 50 gives 33%,

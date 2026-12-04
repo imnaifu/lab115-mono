@@ -29,6 +29,10 @@ var _bonus_applied := false
 
 func _initialize() -> void:
 	super()
+	# A seed of its own every run (0.4.3), as before 今日局: the bot measures the game on average, not
+	# one day's draws; --seed=TEXT still fixes it.
+	if not Settings.overrides.has("seed"):
+		Settings.overrides["seed"] = "random"
 	for arg in OS.get_cmdline_user_args():
 		var value := arg.get_slice("=", 1)
 		match arg.get_slice("=", 0):

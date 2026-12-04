@@ -141,8 +141,9 @@ var _top_right: VBoxContainer
 var _board_row: VBoxContainer
 ## The 收藏 page's 排行榜 tab (.78): which map's board, and what came back for it.
 var _board_map := ""
-## The job whose board it shows (0.3.7); only the jobs' boards since 0.4.0, so never "" once open.
-var _board_job := ""
+## Which board it shows: the day's or the total (Leaderboard.BOARD_DAY / BOARD_TOTAL, 0.4.3; a job's
+## 0.3.7–0.4.2).
+var _board_which := Leaderboard.BOARD_DAY
 var _board_answer := {}
 var _board_note := ""
 ## The map's weather while it lasts (the map's MAP_EVENT, .34): its name, seconds left, what to do.
@@ -1271,7 +1272,8 @@ func _build_vignette() -> void:
 ## 设计成轻量，rouglike) 开始搬砖 starts the run, the job picked here by its face while more than one
 ## is open (only the programmer is for now, Jobs.OPEN); .96–0.4.0 it led to the 出发 page, where the job
 ## (with a card and a demo) and the map were picked. Until .96 the jobs, the map, 培训 / 收藏 / 设置
-## buttons and a two-line pitch were all on it.
+## buttons and a two-line pitch were all on it. Since 0.4.3 (今日局) the day's job shows instead of
+## faces to pick (_today_job), the faces staying for 测试模式.
 func _show_title() -> void:
 	_clear(_title_holder)
 	var portrait := _is_portrait()
@@ -1302,25 +1304,21 @@ func _show_title() -> void:
 	# same thing twice.
 	_title_heading = _heading("硅谷幸存者", TITLE_SIZE if portrait else 40)
 	column.add_child(_title_heading)
-	# The jobs' faces only while there is more than one to pick (0.4.1, the user: 其他职业先完全隐藏).
-	# Sideways the page is 360 high: with them, the gaps tighten.
-	var picking := Jobs.open_jobs().size() > 1
-	if picking:
-		column.add_child(UiKit.gap(32 if portrait else 6))
-		column.add_child(_job_picker(portrait))
-		column.add_child(UiKit.gap(16 if portrait else 6))
-	else:
-		column.add_child(UiKit.gap(40 if portrait else 18))
+	# The day's job since 0.4.3 (今日局, the user: 每天固定职业), the jobs' faces to pick from in 测试模式
+	# only (0.4.1–0.4.2 while more than one was open). Sideways the page is 360 high: the gaps tighten.
+	column.add_child(UiKit.gap(32 if portrait else 6))
+	column.add_child(_job_picker(portrait) if Jobs.can_pick() else _today_job(portrait))
+	column.add_child(UiKit.gap(16 if portrait else 6))
 	# The map button only while there is more than one map to pick (.99, the user: 地图不用选择).
 	if Maps.ORDER.size() > 1:
 		column.add_child(_map_button(portrait))
 		column.add_child(UiKit.gap(12 if portrait else 6))
 
-	var start := UiKit.primary_button("开始搬砖", game.start_run, 60.0 if portrait else (46.0 if picking else 50.0), 21)
+	var start := UiKit.primary_button("开始搬砖", game.start_run, 60.0 if portrait else 46.0, 21)
 	start.custom_minimum_size.x = 312.0 if portrait else 300.0
 	start.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	column.add_child(start)
-	column.add_child(UiKit.gap(18 if portrait else (8 if picking else 12)))
+	column.add_child(UiKit.gap(18 if portrait else 8))
 
 	var tiles := HBoxContainer.new()
 	tiles.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1330,9 +1328,8 @@ func _show_title() -> void:
 	var tile_width := 98.0 if portrait else 96.0
 	# 培训 (.44) went with 局外成长 in 0.4.0 (the user: 培训 返聘 打卡 这些都去掉).
 	tiles.add_child(_home_tile("star_gold", "成就", "%d/%d" % [Achievements.earned_count(), Achievements.shown().size()], _open_awards, tile_width))
-	# Only the jobs' boards since 0.4.0 (the user: 排行榜 只有职业); with one job open, just its board.
-	var board_status := tr("每个职业一个榜") if picking else tr("比谁撑得久")
-	tiles.add_child(_home_tile("icon_trophy", "排行榜", board_status, _open_board, tile_width))
+	# The day's board and the total since 0.4.3 (the jobs' 0.4.0–0.4.2).
+	tiles.add_child(_home_tile("icon_trophy", "排行榜", tr("今日榜 · 总榜"), _open_board, tile_width))
 	if TestMode.on:
 		column.add_child(UiKit.gap(8 if portrait else 4))
 		column.add_child(_test_row())
@@ -1682,6 +1679,39 @@ func _job_picker(portrait: bool) -> Control:
 	return holder
 
 
+## Home's 今日局 (0.4.3): the day, then the day's job, its face, name and own weapon (the run's first),
+## as the picker shows the picked one's, but nothing to tap: every run of a day is played as it.
+func _today_job(portrait: bool) -> Control:
+	var job_id := game.player.job
+	var face_size := 48.0 if portrait else 32.0
+	var holder := VBoxContainer.new()
+	holder.add_theme_constant_override("separation", 6 if portrait else 3)
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var day := UiKit.label(tr("%s 的今日局") % Daily.date_text(), 13, "strong", Art.INK_MUTED)
+	day.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	day.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	holder.add_child(day)
+	var face := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE_HEAVY, UiKit.PILL))
+	face.custom_minimum_size = Vector2(face_size, face_size)
+	face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var centre := CenterContainer.new()
+	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	centre.add_child(UiKit.icon(Jobs.data(job_id)["art"], face_size * 0.82))
+	face.add_child(centre)
+	holder.add_child(face)
+	var job_data := Jobs.data(job_id)
+	var weapon: Dictionary = Upgrades.WEAPONS[job_data["weapon"]]
+	var line := HBoxContainer.new()
+	line.alignment = BoxContainer.ALIGNMENT_CENTER
+	line.add_theme_constant_override("separation", 6)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(line)
+	line.add_child(UiKit.label(job_data["name"], 14, "heavy", Art.INK))
+	line.add_child(UiKit.icon(weapon["art"], 16))
+	line.add_child(UiKit.label(weapon["name"], 13, "strong", Art.INK_MUTED))
+	return holder
+
+
 ## A job's face, to tap to pick it.
 func _job_face(job_id: String, picked: bool, face_size: float) -> Button:
 	var face := Button.new()
@@ -1711,7 +1741,7 @@ func _type_tag(type: String) -> Control:
 
 
 func _pick_job(job_id: String) -> void:
-	if game.state != Game.State.TITLE or not Jobs.is_open(job_id):
+	if game.state != Game.State.TITLE or not Jobs.can_pick() or not Jobs.is_open(job_id):
 		return
 	game.set_job(job_id)
 	Sound.play("click")
@@ -1722,7 +1752,8 @@ func _pick_job(job_id: String) -> void:
 ## Arrow keys on the title screen: the open job before or after the picked one.
 func _step_job(step: int) -> void:
 	var open_jobs := Jobs.open_jobs()
-	if open_jobs.size() < 2:
+	# Nothing to change outside 测试模式 since 0.4.3: the run is the day's job's.
+	if open_jobs.size() < 2 or not Jobs.can_pick():
 		return
 	var index := open_jobs.find(game.player.job)
 	_pick_job(open_jobs[(index + step + open_jobs.size()) % open_jobs.size()])
@@ -2285,7 +2316,8 @@ func _show_end() -> void:
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(title)
-	var sub_text := tr("第 %d 局 · %s") % [game.runs_before + 1, tr(Jobs.data(game.player.job)["name"])]
+	# The day it was (0.4.3, 今日局): 第 3 局 · 12 月 3 日 · 设计师.
+	var sub_text := tr("第 %d 局 · %s · %s") % [game.runs_before + 1, Daily.date_text(game.run_day), tr(Jobs.data(game.player.job)["name"])]
 	if game.endless:
 		sub_text += " · " + tr("无尽模式")
 	var sub := UiKit.label(sub_text, 13, "muted")
@@ -2318,6 +2350,11 @@ func _show_end() -> void:
 		_board_row.add_theme_constant_override("separation", 6)
 		left.add_child(_board_row)
 		_send_clear()
+	elif not TestMode.on:
+		# Short of Leaderboard.MIN_SECONDS (0.4.3: two minutes): said, so nobody waits for a rank.
+		_board_row = VBoxContainer.new()
+		left.add_child(_board_row)
+		_show_board_row(tr("撑过 2 分钟才上榜"), false)
 	var culprit := _culprit_row()
 	if culprit != null:
 		left.add_child(culprit)
@@ -3663,24 +3700,23 @@ func _send_clear() -> void:
 		_show_board_row(tr("连上云端后才能上排行榜"), false)
 		return
 	if not Leaderboard.has_name():
-		_show_board_row(tr("起个昵称，这次的成绩就能上%s榜") % _board_name(), true)
+		_show_board_row(tr("起个昵称，这次的成绩就能上今日榜和总榜"), true)
 		return
 	_show_board_row(tr("正在上榜…"), false)
 	var answer: Dictionary = await Leaderboard.submit()
 	if answer.get("ok", false):
-		# 榜上有名 (0.3.18): top 3 on the job's board, the only one since 0.4.0.
+		# 榜上有名 (0.3.18): top 3 on the day's board since 0.4.3 (the job's 0.4.0–0.4.2).
 		game.achievements.on_board_rank(Leaderboard.last_rank)
-		_show_board_row(tr("%s榜第 %d 名 · 最好 %s") % [_board_name(), Leaderboard.last_rank,
-			Leaderboard.time_text(Leaderboard.last_best_ms)], false)
+		var total := tr("总榜第 %d 名（累计 %s）") % [Leaderboard.last_total_rank, Leaderboard.total_text(Leaderboard.last_total_ms)]
+		# A run from the day before (past midnight, or held back for a 昵称): its day's board has
+		# started over, so only the total took it.
+		if Leaderboard.last_rank > 0:
+			_show_board_row(tr("今日榜第 %d 名 · 今天最好 %s · %s") % [Leaderboard.last_rank,
+				Leaderboard.time_text(Leaderboard.last_best_ms), total], false)
+		else:
+			_show_board_row(total, false)
 	else:
 		_show_board_row(Leaderboard.error_text(answer), not Leaderboard.has_name())
-
-
-## The board the run went on, as the result screen calls it: the job's (0.4.0: 程序员), with the map
-## in front while there is more than one (硅谷程序员). The map's (硅谷, 硅谷无尽) until 0.4.0.
-func _board_name() -> String:
-	var job_name := tr(Jobs.data(game.player.job)["name"])
-	return tr(Maps.current.NAME) + job_name if Maps.ORDER.size() > 1 else job_name
 
 
 ## The result screen's board line: a note, and the 起个昵称 button while one is wanted.
@@ -3928,8 +3964,8 @@ func _open_board() -> void:
 		_board_answer = {}
 		_board_note = ""
 		_board_map = Maps.current_id
-		# The job picked for the next run first: there is no board of every job since 0.4.0.
-		_board_job = game.player.job if Jobs.is_open(game.player.job) else Jobs.DEFAULT
+		# The day's board first (0.4.3).
+		_board_which = Leaderboard.BOARD_DAY
 		Telemetry.send_event("leaderboard", {"action": "open"})
 	_board_open = true
 	_clear(_board_holder)
@@ -3965,14 +4001,20 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 	if _board_map == "":
 		_board_map = Maps.current_id
 	# One board a map since 0.3.29 (the 普通 / 无尽 switch of 0.2.0 went with 无尽模式), and one a job
-	# (0.3.7); since 0.4.0 only the jobs', new ones (the user: 排行榜 只有职业; 新开).
-	# Faces to switch boards only while more than one job is open (Jobs.OPEN).
-	if Jobs.open_jobs().size() > 1:
-		body.add_child(_board_job_picker())
-	if Jobs.open_jobs().size() > 1:
-		body.add_child(_collection_note(tr("0.4.0 起重新开榜，每个职业一个榜。按撑了多久排，越久越前；撑过 1 分钟就上榜。每人每个职业留最好的一次")))
+	# (0.3.7); 0.4.0–0.4.2 only the jobs' (the user: 排行榜 只有职业; 新开). Since 0.4.3 (今日局, the user:
+	# 去掉职业榜; 总榜记每天最高的时间汇总加起来，这样每天玩的就高) the day's and the total, as two tabs.
+	var boards := [Leaderboard.BOARD_DAY, Leaderboard.BOARD_TOTAL]
+	body.add_child(UiKit.segmented([tr("今日"), tr("总榜")], boards.find(_board_which), func(index: int) -> void:
+		Sound.play("click")
+		if _board_which == boards[index]:
+			return
+		_board_which = boards[index]
+		_board_answer = {}
+		_open_board(), Art.PAPER_SUNK))
+	if _board_which == Leaderboard.BOARD_DAY:
+		body.add_child(_collection_note(tr("%s 的今日局：今天都是%s，每天 UTC 0 点换种子、清零。按撑了多久排，撑过 2 分钟才上榜，每人留今天最好的一次") % [Daily.date_text(), tr(Jobs.data(Daily.job())["name"])]))
 	else:
-		body.add_child(_collection_note(tr("0.4.0 起重新开榜。按撑了多久排，越久越前；撑过 1 分钟就上榜。每人留最好的一次")))
+		body.add_child(_collection_note(tr("把每天最好的一次加起来（撑过 2 分钟才算）：天天玩的排得高。0.4.3 起算")))
 	var names: Array = []
 	for map_id: String in Maps.ORDER:
 		names.append(tr(Maps.script_of(map_id).NAME))
@@ -4004,7 +4046,7 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 		body.add_child(_collection_note(_board_note))
 	if _board_answer.is_empty():
 		body.add_child(_collection_note(tr("正在读取…")))
-		_load_board(_board_map, _board_job)
+		_load_board(_board_map, _board_which)
 		return
 	if _board_answer.has("error"):
 		body.add_child(_collection_note(Leaderboard.error_text(_board_answer)))
@@ -4013,7 +4055,7 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 	var listed: Variant = _board_answer.get("records", [])
 	var records: Array = listed if listed is Array else []
 	if records.is_empty():
-		body.add_child(_collection_note(tr("还没人用%s上榜，第一个就是你") % tr(Jobs.data(_board_job)["name"])))
+		body.add_child(_collection_note(tr("今天还没人上榜，第一个就是你") if _board_which == Leaderboard.BOARD_DAY else tr("还没人上榜，第一个就是你")))
 	for record: Dictionary in records:
 		body.add_child(_board_line(record))
 	var me: Variant = _board_answer.get("me")
@@ -4022,45 +4064,12 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 		body.add_child(_board_line(me))
 
 
-func _load_board(map_id: String, job: String) -> void:
-	var answer: Dictionary = await Leaderboard.board(map_id, job)
-	if not _board_open or _board_map != map_id or _board_job != job:
+func _load_board(map_id: String, which: String) -> void:
+	var answer: Dictionary = await Leaderboard.board(map_id, which)
+	if not _board_open or _board_map != map_id or _board_which != which:
 		return
 	_board_answer = answer if not answer.is_empty() else {"error": "offline"}
 	_open_board()
-
-
-## The 排行榜 page's job row (0.3.7): each open job's face, the picked one in the brand's colour
-## (全部 first until 0.4.0).
-func _board_job_picker() -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 6)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for job_id: String in Jobs.open_jobs():
-		var picked := job_id == _board_job
-		var button := Button.new()
-		button.custom_minimum_size = Vector2(40.0, 40.0)
-		button.focus_mode = Control.FOCUS_NONE
-		var resting := UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE_HEAVY, UiKit.PILL) if picked \
-			else UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.PILL)
-		for state in ["normal", "hover", "pressed", "focus"]:
-			button.add_theme_stylebox_override(state, resting)
-		button.tooltip_text = tr(Jobs.data(job_id)["name"])
-		var centre := CenterContainer.new()
-		centre.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		centre.add_child(UiKit.icon(Jobs.JOBS[job_id]["art"], 32))
-		button.add_child(centre)
-		button.pressed.connect(func() -> void:
-			Sound.play("click")
-			if _board_job == job_id:
-				return
-			_board_job = job_id
-			_board_answer = {}
-			_open_board())
-		row.add_child(button)
-	return row
 
 
 ## One line of a board: rank, job, name, time.
@@ -4083,8 +4092,10 @@ func _board_line(record: Dictionary) -> Control:
 	shown_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(shown_name)
 	# How long a run lasted, 12:34.5, all alike since 0.4.1 (0.3.29–0.4.0 one short of 10:00 muted,
-	# 撑到 7:42).
-	var time := UiKit.label(Leaderboard.time_text(int(record.get("ms", 0))), 14, "display", Art.INK)
+	# 撑到 7:42); on the total (0.4.3) the days' bests added up, 3:12:45.
+	var milliseconds := int(record.get("ms", 0))
+	var time_shown := Leaderboard.total_text(milliseconds) if _board_which == Leaderboard.BOARD_TOTAL else Leaderboard.time_text(milliseconds)
+	var time := UiKit.label(time_shown, 14, "display", Art.INK)
 	time.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	row.add_child(time)
 	# 举报 (.78–.96) is gone with changing names (.97, the user: 去掉).
