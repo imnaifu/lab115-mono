@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { parseInterceptedDataLocal } from "../utils/note";
+import { completeRow, parseInterceptedDataLocal } from "../utils/note";
 import { convertToCSV } from "../utils/csv";
 import { formatNoteText, parseNoteDetail } from "../utils/video";
 import { pageKind, track } from "./stats.js";
@@ -113,6 +113,8 @@ export default function usePopup(lang) {
   const [received, setReceived] = useState(0); // raw count before dedup
   const [exportPct, setExportPct] = useState(0);
   const [exportedName, setExportedName] = useState("");
+  // Rows in the last export that only have their cover (see completeRow).
+  const [exportCoverOnly, setExportCoverOnly] = useState(0);
 
   // post tab
   const [pPhase, setPPhase] = useState("error"); // ready | downloading | done | error
@@ -146,6 +148,9 @@ export default function usePopup(lang) {
 
   // Underlying PostData[] of the last list refresh, kept for CSV export.
   const parsedRef = useRef([]);
+  // The page's captured note details (raw feed items) from the last poll:
+  // list rows of notes the user opened are completed from them.
+  const postItemsRef = useRef([]);
   // Phase refs so the poll doesn't stomp an active export/download overlay.
   const sPhaseRef = useRef(sPhase);
   sPhaseRef.current = sPhase;
@@ -212,7 +217,14 @@ export default function usePopup(lang) {
         });
         answered = true;
         setPageStale(false);
-        const parsed = parseInterceptedDataLocal(resp?.data, base);
+        // Home feed and profile cards lack the images, publish time and most
+        // counts; a note the user opened has them in its detail.
+        const detailCards = new Map(
+          postItemsRef.current.map((item) => [item?.note_card?.note_id ?? item?.id, item?.note_card]),
+        );
+        const parsed = parseInterceptedDataLocal(resp?.data, base).map((row) =>
+          completeRow(row, detailCards.get(row.noteId)),
+        );
         parsedRef.current = parsed;
         noteCount = parsed.length;
         setItems(
@@ -256,6 +268,7 @@ export default function usePopup(lang) {
           action: "getPostData",
         });
         const list = Array.isArray(resp?.data) ? resp.data : [];
+        postItemsRef.current = list;
         const details = list
           .map((raw) => parseNoteDetail(raw, base))
           .filter(Boolean);
@@ -288,6 +301,7 @@ export default function usePopup(lang) {
           setPPhase(latest ? "ready" : "error");
         }
       } catch {
+        postItemsRef.current = [];
         setPost(null);
         if (pPhaseRef.current === "ready" || pPhaseRef.current === "error") {
           setPPhase("error");
@@ -348,6 +362,7 @@ export default function usePopup(lang) {
 
     // The blob download is instant; animate the progress bar briefly for feedback.
     setExportedName(name);
+    setExportCoverOnly(data.filter((row) => row.coverOnly).length);
     setSPhase("exporting");
     setExportPct(0);
     const tick = () =>
@@ -526,6 +541,7 @@ export default function usePopup(lang) {
     duplicates,
     exportPct,
     exportedName,
+    exportCoverOnly,
     runExport,
     runClear,
     bodyRef,

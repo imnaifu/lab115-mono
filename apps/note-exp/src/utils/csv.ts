@@ -20,6 +20,9 @@ export interface PostData {
   // The note's permanent id — the only identifier that never expires, unlike
   // the token in noteUrl. Exported as the first column.
   noteId: string;
+  // Not exported: the list card had no image links and no opened note filled
+  // them in, so imageUrls holds just the cover (see completeRow).
+  coverOnly?: boolean;
 }
 
 /**

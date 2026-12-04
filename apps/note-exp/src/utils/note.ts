@@ -4,7 +4,7 @@
  */
 
 import { type PostData } from "./csv";
-import { normalizePublishTime } from "./datetime";
+import { formatDate, normalizePublishTime } from "./datetime";
 
 /**
  * Renders an interact_info counter as text, leaving it empty when the API
@@ -43,6 +43,19 @@ function normalizeCount(text: string): string {
   return String(Math.round(Number(match[1]) * unit));
 }
 
+/** A note card's image links (only search cards and note details have them). */
+function listImageUrls(note: any): string[] {
+  if (!Array.isArray(note?.image_list)) return [];
+  return note.image_list
+    .map((img: any) => {
+      if (Array.isArray(img.info_list) && img.info_list.length > 0) {
+        return img.info_list[0]?.url ?? "";
+      }
+      return img.url_default ?? "";
+    })
+    .filter(Boolean);
+}
+
 /**
  * Converts a single intercepted note item into a PostData object.
  * Returns null when the item has no note_card payload.
@@ -68,16 +81,7 @@ export function parseNoteToPostData(
 
   const coverUrl = note.cover?.url_default ?? "";
 
-  const imageUrls: string[] = Array.isArray(note.image_list)
-    ? note.image_list
-        .map((img: any) => {
-          if (Array.isArray(img.info_list) && img.info_list.length > 0) {
-            return img.info_list[0]?.url ?? "";
-          }
-          return img.url_default ?? "";
-        })
-        .filter(Boolean)
-    : [];
+  const imageUrls = listImageUrls(note);
 
   // Prefer the corner tag explicitly marked as publish_time; some items put a
   // location tag at index 0, so picking by type is more reliable than [0].
@@ -140,4 +144,32 @@ export function parseInterceptedDataLocal(
     }
   }
   return posts;
+}
+
+/**
+ * Completes a list row from the note's detail (the feed API's note_card, or
+ * the page's own copy) when the user has opened that note. Home feed and
+ * profile cards carry only the cover, title, author and like count; the
+ * detail has every image, the publish time and all four counts. Only empty
+ * fields are filled. A row still without image links gets its cover as the
+ * one link, and `coverOnly` set so the panel can say why the rest is blank.
+ */
+export function completeRow(row: PostData, detailCard: any): PostData {
+  const filled: PostData = { ...row };
+  if (detailCard) {
+    if (!filled.imageUrls.length) filled.imageUrls = listImageUrls(detailCard);
+    const publishedMs = Number(detailCard.time ?? detailCard.last_update_time ?? 0);
+    if (!filled.publishTime && publishedMs) filled.publishTime = formatDate(new Date(publishedMs));
+    const interact = detailCard.interact_info ?? {};
+    if (!filled.likeCount) filled.likeCount = toCountText(interact.liked_count);
+    if (!filled.collectCount) filled.collectCount = toCountText(interact.collected_count);
+    if (!filled.commentCount) filled.commentCount = toCountText(interact.comment_count);
+    // The feed API names it share_count; list APIs say shared_count.
+    if (!filled.sharedCount) {
+      filled.sharedCount = toCountText(interact.share_count ?? interact.shared_count);
+    }
+  }
+  filled.coverOnly = !filled.imageUrls.length;
+  if (filled.coverOnly && filled.coverUrl) filled.imageUrls = [filled.coverUrl];
+  return filled;
 }

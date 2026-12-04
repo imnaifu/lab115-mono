@@ -29,17 +29,23 @@ export default function ListTab({ L, s }) {
             {L.capturing}
           </div>
         </div>
-        <div className="text-[12px] font-medium text-ink-muted mt-2">{L.captured}</div>
-        <div className="flex items-baseline gap-1.5 mt-0.5">
-          <b className="font-display text-[32px] font-extrabold text-ink leading-none">{s.total}</b>
-          <span className="text-[13px] text-ink-muted font-bold">{L.unit}</span>
+        <div className="flex items-center gap-4 mt-2">
+          <div className="shrink-0">
+            <div className="text-[12px] font-medium text-ink-muted">{L.captured}</div>
+            <div className="flex items-baseline gap-1.5 mt-0.5">
+              <b className="font-display text-[32px] font-extrabold text-ink leading-none">{s.total}</b>
+              <span className="text-[13px] text-ink-muted font-bold">{L.unit}</span>
+            </div>
+          </div>
+          {/* The scroll hint sits in the room beside the count (it used to be a
+              notice of its own below this band, pushing the list down). */}
+          <div className="ml-auto flex-1 max-w-[210px] min-w-0 flex gap-1.5 text-[12px] leading-[18px] text-ink-muted">
+            <Icon name="arrowdown" size={14} className="mt-[2px]" />
+            <span>{L.pageHint}</span>
+          </div>
         </div>
         <div className="text-[12px] text-ink-muted mt-1">{L.dedup(s.received, s.duplicates)}</div>
       </div>
-
-      <Notice icon="arrowdown" className="mx-4 mt-3 mb-1.5">
-        {L.pageHint}
-      </Notice>
 
       {/* live preview list */}
       <div>
@@ -75,6 +81,12 @@ export default function ListTab({ L, s }) {
                   </div>
                   <div className="text-[12px] text-ink-muted">{L.savedTo}</div>
                 </Notice>
+                {/* Why some rows' image, date and count columns are thin. */}
+                {s.exportCoverOnly > 0 && (
+                  <div className="text-[12px] leading-[18px] text-ink-muted text-left mt-2.5">
+                    {L.coverOnly(s.exportCoverOnly)}
+                  </div>
+                )}
                 <div className="flex gap-2.5 mt-4">
                   <Btn kind="primary" className="flex-1" onClick={() => s.setSPhase('capturing')}>
                     {L.done}
