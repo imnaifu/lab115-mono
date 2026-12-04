@@ -286,6 +286,10 @@ static func luck_factor(luck: float, tier: int) -> float:
 
 ## Rolls `choice`'s rarity by the player's luck and words the card for it.
 func _set_rarity(choice: Dictionary) -> void:
+	# All 普通 under 扁平化管理 (Rules, 0.4.5).
+	if _game.rules.flat_cards():
+		_give_rarity(choice, 0)
+		return
 	var weights := PackedFloat32Array()
 	for tier in RARITIES.size():
 		weights.append(RARITIES[tier]["weight"] * luck_factor(_game.player.luck, tier))
@@ -323,11 +327,15 @@ func desk_choices(golden: bool) -> Array:
 	if _game.player.luck >= Player.MAX_LUCK:
 		ids.erase("luck")
 	var choices := []
-	while choices.size() < DESK_CHOICES and not ids.is_empty():
+	# 扁平化管理 (Rules, 0.4.5): one more, all 普通, a golden desk's too.
+	var flat := _game.rules.flat_cards()
+	while choices.size() < DESK_CHOICES + _game.rules.extra_cards() and not ids.is_empty():
 		var passive_id: String = ids.pop_at(_game.card_rng.randi() % ids.size())
 		var choice := {"kind": "desk", "id": passive_id, "level": 0, "max": 0,
 			"name": PASSIVES[passive_id]["name"], "art": PASSIVES[passive_id]["art"]}
-		if golden:
+		if flat:
+			choice["rarity"] = 0
+		elif golden:
 			choice["rarity"] = 4 if _game.card_rng.randf() < GOLDEN_DESK_LEGENDARY else 3
 		else:
 			var weights := PackedFloat32Array()
@@ -402,7 +410,8 @@ func is_evolved(weapon_id: String) -> bool:
 ## How many weapons a run may carry: Jobs.MAX_WEAPONS, and in 无尽模式 every one its job can have
 ## (0.3.24, the user: 无尽模式武器被动改成不限数量: the job's own and the ten shared ones).
 func weapon_limit() -> int:
-	return weapons_for(_game.player.job).size() if _game.endless else Jobs.MAX_WEAPONS
+	# 精简编制 takes it down (Rules, 0.4.5).
+	return weapons_for(_game.player.job).size() if _game.endless else _game.rules.weapon_limit(Jobs.MAX_WEAPONS)
 
 
 ## How many passives a run may carry: MAX_PASSIVES, every one of them in 无尽模式 (0.3.24).
@@ -504,7 +513,8 @@ func _shuffle(items: Array) -> void:
 ## How many cards a level-up offers: three, plus one now and then from luck (`lucky`, see
 ## lucky_card), at most MAX_CHOICES.
 func choice_count(lucky: bool = false) -> int:
-	return mini(BASE_CHOICES + (1 if lucky else 0), MAX_CHOICES)
+	# 扁平化管理 adds one to every offer, past MAX_CHOICES (Rules, 0.4.5).
+	return mini(BASE_CHOICES + (1 if lucky else 0), MAX_CHOICES) + _game.rules.extra_cards()
 
 
 ## Whether luck adds a card to this level-up (Vampire Survivors' fourth option): the one thing luck

@@ -76,7 +76,7 @@ def jobs_section(data: dict) -> str:
     if len(data["jobs"]) == 1:
         intro = f"现在只有{esc(data['jobs'][0]['name'])}一个职业：点「开始搬砖」直接开局，带着它的专属武器上班。它还有一个技能，"
     else:
-        intro = "每天固定一个职业，不能自己选：UTC 0 点换，每 5 天每个职业轮一次，不会连着两天一样；首页写着今天是谁，点「开始搬砖」直接开局，带着它的专属武器上班。生命都是 100；近身打的护甲多一点，打得远的跑得快一点。每个职业还有一个技能，"
+        intro = "每天固定一个职业，不能自己选：每 5 天每个职业轮一次，不会连着两天一样；首页写着今天是谁，点「开始搬砖」直接开局，带着它的专属武器上班。生命都是 100；近身打的护甲多一点，打得远的跑得快一点。每个职业还有一个技能，"
     return section("jobs", "职业", intro + "开局是空的，靠打怪充能：一只小怪 1 点、一个 boss 20 点，攒满 500 点放一次，生效期间不充（手机点右上角的按钮，电脑按空格），什么时候放自己挑；放的时候画面先停一下、播一段技能动画再生效，屏幕上方写着它干什么，持续的技能按钮上有倒计时。",
                    f'<div class="grid wide">{"".join(cards)}</div>')
 
@@ -300,6 +300,18 @@ def drops_section(data: dict) -> str:
                    f'<div class="grid">{"".join(small)}</div><div class="grid wide">{boss_card}</div>')
 
 
+def rules_section(data: dict) -> str:
+    """规则卡 and 今日规则 (0.4.5, Rules): what each one gives and takes."""
+    def cards(entries: list) -> str:
+        return "".join(f"""<article class="card small"><div class="head">{art(entry['art'], 44, entry['name'])}<div><h3>{esc(entry['name'])}</h3>
+<p class="muted">{esc(entry['text'])}</p></div></div></article>""" for entry in entries)
+    body = (f'<h3 class="sub" id="rule-cards">规则卡</h3><p class="muted">点「开始搬砖」后先从 {data["card_choices"]} 张规则卡里选一张，这局一直有效，下一局可以换。'
+            f'每张都是有得有失，一共 {len(data["rule_cards"])} 张：</p><div class="grid">{cards(data["rule_cards"])}</div>'
+            f'<h3 class="sub" id="daily-rules">今日规则</h3><p class="muted">每天一条，当天每局都一样，首页「开始搬砖」上面写着今天是哪条。一共 {len(data["daily_rules"])} 条：</p>'
+            f'<div class="grid">{cards(data["daily_rules"])}</div>')
+    return section("rules", "规则", "每局开局前选一张规则卡，再加上当天的今日规则，同一套武器也能玩出不一样的一局。", body)
+
+
 def objects_section(data: dict) -> str:
     """The things laid about the map at random each run (.99, MapObjects), with their numbers."""
     objects = data["map_objects"]
@@ -320,7 +332,7 @@ def objects_section(data: dict) -> str:
              f"三选一拿一项属性：伤害、冷却、生命、护甲、移速、拾取、运气、回血里随机三项，数值是同名被动一级的 {percent(objects['desk_share'])}，稀有度照升级卡的规则抽，不占被动格；"
              f"金色工位三张都是史诗或传说（传说 {percent(objects['golden_desk_legendary'])}）。"),
     ]
-    return section("objects", "地图上的东西", "按当天的种子随机放在地图上，同一天每局位置一样。左上角的小地图用圆点标出来：自己墨色、boss 红色、快递棕色、会议室蓝色（开会中闪红）、工位绿色（金色工位金色）；小怪不画。",
+    return section("objects", "地图上的东西", "每天随机放在地图上，同一天每局位置一样。左上角的小地图用圆点标出来：自己墨色、boss 红色、快递棕色、会议室蓝色（开会中闪红）、工位绿色（金色工位金色）；小怪不画。",
                    f'<div class="grid">{"".join(cards)}</div>')
 
 
@@ -348,7 +360,7 @@ def difficulty_section(data: dict) -> str:
     slot_rows = "".join(f"<tr><td>{clock(slot['at'])}{' 最后一战' if index == len(pacing['boss_slots']) - 1 else ''}</td><td>{number(round(slot['hp_then'] * map_hp))}</td>"
                         f"<td>{number(slot['damage'])}</td><td>{slot['xp']}</td></tr>" for index, slot in enumerate(pacing["boss_slots"]))
     bosses_card = f"""<article class="card"><h3>boss 排期</h3>
-<p class="muted">一局 4 个 boss，2:00、4:00、6:00、8:00 各来一个，每个时间点按当天的种子从 5 个 boss 里抽一个（同一天每局一样）：同一时间点的生命、速度、伤害一样，招式不同（见<a href="#bestiary">怪物图鉴</a>）。
+<p class="muted">一局 4 个 boss，2:00、4:00、6:00、8:00 各来一个，每个时间点每天从 5 个 boss 里抽一个（同一天每局一样）：同一时间点的生命、速度、伤害一样，招式不同（见<a href="#bestiary">怪物图鉴</a>）。
 boss 朝你走 {number(pacing['walk_seconds'])} 秒（在屏幕里才算），出一招，再走，一直循环。攻击只有三类：近战（它自己冲、扫、跳、砸）、定点（地上出红色区域，到时间炸）、远程（发子弹）。
 前三个各是一类；最后一战两类两招轮流出，{clock(pacing['phase_two_at'])} 进二阶段：近战更宽更远、定点范围更大、远程更密。没打死的 boss 不会走，下一个照样到点来，场上最多同时 4 个。</p>
 <div class="scroll"><table class="nums"><tr><th>时间</th><th>出场生命</th><th>伤害</th><th>经验</th></tr>{slot_rows}</table></div>
@@ -422,7 +434,7 @@ def maps_section(data: dict) -> str:
     soon = "、".join(COMING_SOON_NAMES.get(city, city) for city in data["coming_soon"])
     soon_line = f'<p class="muted soon">还在装修：{esc(soon)}</p>' if soon else ""
     return section("maps", "地图", "现在只有硅谷一张地图：一块空旷的方形地，四边是栅栏，哪里都能走；"
-                   "地上有 5 个地标：中间是 Goggle 总部，四个角是湾区地标，只是风景。5:00 来一次天气，天气和 4 个 boss 每天按种子抽；地上还随机放着<a href=\"#objects\">快递、会议室这些</a>。"
+                   "地上有 5 个地标：中间是 Goggle 总部，四个角是湾区地标，只是风景。5:00 来一次天气，天气和 4 个 boss 每天换；地上还随机放着<a href=\"#objects\">快递、会议室这些</a>。"
                    "路上的车和火车不扣血，只会把人和怪推到路边；火车来之前铁轨会先闪。",
                    f'<div class="grid wide">{"".join(cards)}</div>{soon_line}')
 
@@ -513,8 +525,7 @@ def faq_section(data: dict) -> str:
         ("不想要云存档了？", "「个人 → 云存档」里可以删除云存档，存档码当场作废，本机的进度保留。"),
         ("分享战绩有奖励吗？", "没有。结算页能生成战绩图，转发不给任何奖励。"),
         # 今日局 (0.4.3, Daily).
-        ("为什么不能选职业？", "每局都是今日局：同一天所有人用同一个职业、同一个种子，比的是同一道题谁撑得久。每天 UTC 0 点换，每 5 天每个职业都会轮到一次。"),
-        ("今天的种子从哪来？", "就是今天的 UTC 日期，游戏自己算，不用联网：同一天所有人拿到的都一样，没网也能玩（只是交不了成绩）。把手机时间往后调能先看到明天的局，但那一局上不了榜。"),
+        ("为什么不能选职业？", "每局都是今日局：同一天所有人用同一个职业、打同一局，比的是同一道题谁撑得久。每 5 天每个职业都会轮到一次。"),
     ]
     rows = "".join(f"<details><summary>{esc(question)}</summary><p>{esc(answer)}</p></details>" for question, answer in items)
     return section("faq", "问答", "", f'<div class="faq">{rows}</div>')
@@ -528,14 +539,15 @@ def how_section(data: dict) -> str:
     if len(data["jobs"]) == 1:
         board = "<li>排行榜：0.4.0 起重新开榜，按撑了多久排，越久越前，撑过 1 分钟就上榜；每人留最好的一次，结算页写你的名次</li>"
     else:
-        board = "<li>排行榜（0.4.3 起）：今日榜每天 UTC 0 点清零，按撑了多久排，每人留当天最好的一次；总榜把每人每天最好的一次加起来，天天玩的排得高；撑过 2 分钟才上榜。结算页写你在两个榜的名次</li>"
+        board = "<li>排行榜（0.4.3 起）：今日榜每天清零，按撑了多久排，每人留当天最好的一次；总榜把每人每天最好的一次加起来，天天玩的排得高；撑过 2 分钟才上榜。结算页写你在两个榜的名次</li>"
     return section("how", "怎么玩", "", f"""<div class="grid wide how">
 <article class="card"><h3>撑得越久越好</h3><ul>
 <li>武器全自动攻击，你只管走位</li>
 <li>打死的怪掉经验星星，走近才会吸过来</li>
 <li>升级时三选一：拿武器还是拿被动</li>
+<li>开局前从 3 张<a href="#rules">规则卡</a>里选一张，这局一直有效；每天还有一条<a href="#daily-rules">今日规则</a></li>
 <li>每两分钟来一个 boss，一局 4 个、每天随机抽，打掉和升级一样选一张卡</li>
-<li>今日局：每天 UTC 0 点换一个种子（就是当天的日期），同一天每一局的职业、天气、boss、地图上的东西和升级卡的抽法都一样</li>
+<li>今日局：每天换一局，同一天每一局的职业、天气、boss、地图上的东西、规则卡和升级卡的抽法都一样</li>
 <li>没有局外成长：同一天大家的开局都一样，比的是这一局怎么选</li>
 <li>没有通关，一直打到倒下，撑得越久越好，撑满 60 分钟自动结束。10:00 起刷怪一下子变成 1.5 倍、之后照样每 30 秒涨一档，每 2 分钟再来一个 boss（从五张图的 boss 里随机抽），怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%；撑过 10 分钟、撑到 20:00 / 30:00、撑满 60 分钟都有成就</li>
 {board}
@@ -648,7 +660,7 @@ show(0);
 
 
 def build(data: dict, art_dir: pathlib.Path) -> str:
-    body = "".join([how_section(data), jobs_section(data), stats_section(data), weapons_section(data), passives_section(data),
+    body = "".join([how_section(data), rules_section(data), jobs_section(data), stats_section(data), weapons_section(data), passives_section(data),
                     upgrades_section(data), drops_section(data), objects_section(data), maps_section(data), difficulty_section(data), landmarks_section(data), bestiary_section(data),
                     achievements_section(data), faq_section(data)])
     hero_arts = "".join(art(name, 56) for name in [data["jobs"][0]["art"], "bug", "meeting", "deadline", "ai_boss", "icon_trophy", "bell"])
@@ -661,7 +673,7 @@ def build(data: dict, art_dir: pathlib.Path) -> str:
 <meta name="theme-color" content="#f7c948">
 <style>{STYLE}</style></head><body>
 <nav class="top"><div class="inner"><span class="brand">硅谷幸存者</span>
-<a class="link" href="#how">怎么玩</a><a class="link" href="#jobs">职业</a><a class="link" href="#stats">属性</a><a class="link" href="#weapons">武器</a><a class="link" href="#passives">被动</a><a class="link" href="#upgrades">升级</a><a class="link" href="#drops">掉落</a><a class="link" href="#objects">地图上的东西</a><a class="link" href="#maps">地图</a><a class="link" href="#difficulty">难度</a><a class="link" href="#landmarks">地标</a><a class="link" href="#bestiary">图鉴</a><a class="link" href="#achievements">成就</a><a class="link" href="#faq">问答</a>
+<a class="link" href="#how">怎么玩</a><a class="link" href="#rules">规则</a><a class="link" href="#jobs">职业</a><a class="link" href="#stats">属性</a><a class="link" href="#weapons">武器</a><a class="link" href="#passives">被动</a><a class="link" href="#upgrades">升级</a><a class="link" href="#drops">掉落</a><a class="link" href="#objects">地图上的东西</a><a class="link" href="#maps">地图</a><a class="link" href="#difficulty">难度</a><a class="link" href="#landmarks">地标</a><a class="link" href="#bestiary">图鉴</a><a class="link" href="#achievements">成就</a><a class="link" href="#faq">问答</a>
 <a class="play" href="{PLAY_URL}">开始玩</a></div></nav>
 <main><header class="hero"><div class="hero-art">{hero_arts}</div>
 <h1>硅谷幸存者</h1><div class="en">SILICON VALLEY SURVIVORS</div>

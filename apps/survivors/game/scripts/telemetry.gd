@@ -81,6 +81,8 @@ extends RefCounted
 ##   From 0.4.3 (今日局: every run of a day drawn from the day's seed, the job the day's): run_start and
 ##   run_end have `day` (days since 1970-01-01 UTC, the seed itself); `job` is the day's
 ##   (Daily.job_for) outside 测试模式.
+##   From 0.4.5 (规则卡 and 今日规则, Rules): run_start and run_end have `card` (the 规则卡 taken, a
+##   Rules.CARDS id) and `rule` (the day's 今日规则, a Rules.RULES id).
 ## - cloud_action (.30): the cloud save and its page (设置 → 云存档), `action` with a `result`: connect
 ##   (once per page when the first sync settles: synced / offline, `ms`, `merged` when the cloud
 ##   brought progress), open (the 云存档 page, with its `status`), code (a 存档码 made: ok /
@@ -116,7 +118,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.4.4"
+const VERSION := "0.4.5"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.
@@ -207,6 +209,9 @@ func start() -> void:
 		"job": _game.player.job,
 		# 今日局 (0.4.3): the run's day (days since 1970-01-01 UTC), which is its seed.
 		"day": _game.run_day,
+		# The 规则卡 taken and the day's 今日规则 (0.4.5, Rules).
+		"card": _game.rules.card,
+		"rule": _game.rules.rule,
 		"map": Maps.current_id,
 		"device": "phone" if Device.is_handheld() else "desktop",
 		"screen": "%dx%d" % [screen.x, screen.y],
@@ -344,6 +349,8 @@ func _summary(result: String) -> Dictionary:
 		"mode": "endless" if _game.endless else "normal",
 		"job": player.job,
 		"day": _game.run_day,
+		"card": _game.rules.card,
+		"rule": _game.rules.rule,
 		"map": Maps.current_id,
 		"result": result,
 		"seconds": roundi(_game.elapsed),

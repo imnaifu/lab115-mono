@@ -45,13 +45,21 @@ static func stream(purpose: String) -> RandomNumberGenerator:
 
 ## The job a day is played as. The days go in rounds of one each (Jobs.ORDER), in an order drawn
 ## from the round's number; when a round would start with the job that ended the one before, its
-## first two swap, so no job comes two days running.
+## first two swap, so no job comes two days running (rotation).
 static func job_for(day_number: int) -> String:
-	var round_size: int = Jobs.ORDER.size()
+	return rotation(Jobs.ORDER, "jobs", day_number)
+
+
+## One of `items` for a day, each once in every round of items.size() days, in an order drawn from
+## the round's number and `tag`; when a round would start with what ended the one before, its first
+## two swap, so nothing comes two days running. The day's job (job_for) and, since 0.4.5, the day's
+## rule (Rules.rule_for).
+static func rotation(items: Array, tag: String, day_number: int) -> Variant:
+	var round_size := items.size()
 	var round_index := floori(day_number / float(round_size))
-	var order := _round_order(round_index)
-	if order[0] == _round_order(round_index - 1)[-1]:
-		var first: String = order[0]
+	var order := _round_order(items, tag, round_index)
+	if order[0] == _round_order(items, tag, round_index - 1)[-1]:
+		var first: Variant = order[0]
 		order[0] = order[1]
 		order[1] = first
 	return order[posmod(day_number, round_size)]
@@ -70,11 +78,12 @@ static func date_text(day_number: int = -1) -> String:
 	return TranslationServer.translate("%d 月 %d 日") % [date["month"], date["day"]]
 
 
-## The jobs in a round's order (job_for), before the swap that keeps a job from two days running.
-static func _round_order(round_index: int) -> Array:
-	var order: Array = Jobs.ORDER.duplicate()
+## `items` in a round's order (rotation), before the swap that keeps one from two days running.
+## The jobs' seeds are "jobs|<round>", as they were before rotation took over from job_for.
+static func _round_order(items: Array, tag: String, round_index: int) -> Array:
+	var order: Array = items.duplicate()
 	var generator := RandomNumberGenerator.new()
-	generator.seed = _number_of("jobs|%d" % round_index)
+	generator.seed = _number_of("%s|%d" % [tag, round_index])
 	# Fisher-Yates, by hand: Array.shuffle draws from the global generator, not this one.
 	for i in range(order.size() - 1, 0, -1):
 		var other := generator.randi_range(0, i)

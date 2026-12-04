@@ -80,6 +80,8 @@ var is_elite := false
 var ghostly := false
 var knockback_resist := 0.0
 var dead := false
+## A boss past OKR's time (Rules, 0.4.5): it hurts the player more until it goes down.
+var okr_late := false
 ## Colour of the puff left behind on death.
 var color := Color.WHITE
 var game: Game

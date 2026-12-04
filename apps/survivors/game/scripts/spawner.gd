@@ -287,7 +287,8 @@ func _draw_bosses() -> Array[String]:
 ## spawned more on top from 5:00 on (+19% a minute, 12.3 a second by 10:00); .59 took that out
 ## (the user: 这个逻辑去掉), partly because MAX_ALIVE likely cut much of it off late in a run anyway.
 func spawn_rate() -> float:
-	return rate_at(_game.elapsed, Maps.difficulty("spawn"))
+	# The day's rule may add to it (内卷, Rules, 0.4.5).
+	return rate_at(_game.elapsed, Maps.difficulty("spawn")) * _game.rules.spawn_times()
 
 
 ## spawn_rate() `seconds` into a run on a map spawning `map_spawn` times as many (static so the
@@ -382,14 +383,18 @@ func _plan_events() -> Array[Dictionary]:
 			var twice: bool = event.get("text", "").contains("×2")
 			event["text"] = rings[event["type"]]["text"].trim_suffix("！") + " ×2！" if twice else rings[event["type"]]["text"]
 			event["type"] = rings[event["type"]]["type"]
+		# The day's rule may double it (合围加倍, Rules, 0.4.5).
+		event["count"] = event["count"] * _game.rules.ring_times()
 		events.append(event)
 	events.append({"at": weather["at"], "kind": "map_event", "id": weather["id"], "seconds": weather["seconds"],
 		"count": 0, "text": weather["text"]})
 	var bosses := _draw_bosses()
+	# BossKits.SLOT_AT, or the day's rule's (老板视察, Rules, 0.4.5).
+	var boss_times := _game.rules.boss_times()
 	for slot in bosses.size():
 		# 无尽模式 has no last one.
 		var last := slot == bosses.size() - 1 and not _game.endless
-		events.append({"at": BossKits.SLOT_AT[slot], "kind": "elite", "type": bosses[slot], "count": 1,
+		events.append({"at": boss_times[slot], "kind": "elite", "type": bosses[slot], "count": 1,
 			# 0.3.20 (the user: 不要叫首领，改成互联网词汇): 空降 for a boss, 终面 for the last.
 			"text": "终面：%s" if last else "空降：%s"})
 	# Past the fourth, one every ENDLESS_BOSS_EVERY: 无尽模式's until 0.3.29, every run's since.
@@ -428,6 +433,8 @@ func _run_event(event: Dictionary) -> void:
 	if event["kind"] == "map_event":
 		_game.start_map_event(event)
 	var count: int = event["count"]
+	if event["kind"] == "ring":
+		_game.rules.on_ring()
 	for i in count:
 		if event["kind"] == "ring":
 			var direction := Vector2.from_angle(TAU * i / count)

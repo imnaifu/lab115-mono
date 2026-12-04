@@ -35,7 +35,10 @@ extends SceneTree
 ## --board (with --shots, also screenshot the title's 排行榜 page, .89),
 ## --map-picker[=city] (with --shots, also screenshot the title's map picker, with that
 ## city's card if given), --luck=N
-## (start with that much luck, to see rarer cards), --cloud=local|<url>
+## (start with that much luck, to see rarer cards), --card=ID (take that 规则卡, Rules.CARDS, 0.4.5:
+## it is put among the day's three; the bot takes a random one of them otherwise; none for no card
+## at all, the run starting straight away), --rule=ID (play that 今日规则, Rules.RULES, instead of the
+## day's; none for none), --cloud=local|<url>
 ## (connect the cloud save to that Nakama server, as the web build does), --save-page (with
 ## --shots, also screenshot the settings and the 云存档 page; with --cloud, synced and with a
 ## 存档码). --stamps, --revives, --decline-revive, --salary and --meta=full went with 局外成长 in
@@ -70,6 +73,9 @@ var _board_total := false
 var _level_up_frames := 0
 var _end_frames := 0
 var _level_up_shot_taken := false
+## The 规则卡 panel (0.4.5) screenshotted, and the frames it has been open.
+var _rules_shot_taken := false
+var _rules_frames := 0
 ## 刷新 (.96), checked once, at the first level-up where the job's own pair is due: what went wrong
 ## ("" when fine), and whether it ran at all.
 var _reroll_problem := ""
@@ -160,6 +166,10 @@ func _initialize() -> void:
 		elif arg.begins_with("--day="):
 			# The day (days since 1970-01-01 UTC) instead of today's: its job and seed (the date's).
 			Settings.overrides["day"] = int(value)
+		elif arg.begins_with("--card="):
+			Settings.overrides["card"] = value
+		elif arg.begins_with("--rule="):
+			Settings.overrides["rule"] = value
 		elif arg.begins_with("--job="):
 			Settings.overrides["job"] = value
 			if Upgrades.WEAPONS[Jobs.data(value)["weapon"]]["type"] == "melee":
@@ -318,6 +328,17 @@ func _process(_delta: float) -> bool:
 					print("[smoke] saved %s/shot_share_pause.png" % _shot_dir)
 			# The window losing focus pauses the game too; a bot run should carry on.
 			_game.set_paused(false)
+		Game.State.LEVEL_UP when _game.rule_offer:
+			# The 规则卡 before the run (0.4.5): --card's, or a random one of the three.
+			if _shot_dir != "" and not _rules_shot_taken:
+				_rules_frames += 1
+				if _rules_frames < OVERLAY_SETTLE_FRAMES:
+					return false
+				_save_shot("rules")
+				_rules_shot_taken = true
+			var wanted: String = Settings.overrides.get("card", "")
+			var index := _game.current_choices.find_custom(func(choice: Dictionary) -> bool: return choice["id"] == wanted)
+			_game.choose_upgrade(index if index >= 0 else _pick_choice())
 		Game.State.LEVEL_UP:
 			if _shot_dir != "" and not _level_up_shot_taken:
 				_level_up_frames += 1
@@ -450,6 +471,9 @@ func _report() -> int:
 	print("[smoke] jobs open=%s" % [Jobs.open_jobs()])
 	print("[smoke] daily day=%d (%s) seed=%s job of the day=%s" % [Daily.today(), Daily.date_text(), Daily.seed_text(),
 		Daily.job()])
+	print("[smoke] rule=%s card=%s (on offer %s) might=%.2f max_hp=%.0f speed=%.1f weapons=%d/%d" % [_game.rules.rule,
+		_game.rules.card, ",".join(Rules.card_ids()), _game.player.might, _game.player.max_hp, _game.player.move_speed,
+		_game.player.weapons.size(), _game.upgrades.weapon_limit()])
 	print("[smoke] result=%s elapsed=%.1fs level=%d kills=%d upgrades=%d peak_enemies=%d hp=%.0f/%.0f" % [
 		_outcome(), _game.elapsed, _game.level, _game.kills, _upgrades_taken, _peak_enemies,
 		_game.player.hp, _game.player.max_hp])
@@ -488,6 +512,14 @@ func _report() -> int:
 		problems.append("no kills")
 	if _game.elapsed > 30.0 and _game.level < 2:
 		problems.append("never levelled up")
+	# 规则卡 and 今日规则 (0.4.5): a card from the day's three taken, the day's rule (or --rule's), and
+	# what they change in place.
+	if Settings.overrides.get("card", "") != "none" and not Rules.card_ids().has(_game.rules.card):
+		problems.append("规则卡 %s isn't one of the day's %s" % [_game.rules.card, Rules.card_ids()])
+	if _game.rules.rule != Rules.rule_today():
+		problems.append("今日规则 %s, the day's is %s" % [_game.rules.rule, Rules.rule_today()])
+	if _game.player.weapons.size() > _game.upgrades.weapon_limit():
+		problems.append("%d weapons, %d allowed" % [_game.player.weapons.size(), _game.upgrades.weapon_limit()])
 	# The kill check above already covers the fresh run working after a restart.
 	if _restart_at >= 0.0 and _restarts == 0:
 		problems.append("restart never happened")
@@ -512,7 +544,7 @@ func _report() -> int:
 			if _game.kills - _kills_at_clock < 50:
 				problems.append("only %d down in the %.0f s after 10:00" % [_game.kills - _kills_at_clock, _game.elapsed - Game.TEN_MINUTES])
 			# The fifth comes at 10:00 (a run started later skipped it and may meet none).
-			if _from_minute * 60.0 <= Game.TEN_MINUTES and _game.telemetry._bosses_seen < 5 - BossKits.SLOT_AT.filter(func(at: float) -> bool: return at < _from_minute * 60.0).size():
+			if _from_minute * 60.0 <= Game.TEN_MINUTES and _game.telemetry._bosses_seen < 5 - _game.rules.boss_times().filter(func(at: float) -> bool: return at < _from_minute * 60.0).size():
 				problems.append("no boss after the fourth (%d seen)" % _game.telemetry._bosses_seen)
 		print("[smoke] 加班: %d down since 10:00, %d out now, %d bosses seen" % [_game.kills - maxi(_kills_at_clock, 0), _game.enemies.size(), _game.telemetry._bosses_seen])
 	elif _game.past_ten:
@@ -539,7 +571,8 @@ func _report() -> int:
 		problems.append("weather %s isn't any map's" % _game.spawner.weather["id"])
 	for roll: String in _game.spawner.boss_rolls().split(","):
 		var boss_id := roll.get_slice(":", 1)
-		var slot := BossKits.SLOT_AT.find(float(roll.get_slice(":", 0)))
+		# At the day's rule's times (老板视察, 0.4.5) or BossKits.SLOT_AT.
+		var slot := _game.rules.boss_times().find(float(roll.get_slice(":", 0)))
 		if slot < 0 or BossKits.slot_of(boss_id) != slot:
 			problems.append("boss %s drawn at the wrong time" % roll)
 	print("[smoke] weather=%s parcels opened=%d rooms won/lost=%d/%d" % [_game.spawner.weather["id"],

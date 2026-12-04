@@ -45,6 +45,10 @@ func _initialize() -> void:
 			"room_elite_health": MapObjects.ROOM_ELITE_HEALTH, "desks": MapObjects.DESKS,
 			"golden_desk_chance": MapObjects.GOLDEN_DESK_CHANCE, "desk_charge": MapObjects.DESK_CHARGE,
 			"desk_share": Upgrades.DESK_SHARE, "golden_desk_legendary": Upgrades.GOLDEN_DESK_LEGENDARY},
+		# 0.4.5: the 规则卡 (three on offer before each run) and the 今日规则 (one a day), Rules.
+		"rule_cards": Rules.CARD_ORDER.map(func(id: String) -> Dictionary: return _rule_entry(id, Rules.CARDS[id])),
+		"card_choices": Rules.CARD_CHOICES,
+		"daily_rules": Rules.RULE_ORDER.map(func(id: String) -> Dictionary: return _rule_entry(id, Rules.RULES[id])),
 		"stats": _stats(),
 		"rarities": _rarities(),
 		"luck": _luck(), "max_luck": Player.MAX_LUCK,
@@ -63,6 +67,11 @@ func _initialize() -> void:
 	file.close()
 	print("wrote %s" % args[0])
 	quit(0)
+
+
+## A 规则卡 or 今日规则 for the 官网: its id, name, picture and line (Rules).
+func _rule_entry(id: String, entry: Dictionary) -> Dictionary:
+	return {"id": id, "name": entry["name"], "art": entry["art"], "text": entry["text"]}
 
 
 ## Only the jobs on offer (Jobs.OPEN; 0.4.1, the user: 其他职业先完全隐藏), and in _weapons() only

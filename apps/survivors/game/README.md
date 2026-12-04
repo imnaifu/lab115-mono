@@ -51,7 +51,8 @@ scripts/
 ├── flow_field.gd      # 绕楼寻路：以玩家为中心的网格做广度优先，被楼挡住的怪顺着步数绕过去
 ├── spawner.gd         # 敌人数据表、按时间的刷怪配比、脚本事件
 ├── jobs.gd            # 五个职业：专属武器、体质；武器类型的名字和颜色；这一局用哪个（今天的，测试模式能换）
-├── daily.gd           # 今日局（`0.4.3`）：今天的 UTC 日期就是种子，算出今天的职业，给各处发各自的随机数流（DESIGN.md 2.17）
+├── daily.gd           # 今日局（`0.4.3`）：今天的 UTC 日期就是种子，算出今天的职业（`rotation`，`0.4.5` 起今日规则也用它），给各处发各自的随机数流（DESIGN.md 2.17）
+├── rules.gd           # 规则卡和今日规则（`0.4.5`）：11 张卡、7 条规则的数据和效果，当天的 3 张卡和今日规则怎么来（DESIGN.md 2.18）
 ├── upgrades.gd        # 升级池：武器（类型、归属职业）/ 被动的名字、素材、每级文案、卡上的数字，武器进化，保底武器卡，稀有度和运气，应用升级
 ├── perks.gd / turret.gd   # 有自己玩法的被动（股票期权、背锅侠、降本增效、开源项目的炮台、站会、午休）
 ├── weapons/           # weapon.gd 基类 + 15 种攻击方式（aimed / facing / bomber / strike / toss / aura / swing / poke / guides / trail / zone / orbit / squad / bounce / ricochet），各自带进化后的打法；专属武器的五种按两个方向的升级次数算数值
@@ -78,7 +79,7 @@ scripts/
 ├── telemetry.gd       # 匿名对局数据，发到 stats.lab115.com 的 Umami（见下文「对局数据」）
 ├── boss_pointers.gd   # 屏幕边缘指向屏幕外 boss 和已开门地标的箭头
 ├── pickup.gd / projectile.gd / effects.gd
-├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页（开始搬砖；不止一个职业开放时上面有职业头像）/ 成就 / 个人（`0.4.4` 起一页：名片、累计数据、云存档）/ 排行榜（`0.4.3` 起今日榜 + 总榜，之前是职业榜）/ 升级（含 boss 选卡）/ 暂停 / 结算 / 设置画面
+├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页（开始搬砖；不止一个职业开放时上面有职业头像）/ 成就 / 个人（`0.4.4` 起一页：名片、累计数据、云存档）/ 排行榜（`0.4.3` 起今日榜 + 总榜，之前是职业榜）/ 升级（含 boss 选卡、`0.4.5` 起开局的规则卡）/ 暂停 / 结算 / 设置画面
 ├── ui/ui_kit.gd       # 界面控件：按钮、卡片、分段选择、开关、标签、等级点（照设计画布）
 ├── ui/share_card.gd   # 结算页的战绩图
 ├── ui/departures.gd   # 选目的地的出发大屏（.38）：一行一座城，点选、新开放时翻牌
@@ -171,6 +172,7 @@ godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --restart-at=40   # 验证重开
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=180 --god --all-weapons=5   # 职业能拿的武器全满级，看各自的伤害占比
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610 --job=pm   # 用某个职业玩一局
+godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=300 --card=okr --rule=inspection   # 指定规则卡和今日规则（0.4.5）
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --day=20791   # 玩某一天（1970-01-01 起的天数）的今日局：那天的职业和种子
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --seed=random   # 不用今天的种子，自己随机一个（--seed=文字 则用这段文字当种子）
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --job=ops --only-perks   # 升级只拿被动，只看开局武器本身的强度

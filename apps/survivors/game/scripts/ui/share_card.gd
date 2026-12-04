@@ -133,6 +133,11 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	# The grade is the level since .33 (L12), so there is no separate "Lv" after it.
 	grade_row.add_child(_middle(UiKit.label(grade(game.level), 20 * SCALE, "display", Art.BRAND)))
 	column.add_child(grade_pill)
+	# The run's 规则卡 and the day's 今日规则 (0.4.5, Rules).
+	column.add_child(UiKit.gap(8 * SCALE))
+	var rules_line := _centered(UiKit.label(Rules.summary_text(game.rules.card, game.rules.rule), 12 * SCALE, "strong", Art.INK_MUTED))
+	rules_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	column.add_child(rules_line)
 
 	column.add_child(UiKit.gap(16 * SCALE))
 	var facts := HBoxContainer.new()

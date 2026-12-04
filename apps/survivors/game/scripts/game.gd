@@ -233,6 +233,10 @@ var object_rng := RandomNumberGenerator.new()
 var event_rng := RandomNumberGenerator.new()
 ## The day this run is (Daily.today when the scene was laid out), its streams grown from that day's seed.
 var run_day := -1
+## The day's 今日规则 and the run's 规则卡 (0.4.5), and what they change as the run goes.
+var rules: Rules
+## Whether the cards on screen are the 规则卡 the run starts with (offer_rule_cards).
+var rule_offer := false
 var player: Player
 var enemies: Array[Enemy] = []
 var pickups: Array[Pickup] = []
@@ -302,6 +306,8 @@ func _ready() -> void:
 	endless = false
 	# The day's seed and job before anything is drawn or built (0.4.3).
 	_seed_streams()
+	# The day's rule before the map's things and the schedule are laid out (0.4.5): it can change both.
+	rules = Rules.new(self)
 
 	# The world is built from the map, so it is settled before anything else.
 	Maps.use(Maps.saved())
@@ -384,6 +390,7 @@ func _process(delta: float) -> void:
 		has_moved = true
 	# Past TEN_MINUTES the crowd and the bosses keep coming (0.3.29; .78–0.3.28 nothing did).
 	spawner.tick(delta)
+	rules.tick()
 	telemetry.tick(delta)
 	flow_field.update(delta, player.position)
 	_rebuild_grid()
@@ -446,6 +453,7 @@ func spawn_enemy(type_name: String, at: Vector2) -> Enemy:
 	var enemy := Enemy.new()
 	enemy.setup(type_name, Spawner.ENEMY_TYPES[type_name], spawner.hp_scale())
 	enemy.game = self
+	rules.on_spawned(enemy)
 	enemy.position = at if enemy.ghostly else city.resolve(at, enemy.radius)
 	entity_layer.add_child(enemy)
 	enemies.append(enemy)
@@ -477,7 +485,8 @@ func hurt_player(amount: float, by: String, how: String = "contact") -> void:
 	telemetry.last_hurt_by = by
 	telemetry.last_hurt_how = how
 	var hp_before := player.hp
-	player.take_damage(amount)
+	# OKR (0.4.5): a boss past its time hurts more.
+	player.take_damage(amount * rules.damage_times(by))
 	if player.hp < hp_before:
 		achievements.on_hurt()
 
@@ -803,9 +812,12 @@ func _kill(enemy: Enemy) -> void:
 		# pausable timer, so a level-up or the pause screen holding the game holds it too; if the
 		# run ends first (the tree stays paused) it never comes.
 		var boss_name := tr(Spawner.ENEMY_TYPES[enemy.type_name]["name"])
+		# OKR (0.4.5): down within its time, a second pick right after the first.
+		var okr := rules.okr_hit(enemy)
 		get_tree().create_timer(BOSS_PICK_DELAY, false).timeout.connect(_pick_after_cut_in.bind(
 			Spawner.ENEMY_TYPES[enemy.type_name]["art"], tr("%s被干掉了！") % boss_name,
-			tr("选一个带走"), tr("%s被干掉了") % boss_name))
+			tr("OKR 完成，多选一次") if okr else tr("选一个带走"), tr("%s被干掉了") % boss_name,
+			tr("OKR 完成") if okr else ""))
 		# No 珍珠奶茶 from a boss since .99 (the user: 奶茶放到快递里面，boss 不用了): it comes in the
 		# parcels on the ground (MapObjects) instead; .48–.98 every boss dropped one.
 	# Regular kills drop no 珍珠奶茶 since .48, only now and then a magnet or a 午休 (a 红包 too
@@ -1076,7 +1088,8 @@ static func xp_needed(at_level: int) -> int:
 
 
 func add_xp(amount: int) -> void:
-	xp += amount
+	# The card's and the rule's multipliers (0.4.5).
+	xp += rules.scaled_xp(amount)
 	while xp >= xp_to_next():
 		xp -= xp_to_next()
 		level += 1
@@ -1108,8 +1121,8 @@ func _offer_level_up() -> void:
 ## Whether the level-up on screen can be redrawn (刷新, .96): a 刷新 left this run, and something to
 ## redraw (only 摸鱼一会儿 is left once everything is maxed, and it would come back the same).
 func can_reroll() -> bool:
-	# A desk's cards aren't a level-up's to redraw (like a year-end bonus's upgrade).
-	if state != State.LEVEL_UP or player.rerolls <= 0 or desk_offer:
+	# A desk's cards aren't a level-up's to redraw (like a year-end bonus's upgrade), nor the 规则卡.
+	if state != State.LEVEL_UP or player.rerolls <= 0 or desk_offer or rule_offer:
 		return false
 	return current_choices.any(func(choice: Dictionary) -> bool: return choice["kind"] != "heal")
 
@@ -1132,6 +1145,9 @@ func reroll_upgrade() -> void:
 
 func choose_upgrade(index: int) -> void:
 	if state != State.LEVEL_UP or index < 0 or index >= current_choices.size():
+		return
+	if rule_offer:
+		_take_rule_card(current_choices[index])
 		return
 	if desk_offer:
 		_take_desk(current_choices[index])
@@ -1203,11 +1219,15 @@ func open_meeting_bonus() -> void:
 
 
 ## A boss pick after its cut-in: what earned it, then the cards (offer_boss_pick, headed
-## `pick_title`). Straight to the cards (which wait their turn as ever) when no cut-in can play
-## (play_cut_in).
-func _pick_after_cut_in(art: String, title: String, line: String, pick_title: String) -> void:
-	if not play_cut_in(art, title, line, offer_boss_pick.bind(pick_title)):
+## `pick_title`), and a second pick headed `extra_title` when there is one (OKR, 0.4.5). Straight to
+## the cards (which wait their turn as ever) when no cut-in can play (play_cut_in).
+func _pick_after_cut_in(art: String, title: String, line: String, pick_title: String, extra_title := "") -> void:
+	var offer := func() -> void:
 		offer_boss_pick(pick_title)
+		if extra_title != "":
+			offer_boss_pick(extra_title)
+	if not play_cut_in(art, title, line, offer):
+		offer.call()
 
 
 ## Stands the game still CUT_IN_SECONDS for a cut-in (`art`, `title`, `line`; Hud), then `then`.
@@ -1303,8 +1323,8 @@ func start_run() -> void:
 	_on_run_started()
 
 
-## Zeroes the tilt to how the phone is held right now, and says so: without the hint, the first
-## tilt player wonders why holding the phone at an angle doesn't send them running.
+## The title screen left (or a run begun straight away, 再来一局): the 规则卡 first (offer_rule_cards),
+## unless the day turned.
 func _on_run_started() -> void:
 	# The day turned (00:00 UTC) on the title screen (0.4.3): back to it on a fresh scene, laid out
 	# from the new day's seed and showing its job.
@@ -1312,6 +1332,38 @@ func _on_run_started() -> void:
 		skip_title = false
 		get_tree().reload_current_scene()
 		return
+	offer_rule_cards()
+
+
+## 规则卡 (0.4.5, Rules): before the clock starts, the day's three on the level-up panel, the game
+## held until one is taken (_take_rule_card). Every run, 再来一局 too: a run may take another.
+func offer_rule_cards() -> void:
+	# A test's --card=none: no card, straight into the run (the balance bot's plain run).
+	if Settings.overrides.get("card", "") == "none":
+		_begin_run()
+		return
+	rule_offer = true
+	current_choices = Rules.card_choices()
+	state = State.LEVEL_UP
+	get_tree().paused = true
+	level_up_offered.emit(current_choices, false)
+
+
+## The 规则卡 taken: on the player, then the run starts.
+func _take_rule_card(choice: Dictionary) -> void:
+	rules.take_card(choice["id"])
+	rule_offer = false
+	Sound.play("pick")
+	state = State.PLAYING
+	get_tree().paused = false
+	inventory_changed.emit()
+	_begin_run()
+
+
+## The run under way, its 规则卡 taken: reported, the music, and the tilt zeroed to how the phone is
+## held right now, and said so: without the hint, the first tilt player wonders why holding the phone
+## at an angle doesn't send them running.
+func _begin_run() -> void:
 	# Every run starts the same since 0.4.0 (the user: 每个人每次进来都是平等的): nothing from earlier
 	# runs (打卡's landmark bonuses, 培训) goes on the player any more.
 	# A test run (TestMode) isn't reported: it would skew the live numbers.

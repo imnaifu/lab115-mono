@@ -1306,6 +1306,10 @@ func _show_title() -> void:
 	# only (0.4.1–0.4.2 while more than one was open). Sideways the page is 360 high: the gaps tighten.
 	column.add_child(UiKit.gap(32 if portrait else 6))
 	column.add_child(_job_picker(portrait) if Jobs.can_pick() else _today_job(portrait))
+	# The day's 今日规则 under its job (0.4.5); none in a test's --rule=none.
+	if Rules.RULES.has(game.rules.rule):
+		column.add_child(UiKit.gap(12 if portrait else 6))
+		column.add_child(_rule_pill(portrait))
 	column.add_child(UiKit.gap(16 if portrait else 6))
 	# The map button only while there is more than one map to pick (.99, the user: 地图不用选择).
 	if Maps.ORDER.size() > 1:
@@ -1689,14 +1693,16 @@ func _today_job(portrait: bool) -> Control:
 	day.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	day.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	holder.add_child(day)
-	var face := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE_HEAVY, UiKit.PILL))
-	face.custom_minimum_size = Vector2(face_size, face_size)
-	face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var centre := CenterContainer.new()
-	centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	centre.add_child(UiKit.icon(Jobs.data(job_id)["art"], face_size * 0.82))
-	face.add_child(centre)
-	holder.add_child(face)
+	# Sideways the face goes small into the name's line (0.4.5): the 今日规则 under it needs the room.
+	if portrait:
+		var face := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE_HEAVY, UiKit.PILL))
+		face.custom_minimum_size = Vector2(face_size, face_size)
+		face.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+		var centre := CenterContainer.new()
+		centre.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		centre.add_child(UiKit.icon(Jobs.data(job_id)["art"], face_size * 0.82))
+		face.add_child(centre)
+		holder.add_child(face)
 	var job_data := Jobs.data(job_id)
 	var weapon: Dictionary = Upgrades.WEAPONS[job_data["weapon"]]
 	var line := HBoxContainer.new()
@@ -1704,10 +1710,72 @@ func _today_job(portrait: bool) -> Control:
 	line.add_theme_constant_override("separation", 6)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	holder.add_child(line)
+	if not portrait:
+		line.add_child(UiKit.icon(job_data["art"], 22.0))
 	line.add_child(UiKit.label(job_data["name"], 14, "heavy", Art.INK))
 	line.add_child(UiKit.icon(weapon["art"], 16))
 	line.add_child(UiKit.label(weapon["name"], 13, "strong", Art.INK_MUTED))
 	return holder
+
+
+## The day's 今日规则 (0.4.5, Rules) as a pill: its picture, 今日规则 · its name, and what it does,
+## on a second line upright, on the same line sideways (the home page is 360 high there). On home
+## and over the 规则卡.
+func _rule_pill(portrait: bool) -> Control:
+	var rule: Dictionary = Rules.RULES[game.rules.rule]
+	var pill := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(10, 6, 12, 6)))
+	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.add_child(row)
+	row.add_child(UiKit.icon(rule["art"], 24.0 if portrait else 18.0))
+	var name_text := tr("今日规则 · %s") % tr(rule["name"])
+	if not portrait:
+		var line := UiKit.label("%s：%s" % [name_text, tr(rule["text"])], 12, "strong", Art.INK)
+		line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		row.add_child(line)
+		return pill
+	pill.custom_minimum_size.x = minf(312.0, _root.size.x - 48.0)
+	var lines := VBoxContainer.new()
+	lines.add_theme_constant_override("separation", 0)
+	lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(lines)
+	var title := UiKit.label(name_text, 13, "heavy", Art.INK)
+	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	lines.add_child(title)
+	var effect := UiKit.label(rule["text"], 12, "muted")
+	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	lines.add_child(effect)
+	return pill
+
+
+## The run's 规则卡 and the day's 今日规则 (0.4.5, Rules), a line each: picture, what it is, its name and
+## what it does (the pause screen).
+func _rules_box() -> Control:
+	var box := VBoxContainer.new()
+	box.add_theme_constant_override("separation", 4)
+	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var rows := []
+	if Rules.RULES.has(game.rules.rule):
+		rows.append(["今日规则", Rules.RULES[game.rules.rule]])
+	if Rules.CARDS.has(game.rules.card):
+		rows.push_front(["规则卡", Rules.CARDS[game.rules.card]])
+	for row_data: Array in rows:
+		var entry: Dictionary = row_data[1]
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 6)
+		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(row)
+		row.add_child(UiKit.icon(entry["art"], 18.0))
+		row.add_child(UiKit.tag(row_data[0], Art.BRAND_SOFT, Art.INK))
+		var line := UiKit.label(Rules.line_of(entry), 12, "body", Art.INK)
+		line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		row.add_child(line)
+	return box
 
 
 ## A job's face, to tap to pick it.
@@ -1835,10 +1903,12 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 	# 干掉 boss 和升级一样，给选择), headed with what was beaten (Game.boss_offer_title).
 	var desk := game.desk_offer
 	var boss := game.boss_offer
-	column.add_child(UiKit.kicker("DESK" if desk else "BOSS DOWN" if boss else "PROMOTED", Art.BRAND_SOFT))
+	# The 规则卡 before a run (0.4.5, Game.offer_rule_cards), under the day's 今日规则.
+	var rules := game.rule_offer
+	column.add_child(UiKit.kicker("RULES" if rules else "DESK" if desk else "BOSS DOWN" if boss else "PROMOTED", Art.BRAND_SOFT))
 	# Every level-up is a promotion to the next grade (.33). `game.level` already counts the
 	# level-ups still banked, so name the one this panel is for.
-	var heading := tr("工位充好电了") if desk else game.boss_offer_title if boss \
+	var heading := tr("选一张规则卡") if rules else tr("工位充好电了") if desk else game.boss_offer_title if boss \
 		else tr("升职！%s") % Maps.rank_of(game.level - game.queued_level_ups + 1)
 	var title := UiKit.label(heading, 28, "display", Art.PAPER)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1856,7 +1926,7 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 		sub_row.add_child(UiKit.icon(milestone["art"], 18))
 	if lucky:
 		sub_row.add_child(UiKit.icon("koi", 18))
-	var sub_text := "选一项带走，这局一直有效" if desk else "选一张带走"
+	var sub_text := "选一项带走，这局一直有效" if desk else "这局一直有效，下一局可以换" if rules else "选一张带走"
 	if not milestone.is_empty():
 		sub_text = "专属武器升级，运气好还多一张！选一张带走" if lucky else "专属武器升级！选一张带走"
 	elif lucky:
@@ -1864,6 +1934,9 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 	var standout := lucky or not milestone.is_empty()
 	sub_row.add_child(UiKit.label(sub_text, 13, "heavy" if standout else "body", Art.BRAND if standout else Art.BRAND_SOFT))
 	column.add_child(sub_row)
+	if rules and Rules.RULES.has(game.rules.rule):
+		column.add_child(UiKit.gap(8 if portrait else 6))
+		column.add_child(_rule_pill(portrait))
 	column.add_child(UiKit.gap(18 if portrait else 12))
 
 	var narrow := not portrait and choices.size() > 3
@@ -1892,8 +1965,8 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 	hint_row.add_child(UiKit.icon("ui_info", 14))
 	hint_row.add_child(UiKit.label(hint_text, 12, "body", Art.PAPER))
 	column.add_child(UiKit.gap(18 if portrait else 12))
-	# No 刷新 for a desk's cards (Game.can_reroll), so no greyed button either.
-	if not desk:
+	# No 刷新 for a desk's cards or the 规则卡 (Game.can_reroll), so no greyed button either.
+	if not desk and not rules:
 		column.add_child(_reroll_row())
 		column.add_child(UiKit.gap(10 if portrait else 8))
 	column.add_child(hint)
@@ -1950,13 +2023,17 @@ func _make_card(choice: Dictionary, index: int, portrait: bool, narrow: bool, cr
 	content.add_theme_constant_override("margin_bottom", int(edge + (UiKit.SHADOW_DROP if recommended else 0)))
 	card.add_child(content)
 
-	var fill := Art.MINT_LIGHT if kind in ["passive", "desk"] else Art.PINK_LIGHT if kind == "heal" else Art.SKY_LIGHT if fresh else Art.PAPER_SUNK
+	var fill := Art.MINT_LIGHT if kind in ["passive", "desk"] else Art.PINK_LIGHT if kind == "heal" \
+		else Art.BRAND_SOFT if kind == "rule" else Art.SKY_LIGHT if fresh else Art.PAPER_SUNK
 	var well := UiKit.well(choice["art"], (48.0 if crowded else 60.0) if portrait else (44.0 if narrow else 52.0), fill)
 	var name_label := UiKit.label(_card_name(choice), 17 if portrait else 15, "heavy")
 	var badge: Control = null
 	if kind == "desk":
 		# Not a passive: no slot, no level (Upgrades.desk_choices).
 		badge = UiKit.tag("工位", Art.MINT_LIGHT, Art.GREEN_INK)
+	elif kind == "rule":
+		# A 规则卡 (Rules, 0.4.5): no slot, no level.
+		badge = UiKit.tag("规则卡", Art.BRAND_SOFT, Art.INK)
 	elif fresh:
 		badge = UiKit.tag("新武器", Art.SKY_LIGHT, Art.LINK) if kind == "weapon" else UiKit.tag("被动", Art.MINT_LIGHT, Art.GREEN_INK)
 	elif choice.has("branch_level"):
@@ -2137,6 +2214,8 @@ func _show_pause() -> void:
 	header.add_child(job_tag)
 	header.add_child(UiKit.filler())
 	header.add_child(UiKit.label(_clock_text(game.elapsed), 13, "display"))
+	# The run's 规则卡 and the day's 今日规则 (0.4.5).
+	column.add_child(_rules_box())
 
 	var build := VBoxContainer.new()
 	build.add_theme_constant_override("separation", 6)
@@ -2321,6 +2400,12 @@ func _show_end() -> void:
 	var sub := UiKit.label(sub_text, 13, "muted")
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(sub)
+	# The run's 规则卡 and the day's 今日规则 (0.4.5): 规则卡「单兵作战」· 今日规则「内卷」.
+	var rules_line := UiKit.label(Rules.summary_text(game.rules.card, game.rules.rule), 12, "muted")
+	rules_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	rules_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	rules_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	left.add_child(rules_line)
 
 	var stats := HBoxContainer.new()
 	stats.add_theme_constant_override("separation", 8)
@@ -3692,10 +3777,8 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 		_board_which = boards[index]
 		_board_answer = {}
 		_open_board(), Art.PAPER_SUNK))
-	if _board_which == Leaderboard.BOARD_DAY:
-		body.add_child(_collection_note(tr("%s 的今日局：今天都是%s，每天 UTC 0 点换种子、清零。按撑了多久排，撑过 2 分钟才上榜，每人留今天最好的一次") % [Daily.date_text(), tr(Jobs.data(Daily.job())["name"])]))
-	else:
-		body.add_child(_collection_note(tr("把每天最好的一次加起来（撑过 2 分钟才算）：天天玩的排得高。0.4.3 起算")))
+	# No line under the tabs saying what each board is since 0.4.5 (the user: 不用去介绍今天是运维这些，
+	# 总榜也是); 0.4.3–0.4.4 the day's said the day, its job and the rules, the total how it adds up.
 	var names: Array = []
 	for map_id: String in Maps.ORDER:
 		names.append(tr(Maps.script_of(map_id).NAME))

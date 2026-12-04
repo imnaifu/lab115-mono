@@ -101,11 +101,12 @@ func _init() -> void:
 
 func _ready() -> void:
 	_start = game.player.position
-	for i in PARCELS:
+	# The day's rule may lay more of one (奶茶断供, 全员开会, 工位翻倍; Rules, 0.4.5).
+	for i in game.rules.count_of("parcels", PARCELS):
 		_add("parcel")
-	for i in ROOMS:
+	for i in game.rules.count_of("rooms", ROOMS):
 		_add("room")
-	for i in DESKS:
+	for i in game.rules.count_of("desks", DESKS):
 		_add("desk")
 	if game.object_rng.randf() < GOLDEN_DESK_CHANCE:
 		_add("desk", true)
@@ -224,7 +225,8 @@ func drop_loot(at: Vector2) -> String:
 	at += Vector2(8.0, 0.0)
 	var weights := PackedFloat32Array()
 	for entry: Array in PARCEL_LOOT:
-		weights.append(entry[1])
+		# No 珍珠奶茶 on 奶茶断供's days (Rules, 0.4.5).
+		weights.append(0.0 if entry[0] == "heal" and not game.rules.parcels_heal() else entry[1])
 	var kind: String = PARCEL_LOOT[game.object_rng.rand_weighted(weights)][0]
 	match kind:
 		"heal":
