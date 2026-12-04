@@ -24,11 +24,15 @@ static var on := true
 static var metering := false
 static var _checked := false
 
-## How far the camera looks down from level, and its field of view across the screen's short
-## side. The camera's distance is set so one world pixel at the player is one logical pixel on
-## screen, as in 2D.
-const PITCH_DEGREES := 50.0
-const FOV_DEGREES := 30.0
+## How far the camera looks down from level, and its field of view from the game's top edge to its
+## bottom (a phone turned sideways included). The camera's distance is set so one world pixel at
+## the player is one logical pixel on screen, as in 2D.
+## 45° and 45° since 0.5.2 (the user: 进去还是 2D → picked 俯角 45°、视角 45° of four shots): 50° and
+## 30° in 0.5.0–0.5.1 looked nearly flat on open ground, the far edge only 1.6 times as wide as
+## the near one (2.4 now). It sees farther north (about 434 in landscape, 303 before), so enemies
+## coming from there spawn farther out.
+const PITCH_DEGREES := 45.0
+const FOV_DEGREES := 45.0
 ## Canvas visibility layers: the whole 2D world carries BIT_WORLD, which the main viewport skips
 ## and the ground viewport draws; mirrored sprites and the damage numbers carry only BIT_HIDDEN,
 ## which neither draws. A top_level item hangs straight off the canvas, out of the world's reach,
