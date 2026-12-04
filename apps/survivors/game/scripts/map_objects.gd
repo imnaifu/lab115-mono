@@ -409,7 +409,8 @@ func _blink_off(thing: Dictionary) -> bool:
 ## map's edge (City.resolve), not in water and clear of the others; after TRIES, the last one tried.
 func _drop_spot(radius: float) -> Vector2:
 	var nearest := maxf(DROP_NEAREST, radius + RING_CLEAR)
-	var view := game.view_half()
+	# The box that's on screen all over (in 2.5D the near side of the view is narrower).
+	var view := game.view_inner()
 	var half := view - Vector2.ONE * DROP_MARGIN
 	var farthest := clampf(minf(half.x, half.y), nearest, maxf(DROP_FARTHEST, nearest))
 	var player_at := game.player.position
@@ -421,8 +422,7 @@ func _drop_spot(radius: float) -> Vector2:
 		# A push out of a building may bring it close: still clear of the player, a ring's rim off them.
 		if game.city.is_water(spot) or spot.distance_to(player_at) < maxf(nearest / 2.0, radius + PARCEL_REACH):
 			continue
-		var offset := spot - player_at
-		if absf(offset.x) > view.x - radius - RING_EDGE or absf(offset.y) > view.y - radius - RING_EDGE:
+		if not game.on_screen(spot, -(radius + RING_EDGE)):
 			continue
 		if _things.all(func(thing: Dictionary) -> bool:
 				return spot.distance_to(thing["at"]) >= radius + _radius_of(thing["kind"]) + DROP_APART):
@@ -494,8 +494,8 @@ func _draw_labels() -> void:
 	var font := Art.font(700)
 	# Each line kept on screen (LABEL_EDGE; the camera sits on the player): a thing near the side
 	# had its label run off it.
-	var left := game.player.position.x - game.view_half().x + LABEL_EDGE
-	var right := game.player.position.x + game.view_half().x - LABEL_EDGE
+	var left := game.player.position.x - game.view_inner().x + LABEL_EDGE
+	var right := game.player.position.x + game.view_inner().x - LABEL_EDGE
 	for label: Array in _label_queue:
 		# Line by line, each centred (0.3.11: a name line and a what-it's-for line).
 		var lines: PackedStringArray = (label[1] as String).split("\n")

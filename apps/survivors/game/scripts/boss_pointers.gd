@@ -24,6 +24,9 @@ func _process(_delta: float) -> void:
 func _draw() -> void:
 	if game.state != Game.State.PLAYING:
 		return
+	if game.view_25d != null:
+		_draw_on_screen(game.view_25d)
+		return
 	var half := game.view_half()
 	var center := game.player.position
 	var low := Vector2(-half.x + INSET_SIDE, -half.y + INSET_TOP)
@@ -35,6 +38,20 @@ func _draw() -> void:
 		var offset := enemy.position - center
 		if absf(offset.x) < half.x and absf(offset.y) < half.y:
 			continue
+		_draw_pointer(center, offset, low, high, Art.BOSS_RED, Art.PINK_LIGHT, Art.BOSS_RED,
+			Art.texture(Spawner.ENEMY_TYPES[enemy.type_name]["art"]))
+
+
+## In 2.5D (0.5.0) this node sits on View25D's screen-space overlay: the same arrows, at the
+## screen's edge in the way each boss lies on screen, for bosses whose ground is out of view.
+func _draw_on_screen(view: View25D) -> void:
+	var center := view.to_screen(game.player.position)
+	var low := Vector2(INSET_SIDE, INSET_TOP) - center
+	var high := view.screen_size() - Vector2(INSET_SIDE, INSET_BOTTOM) - center
+	for enemy in game.enemies:
+		if not enemy.is_elite or enemy.dead or game.on_screen(enemy.position):
+			continue
+		var offset := view.screen_direction(game.player.position, enemy.position) * 10000.0
 		_draw_pointer(center, offset, low, high, Art.BOSS_RED, Art.PINK_LIGHT, Art.BOSS_RED,
 			Art.texture(Spawner.ENEMY_TYPES[enemy.type_name]["art"]))
 

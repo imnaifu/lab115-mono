@@ -1,0 +1,683 @@
+class_name View25D
+extends Node3D
+## The 2.5D view (0.5.0): the game seen through a tilted perspective camera. On for everyone;
+## ?view=2d in the page's address (or --view=2d on the command line) shows the old flat view.
+## Play itself stays in Game's 2D world (positions, collisions, hits); this redraws it:
+##
+## - Flat things (ground, roads, water, weapon rings, telegraphs, glows, HP bar, weather) keep
+##   being drawn by their own 2D code, into a SubViewport that shares the main viewport's
+##   World2D. That texture is laid on a ground plane that follows the player.
+## - Things that stand (player, enemies, buildings, trees, pickups, projectiles, signs) are
+##   mirrored as Sprite3D cards facing the camera, re-placed every frame from their Sprite2D.
+## - Damage numbers, callouts and the boss pointers are drawn on a screen-space overlay.
+## The main viewport's canvas skips the 2D world (canvas_cull_mask), so the HUD is all that's
+## drawn over the 3D view.
+##
+## A logical position is where the thing touches the ground: a character's feet are at its
+## position (in 2D its sprite was centred there), scenery's at the bottom of its art.
+##
+## What's on screen is no longer a box round the player but the ground the camera sees, wider
+## and deeper ahead (north) than behind: Game asks here (sees, exit_distance, inner_half).
+
+static var on := true
+## 测试模式 with ?meter=1 (or --meter): a Meter prints the frame's costs, in 2D as in 2.5D.
+static var metering := false
+static var _checked := false
+
+## How far the camera looks down from level, and its field of view across the screen's short
+## side. The camera's distance is set so one world pixel at the player is one logical pixel on
+## screen, as in 2D.
+const PITCH_DEGREES := 50.0
+const FOV_DEGREES := 30.0
+## Canvas visibility layers: the whole 2D world carries BIT_WORLD, which the main viewport skips
+## and the ground viewport draws; mirrored sprites and the damage numbers carry only BIT_HIDDEN,
+## which neither draws.
+const BIT_DEFAULT := 1
+const BIT_WORLD := 1 << 1
+const BIT_HIDDEN := 1 << 2
+## What's flying (projectiles, thrown mail) is held at about chest height, never lower.
+const BODY_HEIGHT := 12.0
+## Damage numbers and callouts float this high over the spot they were put at.
+const NUMBER_HEIGHT := 30.0
+## The ground texture reaches this far past the screen's edges (camera shake, tall art's feet).
+const GROUND_MARGIN := 48.0
+## Texture pixels per world pixel for the ground, capped so a phone isn't drawing a huge texture.
+const GROUND_SCALE_MAX := 2.0
+const GROUND_SCALE_MAX_HANDHELD := 1.5
+## Cards standing this far outside the ground seen are skipped: art is at most about this wide
+## and tall, so nothing further off can reach into view (the near side's tall art leans in).
+const CULL_SIDE := 400.0
+const CULL_FAR := 60.0
+const CULL_NEAR := 450.0
+## Drawn signs (brand, street, freeway) are photographed once into a texture to stand up: the
+## area photographed around their feet (centred across, all above), and its texture pixels per
+## world pixel.
+const SIGN_CAPTURE := Vector2(280.0, 100.0)
+const SIGN_SCALE := 3.0
+
+enum Kind { CHARACTER, SCENERY, FLYING }
+
+## One Sprite2D and the card that stands in for it.
+class Card:
+	var sprite: Sprite2D
+	var mirror: Sprite3D
+	var root: Node2D
+	var kind: int
+	## The sprite-space y (relative to the root, world pixels) that sits on the ground; NAN until
+	## the sprite first has a texture.
+	var ground_y := NAN
+	var on_exit: Callable
+
+var game: Game
+var camera: Camera3D
+var _ground_view: SubViewport
+var _ground: MeshInstance3D
+## The ground region, relative to the player: its top-left corner and its size, in world pixels.
+var _ground_offset := Vector2.ZERO
+var _ground_size := Vector2.ZERO
+var _ground_scale := 1.0
+var _distance := 600.0
+## Half the ground seen, as a box around the player (the far side sees further than the near).
+var _half := Vector2(320.0, 180.0)
+## Half of the biggest box round the player that's on screen all over.
+var _inner_half := Vector2(270.0, 180.0)
+## The ground seen, relative to the player: a convex quad, kept as its edges' outward normals
+## and distances from the player ([Vector2, float] pairs), so n·p <= d inside.
+var _edges: Array = []
+## World pixels the cards are kept for this frame (CULL_*).
+var _keep := Rect2()
+## Whether the game is drawn turned a quarter turn on an upright phone (Game.screen_turned).
+var _turned := false
+var _cards: Array[Card] = []
+## Time spent placing the camera, ground and cards since the Meter last read it.
+var sync_usec := 0
+var _by_sprite := {}
+var _spare: Array[Sprite3D] = []
+## Screen-space layer under the HUD: numbers, callouts and boss pointers. Turned with the HUD
+## on a turned screen, so its coordinates are the game's landscape ones.
+var _overlay_layer: CanvasLayer
+var _overlay: Node2D
+## Signs' photographs by what they show (_sign_key): {texture, offset}, or {} if nothing came out.
+var _sign_shots := {}
+## Signs waiting for their photograph to come back, by key (weak refs).
+var _sign_waiting := {}
+## The camera's axes before any turn: cards are drawn in the plane of _right and _up, square
+## to the view, and stay upright in the world however the camera is turned.
+var _right := Vector3.RIGHT
+var _up := Vector3.UP
+var _back := Vector3.BACK
+
+
+## Reads the switch once per page load, like TestMode.
+static func check() -> void:
+	if _checked:
+		return
+	_checked = true
+	var args := OS.get_cmdline_user_args()
+	on = not args.has("--view=2d")
+	metering = args.has("--meter")
+	if OS.has_feature("web"):
+		var query: Variant = JavaScriptBridge.eval("location.search", true)
+		if query is String:
+			on = on and not (query as String).contains("view=2d")
+			metering = metering or (query as String).contains("meter=1")
+
+
+func _ready() -> void:
+	# Keeps following the player while paused, so the title screen shows the town behind it.
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	var pitch := Basis(Vector3.RIGHT, -deg_to_rad(PITCH_DEGREES))
+	_right = pitch.x
+	_up = pitch.y
+	_back = pitch.z
+	camera = Camera3D.new()
+	camera.fov = FOV_DEGREES
+	camera.far = 6000.0
+	add_child(camera)
+	camera.current = true
+
+	_ground_view = SubViewport.new()
+	_ground_view.world_2d = get_viewport().world_2d
+	_ground_view.disable_3d = true
+	_ground_view.canvas_cull_mask = BIT_DEFAULT | BIT_WORLD
+	_ground_view.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	# The same filtering the main viewport's 2D gets (project setting: linear with mipmaps).
+	_ground_view.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(_ground_view)
+	_ground = MeshInstance3D.new()
+	_ground.mesh = PlaneMesh.new()
+	var ground_material := StandardMaterial3D.new()
+	ground_material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	ground_material.albedo_texture = _ground_view.get_texture()
+	ground_material.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR
+	_ground.material_override = ground_material
+	add_child(_ground)
+
+	_overlay_layer = CanvasLayer.new()
+	# Under the HUD (layer 1); the world's own canvas isn't drawn on this viewport at all.
+	_overlay_layer.layer = 0
+	add_child(_overlay_layer)
+	_overlay = Node2D.new()
+	_overlay.draw.connect(_draw_numbers)
+	_overlay_layer.add_child(_overlay)
+	# The boss pointers point from the screen's edge, so they move to the screen layer.
+	for child in game.number_layer.get_children():
+		if child is BossPointers:
+			child.reparent(_overlay_layer, false)
+
+	# Hide the 2D world from the main viewport; the numbers from both (the overlay draws them).
+	game.visibility_layer = BIT_WORLD
+	get_viewport().canvas_cull_mask = get_viewport().canvas_cull_mask & ~BIT_WORLD
+	game.number_layer.visibility_layer = BIT_HIDDEN
+
+	_fit()
+	get_tree().root.size_changed.connect(_fit)
+	get_tree().node_added.connect(_on_node_added)
+	_scan(game)
+
+
+## Half the ground seen, as a box around the player (Game.view_half): everything outside it is
+## off screen.
+func view_half() -> Vector2:
+	return _half
+
+
+## Half of a box round the player that's on screen all over (Game.view_inner).
+func inner_half() -> Vector2:
+	return _inner_half
+
+
+## Whether a world point's ground is in view, counting `margin` past the edges as in (a
+## negative margin keeps it that far inside).
+func sees(point: Vector2, margin := 0.0) -> bool:
+	var offset := point - game.player.position
+	for edge: Array in _edges:
+		if (edge[0] as Vector2).dot(offset) > (edge[1] as float) + margin:
+			return false
+	return true
+
+
+## How far from the player, along `heading` (a unit vector), the ground seen ends, plus `margin`
+## past its edge.
+func exit_distance(heading: Vector2, margin := 0.0) -> float:
+	var distance := INF
+	for edge: Array in _edges:
+		var toward := (edge[0] as Vector2).dot(heading)
+		if toward > 0.0001:
+			distance = minf(distance, ((edge[1] as float) + margin) / toward)
+	return distance
+
+
+## Where a world point (at `height` over the ground) is on the overlay, in the game's screen
+## pixels (landscape ones on a turned screen).
+func to_screen(point: Vector2, height := 0.0) -> Vector2:
+	var at := camera.unproject_position(Vector3(point.x, height, point.y))
+	return _overlay_layer.transform.affine_inverse() * at
+
+
+## The way a world direction from `from` towards `to` points on the overlay (unit vector): taken
+## next to `from`, so it holds even for points behind the camera.
+func screen_direction(from: Vector2, to: Vector2) -> Vector2:
+	var step := (to - from).normalized() * 4.0
+	return (to_screen(from + step) - to_screen(from)).normalized()
+
+
+## The overlay's size, in the game's screen pixels.
+func screen_size() -> Vector2:
+	var view := get_viewport().get_visible_rect().size
+	return Vector2(view.y, view.x) if _turned else view
+
+
+## Sets the camera for the screen's size and how it's held, then finds the ground it sees (the
+## four corners' rays down to the ground): the boxes, the edges, and the ground texture's size.
+## A turned screen (an upright phone playing landscape) turns the camera a quarter turn, so the
+## game's top is the phone's right edge as in 2D, and sizes the view by the phone's width.
+func _fit() -> void:
+	var view := get_viewport().get_visible_rect().size
+	_turned = game.screen_turned
+	var short_side := view.x if _turned else view.y
+	camera.keep_aspect = Camera3D.KEEP_WIDTH if _turned else Camera3D.KEEP_HEIGHT
+	camera.rotation = Vector3(-deg_to_rad(PITCH_DEGREES), 0.0, PI / 2.0 if _turned else 0.0)
+	_overlay_layer.transform = Transform2D(PI / 2.0, Vector2(view.x, 0.0)) if _turned else Transform2D.IDENTITY
+	_distance = (short_side / 2.0) / tan(deg_to_rad(FOV_DEGREES) / 2.0)
+	_place_camera(Vector2.ZERO)
+	var corners: Array[Vector2] = []
+	for corner: Vector2 in [Vector2.ZERO, Vector2(view.x, 0.0), view, Vector2(0.0, view.y)]:
+		var from := camera.project_ray_origin(corner)
+		var toward := camera.project_ray_normal(corner)
+		# Every corner looks down (the top edge is PITCH - FOV/2 below level), so each ray meets
+		# the ground.
+		var hit := from + toward * (-from.y / toward.y)
+		corners.append(Vector2(hit.x, hit.z))
+	var low := Vector2(INF, INF)
+	var high := Vector2(-INF, -INF)
+	_edges.clear()
+	for i in corners.size():
+		low = low.min(corners[i])
+		high = high.max(corners[i])
+		var along := corners[(i + 1) % corners.size()] - corners[i]
+		var normal := along.orthogonal().normalized()
+		var distance := normal.dot(corners[i])
+		# Outward: the player (the origin here) is inside.
+		if distance < 0.0:
+			normal = -normal
+			distance = -distance
+		_edges.append([normal, distance])
+	_half = Vector2(maxf(-low.x, high.x), maxf(-low.y, high.y))
+	_inner_half = _inner_box()
+	_ground_offset = low - Vector2.ONE * GROUND_MARGIN
+	_ground_size = (high - low) + Vector2.ONE * GROUND_MARGIN * 2.0
+	var window_scale := float(get_window().size.x if _turned else get_window().size.y) / short_side
+	var scale_cap := GROUND_SCALE_MAX_HANDHELD if Device.is_handheld() else GROUND_SCALE_MAX
+	_ground_scale = clampf(window_scale, 1.0, scale_cap)
+	_ground_view.size = Vector2i((_ground_size * _ground_scale).ceil())
+	(_ground.mesh as PlaneMesh).size = _ground_size
+
+
+## The biggest box round the player whose four corners are all in view: as tall as the nearer of
+## the far and near edges allow, then as wide as every edge allows at that height.
+func _inner_box() -> Vector2:
+	var half_y := INF
+	for edge: Array in _edges:
+		var normal: Vector2 = edge[0]
+		if absf(normal.y) > 0.0001:
+			half_y = minf(half_y, (edge[1] as float) / absf(normal.y))
+	var half_x := INF
+	for edge: Array in _edges:
+		var normal: Vector2 = edge[0]
+		if absf(normal.x) < 0.0001:
+			continue
+		for side in [-1.0, 1.0]:
+			half_x = minf(half_x, ((edge[1] as float) - normal.y * side * half_y) / absf(normal.x))
+	return Vector2(half_x, half_y)
+
+
+func _place_camera(at: Vector2) -> void:
+	camera.position = Vector3(at.x, 0.0, at.y) + _back * _distance
+
+
+func _process(_delta: float) -> void:
+	var player := game.player
+	if player == null:
+		return
+	if game.screen_turned != _turned:
+		_fit()
+	var started := Time.get_ticks_usec()
+	_place_camera(player.position)
+	# The 2D camera's shake, in screen pixels: one world pixel is about one screen pixel here.
+	var camera_2d: Variant = player.get("_camera")
+	if camera_2d is Camera2D:
+		camera.h_offset = (camera_2d as Camera2D).offset.x
+		camera.v_offset = -(camera_2d as Camera2D).offset.y
+	# Whole world pixels, so the ground texture doesn't shimmer as the region slides.
+	var corner := (player.position + _ground_offset).round()
+	_ground_view.canvas_transform = Transform2D(0.0, Vector2.ONE * _ground_scale, 0.0, -corner * _ground_scale)
+	_ground.position = Vector3(corner.x + _ground_size.x / 2.0, 0.0, corner.y + _ground_size.y / 2.0)
+	_keep = Rect2(corner, _ground_size).grow_individual(CULL_SIDE, CULL_FAR, CULL_SIDE, CULL_NEAR)
+	for card in _cards:
+		_update(card)
+	_overlay.queue_redraw()
+	sync_usec += Time.get_ticks_usec() - started
+
+
+## How many cards are standing right now (for the Meter).
+func cards_shown() -> int:
+	var shown := 0
+	for card in _cards:
+		if card.mirror.visible:
+			shown += 1
+	return shown
+
+
+## The ground viewport, for the Meter to time.
+func ground_view() -> SubViewport:
+	return _ground_view
+
+
+# --- Cards -----------------------------------------------------------------------------------
+
+func _scan(node: Node) -> void:
+	_on_node_added(node)
+	for child in node.get_children():
+		_scan(child)
+
+
+func _on_node_added(node: Node) -> void:
+	if node is Sprite2D:
+		_consider(node as Sprite2D)
+	elif (node is BrandSign or node is StreetSign or node is FreewaySign) and game.entity_layer.is_ancestor_of(node):
+		_stand_up(node as Node2D)
+
+
+## Mirrors a sprite that stands, if it is one: anything in the entity, pickup or effect layers or
+## among the map's things, but not the glows (they lie on the ground) or art laid flat (the plane
+## on the runway).
+func _consider(sprite: Sprite2D) -> void:
+	if _by_sprite.has(sprite.get_instance_id()):
+		return
+	if sprite.texture == Pickup.halo_texture():
+		return
+	var root: Node = sprite
+	var container: Node = sprite.get_parent()
+	while container != null and container != game:
+		if container == game.entity_layer or container == game.pickup_layer or container == game.effect_layer \
+				or container == game.map_objects:
+			break
+		root = container
+		container = container.get_parent()
+	if container == null or container == game:
+		return
+	var kind := Kind.CHARACTER
+	if container == game.effect_layer:
+		kind = Kind.FLYING
+	elif container == game.entity_layer and root.get_script() == null:
+		# City's buildings, trees, props and traffic: plain nodes with their art's feet as the
+		# bottom of the drawing.
+		kind = Kind.SCENERY
+		if root is Sprite2D and not is_zero_approx((root as Sprite2D).rotation):
+			return
+	if kind == Kind.CHARACTER and root != sprite:
+		var body: Variant = root.get("_sprite")
+		if body is Sprite2D and body != sprite:
+			# A weapon's walls, needle or drones riding on the player: they're over the ground
+			# where they are, not parts of the player's card (a wall flying north would rise).
+			root = sprite
+			kind = Kind.FLYING
+	var card := Card.new()
+	card.sprite = sprite
+	card.root = root as Node2D
+	card.kind = kind
+	card.mirror = _spare.pop_back() if not _spare.is_empty() else _new_mirror()
+	# Bound to the id, not the card: a card holding a callable that holds the card never frees.
+	card.on_exit = _release.bind(sprite.get_instance_id())
+	sprite.tree_exiting.connect(card.on_exit)
+	sprite.visibility_layer = BIT_HIDDEN
+	_by_sprite[sprite.get_instance_id()] = card
+	_cards.append(card)
+
+
+func _new_mirror() -> Sprite3D:
+	var mirror := Sprite3D.new()
+	mirror.pixel_size = 1.0
+	mirror.shaded = false
+	mirror.double_sided = true
+	# Cards are sorted back to front by where they stand (their origin is square to the view
+	# from their feet), like the 2D layer's y-sort; no depth test, so nothing clips into the ground.
+	mirror.no_depth_test = true
+	mirror.sorting_use_aabb_center = false
+	mirror.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	add_child(mirror)
+	return mirror
+
+
+func _release(sprite_id: int) -> void:
+	var card: Card = _by_sprite.get(sprite_id)
+	if card == null:
+		return
+	var sprite := card.sprite
+	if sprite.tree_exiting.is_connected(card.on_exit):
+		sprite.tree_exiting.disconnect(card.on_exit)
+	sprite.visibility_layer = BIT_DEFAULT
+	_by_sprite.erase(sprite.get_instance_id())
+	_cards.erase(card)
+	card.mirror.visible = false
+	card.mirror.texture = null
+	_spare.append(card.mirror)
+
+
+func _update(card: Card) -> void:
+	var sprite := card.sprite
+	var mirror := card.mirror
+	var texture := sprite.texture
+	var root_at := card.root.global_position
+	# Far off screen (most of the streamed town, the crowd behind): nothing to place.
+	if texture == null or not _keep.has_point(root_at) or not sprite.is_visible_in_tree():
+		mirror.visible = false
+		return
+	if mirror.texture != texture:
+		mirror.texture = texture
+	mirror.flip_h = sprite.flip_h
+	mirror.flip_v = sprite.flip_v
+	var size := texture.get_size()
+	var drawn := sprite.global_transform
+	var center := sprite.offset + (Vector2.ZERO if sprite.centered else size / 2.0)
+	# The middle of the drawing, relative to the root, in world pixels (y down = up the card).
+	var from_root := drawn * center - root_at
+	if is_nan(card.ground_y):
+		card.ground_y = _ground_y(card, size, from_root)
+	var feet := Vector3(root_at.x, 0.0, root_at.y + (card.ground_y if card.kind == Kind.SCENERY else 0.0))
+	var origin := feet + _right * from_root.x + _up * (card.ground_y - from_root.y)
+	# The sprite's 2D axes (rotation, squash, flip by scale) carried onto the card's plane.
+	var axis_x := _right * drawn.x.x - _up * drawn.x.y
+	var axis_y := -_right * drawn.y.x + _up * drawn.y.y
+	mirror.transform = Transform3D(Basis(axis_x, axis_y, _back), origin)
+	mirror.modulate = _tint(sprite)
+	# Same-spot ties go the 2D way: the effect layer over the entities, a higher z on top.
+	mirror.sorting_offset = _z(sprite) * 0.05
+	mirror.visible = true
+
+
+## The sprite-space y that stands on the ground (see Card.ground_y).
+func _ground_y(card: Card, size: Vector2, from_root: Vector2) -> float:
+	var root := card.root
+	match card.kind:
+		Kind.CHARACTER:
+			# Characters were drawn centred on their position: the bottom of their body (at its
+			# resting size, not mid-squash or mid-hop) goes on the ground.
+			var size_value: Variant = root.get("_size")
+			if size_value is float:
+				return size_value / 2.0
+			if root is Player:
+				return Player.SIZE / 2.0
+			var body: Variant = root.get("_sprite")
+			var main: Sprite2D = body if body is Sprite2D else card.sprite
+			return _bottom(main, root)
+		Kind.SCENERY:
+			# The building's art, not the sign on its roof, says where the feet are.
+			var main: Sprite2D = root as Sprite2D if root is Sprite2D else _first_sprite(root)
+			return _bottom(main if main != null else card.sprite, root)
+	# Flying: the middle of the drawing at least BODY_HEIGHT up.
+	var height := size.y * card.sprite.global_transform.y.length()
+	return from_root.y + maxf(height / 2.0, BODY_HEIGHT)
+
+
+## The bottom edge of a sprite's drawing, relative to `root`, in world pixels.
+func _bottom(sprite: Sprite2D, root: Node2D) -> float:
+	var size := sprite.texture.get_size() if sprite.texture != null else Vector2.ZERO
+	var center := sprite.offset + (Vector2.ZERO if sprite.centered else size / 2.0)
+	var drawn := sprite.global_transform
+	return (drawn * (center + Vector2(0.0, size.y / 2.0)) - root.global_position).y
+
+
+func _first_sprite(root: Node) -> Sprite2D:
+	for child in root.get_children():
+		if child is Sprite2D:
+			return child
+	return null
+
+
+## The colour the sprite is drawn in: its own and every parent's modulate.
+func _tint(sprite: Sprite2D) -> Color:
+	var color := sprite.self_modulate * sprite.modulate
+	var node := sprite.get_parent()
+	while node != game and node is CanvasItem:
+		color *= (node as CanvasItem).modulate
+		node = node.get_parent()
+	return color
+
+
+## The sprite's draw order in 2D (its z_index added up through relative parents).
+func _z(sprite: Sprite2D) -> int:
+	var z := 0
+	var node: Node = sprite
+	while node != game and node is CanvasItem:
+		var item := node as CanvasItem
+		z += item.z_index
+		if not item.z_as_relative:
+			break
+		node = node.get_parent()
+	return clampi(z, -30, 30)
+
+
+# --- Signs -----------------------------------------------------------------------------------
+
+## A drawn sign would lie flat on the ground texture; instead it's photographed once (a copy
+## drawn in a SubViewport of its own) and the photograph hangs on it as a Sprite2D, which then
+## stands up like any other art. Signs showing the same thing share one photograph.
+func _stand_up(sign: Node2D) -> void:
+	sign.visibility_layer = BIT_HIDDEN
+	var key := _sign_key(sign)
+	if _sign_shots.has(key):
+		_hang_shot(sign, _sign_shots[key])
+		return
+	if _sign_waiting.has(key):
+		_sign_waiting[key].append(weakref(sign))
+		return
+	_sign_waiting[key] = [weakref(sign)]
+	_photograph(sign, key)
+
+
+## What a sign shows: its script and every value its drawing reads (its script variables).
+func _sign_key(sign: Node2D) -> String:
+	var parts: Array[String] = [(sign.get_script() as Script).resource_path]
+	for property in sign.get_property_list():
+		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			parts.append(var_to_str(sign.get(property["name"])))
+	return "|".join(parts)
+
+
+func _photograph(sign: Node2D, key: String) -> void:
+	var view := SubViewport.new()
+	view.transparent_bg = true
+	view.disable_3d = true
+	view.size = Vector2i(SIGN_CAPTURE * SIGN_SCALE)
+	view.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+	var copy := (sign.get_script() as GDScript).new() as Node2D
+	for property in sign.get_property_list():
+		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			copy.set(property["name"], sign.get(property["name"]))
+	# The sign's feet near the bottom middle of the photograph.
+	var feet := Vector2(SIGN_CAPTURE.x / 2.0, SIGN_CAPTURE.y - 4.0) * SIGN_SCALE
+	copy.position = feet
+	copy.scale = Vector2.ONE * SIGN_SCALE
+	view.add_child(copy)
+	add_child(view)
+	await RenderingServer.frame_post_draw
+	var image := view.get_texture().get_image()
+	view.queue_free()
+	var shot := {}
+	# Headless runs (the tests) have no pictures to take.
+	if image != null and not image.is_empty():
+		var used := image.get_used_rect()
+		if used.has_area():
+			var cropped := image.get_region(used)
+			cropped.generate_mipmaps()
+			shot = {"texture": ImageTexture.create_from_image(cropped), "offset": Vector2(used.position) - feet}
+	_sign_shots[key] = shot
+	for waiting: WeakRef in _sign_waiting.get(key, []):
+		var waiting_sign: Node2D = waiting.get_ref()
+		if waiting_sign != null:
+			_hang_shot(waiting_sign, shot)
+	_sign_waiting.erase(key)
+
+
+func _hang_shot(sign: Node2D, shot: Dictionary) -> void:
+	if shot.is_empty() or not sign.is_inside_tree():
+		return
+	var proxy := Sprite2D.new()
+	proxy.texture = shot["texture"]
+	proxy.centered = false
+	proxy.offset = shot["offset"]
+	proxy.scale = Vector2.ONE / SIGN_SCALE
+	# Over the building it stands on (a tie at the same spot goes to the higher z).
+	proxy.z_index = 1
+	# Deferred: this can run while the sign is still entering the tree.
+	sign.add_child.call_deferred(proxy)
+
+
+# --- Numbers ---------------------------------------------------------------------------------
+
+## Damage numbers and callouts are Labels in Game.number_layer, in world pixels; each is drawn
+## here, the same size as in 2D, over the spot it was put at (upright on a turned screen too:
+## the overlay turns with the HUD).
+func _draw_numbers() -> void:
+	for child in game.number_layer.get_children():
+		var label := child as Label
+		if label == null or not label.visible or label.label_settings == null:
+			continue
+		var settings := label.label_settings
+		var middle := label.position + label.size / 2.0
+		var spot := Vector3(middle.x, NUMBER_HEIGHT, middle.y)
+		if camera.is_position_behind(spot):
+			continue
+		var font := settings.font if settings.font != null else ThemeDB.fallback_font
+		var font_size := settings.font_size
+		var width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var baseline := Vector2(-width / 2.0, (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0)
+		var alpha := label.modulate.a * label.self_modulate.a
+		_overlay.draw_set_transform(to_screen(middle, NUMBER_HEIGHT), 0.0, label.scale)
+		if settings.outline_size > 0:
+			var outline := settings.outline_color
+			outline.a *= alpha
+			_overlay.draw_string_outline(font, baseline, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
+				settings.outline_size, outline)
+		var fill := settings.font_color
+		fill.a *= alpha
+		_overlay.draw_string(font, baseline, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, fill)
+	_overlay.draw_set_transform(Vector2.ZERO)
+
+
+# --- Meter -----------------------------------------------------------------------------------
+
+## Prints what a frame costs every METER_FRAMES frames (测试模式 + meter, see View25D.metering):
+## the slowest script frame (Godot's TIME_PROCESS is the worst of the last second), the main viewport's render time (CPU, and GPU where the platform can time it),
+## draw calls, and in 2.5D the card sync and the ground viewport's render time. The web build
+## prints to the browser console.
+class Meter:
+	extends Node
+
+	const METER_FRAMES := 240
+
+	var game: Game
+	var _frames := 0
+	var _render_cpu_ms := 0.0
+	var _render_gpu_ms := 0.0
+	var _ground_cpu_ms := 0.0
+	var _draw_calls := 0.0
+	var _worst_process_ms := 0.0
+
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		RenderingServer.viewport_set_measure_render_time(get_viewport().get_viewport_rid(), true)
+
+	func _process(_delta: float) -> void:
+		var view := game.view_25d
+		if _frames == 0 and view != null:
+			RenderingServer.viewport_set_measure_render_time(view.ground_view().get_viewport_rid(), true)
+		var main_rid := get_viewport().get_viewport_rid()
+		var process_ms := Performance.get_monitor(Performance.TIME_PROCESS) * 1000.0
+		_frames += 1
+		_worst_process_ms = maxf(_worst_process_ms, process_ms)
+		_render_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(main_rid)
+		_render_gpu_ms += RenderingServer.viewport_get_measured_render_time_gpu(main_rid)
+		_draw_calls += Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME)
+		if view != null:
+			_ground_cpu_ms += RenderingServer.viewport_get_measured_render_time_cpu(view.ground_view().get_viewport_rid())
+		if _frames < METER_FRAMES:
+			return
+		var line := "[meter] %s %s fps=%d enemies=%d script_worst=%.2fms render_cpu=%.2fms render_gpu=%.2fms draws=%d" % [
+			"25d" if view != null else "2d", "%02d:%02d" % [int(game.elapsed) / 60, int(game.elapsed) % 60],
+			Engine.get_frames_per_second(), game.enemies.size(), _worst_process_ms,
+			_render_cpu_ms / _frames, _render_gpu_ms / _frames, roundi(_draw_calls / _frames)]
+		if view != null:
+			line += " cards=%d sync=%.2fms ground_cpu=%.2fms" % [view.cards_shown(), view.sync_usec / 1000.0 / _frames,
+				_ground_cpu_ms / _frames]
+			view.sync_usec = 0
+		print(line)
+		_frames = 0
+		_worst_process_ms = 0.0
+		_render_cpu_ms = 0.0
+		_render_gpu_ms = 0.0
+		_ground_cpu_ms = 0.0
+		_draw_calls = 0.0

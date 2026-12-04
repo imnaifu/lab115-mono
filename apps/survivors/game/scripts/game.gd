@@ -279,6 +279,8 @@ var desk_offer := false
 var achievements: Achievements
 ## The run's weather while it runs (湾区地震, 狂风…; the Spawner draws and starts it).
 var map_events: MapEvents
+## The 2.5D view while it's switched on (View25D.on), else null: it only redraws the world.
+var view_25d: View25D
 
 
 func _ready() -> void:
@@ -286,6 +288,7 @@ func _ready() -> void:
 	# A hit-stop cut short by the scene reloading would leave the game in slow motion.
 	Engine.time_scale = 1.0
 	TestMode.check()
+	View25D.check()
 	Lang.setup()
 	Tilt.setup()
 	Cloud.setup()
@@ -344,6 +347,16 @@ func _ready() -> void:
 	hud = Hud.new()
 	hud.game = self
 	add_child(hud)
+	# After everything it mirrors exists (player, layers, map objects).
+	if View25D.on:
+		view_25d = View25D.new()
+		view_25d.game = self
+		add_child(view_25d)
+	# Frame costs printed for comparing the views; only ever in a 测试模式 run.
+	if TestMode.on and View25D.metering:
+		var meter := View25D.Meter.new()
+		meter.game = self
+		add_child(meter)
 	inventory_changed.emit()
 	apply_orientation()
 	get_tree().root.size_changed.connect(apply_orientation)
@@ -399,8 +412,11 @@ func _notification(what: int) -> void:
 
 
 ## Half the visible world, in logical pixels (the camera has no zoom). A turned screen shows the
-## world sideways, so its width and height swap.
+## world sideways, so its width and height swap. In 2.5D (0.5.0) the box round all the ground
+## the tilted camera sees: nothing outside it is on screen, but not all inside it is.
 func view_half() -> Vector2:
+	if view_25d != null:
+		return view_25d.view_half()
 	var size := get_viewport().get_visible_rect().size
 	if screen_turned:
 		size = Vector2(size.y, size.x)
@@ -517,8 +533,32 @@ func nearest_enemy(from: Vector2, max_distance: float) -> Enemy:
 	return best
 
 
+## Half of a box round the player that is on screen all over: the view in 2D; in 2.5D smaller,
+## since the near side of the tilted view is narrower (bounce and guide lines turn at its edges,
+## parcels and rooms come down inside it).
+func view_inner() -> Vector2:
+	if view_25d != null:
+		return view_25d.inner_half()
+	return view_half()
+
+
+## Whether a world point is on screen, `margin` past the edges counting as on (negative: that far
+## inside). In 2.5D it's the ground the camera sees, wider and deeper ahead than behind.
+func on_screen(point: Vector2, margin := 0.0) -> bool:
+	if view_25d != null:
+		return view_25d.sees(point, margin)
+	var offset := (point - player.position).abs()
+	var half := view_half() + Vector2.ONE * margin
+	return offset.x <= half.x and offset.y <= half.y
+
+
 func visible_enemies() -> Array[Enemy]:
 	var visible: Array[Enemy] = []
+	if view_25d != null:
+		for enemy in enemies:
+			if not enemy.dead and enemy.ally_left <= 0.0 and view_25d.sees(enemy.position):
+				visible.append(enemy)
+		return visible
 	var half := view_half()
 	for enemy in enemies:
 		var offset := (enemy.position - player.position).abs()
@@ -730,7 +770,12 @@ func offscreen_point(direction: Vector2) -> Vector2:
 	for heading in [direction, -direction, direction.orthogonal(), -direction.orthogonal()]:
 		var scale_x := half.x / absf(heading.x) if absf(heading.x) > 0.001 else INF
 		var scale_y := half.y / absf(heading.y) if absf(heading.y) > 0.001 else INF
-		var point: Vector2 = player.position + heading * minf(scale_x, scale_y)
+		var reach := minf(scale_x, scale_y)
+		if view_25d != null:
+			# Just past the edge of the ground seen that way: further ahead (north) than behind.
+			var unit: Vector2 = heading.normalized()
+			reach = view_25d.exit_distance(unit, SPAWN_MARGIN) / maxf(0.001, heading.length())
+		var point: Vector2 = player.position + heading * reach
 		if not city.is_water(point):
 			return point
 		if first_try == Vector2.ZERO:

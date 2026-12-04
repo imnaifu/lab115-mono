@@ -56,7 +56,7 @@ func _process(delta: float) -> void:
 	var damage: float = stat(DAMAGE) * damage_scale()
 	var speed: float = stat(SPEED)
 	# Where the tile's middle turns back: its side on the screen's edge.
-	var half := game.view_half() - Vector2.ONE * SIZE / 2.0
+	var half := game.view_inner() - Vector2.ONE * SIZE / 2.0
 	for logo in _logos:
 		# Levels speed them up as they go.
 		logo.velocity = logo.velocity.normalized() * speed

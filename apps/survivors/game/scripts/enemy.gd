@@ -338,9 +338,7 @@ func _exit_tree() -> void:
 
 
 func _on_screen() -> bool:
-	var offset := (position - game.player.position).abs()
-	var half := game.view_half()
-	return offset.x <= half.x and offset.y <= half.y
+	return game.on_screen(position)
 
 
 func _draw_telegraphs() -> void:

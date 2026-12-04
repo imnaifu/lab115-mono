@@ -120,7 +120,7 @@ func fire() -> bool:
 		guide.middle = player.position.x if horizontal else player.position.y
 		# A small cross, out to the screen's edges at full 更长 (each axis its own: on a phone held
 		# upright the horizontal line has less screen to cross).
-		var edge: float = game.view_half().x if horizontal else game.view_half().y
+		var edge: float = game.view_inner().x if horizontal else game.view_inner().y
 		guide.half_length = lerpf(START_HALF, maxf(edge, START_HALF), reach_share(branch_a))
 		# Three quarters of the cycle, sped up with it, so a gap is always left before the next
 		# set (evolved, it lasts until then).

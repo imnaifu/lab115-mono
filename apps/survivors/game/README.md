@@ -78,6 +78,7 @@ scripts/
 ├── sound.gd           # 音效和音乐：挂在场景树根上（重开一局音乐不断），常见音效限频，连续捡星星音调递增；音乐和音效分两条 bus，HUD 每帧报告界面 / 血量 / 时间，音乐据此让位或提速，低血量响心跳
 ├── telemetry.gd       # 匿名对局数据，发到 stats.lab115.com 的 Umami（见下文「对局数据」）
 ├── boss_pointers.gd   # 屏幕边缘指向屏幕外 boss 和已开门地标的箭头
+├── view_25d.gd        # 2.5D 画面（`0.5.0` 起默认，`?view=2d` 关掉）：斜着看的镜头、2D 地面铺成一张图、站着的图立成卡片、屏幕上的伤害数字；看得到的地面梯形（屏幕里外、刷怪点、屏幕里的方框）；测试模式的帧耗时（DESIGN.md 4.4）
 ├── pickup.gd / projectile.gd / effects.gd
 ├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页（开始搬砖；不止一个职业开放时上面有职业头像）/ 成就 / 个人（`0.4.4` 起一页：名片、累计数据、云存档）/ 排行榜（`0.4.3` 起今日榜 + 总榜，之前是职业榜）/ 升级（含 boss 选卡、`0.4.5` 起开局的规则卡）/ 暂停 / 结算 / 设置画面
 ├── ui/ui_kit.gd       # 界面控件：按钮、卡片、分段选择、开关、标签、等级点（照设计画布）
@@ -169,6 +170,7 @@ cd apps/survivors/game
 godot --headless --path . --import                                                       # 首次或新增脚本后，生成类缓存
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610          # 普通一局
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610 --god    # 无敌跑满 10 分钟，压测性能
+godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=180 --view=2d   # 用 0.5.0 前的 2D 画面玩一局（默认 2.5D）。帧耗时只在测试模式打：游戏本身加 --debug --meter，网页 ?debug=1&meter=1
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --restart-at=40   # 验证重开
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=180 --god --all-weapons=5   # 职业能拿的武器全满级，看各自的伤害占比
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610 --job=pm   # 用某个职业玩一局
