@@ -31,7 +31,10 @@ const PITCH_DEGREES := 50.0
 const FOV_DEGREES := 30.0
 ## Canvas visibility layers: the whole 2D world carries BIT_WORLD, which the main viewport skips
 ## and the ground viewport draws; mirrored sprites and the damage numbers carry only BIT_HIDDEN,
-## which neither draws.
+## which neither draws. A top_level item hangs straight off the canvas, out of the world's reach,
+## so each one in the world carries BIT_WORLD (or BIT_HIDDEN as a card) itself (0.5.1: the ops'
+## walls, the drones (无人机) and the data scientist's drop were drawn a second time, flat, on the
+## main viewport).
 const BIT_DEFAULT := 1
 const BIT_WORLD := 1 << 1
 const BIT_HIDDEN := 1 << 2
@@ -167,7 +170,7 @@ func _ready() -> void:
 
 	# Hide the 2D world from the main viewport; the numbers from both (the overlay draws them).
 	game.visibility_layer = BIT_WORLD
-	get_viewport().canvas_cull_mask = get_viewport().canvas_cull_mask & ~BIT_WORLD
+	get_viewport().canvas_cull_mask = get_viewport().canvas_cull_mask & ~(BIT_WORLD | BIT_HIDDEN)
 	game.number_layer.visibility_layer = BIT_HIDDEN
 
 	_fit()
@@ -347,6 +350,12 @@ func _on_node_added(node: Node) -> void:
 		_consider(node as Sprite2D)
 	elif (node is BrandSign or node is StreetSign or node is FreewaySign) and game.entity_layer.is_ancestor_of(node):
 		_stand_up(node as Node2D)
+	# A top_level item escapes the game's BIT_WORLD (its parent on the canvas is the canvas
+	# itself), so it would show flat on the main viewport too: keep it to the ground, unless it
+	# just became a card.
+	if node is CanvasItem and (node as CanvasItem).top_level and game.is_ancestor_of(node) \
+			and (node as CanvasItem).visibility_layer != BIT_HIDDEN:
+		(node as CanvasItem).visibility_layer = BIT_WORLD
 
 
 ## Mirrors a sprite that stands, if it is one: anything in the entity, pickup or effect layers or
