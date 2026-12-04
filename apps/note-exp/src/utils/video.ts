@@ -26,6 +26,9 @@ export interface VideoInfo {
 
 export interface ImageInfo {
   url: string;
+  // Smaller preview rendition for the panel's thumbnails; falls back to url.
+  // Downloads always use url.
+  thumbUrl: string;
   width: number;
   height: number;
   // Live Photo (实况图) motion clip: primary .mp4 URL first, then backups.
@@ -206,6 +209,13 @@ function pickImages(note: any): ImageInfo[] {
         url = dft?.url ?? img.info_list[0]?.url ?? "";
       }
       if (!url) return null;
+      // The panel shows images in ~88px cells, and loading the full-size
+      // rendition for each made switching notes slow: use the preview one
+      // (url_pre, or the WB_PRV scene) for display.
+      const preview = Array.isArray(img.info_list)
+        ? img.info_list.find((info: any) => info?.image_scene === "WB_PRV")?.url
+        : "";
+      const thumbUrl = img.url_pre || preview || url;
       // Live Photos carry their motion clip under img.stream in the same
       // per-codec shape as note videos (flagged live_photo: true). Ordinary
       // images have an empty stream, so a playable variant alone decides —
@@ -213,6 +223,7 @@ function pickImages(note: any): ImageInfo[] {
       const liveVariant = pickStreamVariant(img.stream);
       return {
         url,
+        thumbUrl,
         width: img.width ?? 0,
         height: img.height ?? 0,
         liveUrls: liveVariant ? variantUrls(liveVariant) : [],

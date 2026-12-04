@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { track } from '../stats.js';
 import Icon from './Icon.jsx';
 import PhotoThumb from './PhotoThumb.jsx';
@@ -31,6 +32,12 @@ function Asset({ selected, onClick, children, thumb }) {
 
 export default function PostTab({ L, s }) {
   const post = s.post;
+  const bodyRef = s.bodyRef;
+
+  // A different note starts at its top, not wherever the last one was scrolled to.
+  useEffect(() => {
+    if (bodyRef.current) bodyRef.current.scrollTop = 0;
+  }, [post?.noteId, bodyRef]);
 
   // A RedNote page the extension can't read until it is reloaded. Not while a
   // download is on screen: the background owns those files.
@@ -44,13 +51,17 @@ export default function PostTab({ L, s }) {
   }
 
   // Use the first image (the cover frame) as the video poster when available.
-  const videoPoster = post.images[0]?.url;
+  const videoPoster = post.images[0];
   const liveCount = post.images.filter((im) => im.liveUrls.length).length;
   // Text-card preview: the body, or the title for notes without one.
   const textPreview = post.text.desc || post.title;
 
   return (
-    <div className="px-4 py-4">
+    <>
+    {/* Keyed by note: a different note mounts fresh (fading in) instead of
+        reusing the last one's <img>s, which kept showing its pictures under
+        the new title until the new ones loaded. */}
+    <div key={post.noteId} className="px-4 py-4 rx-fade">
       {/* post head */}
       <div className="flex items-center gap-2.5">
         <PhotoThumb seed={1} src={post.avatar} className="w-9 h-9 rounded-full shrink-0" />
@@ -101,7 +112,7 @@ export default function PostTab({ L, s }) {
           selected={s.sel.has('v')}
           onClick={() => s.toggle('v')}
           thumb={
-            <PhotoThumb seed={9} src={videoPoster} className="w-full h-[136px]">
+            <PhotoThumb seed={9} src={videoPoster?.thumbUrl} fallbackSrc={videoPoster?.url} className="w-full h-[136px]">
               <span className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-11 h-11 rounded-full bg-[rgba(47,53,66,0.55)] text-white flex items-center justify-center pl-0.5">
                 <Icon name="play" size={20} fill="currentColor" stroke={0} />
               </span>
@@ -135,7 +146,7 @@ export default function PostTab({ L, s }) {
                 selected={s.sel.has('i' + i)}
                 onClick={() => s.toggle('i' + i)}
                 thumb={
-                  <PhotoThumb seed={i + 2} src={im.url} className="w-full aspect-square" label={i + 1}>
+                  <PhotoThumb seed={i + 2} src={im.thumbUrl} fallbackSrc={im.url} className="w-full aspect-square" label={i + 1}>
                     {/* Live Photo: its motion clip downloads with the still */}
                     {im.liveUrls.length > 0 && (
                       <span className="absolute left-1 bottom-1 z-10 font-display text-[10px] font-extrabold text-on-brand bg-brand rounded-full px-1.5 leading-[16px]">
@@ -149,38 +160,40 @@ export default function PostTab({ L, s }) {
           </div>
         </>
       )}
-
-      {/* download overlay */}
-      {(s.pPhase === 'downloading' || s.pPhase === 'done') && (
-        <Overlay>
-          <Sheet>
-            {s.pPhase === 'downloading' ? (
-              <>
-                <SheetIcon />
-                <div className="font-bold text-[16px] mb-3">{L.downloading(s.dlDone, s.dlTotal)}</div>
-                <Progress pct={s.dlPct} />
-                <div className="text-[12px] text-ink-muted mt-2">
-                  {L.dlSub({ video: s.selVideo, images: s.selImages, live: s.selLive, text: s.selText })}
-                </div>
-              </>
-            ) : (
-              <>
-                <SheetIcon ok />
-                <div className="font-bold text-[16px] mb-3">{L.savedN(s.dlTotal)}</div>
-                <Notice icon="folder" tone="success" className="mt-1.5">
-                  <span className="block truncate">{L.savedPath(s.dlFolder)}</span>
-                </Notice>
-                <div className="flex gap-2.5 mt-4">
-                  <Btn kind="primary" className="flex-1" onClick={() => s.setPPhase('ready')}>
-                    {L.done}
-                  </Btn>
-                </div>
-                {s.rateAsk === 'download' ? <RatePrompt where="download" /> : <TipLink where="download" />}
-              </>
-            )}
-          </Sheet>
-        </Overlay>
-      )}
     </div>
+
+    {/* download overlay: outside the keyed note, so a note change during a
+        download doesn't replay its entrance */}
+    {(s.pPhase === 'downloading' || s.pPhase === 'done') && (
+      <Overlay>
+        <Sheet>
+          {s.pPhase === 'downloading' ? (
+            <>
+              <SheetIcon />
+              <div className="font-bold text-[16px] mb-3">{L.downloading(s.dlDone, s.dlTotal)}</div>
+              <Progress pct={s.dlPct} />
+              <div className="text-[12px] text-ink-muted mt-2">
+                {L.dlSub({ video: s.selVideo, images: s.selImages, live: s.selLive, text: s.selText })}
+              </div>
+            </>
+          ) : (
+            <>
+              <SheetIcon ok />
+              <div className="font-bold text-[16px] mb-3">{L.savedN(s.dlTotal)}</div>
+              <Notice icon="folder" tone="success" className="mt-1.5">
+                <span className="block truncate">{L.savedPath(s.dlFolder)}</span>
+              </Notice>
+              <div className="flex gap-2.5 mt-4">
+                <Btn kind="primary" className="flex-1" onClick={() => s.setPPhase('ready')}>
+                  {L.done}
+                </Btn>
+              </div>
+              {s.rateAsk === 'download' ? <RatePrompt where="download" /> : <TipLink where="download" />}
+            </>
+          )}
+        </Sheet>
+      </Overlay>
+    )}
+    </>
   );
 }
