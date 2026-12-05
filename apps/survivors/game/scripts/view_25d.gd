@@ -4,12 +4,14 @@ extends Node3D
 ## ?view=2d in the page's address (or --view=2d on the command line) shows the old flat view.
 ## Play itself stays in Game's 2D world (positions, collisions, hits); this redraws it:
 ##
-## - Flat things (ground, roads, water, weapon rings, telegraphs, glows, HP bar, weather) keep
+## - Flat things (ground, roads, water, weapon rings, telegraphs, glows, shadows, weather) keep
 ##   being drawn by their own 2D code, into a SubViewport that shares the main viewport's
 ##   World2D. That texture is laid on a ground plane that follows the player.
 ## - Things that stand (player, enemies, buildings, trees, pickups, projectiles, signs) are
 ##   mirrored as Sprite3D cards facing the camera, re-placed every frame from their Sprite2D.
-## - Damage numbers, callouts and the boss pointers are drawn on a screen-space overlay.
+## - Damage numbers, callouts and the boss pointers are drawn on a screen-space overlay, and so,
+##   since 0.5.5, is what was drawn flat but should stand (UPRIGHT_GROUP): the health bars, a
+##   boss's speech bubble, the 大招 countdowns, the map's labels, boss bullets and falling bombs.
 ## The main viewport's canvas skips the 2D world (canvas_cull_mask), so the HUD is all that's
 ## drawn over the 3D view.
 ##
@@ -20,6 +22,9 @@ extends Node3D
 ## and deeper ahead (north) than behind: Game asks here (sees, exit_distance, inner_half).
 
 static var on := true
+## The view in the tree, else null: what UPRIGHT_GROUP's members check to leave their upright parts
+## out of their flat drawing.
+static var live: View25D
 ## 测试模式 with ?meter=1 (or --meter): a Meter prints the frame's costs, in 2D as in 2.5D.
 static var metering := false
 static var _checked := false
@@ -56,6 +61,11 @@ static var shadows := true
 const BIT_DEFAULT := 1
 const BIT_WORLD := 1 << 1
 const BIT_HIDDEN := 1 << 2
+## Things whose words, bars and flying bits were drawn flat in the 2D world, so lay on the ground
+## slanted in 2.5D (0.5.5, the user: 文字之类的都是斜着的 / boss 的子弹也是). Each member has
+## draw_upright(view: View25D, canvas: CanvasItem), drawing those parts on the overlay at
+## card_point / over, the same size as in 2D, and leaves them out of its own _draw while `live`.
+const UPRIGHT_GROUP := &"upright_25d"
 ## What's flying (projectiles, thrown mail) is held at about chest height, never lower.
 const BODY_HEIGHT := 12.0
 ## Damage numbers and callouts float this high over the spot they were put at.
@@ -196,6 +206,8 @@ func _ready() -> void:
 	_overlay_layer.layer = 0
 	add_child(_overlay_layer)
 	_overlay = Node2D.new()
+	# The upright things first, so the damage numbers go over them.
+	_overlay.draw.connect(_draw_uprights)
 	_overlay.draw.connect(_draw_numbers)
 	_overlay_layer.add_child(_overlay)
 	# The boss pointers point from the screen's edge, so they move to the screen layer.
@@ -221,6 +233,37 @@ func _ready() -> void:
 	get_tree().root.size_changed.connect(_fit)
 	get_tree().node_added.connect(_on_node_added)
 	_scan(game)
+	live = self
+
+
+func _exit_tree() -> void:
+	# A new run's view can be ready before the old one leaves.
+	if live == self:
+		live = null
+
+
+## Where a point `height` up a card standing at `point` (world pixels) shows on the overlay; not
+## finite when it is behind the camera. Up the card, not straight up, so a bar over a head stays
+## on the head's card at any distance.
+func card_point(point: Vector2, height := 0.0) -> Vector2:
+	var spot := Vector3(point.x, 0.0, point.y) + _up * height
+	if camera.is_position_behind(spot):
+		return Vector2(NAN, NAN)
+	return _overlay_layer.transform.affine_inverse() * camera.unproject_position(spot)
+
+
+## Where a spot `offset` from `root` (its own 2D drawing's coordinates: y down) shows on the overlay
+## once `root` stands as a card: a character was drawn centred on its position, so its feet are
+## `ground_y` below it, and anything above them goes up the card that far.
+func over(root: Node2D, offset: Vector2) -> Vector2:
+	var ground_y := 0.0
+	var body: Variant = root.get("_sprite")
+	if body is Sprite2D:
+		var card: Card = _by_sprite.get((body as Sprite2D).get_instance_id())
+		if card != null and not is_nan(card.ground_y):
+			ground_y = card.ground_y
+	# Across is the same on the ground as up the card (_right is level).
+	return card_point(root.global_position + Vector2(offset.x, 0.0), ground_y - offset.y)
 
 
 ## Half the ground seen, as a box around the player (Game.view_half): everything outside it is
@@ -710,6 +753,18 @@ func _hang_shot(sign: Node2D, shot: Dictionary) -> void:
 
 
 # --- Numbers ---------------------------------------------------------------------------------
+
+## UPRIGHT_GROUP's members, each drawing its upright parts, in tree order: the characters' (bars,
+## bubbles, countdowns, their falling bombs), then the boss bullets, then the map's labels over the
+## rest, as in 2D (the numbers' z).
+func _draw_uprights() -> void:
+	for node in get_tree().get_nodes_in_group(UPRIGHT_GROUP):
+		var item := node as CanvasItem
+		if item == null or not item.is_visible_in_tree():
+			continue
+		item.call(&"draw_upright", self, _overlay)
+		_overlay.draw_set_transform(Vector2.ZERO)
+
 
 ## Damage numbers and callouts are Labels in Game.number_layer, in world pixels; each is drawn
 ## here, the same size as in 2D, over the spot it was put at (upright on a turned screen too:

@@ -229,21 +229,53 @@ static func draw_zone(canvas: CanvasItem, zone: Zone) -> void:
 			var edge := _fan_points(zone, zone.radius)
 			edge.append(edge[0])
 			canvas.draw_polyline(edge, Color(red, EDGE), 2.0, true)
-	if zone.bomb and not lit and zone.left < FALL_SECONDS:
-		_draw_falling(canvas, zone, 1.0 - zone.left / FALL_SECONDS)
+	if _bombs_falling(zone):
+		_draw_falling(canvas, zone, _bomb_drop(zone))
+
+
+## Whether a bombed shape's bombs are coming down, and how far (0 to 1).
+static func _bombs_falling(zone: Zone) -> bool:
+	return zone.bomb and zone.flash_left <= 0.0 and zone.left < FALL_SECONDS
+
+
+static func _bomb_drop(zone: Zone) -> float:
+	return 1.0 - zone.left / FALL_SECONDS
 
 
 ## A bombed shape's bombs coming down, `drop` of the way (0 to 1): each one's shadow growing on the
-## ground, and the bomb, inked like the art, falling onto it out of a white streak.
+## ground, and the bomb, inked like the art, falling onto it out of a white streak. In 2.5D only
+## the shadow: the bomb falls on the overlay, standing (draw_upright).
 static func _draw_falling(canvas: CanvasItem, zone: Zone, drop: float) -> void:
 	for impact: Dictionary in impacts(zone):
 		var spot: Vector2 = impact["at"]
 		var size: float = impact["radius"]
 		canvas.draw_circle(spot, size * 0.5 * drop, Color(Art.INK, 0.3 * drop))
-		var bomb := spot - Vector2(0.0, FALL_HEIGHT * (1.0 - drop * drop))
-		canvas.draw_line(bomb - Vector2(0.0, FALL_STREAK), bomb, Color(Color.WHITE, 0.75), 3.0, true)
-		canvas.draw_circle(bomb, 5.0, Art.INK)
-		canvas.draw_circle(bomb, 3.5, Art.BOSS_RED)
+		if View25D.live == null:
+			_draw_bomb(canvas, spot - Vector2(0.0, _fall_height(drop)))
+
+
+## Its bombs falling, on the 2.5D overlay: straight down onto their shadows (they fell north
+## across the ground before 0.5.5).
+func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+	for zone in zones:
+		if not _bombs_falling(zone):
+			continue
+		for impact: Dictionary in impacts(zone):
+			var at := view.card_point(impact["at"], _fall_height(_bomb_drop(zone)))
+			if at.is_finite():
+				_draw_bomb(canvas, at)
+
+
+## How high a bomb `drop` of the way down still is: faster and faster.
+static func _fall_height(drop: float) -> float:
+	return FALL_HEIGHT * (1.0 - drop * drop)
+
+
+## A bomb at `at`, under its streak (up the screen in 2.5D, north in 2D: both up).
+static func _draw_bomb(canvas: CanvasItem, at: Vector2) -> void:
+	canvas.draw_line(at - Vector2(0.0, FALL_STREAK), at, Color(Color.WHITE, 0.75), 3.0, true)
+	canvas.draw_circle(at, 5.0, Art.INK)
+	canvas.draw_circle(at, 3.5, Art.BOSS_RED)
 
 
 static func _fan_points(zone: Zone, radius: float) -> PackedVector2Array:

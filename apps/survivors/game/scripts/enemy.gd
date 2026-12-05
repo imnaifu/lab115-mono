@@ -142,6 +142,8 @@ func setup(type_id: String, data: Dictionary, hp_scale: float) -> void:
 	var own_speed: float = data["speed"]
 	is_elite = data.get("elite", false)
 	if is_elite:
+		# Its bar, bubble and falling bombs stand on the 2.5D overlay (draw_upright).
+		add_to_group(View25D.UPRIGHT_GROUP)
 		# No jitter for a boss: nothing about one is random.
 		speed = own_speed
 		_catch_up_speed = BOSS_SPEED_FLOOR + (own_speed - SLOWEST_BOSS_SPEED) * BOSS_SPEED_SPREAD
@@ -452,27 +454,60 @@ func take_hit(amount: float, push: Vector2) -> void:
 func _draw() -> void:
 	if not is_elite:
 		return
-	var top := -_size / 2.0 - lift
-	var width := _size * 0.7
-	var bar := Rect2(-width / 2.0, top - 8.0, width, 5.0)
-	draw_rect(bar.grow(1.0), Art.INK)
-	draw_rect(bar, Color.WHITE)
-	# Deep red from its second phase on.
-	draw_rect(Rect2(bar.position, Vector2(width * maxf(0.0, hp) / max_hp, bar.size.y)), Art.BOSS_RED if phase_two else Art.RED)
+	# In 2.5D the overlay draws the bar and the bubble, standing (draw_upright); the guard ring
+	# stays on the ground.
+	var flat := View25D.live == null
+	if flat:
+		_draw_hp_bar(self)
 	if _guard_left > 0.0:
 		draw_arc(Vector2(0.0, -lift), radius + 10.0, 0.0, TAU, 32, Color(Art.BOSS_RED, 0.8), 3.0, true)
+	if flat:
+		_draw_said(self)
+
+
+## A boss's bar and bubble over its head and its bombs coming down, on the 2.5D overlay
+## (View25D.UPRIGHT_GROUP).
+func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+	for boss_attack in _attacks:
+		boss_attack.draw_upright(view, canvas)
+	var head := _head()
+	var at := view.over(self, head)
+	if not at.is_finite():
+		return
+	canvas.draw_set_transform(at - head)
+	_draw_hp_bar(canvas)
+	_draw_said(canvas)
+
+
+## The top of the body, in this node's 2D coordinates.
+func _head() -> Vector2:
+	return Vector2(0.0, -_size / 2.0 - lift)
+
+
+## A boss's health bar over its head, on `canvas` in this node's 2D coordinates.
+func _draw_hp_bar(canvas: CanvasItem) -> void:
+	var width := _size * 0.7
+	var bar := Rect2(-width / 2.0, _head().y - 8.0, width, 5.0)
+	canvas.draw_rect(bar.grow(1.0), Art.INK)
+	canvas.draw_rect(bar, Color.WHITE)
+	# Deep red from its second phase on.
+	canvas.draw_rect(Rect2(bar.position, Vector2(width * maxf(0.0, hp) / max_hp, bar.size.y)), Art.BOSS_RED if phase_two else Art.RED)
+
+
+## What it's saying, if anything, in a bubble over its bar.
+func _draw_said(canvas: CanvasItem) -> void:
 	if _line_left > 0.0:
-		_draw_bubble(tr(_line), Vector2(0.0, top - 14.0), minf(_line_left / 0.3, 1.0))
+		_draw_bubble(canvas, tr(_line), Vector2(0.0, _head().y - 14.0), minf(_line_left / 0.3, 1.0))
 
 
 ## A speech bubble with its tail at `tail`, fading by `alpha`.
-func _draw_bubble(text: String, tail: Vector2, alpha: float) -> void:
+func _draw_bubble(canvas: CanvasItem, text: String, tail: Vector2, alpha: float) -> void:
 	var font := Art.display_font(800)
 	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, BUBBLE_FONT).x
 	var box := Rect2(tail.x - text_width / 2.0 - 5.0, tail.y - 15.0, text_width + 10.0, 15.0)
 	var paper := Color(Art.PAPER, alpha)
 	var ink := Color(Art.INK, alpha)
-	draw_colored_polygon(PackedVector2Array([tail + Vector2(-4.0, -1.0), tail + Vector2(4.0, -1.0), tail + Vector2(0.0, 4.0)]), ink)
-	draw_rect(box.grow(1.0), ink)
-	draw_rect(box, paper)
-	draw_string(font, Vector2(box.position.x + 5.0, box.end.y - 4.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, BUBBLE_FONT, ink)
+	canvas.draw_colored_polygon(PackedVector2Array([tail + Vector2(-4.0, -1.0), tail + Vector2(4.0, -1.0), tail + Vector2(0.0, 4.0)]), ink)
+	canvas.draw_rect(box.grow(1.0), ink)
+	canvas.draw_rect(box, paper)
+	canvas.draw_string(font, Vector2(box.position.x + 5.0, box.end.y - 4.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, BUBBLE_FONT, ink)

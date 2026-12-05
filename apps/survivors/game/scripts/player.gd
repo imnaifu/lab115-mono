@@ -105,6 +105,12 @@ var _tilt_way := 1.0
 var _shake_strength := 2.0
 
 
+## The health bar stands under the card in 2.5D (View25D.UPRIGHT_GROUP); here, not in _ready,
+## so the 复制图层 copy (its own _ready) gets it too.
+func _enter_tree() -> void:
+	add_to_group(View25D.UPRIGHT_GROUP)
+
+
 func _ready() -> void:
 	_sprite = Art.sprite(Jobs.data(job)["art"], SIZE)
 	_base_scale = _sprite.scale.x
@@ -195,6 +201,22 @@ func _hp_fill_color(ratio: float) -> Color:
 
 
 func _draw() -> void:
+	# In 2.5D the overlay draws the bar, standing (draw_upright).
+	if View25D.live == null:
+		_draw_hp_bar(self)
+
+
+## The health bar just under the feet, on the 2.5D overlay (View25D.UPRIGHT_GROUP).
+func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+	var feet := Vector2(0.0, SIZE / 2.0)
+	var at := view.over(self, feet)
+	if at.is_finite():
+		canvas.draw_set_transform(at - feet)
+		_draw_hp_bar(canvas)
+
+
+## On `canvas`, in this node's 2D coordinates (moved by the canvas's draw transform in 2.5D).
+func _draw_hp_bar(canvas: CanvasItem) -> void:
 	# A pill like the HUD's: white track, a fill coloured by how much health is left, an ink
 	# outline over both, and the HP as it is now inside it (just the current value: the bar
 	# already shows how full it is). Ink reads on the green, yellow, red and white alike, so the
@@ -205,19 +227,19 @@ func _draw() -> void:
 		_bar_fill = _pill_style(Art.HP_RED, 0)
 		_bar_outline = _pill_style(Color.TRANSPARENT, 2)
 		_bar_outline.draw_center = false
-	draw_style_box(_bar_track, bar)
+	canvas.draw_style_box(_bar_track, bar)
 	var ratio := clampf(hp / max_hp, 0.0, 1.0)
 	var fill_width := bar.size.x * ratio
 	_bar_fill.bg_color = _hp_fill_color(ratio)
 	if fill_width > 0.0:
 		# Never thinner than it is tall, so the rounded ends stay round as it runs out.
-		draw_style_box(_bar_fill, Rect2(bar.position, Vector2(maxf(fill_width, bar.size.y), bar.size.y)))
-	draw_style_box(_bar_outline, bar)
+		canvas.draw_style_box(_bar_fill, Rect2(bar.position, Vector2(maxf(fill_width, bar.size.y), bar.size.y)))
+	canvas.draw_style_box(_bar_outline, bar)
 	var text := str(ceili(hp))
 	var font := Art.display_font(900)
 	var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, HP_FONT_SIZE).x
 	var baseline := Vector2(-width / 2.0, bar.get_center().y + HP_FONT_SIZE * DIGIT_HEIGHT / 2.0)
-	draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, HP_FONT_SIZE, Art.INK)
+	canvas.draw_string(font, baseline, text, HORIZONTAL_ALIGNMENT_LEFT, -1, HP_FONT_SIZE, Art.INK)
 
 
 static func _pill_style(color: Color, border: int) -> StyleBoxFlat:

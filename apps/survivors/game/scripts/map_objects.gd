@@ -130,6 +130,8 @@ func _init() -> void:
 	_labels.z_index = 26
 	_labels.draw.connect(_draw_labels)
 	add_child(_labels)
+	# In 2.5D the labels stand on the overlay (draw_upright); the rings stay on the ground.
+	add_to_group(View25D.UPRIGHT_GROUP)
 
 
 func _ready() -> void:
@@ -491,19 +493,38 @@ func _label(center: Vector2, radius: float, text: String, color: Color) -> void:
 
 
 func _draw_labels() -> void:
-	var font := Art.font(700)
+	if View25D.live != null:
+		return
 	# Each line kept on screen (LABEL_EDGE; the camera sits on the player): a thing near the side
 	# had its label run off it.
 	var left := game.player.position.x - game.view_inner().x + LABEL_EDGE
 	var right := game.player.position.x + game.view_inner().x - LABEL_EDGE
 	for label: Array in _label_queue:
-		# Line by line, each centred (0.3.11: a name line and a what-it's-for line).
-		var lines: PackedStringArray = (label[1] as String).split("\n")
-		for i in lines.size():
-			var text := lines[i]
-			var size := FONT_SIZE if i == 0 else FONT_SIZE - 2
-			var width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
-			var at: Vector2 = label[0] + Vector2(-width / 2.0, i * (FONT_SIZE + 3.0))
-			at.x = clampf(at.x, left, maxf(left, right - width))
-			_labels.draw_string_outline(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Art.PAPER)
-			_labels.draw_string(font, at, text, HORIZONTAL_ALIGNMENT_LEFT, -1, size, label[2])
+		_draw_label(_labels, label[0], label[1], label[2], left, right)
+
+
+## The labels on the 2.5D overlay (View25D.UPRIGHT_GROUP), each standing on its spot on the ground
+## and kept inside the screen's sides. _draw refills the queue every frame; read before it, it's
+## last frame's, one frame behind at most.
+func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+	var right := view.screen_size().x - LABEL_EDGE
+	for label: Array in _label_queue:
+		var at := view.card_point(label[0])
+		if at.is_finite():
+			_draw_label(canvas, at, label[1], label[2], LABEL_EDGE, right)
+
+
+## One label's lines at `at` (the first line's baseline middle) on `canvas`, each kept between
+## `left` and `right`.
+func _draw_label(canvas: CanvasItem, at: Vector2, text: String, color: Color, left: float, right: float) -> void:
+	var font := Art.font(700)
+	# Line by line, each centred (0.3.11: a name line and a what-it's-for line).
+	var lines: PackedStringArray = text.split("\n")
+	for i in lines.size():
+		var line := lines[i]
+		var size := FONT_SIZE if i == 0 else FONT_SIZE - 2
+		var width := font.get_string_size(line, HORIZONTAL_ALIGNMENT_LEFT, -1, size).x
+		var baseline := at + Vector2(-width / 2.0, i * (FONT_SIZE + 3.0))
+		baseline.x = clampf(baseline.x, left, maxf(left, right - width))
+		canvas.draw_string_outline(font, baseline, line, HORIZONTAL_ALIGNMENT_LEFT, -1, size, 4, Art.PAPER)
+		canvas.draw_string(font, baseline, line, HORIZONTAL_ALIGNMENT_LEFT, -1, size, color)

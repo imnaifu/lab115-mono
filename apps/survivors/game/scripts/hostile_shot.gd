@@ -21,6 +21,11 @@ var _seconds_left := BULLET_SECONDS
 var _turn := 0.0
 
 
+func _ready() -> void:
+	# In 2.5D it flies at body height, a ball facing the camera (draw_upright), not a disc on the ground.
+	add_to_group(View25D.UPRIGHT_GROUP)
+
+
 func setup_bullet(at: Vector2, velocity: Vector2, hit_damage: float, thrower_type: String, hit_how := "bullet",
 		turn := 0.0, seconds := BULLET_SECONDS) -> void:
 	position = at
@@ -53,6 +58,18 @@ func _hits(player: Player, reach: float) -> bool:
 
 
 func _draw() -> void:
-	draw_circle(Vector2.ZERO, radius + 1.0, Art.INK)
-	draw_circle(Vector2.ZERO, radius - 0.2, Art.RED)
-	draw_circle(Vector2.ZERO, 1.6, Color.WHITE)
+	if View25D.live == null:
+		_draw_bullet(self, Vector2.ZERO)
+
+
+## On the 2.5D overlay (View25D.UPRIGHT_GROUP), as high as a flying card's middle.
+func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+	var at := view.card_point(global_position, View25D.BODY_HEIGHT)
+	if at.is_finite():
+		_draw_bullet(canvas, at)
+
+
+func _draw_bullet(canvas: CanvasItem, at: Vector2) -> void:
+	canvas.draw_circle(at, radius + 1.0, Art.INK)
+	canvas.draw_circle(at, radius - 0.2, Art.RED)
+	canvas.draw_circle(at, 1.6, Color.WHITE)

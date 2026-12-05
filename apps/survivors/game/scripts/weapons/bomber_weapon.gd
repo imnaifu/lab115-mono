@@ -78,6 +78,8 @@ var _sky: Node2D
 func _init() -> void:
 	# Above the enemies.
 	z_index = 5
+	# In 2.5D the bombs fall straight down on the overlay (draw_upright); the reach stays on the ground.
+	add_to_group(View25D.UPRIGHT_GROUP)
 
 
 func _ready() -> void:
@@ -207,11 +209,32 @@ func _draw_shadows() -> void:
 
 ## Each falling bomb, dropping faster and faster onto its spot, and the reach of its blast.
 func _draw_falling() -> void:
+	var flat := View25D.live == null
 	for bomb in _bombs:
-		var progress := 1.0 - bomb.fall_left / FALL_SECONDS
+		var progress := _progress(bomb)
 		_sky.draw_arc(bomb.at, bomb.radius, 0.0, TAU, 32, Color(Art.RED, 0.5 * progress), 1.5, true)
-		var size := BOMB_RADIUS * (0.7 if bomb.small else 1.0)
-		var at := bomb.at - Vector2(0.0, DROP_HEIGHT * (1.0 - progress * progress))
-		_sky.draw_circle(at, size + 1.0, Art.INK)
-		_sky.draw_circle(at, size, SHADOW)
-		_sky.draw_circle(at + Vector2(-size * 0.35, -size * 0.35), size * 0.3, Color(1, 1, 1, 0.7))
+		if flat:
+			_draw_bomb(_sky, bomb, bomb.at - Vector2(0.0, _height(progress)))
+
+
+## The bombs on the 2.5D overlay (View25D.UPRIGHT_GROUP), coming straight down onto their spots.
+func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+	for bomb in _bombs:
+		var at := view.card_point(bomb.at, _height(_progress(bomb)))
+		if at.is_finite():
+			_draw_bomb(canvas, bomb, at)
+
+
+func _progress(bomb: Bomb) -> float:
+	return 1.0 - bomb.fall_left / FALL_SECONDS
+
+
+func _height(progress: float) -> float:
+	return DROP_HEIGHT * (1.0 - progress * progress)
+
+
+func _draw_bomb(canvas: CanvasItem, bomb: Bomb, at: Vector2) -> void:
+	var size := BOMB_RADIUS * (0.7 if bomb.small else 1.0)
+	canvas.draw_circle(at, size + 1.0, Art.INK)
+	canvas.draw_circle(at, size, SHADOW)
+	canvas.draw_circle(at + Vector2(-size * 0.35, -size * 0.35), size * 0.3, Color(1, 1, 1, 0.7))
