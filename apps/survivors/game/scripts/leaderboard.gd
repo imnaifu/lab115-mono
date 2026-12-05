@@ -35,8 +35,10 @@ const MIN_SECONDS := 120.0
 ## The boards every run goes on: 今日局's since 0.4.3 (BOARD_DAY and BOARD_TOTAL; the jobs' 0.4.0–0.4.2,
 ## survive_<map> and its jobs' 0.3.29-0.3.x).
 const MODE := "daily"
-## The two boards to read (board()): the day's, and the days' bests added up.
+## The boards to read (board()): the day's, and the days' bests added up; and since 0.5.3 (the
+## user: 榜单加个昨天) the day before's, which the server keeps after the day's board starts over.
 const BOARD_DAY := "daily"
+const BOARD_YESTERDAY := "yesterday"
 const BOARD_TOTAL := "total"
 
 ## What the server's errors mean, said to the player.
@@ -124,10 +126,19 @@ static func set_name(name: String) -> Dictionary:
 	return answer
 
 
-## A map's board, BOARD_DAY or BOARD_TOTAL (0.4.3; a job's 0.4.0–0.4.2): {records: [{rank, user, name,
-## ms, cleared, job, me}], me: {...} or null, name}. A total's `ms` is the days' bests added up.
+## A map's board, BOARD_DAY, BOARD_YESTERDAY or BOARD_TOTAL (0.4.3; a job's 0.4.0–0.4.2): {records:
+## [{rank, user, name, ms, cleared, job, me}], me: {...} or null, name}. A total's `ms` is the days'
+## bests added up.
 static func board(map_id: String, which: String) -> Dictionary:
-	return await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": which})
+	if which != BOARD_YESTERDAY:
+		return await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": which})
+	# Yesterday's is the day board asked for the day before (survivors.lua). A server from before
+	# 0.5.3 doesn't know `day` and answers with today's, so an answer that doesn't say it's
+	# yesterday's is taken as none.
+	var answer: Dictionary = await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": BOARD_DAY, "day": "yesterday"})
+	if answer.has("error") or answer.get("day", "") == "yesterday":
+		return answer
+	return {"error": "offline"}
 
 
 ## The error said to the player.

@@ -66,7 +66,8 @@ const MOVE_HINT_RUNS := 3
 const WARNING_SECONDS := 3.5
 ## Space kept around a screen that has to shrink to fit.
 const FIT_MARGIN := 8.0
-const RANKING_ROWS := 6
+## The result's 伤害排行 rows: the top 3 since 0.5.3 (6 until then; the user: 这个页面太多东西了).
+const RANKING_ROWS := 3
 ## How the last hit landed (Telemetry.last_hurt_how), for the result's 凶手 line when the killer has
 ## no line of its own to say (a boss says its BossKits "kill" line instead).
 const KILL_CAUSES := {"charge": "被冲过来撞倒", "bullet": "被子弹命中", "heat": "被热晕了"}
@@ -2320,26 +2321,27 @@ func _show_end() -> void:
 		body.add_child(right)
 
 	# How long it lasted is the headline (0.4.1, the user: 撑的越久越好): no win any more (IPO DAY,
-	# 加班到 12:34 for one past 10:00 0.3.29–0.4.0; 项目黄了… for the rest).
-	left.add_child(UiKit.kicker("FULL HOUR" if game.full_hour() else "GAME OVER"))
+	# 加班到 12:34 for one past 10:00 0.3.29–0.4.0; 项目黄了… for the rest). No GAME OVER / FULL HOUR
+	# kicker over it since 0.5.3 (the user: 这个页面太多东西了): the title says the run is over.
 	var title_text := tr("撑满 60 分钟！") if game.full_hour() else tr("撑了 %s") % _clock_text(game.elapsed)
 	var title := UiKit.label(title_text, 30, "heavy")
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	left.add_child(title)
-	# The day it was (0.4.3, 今日局): 第 3 局 · 12 月 3 日 · 设计师.
-	var sub_text := tr("第 %d 局 · %s · %s") % [game.runs_before + 1, Daily.date_text(game.run_day), tr(Jobs.data(game.player.job)["name"])]
+	# One line since 0.5.3: 第 52 局 · 设计师 · 精简编制 · 合围加倍. The date went (every run is the
+	# day's, 今日局), and the 规则卡 / 今日规则 line (0.4.5) folded in by name alone.
+	var sub_parts := PackedStringArray([tr("第 %d 局") % (game.runs_before + 1), tr(Jobs.data(game.player.job)["name"])])
+	if Rules.CARDS.has(game.rules.card):
+		sub_parts.append(tr(Rules.CARDS[game.rules.card]["name"]))
+	if Rules.RULES.has(game.rules.rule):
+		sub_parts.append(tr(Rules.RULES[game.rules.rule]["name"]))
 	if game.endless:
-		sub_text += " · " + tr("无尽模式")
-	var sub := UiKit.label(sub_text, 13, "muted")
+		sub_parts.append(tr("无尽模式"))
+	var sub := UiKit.label(" · ".join(sub_parts), 13, "muted")
+	sub.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	sub.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	sub.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	left.add_child(sub)
-	# The run's 规则卡 and the day's 今日规则 (0.4.5): 规则卡「单兵作战」· 今日规则「内卷」.
-	var rules_line := UiKit.label(Rules.summary_text(game.rules.card, game.rules.rule), 12, "muted")
-	rules_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	rules_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	rules_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	left.add_child(rules_line)
 
 	var stats := HBoxContainer.new()
 	stats.add_theme_constant_override("separation", 8)
@@ -2372,14 +2374,13 @@ func _show_end() -> void:
 		_board_row = VBoxContainer.new()
 		left.add_child(_board_row)
 		_show_board_row(tr("撑过 2 分钟才上榜"), false)
-	var culprit := _culprit_row()
+	# The 凶手 and the tip share a card since 0.5.3 (were two); the tip alone when the killer isn't
+	# an enemy. No 本局收获 line since 0.5.3: an achievement already pops up the moment it's earned.
+	var advice := _end_advice()
+	var culprit := _culprit_row(advice)
 	if culprit != null:
 		left.add_child(culprit)
-	var earned := _earned_row()
-	if earned != null:
-		left.add_child(earned)
-	var advice := _end_advice()
-	if not advice.is_empty():
+	elif not advice.is_empty():
 		left.add_child(_advice_card(advice))
 	var feedback := _end_feedback_row()
 	if feedback != null:
@@ -2409,42 +2410,23 @@ func _show_end() -> void:
 	_fit_to_screen(_end_holder)
 
 
-## The achievements the run earned, on gold (with the 工资 for 培训 and the landmarks checked in at
-## until 0.4.0); null when none.
-func _earned_row() -> Control:
-	var parts := PackedStringArray()
-	var achievement_names := PackedStringArray()
-	for id in game.achievements.new_ids:
-		achievement_names.append(tr(Achievements.data(id)["name"]))
-	if not achievement_names.is_empty():
-		parts.append(tr("成就 ") + "、".join(achievement_names))
-	if parts.is_empty():
-		return null
-	var row := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(10, 6, 10, 6)))
-	var line := HBoxContainer.new()
-	line.add_theme_constant_override("separation", 8)
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(line)
-	line.add_child(UiKit.icon("star_gold", 18))
-	var label := UiKit.label(tr("本局收获：") + " · ".join(parts), 12, "strong")
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line.add_child(label)
-	return row
-
-
-## Who ended the run and how, on pink (or, after the full hour, who came closest).
-func _culprit_row() -> Control:
+## Who ended the run and how, on pink (or, after the full hour, who came closest), with the next
+## run's tip (_end_advice) under it when there is one (0.5.3; a card of its own until then).
+func _culprit_row(advice: Array) -> Control:
 	var survived := game.full_hour()
 	var killer := game.telemetry.last_hurt_by
 	if not Spawner.ENEMY_TYPES.has(killer):
 		return null
 	var data: Dictionary = Spawner.ENEMY_TYPES[killer]
 	var row_panel := UiKit.panel(UiKit.box(Art.PINK_LIGHT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(12, 8, 12, 8)))
+	var rows := VBoxContainer.new()
+	rows.add_theme_constant_override("separation", 6)
+	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row_panel.add_child(rows)
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row_panel.add_child(row)
+	rows.add_child(row)
 	var face := UiKit.panel(UiKit.box(Art.PAPER, Art.BOSS_RED, UiKit.OUTLINE, UiKit.PILL))
 	face.custom_minimum_size = Vector2(34, 34)
 	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -2464,11 +2446,14 @@ func _culprit_row() -> Control:
 		var cause: String = tr("「%s」") % tr(last_word) if last_word != "" \
 			else tr(KILL_CAUSES.get(how, "被 boss 撞倒" if data.get("elite", false) else "被围殴"))
 		row.add_child(UiKit.label(cause, 12, "strong", Art.BOSS_RED))
+	if not advice.is_empty():
+		rows.add_child(_advice_row(advice))
 	return row_panel
 
 
 ## The next run's one tip after a loss, as [headline, detail]: what most likely went wrong (the
-## live data's early deaths were mostly one-weapon builds).
+## live data's early deaths were mostly one-weapon builds). None when nothing in particular went
+## wrong (0.5.3: the catch-all 差一点。试试多拿撸铁或降噪耳机 said little and took a card).
 func _end_advice() -> Array:
 	if game.full_hour():
 		return []
@@ -2482,15 +2467,21 @@ func _end_advice() -> Array:
 		return [tr("倒在了 boss 的招式下。"), tr("出招前地上会画出范围，看到就往旁边躲。")]
 	if game.elapsed < 120.0:
 		return [tr("开局要多走动。"), tr("走到星星旁边才能捡到经验升级。")]
-	return [tr("差一点。"), tr("试试多拿撸铁或降噪耳机，更抗揍。")]
+	return []
 
 
+## The tip on a card of its own, for a run the 凶手 card can't show (killed by no enemy).
 func _advice_card(advice: Array) -> Control:
 	var card := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(12, 10, 12, 10)))
+	card.add_child(_advice_row(advice))
+	return card
+
+
+## The tip as a line: a bulb, the headline in bold and the detail under it.
+func _advice_row(advice: Array) -> Control:
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	card.add_child(row)
 	var bulb := UiKit.icon("ui_bulb", 18, Art.INK)
 	bulb.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 	row.add_child(bulb)
@@ -2503,7 +2494,7 @@ func _advice_card(advice: Array) -> Control:
 		var line := UiKit.label(advice[i], 13, "heavy" if i == 0 else "body")
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		lines.add_child(line)
-	return card
+	return row
 
 
 func _bosses_out() -> int:
@@ -3410,12 +3401,13 @@ func _send_clear() -> void:
 	if answer.get("ok", false):
 		# 榜上有名 (0.3.18): top 3 on the day's board since 0.4.3 (the job's 0.4.0–0.4.2).
 		game.achievements.on_board_rank(Leaderboard.last_rank)
-		var total := tr("总榜第 %d 名（累计 %s）") % [Leaderboard.last_total_rank, Leaderboard.total_text(Leaderboard.last_total_ms)]
+		# Just the two ranks since 0.5.3 (the user: 这个页面太多东西了): the day's best and the total's
+		# time added up are on the 排行榜 page (看榜).
+		var total := tr("总榜第 %d 名") % Leaderboard.last_total_rank
 		# A run from the day before (past midnight, or held back for a 昵称): its day's board has
 		# started over, so only the total took it.
 		if Leaderboard.last_rank > 0:
-			_show_board_row(tr("今日榜第 %d 名 · 今天最好 %s · %s") % [Leaderboard.last_rank,
-				Leaderboard.time_text(Leaderboard.last_best_ms), total], false)
+			_show_board_row(tr("今日榜第 %d 名 · %s") % [Leaderboard.last_rank, total], false)
 		else:
 			_show_board_row(total, false)
 	else:
@@ -3705,9 +3697,10 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 		_board_map = Maps.current_id
 	# One board a map since 0.3.29 (the 普通 / 无尽 switch of 0.2.0 went with 无尽模式), and one a job
 	# (0.3.7); 0.4.0–0.4.2 only the jobs' (the user: 排行榜 只有职业; 新开). Since 0.4.3 (今日局, the user:
-	# 去掉职业榜; 总榜记每天最高的时间汇总加起来，这样每天玩的就高) the day's and the total, as two tabs.
-	var boards := [Leaderboard.BOARD_DAY, Leaderboard.BOARD_TOTAL]
-	body.add_child(UiKit.segmented([tr("今日"), tr("总榜")], boards.find(_board_which), func(index: int) -> void:
+	# 去掉职业榜; 总榜记每天最高的时间汇总加起来，这样每天玩的就高) the day's and the total, as two tabs;
+	# yesterday's between them since 0.5.3 (the user: 榜单加个昨天).
+	var boards := [Leaderboard.BOARD_DAY, Leaderboard.BOARD_YESTERDAY, Leaderboard.BOARD_TOTAL]
+	body.add_child(UiKit.segmented([tr("今日"), tr("昨天"), tr("总榜")], boards.find(_board_which), func(index: int) -> void:
 		Sound.play("click")
 		if _board_which == boards[index]:
 			return
@@ -3756,7 +3749,8 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 	var listed: Variant = _board_answer.get("records", [])
 	var records: Array = listed if listed is Array else []
 	if records.is_empty():
-		body.add_child(_collection_note(tr("今天还没人上榜，第一个就是你") if _board_which == Leaderboard.BOARD_DAY else tr("还没人上榜，第一个就是你")))
+		var empty_note := {Leaderboard.BOARD_DAY: "今天还没人上榜，第一个就是你", Leaderboard.BOARD_YESTERDAY: "昨天没人上榜"}
+		body.add_child(_collection_note(tr(empty_note.get(_board_which, "还没人上榜，第一个就是你"))))
 	for record: Dictionary in records:
 		body.add_child(_board_line(record))
 	var me: Variant = _board_answer.get("me")

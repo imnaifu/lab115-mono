@@ -27,12 +27,26 @@ static var _checked := false
 ## How far the camera looks down from level, and its field of view from the game's top edge to its
 ## bottom (a phone turned sideways included). The camera's distance is set so one world pixel at
 ## the player is one logical pixel on screen, as in 2D.
-## 45° and 45° since 0.5.2 (the user: 进去还是 2D → picked 俯角 45°、视角 45° of four shots): 50° and
+## 45° and 45° in 0.5.2 (the user: 进去还是 2D → picked 俯角 45°、视角 45° of four shots): 50° and
 ## 30° in 0.5.0–0.5.1 looked nearly flat on open ground, the far edge only 1.6 times as wide as
-## the near one (2.4 now). It sees farther north (about 434 in landscape, 303 before), so enemies
-## coming from there spawn farther out.
+## the near one (2.4 at 45°). Since 0.5.3 (the user: 2.5D 还是有点奇怪 → 参考歧路旅人) the view is
+## narrow, 20°, from farther off, as HD-2D games frame it: the far edge about 1.4 times the near,
+## so what's far off no longer shrinks away, and the shadows (SHADOW_*) do the standing on the ground.
 const PITCH_DEGREES := 45.0
-const FOV_DEGREES := 45.0
+const FOV_DEGREES := 20.0
+## Each character's shadow on the ground (0.5.3): a soft ellipse under its feet, so a card looks
+## stood on the ground rather than pasted over it. This share of the body wide, this much flatter
+## than wide on the ground (the camera flattens it further), and this dark at the middle.
+const SHADOW_WIDTH := 0.9
+const SHADOW_SQUASH := 0.45
+const SHADOW_ALPHA := 0.4
+## Over City's ground (z -10), under everything else laid on it (rings, telegraphs, glows).
+const SHADOW_Z := -9
+## The camera's angles and the shadows, from the constants; on a computer --pitch=N, --fov=N and
+## --shadows=0 change them for one run, to compare screenshots (0.5.3).
+static var pitch_degrees : float = PITCH_DEGREES
+static var fov_degrees : float = FOV_DEGREES
+static var shadows := true
 ## Canvas visibility layers: the whole 2D world carries BIT_WORLD, which the main viewport skips
 ## and the ground viewport draws; mirrored sprites and the damage numbers carry only BIT_HIDDEN,
 ## which neither draws. A top_level item hangs straight off the canvas, out of the world's reach,
@@ -73,6 +87,8 @@ class Card:
 	## The sprite-space y (relative to the root, world pixels) that sits on the ground; NAN until
 	## the sprite first has a texture.
 	var ground_y := NAN
+	## Half the width of its shadow (SHADOW_*), world pixels: 0 for none, -1 until worked out.
+	var shadow := -1.0
 	var on_exit: Callable
 
 var game: Game
@@ -104,6 +120,9 @@ var _spare: Array[Sprite3D] = []
 ## on a turned screen, so its coordinates are the game's landscape ones.
 var _overlay_layer: CanvasLayer
 var _overlay: Node2D
+## Draws the characters' shadows into the 2D world (so onto the ground texture only).
+var _shadow_layer: Node2D
+var _shadow_texture: GradientTexture2D
 ## Signs' photographs by what they show (_sign_key): {texture, offset}, or {} if nothing came out.
 var _sign_shots := {}
 ## Signs waiting for their photograph to come back, by key (weak refs).
@@ -123,6 +142,13 @@ static func check() -> void:
 	var args := OS.get_cmdline_user_args()
 	on = not args.has("--view=2d")
 	metering = args.has("--meter")
+	for arg in args:
+		if arg.begins_with("--pitch="):
+			pitch_degrees = float(arg.trim_prefix("--pitch="))
+		elif arg.begins_with("--fov="):
+			fov_degrees = float(arg.trim_prefix("--fov="))
+		elif arg == "--shadows=0":
+			shadows = false
 	if OS.has_feature("web"):
 		var query: Variant = JavaScriptBridge.eval("location.search", true)
 		if query is String:
@@ -133,12 +159,12 @@ static func check() -> void:
 func _ready() -> void:
 	# Keeps following the player while paused, so the title screen shows the town behind it.
 	process_mode = Node.PROCESS_MODE_ALWAYS
-	var pitch := Basis(Vector3.RIGHT, -deg_to_rad(PITCH_DEGREES))
+	var pitch := Basis(Vector3.RIGHT, -deg_to_rad(pitch_degrees))
 	_right = pitch.x
 	_up = pitch.y
 	_back = pitch.z
 	camera = Camera3D.new()
-	camera.fov = FOV_DEGREES
+	camera.fov = fov_degrees
 	camera.far = 6000.0
 	add_child(camera)
 	camera.current = true
@@ -171,6 +197,15 @@ func _ready() -> void:
 	for child in game.number_layer.get_children():
 		if child is BossPointers:
 			child.reparent(_overlay_layer, false)
+
+	# A child of the game, so it's part of the 2D world the ground texture shows and the main
+	# viewport skips (the game's BIT_WORLD covers its children).
+	if shadows:
+		_shadow_texture = _make_shadow_texture()
+		_shadow_layer = Node2D.new()
+		_shadow_layer.z_index = SHADOW_Z
+		_shadow_layer.draw.connect(_draw_shadows)
+		game.add_child(_shadow_layer)
 
 	# Hide the 2D world from the main viewport; the numbers from both (the overlay draws them).
 	game.visibility_layer = BIT_WORLD
@@ -244,9 +279,9 @@ func _fit() -> void:
 	_turned = game.screen_turned
 	var short_side := view.x if _turned else view.y
 	camera.keep_aspect = Camera3D.KEEP_WIDTH if _turned else Camera3D.KEEP_HEIGHT
-	camera.rotation = Vector3(-deg_to_rad(PITCH_DEGREES), 0.0, PI / 2.0 if _turned else 0.0)
+	camera.rotation = Vector3(-deg_to_rad(pitch_degrees), 0.0, PI / 2.0 if _turned else 0.0)
 	_overlay_layer.transform = Transform2D(PI / 2.0, Vector2(view.x, 0.0)) if _turned else Transform2D.IDENTITY
-	_distance = (short_side / 2.0) / tan(deg_to_rad(FOV_DEGREES) / 2.0)
+	_distance = (short_side / 2.0) / tan(deg_to_rad(fov_degrees) / 2.0)
 	_place_camera(Vector2.ZERO)
 	var corners: Array[Vector2] = []
 	for corner: Vector2 in [Vector2.ZERO, Vector2(view.x, 0.0), view, Vector2(0.0, view.y)]:
@@ -324,6 +359,8 @@ func _process(_delta: float) -> void:
 	for card in _cards:
 		_update(card)
 	_overlay.queue_redraw()
+	if _shadow_layer != null:
+		_shadow_layer.queue_redraw()
 	sync_usec += Time.get_ticks_usec() - started
 
 
@@ -530,6 +567,58 @@ func _z(sprite: Sprite2D) -> int:
 			break
 		node = node.get_parent()
 	return clampi(z, -30, 30)
+
+
+# --- Shadows ---------------------------------------------------------------------------------
+
+## A round soft blot, dark in the middle and gone at the rim, stretched into each shadow.
+func _make_shadow_texture() -> GradientTexture2D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.55, 1.0])
+	gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.75), Color(1, 1, 1, 0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill = GradientTexture2D.FILL_RADIAL
+	texture.fill_from = Vector2(0.5, 0.5)
+	texture.fill_to = Vector2(1.0, 0.5)
+	texture.width = 64
+	texture.height = 64
+	return texture
+
+
+## Every character standing in view gets its shadow at its feet, faded with it (a dying enemy's).
+func _draw_shadows() -> void:
+	for card in _cards:
+		if card.kind != Kind.CHARACTER or not card.mirror.visible:
+			continue
+		if card.shadow < 0.0:
+			card.shadow = _shadow_half(card)
+		if card.shadow <= 0.0:
+			continue
+		var half := Vector2(card.shadow, card.shadow * SHADOW_SQUASH)
+		var color := Color(Art.INK, SHADOW_ALPHA * card.mirror.modulate.a)
+		_shadow_layer.draw_texture_rect(_shadow_texture, Rect2(card.root.global_position - half, half * 2.0), false, color)
+
+
+## Half a character's shadow width: from its body's resting size, for the card of its body only
+## (not the parts riding on it), and only for those walking the town (the entity layer: no
+## shadow for stars and parcels lying on the ground).
+func _shadow_half(card: Card) -> float:
+	var root := card.root
+	if not game.entity_layer.is_ancestor_of(root):
+		return 0.0
+	var body: Variant = root.get("_sprite")
+	if body is Sprite2D and body != card.sprite:
+		return 0.0
+	var size_value: Variant = root.get("_size")
+	if size_value is float:
+		return size_value * SHADOW_WIDTH / 2.0
+	# The player and the turrets have a SIZE constant instead.
+	var root_script: Script = root.get_script()
+	var size_constant: Variant = root_script.get_script_constant_map().get("SIZE") if root_script != null else null
+	if size_constant is float:
+		return size_constant * SHADOW_WIDTH / 2.0
+	return 0.0
 
 
 # --- Signs -----------------------------------------------------------------------------------

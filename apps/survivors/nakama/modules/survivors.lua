@@ -53,7 +53,8 @@ client.
   survivors_submit      {map, ms, job, run, cleared, mode} -> {ok, rank, job_rank, best_ms, best_cleared} | {error}
                         mode "daily": {map, ms, job, run, day, mode} -> {ok, rank, best_ms, total_rank, total_ms} | {error}
   survivors_board       {map, mode, job}          -> {records: [...], me: {...}|null, name}
-                        (mode "daily" or "total": no job)
+                        (mode "daily" or "total": no job; mode "daily" with day "yesterday", 0.5.3:
+                        the day before's board, the answer saying day = "yesterday")
 
 `cleared` missing counts as true (a client before .96 sent clears only). A record comes back with
 `ms` (the clear time, or how long the run lasted) and `cleared`.
@@ -436,7 +437,12 @@ local function board(context, payload)
   if not MAPS[map] or (JOB_ONLY[mode] and job == nil) then
     return reply({ error = "invalid" })
   end
-  local records, owner_records = nk.leaderboard_records_list(board_id(map, mode, job), { context.user_id }, BOARD_SIZE, nil, 0)
+  -- Yesterday's day board (0.5.3, the user: 榜单加个昨天): Nakama keeps a board's records after it
+  -- starts over, under the time that day ended, today's 00:00 UTC (in seconds), and lists them when
+  -- asked for that time instead of the current one (0).
+  local yesterday = mode == "daily" and asked.day == "yesterday"
+  local expiry = yesterday and math.floor(day_of(nk.time()) * DAY_MS / 1000) or 0
+  local records, owner_records = nk.leaderboard_records_list(board_id(map, mode, job), { context.user_id }, BOARD_SIZE, nil, expiry)
   records = records or {}
   local ids = {}
   for _, record in ipairs(records) do
@@ -459,16 +465,35 @@ local function board(context, payload)
       job = metadata.job or "", me = record.owner_id == context.user_id }
   end
   local rows = {}
-  for _, record in ipairs(records) do
-    table.insert(rows, row(record))
+  for index, record in ipairs(records) do
+    local listed = row(record)
+    -- A day that's over may come without ranks (Nakama ranks the current day only): the list is in
+    -- rank order from the top, so its place is its rank.
+    if listed.rank == 0 then
+      listed.rank = index
+    end
+    table.insert(rows, listed)
   end
   local me = nil
   if owner_records and owner_records[1] then
     names[context.user_id] = display_name(context.user_id)
     me = row(owner_records[1])
+    -- The player's own record on a day that's over comes with rank 0 (checked on 3.41): its place
+    -- on the list when it's there; otherwise it stays 0 and the game doesn't show it under the list.
+    if me.rank == 0 then
+      for _, listed in ipairs(rows) do
+        if listed.me then
+          me.rank = listed.rank
+        end
+      end
+    end
   end
   -- An empty Lua table encodes as {}, not []: the client reads a missing `records` as none.
   local answer = { me = me, name = display_name(context.user_id) }
+  -- Said back, so the game can tell yesterday's from a server before 0.5.3 answering with today's.
+  if yesterday then
+    answer.day = "yesterday"
+  end
   if #rows > 0 then
     answer.records = rows
   end

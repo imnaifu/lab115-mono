@@ -1503,6 +1503,12 @@ const EN := {
 	"总榜第 %d 名（累计 %s）": "All-time #%d (%s in all)",
 	"今日榜第 %d 名 · 今天最好 %s · %s": "Today #%d · best today %s · %s",
 	"第 %d 局 · %s · %s": "Run #%d · %s · %s",
+	# 0.5.3: the result screen's shorter lines, and yesterday's board
+	"第 %d 局": "Run #%d",
+	"今日榜第 %d 名 · %s": "Today #%d · %s",
+	"总榜第 %d 名": "All-time #%d",
+	"昨天": "Yesterday",
+	"昨天没人上榜": "Nobody made yesterday's board",
 	"撑过 2 分钟才上榜": "Last 2 minutes to get on the boards",
 	"这一局太早了，榜已经换过了": "This run is too old: the boards have moved on",
 	"存活时间": "Time survived",
