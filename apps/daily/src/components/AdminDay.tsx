@@ -29,7 +29,7 @@ import {
   type GateOutcome,
   type ScoredEntry,
 } from "@/lib/stats";
-import { allScored, listDates, readDigest } from "@/lib/store";
+import { allScored, listDigestFiles, readDigestFile } from "@/lib/store";
 
 /**
  * `/admin/<date>` — one run, every article it considered, and why each one did
@@ -52,10 +52,11 @@ import { allScored, listDates, readDigest } from "@/lib/store";
  * point: that is what a rubric or a floor change looks like from the outside.
  */
 export async function AdminDay({ date }: { date: string }) {
-  const digest = await readDigest(date);
+  // As-is: the admin view is where a day still waiting for its takes is visible.
+  const digest = await readDigestFile(date);
   if (!digest) notFound();
 
-  const [entries, dates] = await Promise.all([allScored(), listDates()]);
+  const [entries, dates] = await Promise.all([allScored(), listDigestFiles()]);
   const day = entries.filter((entry) => entry.date === date);
 
   /**
@@ -128,7 +129,7 @@ export async function AdminDay({ date }: { date: string }) {
       nav={
         <>
           <AdminLink href={ADMIN_PATH}>总览</AdminLink>
-          {/* Newer is the SMALLER index — `listDates` is newest-first. Rendered
+          {/* Newer is the SMALLER index — `listDigestFiles` is newest-first. Rendered
               only where there is a day to go to, so the pair never points at a
               date the archive does not have. */}
           {at > 0 ? (

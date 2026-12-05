@@ -12,13 +12,13 @@
  * Pass `--date=2026-08-28` for one day, or nothing for all of them.
  */
 import { fetchMissingBodies } from "@/lib/body-cache";
-import { listDates, readDigest } from "@/lib/store";
+import { listDigestFiles, readDigestFile } from "@/lib/store";
 
 async function main() {
   const asked = process.argv
     .find((arg) => arg.startsWith("--date="))
     ?.slice("--date=".length);
-  const dates = asked ? [asked] : (await listDates()).slice().sort();
+  const dates = asked ? [asked] : (await listDigestFiles()).slice().sort();
   if (!dates.length) {
     console.log("[bodies] no archived digests found under data/repo");
     return;
@@ -28,7 +28,7 @@ async function main() {
   let totalEmpty = 0;
   let totalCached = 0;
   for (const date of dates) {
-    const digest = await readDigest(date);
+    const digest = await readDigestFile(date);
     if (!digest) {
       console.log(`  ${date}  no digest`);
       continue;

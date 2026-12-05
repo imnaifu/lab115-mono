@@ -74,6 +74,19 @@ export const GIT_AUTHOR_NAME = "daily-bot";
 export const GIT_AUTHOR_EMAIL = "daily-bot@lab115.com";
 
 export const CRON = "0 7 * * *";
+
+/**
+ * Mail and search-engine pings for the day — `runAnnounce` in jobs/daily.
+ *
+ * SPLIT FROM CRON ON 2026-12-04, when the scheduled run stopped writing takes:
+ * it pushes at about 07:00:30, a separate pipeline adds the takes on the repo's
+ * main branch around 07:05, the 07:15 sync pulls them, and this fires after
+ * that — it pulls once more itself. A day with no takes by then is not mailed.
+ *
+ * Its minute must stay out of SYNC_CRON's set, for the same lock reason given
+ * there.
+ */
+export const ANNOUNCE_CRON = "20 7 * * *";
 /**
  * The zone every date in this app is expressed in.
  *
@@ -90,14 +103,18 @@ export const TZ = "America/Los_Angeles";
  * whatever is in the clone, so without this they cannot see a digest pushed
  * from anywhere but this container until the next daily run.
  *
+ * EVERY TEN MINUTES ON THE FIVES since 2026-12-04 (it was :07/:22/:37/:52):
+ * the takes now land on the repo a few minutes after the 07:00 run, and the
+ * 07:15 tick is the one that brings them in — see ANNOUNCE_CRON.
+ *
  * Offset off the hour on purpose. The obvious every-15-minutes spelling fires
  * at minute 0, which is also CRON's minute — both callbacks then land in the
  * same tick and fight over the one lock in `jobs/daily.ts`. The sync grabs it
  * first and the daily run, which has no second chance for 24h, dies on "a run
  * is already in progress". Keep the two minute sets disjoint if CRON is ever
- * changed.
+ * changed. ANNOUNCE_CRON's minute (20) is kept out of the set as well.
  */
-export const SYNC_CRON = "7,22,37,52 * * * *";
+export const SYNC_CRON = "5,15,25,35,45,55 * * * *";
 
 /**
  * How many daily slots one run covers. No cross-day dedup state — the window

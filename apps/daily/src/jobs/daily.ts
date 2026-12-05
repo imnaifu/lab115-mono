@@ -12,9 +12,10 @@ import { commitAndPush, ensureRepo } from "@/lib/repo";
 import { sourceOf } from "@/lib/sources";
 import { isCompleteTake } from "@/lib/take";
 import {
-  readDigest,
+  readDigestFile,
   readWorking,
   relPathFor,
+  shownArticles,
   retiredFor,
   writeDigest,
   type WorkingArticle,
@@ -72,6 +73,17 @@ export interface RunOptions {
    * day. A manual `npm run once` leaves it off so re-running is still possible.
    */
   skipIfPublished?: boolean;
+  /**
+   * Write the takes in this run — the default, and what every manual command
+   * does — or leave them to the separate summary pipeline.
+   *
+   * THE SCHEDULED RUN SETS IT FALSE since 2026-12-04. At 07:00 it scores, picks
+   * what publishes (`rank > 0`) and pushes; a pipeline outside this app adds
+   * `summary` to those articles on the repo's main branch around 07:05; the
+   * sync pulls it; `runAnnounce` mails and pings at 07:20. Until the first take
+   * lands the site hides the day — see `isPending` in lib/store.
+   */
+  summarize?: boolean;
 }
 
 /**
@@ -162,7 +174,9 @@ async function fetchAndScore(now: Date): Promise<WorkingDigest> {
 async function publishFrom(
   working: WorkingDigest,
   now: Date,
+  options: { summarize?: boolean } = {},
 ): Promise<Digest> {
+  const summarize = options.summarize ?? true;
   const edited = working.articles.filter(
     (article) => article.score !== (article.modelScore ?? article.score),
   );
@@ -244,7 +258,14 @@ async function publishFrom(
    * a short recommendation, and the page badged it 「今日长文」. All three are
    * gone; every article gets the same take in the same band.
    */
-  await summarizeSurvivors(eligible, verdicts);
+  if (summarize) {
+    await summarizeSurvivors(eligible, verdicts);
+  } else {
+    console.log(
+      `[daily] no takes in this run — ${eligible.length} article(s) chosen, ` +
+        `left to the summary pipeline`,
+    );
+  }
 
   /**
    * EVERY article the day held — what the FILE is written from, and so the
@@ -334,9 +355,11 @@ async function publishFrom(
    * articles on disk, so this line is expected to stay quiet; it is the only
    * alarm for it if it stops being true.
    */
-  const unsummarized = ranked.filter(
-    (item) => !isCompleteTake(verdicts.get(item.id)),
-  );
+  // Only meaningful when this run wrote takes: without them every chosen
+  // article is "unsummarized" by design, and the pipeline fills them in later.
+  const unsummarized = summarize
+    ? ranked.filter((item) => !isCompleteTake(verdicts.get(item.id)))
+    : [];
   if (unsummarized.length) {
     console.error(
       `[daily] ${unsummarized.length} article(s) cleared the floor but have ` +
@@ -357,9 +380,12 @@ async function publishFrom(
    * there is not one missing `en`, so requiring it costs nothing and buys the
    * thing the fallback was covering for: /en never quietly serves Chinese.
    */
+  // Without takes in this run, "published" is the choice alone: every article
+  // past `publishable` gets its `rank`, which is what the summary pipeline reads
+  // to know which ones to write, and what `isPending` reads until it has.
   const published = new Set(
     ranked
-      .filter((item) => isCompleteTake(verdicts.get(item.id)))
+      .filter((item) => !summarize || isCompleteTake(verdicts.get(item.id)))
       .map((item) => item.id),
   );
   console.log(
@@ -404,7 +430,10 @@ async function publishFrom(
      * shown article always has it now, and this stays correct if that ever
      * loosens again.
      */
-    const take = shown
+    // A chosen article with no take yet (the scheduled run) gets its rank and
+    // no `summary`: the pipeline adds it, and until then the page holds it back.
+    const hasTake = shown && isCompleteTake(verdict);
+    const take = hasTake
       ? {
           summary: {
             zh: verdict.zh,
@@ -437,7 +466,7 @@ async function publishFrom(
       // Published articles only, like `rank`: an article that did not publish
       // has no take, so it has no form either. Always "short" now — the one
       // take, shown whole in the list; "long" survives only in archived digests.
-      ...(shown ? { form: "short" as const } : {}),
+      ...(hasTake ? { form: "short" as const } : {}),
       ...reviewOf(item.id),
       ...take,
     };
@@ -472,7 +501,7 @@ async function publishFrom(
    * worked from a fresh fetch — it has no idea what it is about to remove. So the
    * diff happens here, against the file, and lands in `retired` below.
    */
-  const previous = await readDigest(working.date);
+  const previous = await readDigestFile(working.date);
 
   const digest: Digest = {
     date: working.date,
@@ -540,8 +569,12 @@ async function publishFrom(
    * every request inside it is already wrapped, because an index that did not
    * hear about today is the slow path this feature exists to skip, not a reason
    * to lose the digest. See lib/ping.ts.
+   *
+   * NOT IN THE SCHEDULED RUN since 2026-12-04: it writes no takes, so the pages
+   * would be pinged before there is anything on them. `runAnnounce` pings at
+   * 07:20, once the takes have landed.
    */
-  await announcePublished(digest);
+  if (summarize) await announcePublished(digest);
 
   /**
    * The share images are NOT rendered here. They are drawn the first time
@@ -572,9 +605,14 @@ async function publishFrom(
    * `npm run mail -- <date>` sends it afterwards, and the broadcast name makes
    * that safe to run more than once.
    */
-  await mailDigest(digest).catch((error) =>
-    console.error("[daily] mail failed:", error),
-  );
+  // Not in the scheduled run either — same reason as the pings above.
+  if (summarize) {
+    await mailDigest(digest).catch((error) =>
+      console.error("[daily] mail failed:", error),
+    );
+  } else {
+    console.log("[daily] mail and pings wait for the takes — see runAnnounce");
+  }
 
   console.log(
     `[daily] run done — ${digest.stats.shown} shown of ` +
@@ -615,7 +653,9 @@ export async function runDaily(
     // AFTER the pull, never before: a clone that is behind origin would report
     // today as missing and regenerate a day that already exists upstream.
     if (options.skipIfPublished) {
-      const published = await readDigest(date);
+      // The file as-is: a day still waiting for its takes IS published as far
+      // as this run is concerned, and regenerating it would wipe them.
+      const published = await readDigestFile(date);
       if (published) {
         console.log(
           `[daily] ${date} is already published ` +
@@ -627,7 +667,51 @@ export async function runDaily(
     }
 
     const working = await fetchAndScore(now);
-    return await publishFrom(working, now);
+    return await publishFrom(working, now, { summarize: options.summarize });
+  } finally {
+    running = false;
+  }
+}
+
+/**
+ * The scheduled run's other half: mail and search-engine pings for today, once
+ * the summary pipeline has added the takes. ANNOUNCE_CRON fires it at 07:20,
+ * after the 07:15 sync.
+ *
+ * PULLS FIRST, so it reads the takes even if they landed after the last sync.
+ *
+ * NO TAKES, NO MAIL AND NO PINGS — skipped with a warning rather than sent with
+ * bare headlines, and a pinged URL a crawler would find empty is worse than one
+ * pinged late. Re-send by hand with `npm run mail -- <date>` once they are in.
+ * A mail already sent for the day (a manual `npm run once`) is skipped by
+ * `mailDigest`'s own check on the broadcast name.
+ */
+export async function runAnnounce(now = new Date()): Promise<void> {
+  if (running) {
+    console.warn("[daily] announce skipped — a run is in progress");
+    return;
+  }
+  running = true;
+  try {
+    const date = dateKey(now);
+    await ensureRepo();
+    const digest = await readDigestFile(date);
+    if (!digest) {
+      console.warn(`[daily] announce — no digest for ${date}, nothing to send`);
+      return;
+    }
+    const withTake = shownArticles(digest).length;
+    if (withTake === 0) {
+      console.warn(
+        `[daily] announce — ${date} has no takes yet, skipping mail and pings`,
+      );
+      return;
+    }
+    console.log(`[daily] announce — ${date}, ${withTake} article(s) with a take`);
+    await announcePublished(digest);
+    await mailDigest(digest).catch((error) =>
+      console.error("[daily] mail failed:", error),
+    );
   } finally {
     running = false;
   }

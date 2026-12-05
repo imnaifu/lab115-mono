@@ -14,7 +14,7 @@
  *
  * `DRY_RUN=1` renders and reports the size without sending anything at all.
  */
-import { readDigest, readLatest } from "@/lib/store";
+import { readDigestFile, readLatest } from "@/lib/store";
 import { mailDigest } from "./mail";
 
 const args = process.argv.slice(2);
@@ -22,7 +22,9 @@ const test = args.includes("--test");
 const date = args.find((arg) => /^\d{4}-\d{2}-\d{2}$/.test(arg));
 
 async function main(): Promise<void> {
-  const digest = date ? await readDigest(date) : await readLatest();
+  // A named date is read as-is (pending included) — `mailDigest` skips a day
+  // with no takes on its own. No date means the newest day the site shows.
+  const digest = date ? await readDigestFile(date) : await readLatest();
   if (!digest) {
     console.error(`[mail] no digest for ${date ?? "the most recent day"}`);
     process.exit(1);

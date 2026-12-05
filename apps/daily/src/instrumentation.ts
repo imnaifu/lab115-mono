@@ -11,9 +11,9 @@ export async function register(): Promise<void> {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
 
   const cron = await import("node-cron");
-  const { CRON, SYNC_CRON, TZ } = await import("@/lib/config");
+  const { ANNOUNCE_CRON, CRON, SYNC_CRON, TZ } = await import("@/lib/config");
   const { ensureRepo } = await import("@/lib/repo");
-  const { runDaily, syncRepo } = await import("@/jobs/daily");
+  const { runAnnounce, runDaily, syncRepo } = await import("@/jobs/daily");
 
   // Clone on boot so the pages have data to read before the first cron tick.
   try {
@@ -28,8 +28,10 @@ export async function register(): Promise<void> {
     () => {
       // Skip if the day is already in the repo — it may have been generated
       // elsewhere, and rewriting it would pay for the model twice.
-      runDaily(new Date(), { skipIfPublished: true }).catch((error) =>
-        console.error("[daily] cron run failed:", error),
+      // No takes in the scheduled run: a separate pipeline adds them on the
+      // repo's main branch, and `runAnnounce` mails once they are in.
+      runDaily(new Date(), { skipIfPublished: true, summarize: false }).catch(
+        (error) => console.error("[daily] cron run failed:", error),
       );
     },
     { timezone: TZ },
@@ -47,7 +49,19 @@ export async function register(): Promise<void> {
     { timezone: TZ },
   );
 
+  // Mail and pings once the takes are in — see ANNOUNCE_CRON.
+  cron.schedule(
+    ANNOUNCE_CRON,
+    () => {
+      runAnnounce(new Date()).catch((error) =>
+        console.error("[daily] announce failed:", error),
+      );
+    },
+    { timezone: TZ },
+  );
+
   console.log(
-    `[daily] cron registered: "${CRON}" (${TZ}), sync "${SYNC_CRON}"`,
+    `[daily] cron registered: "${CRON}" (${TZ}), sync "${SYNC_CRON}", ` +
+      `announce "${ANNOUNCE_CRON}"`,
   );
 }

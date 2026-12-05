@@ -37,7 +37,7 @@ import {
   judged,
   sourceRows,
 } from "@/lib/stats";
-import { allScored, listDates } from "@/lib/store";
+import { allScored, listDigestFiles } from "@/lib/store";
 
 /**
  * `/admin` — what the scorer has actually been doing, over the whole archive.
@@ -63,7 +63,7 @@ import { allScored, listDates } from "@/lib/store";
  * IT READS THE ARCHIVE ON EVERY REQUEST, uncached. See `allScored`.
  */
 export async function AdminOverview() {
-  const [entries, dates] = await Promise.all([allScored(), listDates()]);
+  const [entries, dates] = await Promise.all([allScored(), listDigestFiles()]);
   const scored = judged(entries);
   const dims = dimensionStats(entries);
   const gate = gateBreakdown(entries);

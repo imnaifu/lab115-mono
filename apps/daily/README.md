@@ -15,10 +15,19 @@ git pull ──→ 当天已有就退出 ──→ 拉全部源，筛出过去 2
   ↓
 取正文（RSS 全文 / 抓原文页）
   ↓
-每篇两次 LLM 调用：① 打分 + 分类  ② 过了门槛的才写摘要
+每篇一次 LLM 调用：打分 + 分类
   ↓
-按分数过门槛 ──→ 按分类排序，每篇一张卡 ──→ 写 JSON ──→ git commit & push ──→ 邮件
+按分数过门槛、按来源名额选出当天的文章（rank > 0）──→ 写 JSON（不带摘要）──→ git commit & push
+  ↓
+07:05 前后 另一个 pipeline 在数据仓库的 main 上给选中的文章补 summary
+  ↓
+07:15 sync 拉下来，这一天才在站上出现（没有摘要的那一天整天隐藏，见 store.ts 的 isPending）
+  ↓
+07:20 再拉一次 ──→ 有摘要就通知 IndexNow / WebSub 并发邮件，一篇都没有就跳过
 ```
+
+**2026-12-04 起定时任务不写摘要**，交给数据仓库那边的 pipeline。手动命令不变：
+`npm run once`、`npm run summary` 照旧自己写摘要、马上发邮件和通知。
 
 ## 命令一览
 
@@ -234,10 +243,11 @@ config.json: photoCaptionMaxChars must be a number between 10 and 200
 
 | | 频率 | 做什么 |
 |---|---|---|
-| `CRON` | 默认每天 07:00 | 拉取 → **当天已有就跳过** → 抓取 + 摘要 + commit + push |
-| `SYNC_CRON` | 默认每小时的 7/22/37/52 分 | **只 `git pull`**，不调模型、不 commit |
+| `CRON` | 默认每天 07:00 | 拉取 → **当天已有就跳过** → 抓取 + 打分 + 选文章 + commit + push（不写摘要、不发邮件） |
+| `SYNC_CRON` | 默认每小时的 5/15/25/35/45/55 分 | **只 `git pull`**，不调模型、不 commit |
+| `ANNOUNCE_CRON` | 默认每天 07:20 | 拉取 → 当天有摘要就通知搜索引擎 + 发邮件，没有就跳过 |
 
-两者的分钟必须错开。两个 cron 共用 `jobs/daily.ts` 里的同一把锁，而抢不到锁时的行为是不对称的：sync 安静跳过（15 分钟后还有下一次），daily 直接抛错（下一次是 24 小时后）。所以 sync 不能落在整点 —— 否则它会先拿到锁，把当天的 digest 挤掉。改 `CRON` 时记得同步挪开 `SYNC_CRON`。
+两者的分钟必须错开。两个 cron 共用 `jobs/daily.ts` 里的同一把锁，而抢不到锁时的行为是不对称的：sync 安静跳过（10 分钟后还有下一次），daily 直接抛错（下一次是 24 小时后）。所以 sync 不能落在整点 —— 否则它会先拿到锁，把当天的 digest 挤掉。改 `CRON` 时记得同步挪开 `SYNC_CRON`。
 
 定时任务带 `skipIfPublished`：仓库里已经有当天的 digest 就直接退出，不抓取也不调模型。
 因为那一天可能已经在别处生成过（笔记本手动跑、上一个容器实例），重跑等于为同一天付两次
@@ -1942,7 +1952,8 @@ docker-compose 注入。整张表就这么长：
 | `REPO_SLUG` / `REPO_BRANCH` | `imnaifu/files` / `main` | digest 提交去哪 |
 | `GIT_AUTHOR_NAME` / `GIT_AUTHOR_EMAIL` | `daily-bot` / `daily-bot@lab115.com` | commit 署名 |
 | `CRON` | `0 7 * * *` | 生成当日 digest |
-| `SYNC_CRON` | `7,22,37,52 * * * *` | 只拉取不生成。分钟必须与 `CRON` 错开 |
+| `SYNC_CRON` | `5,15,25,35,45,55 * * * *` | 只拉取不生成。分钟必须与 `CRON`、`ANNOUNCE_CRON` 错开 |
+| `ANNOUNCE_CRON` | `20 7 * * *` | 摘要补上之后发邮件、通知搜索引擎 |
 | `TZ` | `America/Los_Angeles` | 出版时区。与容器时钟的 `TZ` 环境变量同名但不同物 |
 | `WINDOW_DAYS` / `WINDOW_ANCHOR_HOUR` | `1` / `7` | 每日窗口的长度与分界小时，后者应与 `CRON` 的小时一致 |
 | `MODEL` / `DEEPSEEK_BASE_URL` | `deepseek-v4-flash` / `https://api.deepseek.com` | 换 OpenAI 兼容服务商改这两个 |

@@ -74,7 +74,8 @@ export interface WorkingDigest extends Omit<Digest, "articles"> {
 /** null when that day was never scored — or when it was published, since a
  *  published digest carries no bodies. The caller decides what that means. */
 export async function readWorking(date: string): Promise<WorkingDigest | null> {
-  const digest = (await readDigest(date)) as WorkingDigest | null;
+  // The file as it is: a working digest is exactly the state the site hides.
+  const digest = (await readDigestFile(date)) as WorkingDigest | null;
   return digest;
 }
 
@@ -106,8 +107,14 @@ export async function writeDigest(
   return rel;
 }
 
-/** null when that day was never generated (or the clone isn't there yet). */
-export async function readDigest(date: string): Promise<Digest | null> {
+/**
+ * null when that day was never generated (or the clone isn't there yet).
+ *
+ * THE FILE AS IT IS ON DISK, pending or not — for the jobs and the admin pages.
+ * Everything a reader sees goes through `readDigest` below, which hides a day
+ * whose takes have not landed yet.
+ */
+export async function readDigestFile(date: string): Promise<Digest | null> {
   if (!DATE_RE.test(date)) return null; // also blocks path traversal via [date]
   try {
     const raw = await fs.readFile(absPathFor(date), "utf8");
@@ -117,8 +124,9 @@ export async function readDigest(date: string): Promise<Digest | null> {
   }
 }
 
-/** Every generated date, newest first. Walks daily/<yyyy>/<mm>/. */
-export async function listDates(): Promise<string[]> {
+/** Every generated date, newest first, pending days included. Walks
+ *  daily/<yyyy>/<mm>/. The site lists through `listDates` instead. */
+export async function listDigestFiles(): Promise<string[]> {
   const root = path.join(REPO_PATH, REPO_SUBDIR);
   const dates: string[] = [];
 
@@ -153,8 +161,67 @@ export async function listDates(): Promise<string[]> {
   return dates.sort().reverse();
 }
 
-/** The most recent digest on disk — what `/` falls back to before the first
- *  run of the day has happened. */
+/**
+ * A day the scheduled run has CHOSEN articles for whose takes have not landed.
+ *
+ * Since 2026-12-04 the 07:00 run writes no takes: it scores, picks what
+ * publishes (`rank > 0`), pushes, and a separate pipeline adds `summary` to
+ * those articles on the repo's main branch a few minutes later. Until the first
+ * take arrives the day has nothing to show, and the site hides it outright —
+ * no page, no place in any list — rather than rendering an empty edition.
+ *
+ * `rank > 0` is what separates this from a day that genuinely published
+ * nothing (every article under the floor, every source down), which still
+ * renders as 「今日无更新」. Across the whole archive before this change, `rank > 0`
+ * and "has a summary" picked out exactly the same articles, so no archived day
+ * reads as pending.
+ */
+export function isPending(digest: Digest): boolean {
+  return (
+    shownArticles(digest).length === 0 &&
+    digest.articles.some((article) => article.rank > 0)
+  );
+}
+
+/**
+ * `isPending` per file, keyed by its mtime. `listDates` runs on nearly every
+ * request and would otherwise parse every day's JSON each time; a stat per file
+ * is all a request pays once the cache is warm. The sync's `git reset --hard`
+ * rewrites a file when the takes land, which moves the mtime and drops the entry.
+ */
+const pendingCache = new Map<string, { mtimeMs: number; pending: boolean }>();
+
+async function pendingOnDisk(date: string): Promise<boolean> {
+  let mtimeMs: number;
+  try {
+    mtimeMs = (await fs.stat(absPathFor(date))).mtimeMs;
+  } catch {
+    return false;
+  }
+  const cached = pendingCache.get(date);
+  if (cached && cached.mtimeMs === mtimeMs) return cached.pending;
+  const digest = await readDigestFile(date);
+  const pending = digest ? isPending(digest) : false;
+  pendingCache.set(date, { mtimeMs, pending });
+  return pending;
+}
+
+/** The site's view of a day: null for a pending one, so it 404s and drops out
+ *  of every list exactly like a day that was never generated. */
+export async function readDigest(date: string): Promise<Digest | null> {
+  const digest = await readDigestFile(date);
+  return digest && !isPending(digest) ? digest : null;
+}
+
+/** Every date the site shows, newest first — pending days left out. */
+export async function listDates(): Promise<string[]> {
+  const dates = await listDigestFiles();
+  const pending = await Promise.all(dates.map(pendingOnDisk));
+  return dates.filter((_, i) => !pending[i]);
+}
+
+/** The most recent digest the site shows — what `/` falls back to before the
+ *  first run of the day has happened, or while its takes are still pending. */
 export async function readLatest(): Promise<Digest | null> {
   const [newest] = await listDates();
   return newest ? readDigest(newest) : null;
@@ -273,7 +340,13 @@ export function retiredFor(
   previous: Digest | null,
   next: Digest,
 ): RetiredArticle[] {
-  const live = new Set(shownArticles(next).map((article) => article.id));
+  // `rank > 0` counts as live too: a chosen article still waiting for its take
+  // (the scheduled run writes none — see `isPending`) keeps its URL.
+  const live = new Set(
+    next.articles
+      .filter((article) => article.summary !== undefined || article.rank > 0)
+      .map((article) => article.id),
+  );
 
   const graves = new Map<string, RetiredArticle>();
   for (const entry of previous?.retired ?? []) graves.set(entry.id, entry);
@@ -446,8 +519,9 @@ export async function articlesBySource(): Promise<Map<string, SourceArticle[]>> 
 export async function allScored(): Promise<ScoredEntry[]> {
   const entries: ScoredEntry[] = [];
 
-  for (const date of await listDates()) {
-    const digest = await readDigest(date);
+  // Unfiltered: the admin views count a pending day's scores like any other.
+  for (const date of await listDigestFiles()) {
+    const digest = await readDigestFile(date);
     if (!digest) continue;
 
     for (const article of digest.articles) {

@@ -2,7 +2,12 @@ import { PUBLISH_MIN_SCORE } from "@/lib/categories";
 import type { RawArticle } from "@/lib/fetcher";
 import { commitAndPush, ensureRepo } from "@/lib/repo";
 import { sourceOf } from "@/lib/sources";
-import { listDates, readDigest, relPathFor, writeDigest } from "@/lib/store";
+import {
+  listDigestFiles,
+  readDigestFile,
+  relPathFor,
+  writeDigest,
+} from "@/lib/store";
 import { repairTakes, verdictsFrom } from "@/lib/summarize";
 import { isCompleteTake } from "@/lib/take";
 import type { Article, Digest } from "@/lib/types";
@@ -161,7 +166,7 @@ export async function backfillSummaries(
 
   const dates = options.dates?.length
     ? [...options.dates].sort().reverse()
-    : await listDates();
+    : await listDigestFiles();
 
   const result: BackfillResult = {
     changed: [],
@@ -177,7 +182,7 @@ export async function backfillSummaries(
       break;
     }
 
-    const digest = await readDigest(date);
+    const digest = await readDigestFile(date);
     if (!digest) {
       console.warn(`[daily] backfill — ${date} has no digest, skipping`);
       continue;
