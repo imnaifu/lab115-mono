@@ -34,10 +34,11 @@ import type { Article, Digest } from "@/lib/types";
  * complete. If that matters for a given day, re-score it instead.
  *
  * WHAT IT WILL NOT TOUCH: the score, the review, `modelScore`, `scoredBy`, the
- * order of the list, or any article whose take is already whole. It DOES rewrite
- * `category` and `titleZh` alongside the summary, because those come out of the
- * same reply — see `writeBack` for why taking the summary and leaving them would
- * be the worse choice. And it renumbers `rank` and recomputes `stats.shown`,
+ * order of the list, `category` (the score pass's since 2026-12-04), or any
+ * article whose take is already whole. It DOES rewrite `titleZh` / `titleEn`
+ * alongside the summary, because those come out of the same reply — see
+ * `writeBack` for why taking the summary and leaving them would be the worse
+ * choice. And it renumbers `rank` and recomputes `stats.shown`,
  * because an article that gains a take gains a place on the page, and a file that
  * says otherwise is a file that disagrees with what the site renders.
  */
@@ -93,9 +94,11 @@ function clearedFloor(article: Article): boolean {
  * day worse than it was. `repairTakes` asks with `clear: false` for the same
  * reason, so the two agree: this can improve an article or leave it alone.
  *
- * CATEGORY AND TITLE GO WITH THE SUMMARY. They are fields of the same reply, and
+ * THE TITLES GO WITH THE SUMMARY. They are fields of the same reply, and
  * writing the take while keeping the old ones would leave an article whose
- * Chinese headline was written for a summary that no longer exists. That is the
+ * Chinese headline was written for a summary that no longer exists. The
+ * category does not: it comes from the score pass, which a repair never re-runs,
+ * so the archived one stays. That is the
  * drift this whole file is here to remove, in miniature.
  *
  * RANK IS RENUMBERED AND `stats.shown` RECOMPUTED, over the published set as it
@@ -108,7 +111,7 @@ function clearedFloor(article: Article): boolean {
 function writeBack(
   digest: Digest,
   repaired: Map<string, Article["summary"]>,
-  meta: Map<string, { category: string; titleZh: string; titleEn: string }>,
+  meta: Map<string, { titleZh: string; titleEn: string }>,
 ): Digest {
   const articles = digest.articles.map((article) => {
     const summary = repaired.get(article.id);
@@ -116,7 +119,6 @@ function writeBack(
     const fields = meta.get(article.id)!;
     return {
       ...article,
-      category: fields.category,
       // Omitted rather than stored empty, on the same rule as the run: an absent
       // field means "there is no rewritten headline to show".
       ...(fields.titleZh ? { titleZh: fields.titleZh } : { titleZh: undefined }),
@@ -233,13 +235,12 @@ export async function backfillSummaries(
     await repairTakes(sending, verdicts, eligible.length);
 
     const repaired = new Map<string, Article["summary"]>();
-    const meta = new Map<string, { category: string; titleZh: string; titleEn: string }>();
+    const meta = new Map<string, { titleZh: string; titleEn: string }>();
     for (const article of take) {
       const verdict = verdicts.get(article.id)!;
       if (!isCompleteTake(verdict)) continue;
       repaired.set(article.id, { zh: verdict.zh, en: verdict.en! });
       meta.set(article.id, {
-        category: verdict.category,
         titleZh: verdict.titleZh,
         titleEn: verdict.titleEn,
       });

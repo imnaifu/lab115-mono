@@ -111,9 +111,9 @@ async function fetchAndScore(now: Date): Promise<WorkingDigest> {
       return {
         id: article.id,
         sourceId: article.sourceId,
-        // The summary pass decides the section. Until it runs this is the
-        // fallback, not a classification anyone made.
-        category: FALLBACK_CATEGORY,
+        // The score pass decides the section (since 2026-12-04). The fallback
+        // only stands in for an article whose reply never came back.
+        category: verdict?.category ?? FALLBACK_CATEGORY,
         title: article.title,
         url: article.url,
         author: article.author,

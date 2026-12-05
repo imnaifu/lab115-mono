@@ -66,17 +66,14 @@ export interface SummaryText {
    */
   tags?: string[];
   /**
-   * ONE SENTENCE FROM THE ARTICLE ITSELF, for the day page's 「言论」 block —
-   * the author's or someone quoted in the piece, never ours.
+   * LEGACY, no longer generated AND NO LONGER RENDERED. One sentence from the
+   * article itself — the author's or someone quoted in the piece — for the day
+   * page's 「言论」 block under the list.
    *
-   * CHECKED AGAINST THE BODY BEFORE IT IS STORED, which is what makes it safe to
-   * print in quotation marks: the half written in the article's own language must
-   * appear in the article text, or both halves are dropped (`quoteFrom` in
-   * lib/summarize). The other half is a translation and cannot be checked that
-   * way, so it rides on the checked one.
-   *
-   * Short takes only, and optional: the model may decline when nothing in the
-   * piece stands on its own, and archived takes have none.
+   * Written from 2026-10-24 and dropped on 2026-12-04 together with the block,
+   * its i18n heading and the `quoteFrom` check in lib/summarize. Archived
+   * digests from that span still carry it; it stays on the type so they are
+   * described truthfully, and nothing reads it.
    */
   quote?: string;
 }

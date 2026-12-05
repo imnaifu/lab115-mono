@@ -304,6 +304,8 @@ export interface Verdict {
   /** The four findings the score was written after. Empty strings when the
    *  score pass never answered for this article. */
   review: ScoreReview;
+  /** The section, from the SCORE pass since 2026-12-04 — see
+   *  SCORE_CATEGORY_RULES. The summary pass neither asks for it nor clears it. */
   category: string;
   /** The REWRITTEN Chinese headline; "" when it came back empty or merely echoed
    *  the original. See `titleZh` in types.ts. */
@@ -340,10 +342,11 @@ export function verdictsFrom(
     judged: boolean;
     score: number;
     review?: ScoreReview;
+    /** The score pass's section — carried in so the summary pass keeps it. */
+    category?: string;
     /** The summary pass's own fields, when the day already has them. Carrying
      *  them in is what makes a re-run cheap: an article that arrives with a
      *  thesis is not in `missing`, so no request is made for it. */
-    category?: string;
     titleZh?: string;
     summary?: { zh: SummaryText; en?: SummaryText };
   }>,
@@ -532,6 +535,21 @@ const BODY_MIN_CHARS = USER_CONFIG.bodyMinChars;
 const SCORE_TEMPERATURE = 0;
 
 /**
+ * The section list for the score pass, built from config.json like every other
+ * place that names a category.
+ *
+ * CLASSIFICATION MOVED HERE ON 2026-12-04. It was the last field of the summary
+ * pass's reply, which tied an article's section to a take being written: an
+ * article turned down at the floor kept the fallback section, and retiring the
+ * summary pass — or handing the take to another job — would have taken the
+ * sections with it. It is one more short field on a reply every article already
+ * gets, and it is read apart from the score (see `applyScores`).
+ */
+const SCORE_CATEGORY_RULES = CATEGORIES.map(
+  (c) => `- "${c.id}" — ${c.hint}`,
+).join("\n");
+
+/**
  * EXPORTED FOR THE CALIBRATION HARNESS, not for the app — `data/experiment*.ts`
  * scores an archived day against this exact string plus one extra dimension, and
  * a copy of the prompt there would drift from this one the first time it changed.
@@ -586,13 +604,16 @@ You are given ONE article and you return ONE json object. No wrapper, no array �
 
 FIVE DIMENSIONS. Each gets a WHOLE NUMBER FROM 1 TO 10 and one sentence saying why. You do NOT return a total score.
 
+Then ONE more field, "category": the section of the site the piece is filed under. It is not a dimension and must not move any number — see the last section below.
+
 Return exactly this shape:
 {
   "pull": { "note": "...", "score": 5 },
   "stakes": { "note": "...", "score": 5 },
   "talkable": { "note": "...", "score": 5 },
   "accessible": { "note": "...", "score": 5 },
-  "payoff": { "note": "...", "score": 5 }
+  "payoff": { "note": "...", "score": 5 },
+  "category": "tech"
 }
 
 CRITICAL: WRITE THE NOTE BEFORE THE NUMBER in each object. Every note must cite specific claims, examples, or evidence from the text. A generic note that could apply to any article caps the score at 5.
@@ -664,13 +685,19 @@ This is NOT craft either. Do not score prose, structure, length, repetition or p
 7-8: Answered, but the reader is made to work for it, or the answer arrives with one hole in it.
 5-6: Answered vaguely, or the answer turns out to be "it depends" / "more research is needed" / "time will tell". Most articles are here.
 3-4: The subject is raised and never resolved — the interesting claim is asserted and nowhere supported, or the piece circles the question for its whole length.
-1-2: There is nothing behind it: a single sentence of content padded out, a pitch for a subscription or a product, or an argument that never gets past its own premise.`;
+1-2: There is nothing behind it: a single sentence of content padded out, a pitch for a subscription or a product, or an argument that never gets past its own premise.
+
+## "category" — which section it is filed under (分类)
+
+NOT A SCORE. It decides which section of the site lists the piece and nothing else, so it must not change any number above. Pick exactly ONE id from this list — the one that fits best — and never invent one:
+${SCORE_CATEGORY_RULES}`;
 
 /**
  * THE SHAPE, IN THE ORDER SCORE_SYSTEM ASKS FOR IT — and a worked calibration.
  *
- * Both halves matter. The keys have to match SCORE_WEIGHTS exactly (a startup
- * check below enforces it), and THE NUMBERS ARE READ AS TYPICAL.
+ * Both halves matter. The dimension keys have to match SCORE_WEIGHTS exactly (a
+ * startup check below enforces it) — `category` rides along and is not one of
+ * them — and THE NUMBERS ARE READ AS TYPICAL.
  *
  * It is scored against the CURRENT bands, where 5-6 is the ordinary good
  * article. Every number below is one the rubric can be checked against: the 9s
@@ -687,7 +714,8 @@ const SCORE_EXAMPLE = `{
   "stakes": { "note": "It changes what the reader does with the next prescription they are handed, and names the alternative: stop when symptoms resolve, on the doctor's advice.", "score": 8 },
   "talkable": { "note": "The retellable line is that the standard course length was set by one 1940s pneumonia trial and never revisited, which lands in one sentence with no setup.", "score": 7 },
   "accessible": { "note": "Resistance and course length are explained in plain words on the spot; no clinical background is needed to follow the argument.", "score": 8 },
-  "payoff": { "note": "It answers the question with a specific mechanism — resistance is selected for in the gut flora, not in the infecting organism, so the extra days add risk without benefit — though the closing section drifts into unrelated advice about probiotics.", "score": 7 }
+  "payoff": { "note": "It answers the question with a specific mechanism — resistance is selected for in the gut flora, not in the infecting organism, so the extra days add risk without benefit — though the closing section drifts into unrelated advice about probiotics.", "score": 7 },
+  "category": "science"
 }`;
 
 // --- pass 2: both summaries, for survivors only -----------------------------
@@ -897,9 +925,6 @@ const THESIS_RULES = `它是**标题下面那一句**，页面上不带标签，
 - **${THESIS_MIN} 到 ${THESIS_MAX} 字**，一句话。
 - **不许复述标题。** 标题写「耳朵会习惯噪音，身体不会」，导语就不能写「长期噪音不会因为你习惯了就无害」。标题负责让人停下来，导语负责给出事实：**谁、做了什么、结果是什么、数字是多少**。`;
 
-const CATEGORY_RULES = `只能从下面这个列表里选一个，选最贴切的那个，绝不要自己造。
-${CATEGORIES.map((c) => `- "${c.id}" — ${c.hint}`).join("\n")}`;
-
 /* SUMMARY_SYSTEM LIVED HERE — the long read's prompt, for the one article a day
    at the top of the ranking: a retelling with two or three `##` headings and a
    「为什么值得关注」 field (`zh_why` / `en_why`). Deleted on 2026-12-01 with the long
@@ -970,10 +995,8 @@ ${VOICE_RULES}
 - "zh_text" —— 推荐语，**一整个字符串，不是数组**。段落之间写 "\\n\\n"。
 - "en_title" —— 把写好的 "zh_title" 译成英文，见下面「标题」。
 - "en_thesis" 和 "en_text" —— 同一条推荐语的英文版，见下面「英文」。
-- "zh_quote" 和 "en_quote" —— 原文里的一句原话，见下面「言论」。**允许是空字符串**。
-- "category" —— 见下面「分类」。
 
-**按上面的顺序填字段。** 中文先写完，英文从写好的中文来；"category" 放最后。
+**按上面的顺序填字段。** 中文先写完，英文从写好的中文来。
 
 一篇文章一条。绝不允许一条盖住几篇、少写几篇，或者给没给你的文章编一条。
 
@@ -985,22 +1008,9 @@ ${TITLE_RULES}
 
 ${THESIS_RULES}
 
-## 言论 "zh_quote" / "en_quote"
-
-从原文里挑**一句**最值得单独拎出来的话，放进当天页面底部的「言论」栏。可以是作者说的，也可以是文中受访者、研究者说的。读者没读过这篇也能看懂、看完会想一想的那种。
-
-- **必须是原文里真有的一句，一个字都不许改。** 原文是英文："en_quote" **一字不差照抄原句**，"zh_quote" 是它的忠实翻译。原文是中文："zh_quote" **一字不差照抄原句**，"en_quote" 是它的忠实翻译。不许改写、不许把两句拼成一句、不许自己总结一句当引语。照抄的那一半会被程序拿去和原文逐字比对，对不上整条作废。
-- **只要一两句，中文 20 到 80 字。** 太长就换一句短的，不要截断。
-- **不要和推荐语里已经引用过的话重复。**
-- 原文没有能单独站住的一句（数据报告、清单、通篇转述），**两个都写空字符串 ""**。宁缺毋滥。
-
 ## 英文
 
-${EN_RULES}
-
-## 分类 "category"
-
-${CATEGORY_RULES}`;
+${EN_RULES}`;
 
 /**
  * ONE entry, because BATCH_SIZE is 1. THIS AND TAKE_SYSTEM MUST CHANGE
@@ -1050,13 +1060,6 @@ const EXAMPLE_EN_TITLE = `History was moved by dinner, not by emperors`;
 const EXAMPLE_EN_THESIS = `History was not driven by kings and generals but by the everyday needs of countless ordinary families trying to put dinner on the table.`;
 const EXAMPLE_EN_TEXT = `Textbooks give emperors and generals the centre stage. This piece zooms in on Mesopotamia 4,000 years ago and finds that what really held the whole production together was ordinary households and their dinners.\\n\\nA family's first job there was growing barley. Two great rivers watered rich soil, so one household could feed more mouths. People were labour and labour was an army, so wherever families ate well, a superpower grew.\\n\\nThe best part is where the state comes from: digging canals and holding back floods took thousands of households at once, somebody had to organise it, and at times people had to be forced to turn up. That is how the first governments got squeezed into existence.\\n\\nMarkets came about the same way. An ox and an iron plough were beyond one family's savings, so neighbours chipped in, bought one between them and took turns. The more people needed what they could not make, the more they traded, and cities and trade routes grew out of it.\\n\\nNext time you open a history book, the grain prices may be the page to find first, and only then who was emperor.`;
 
-/* The quote pair for the example. The example article is a hand-written stand-in,
-   so this sentence is "from" it the same way the rest of the example is; the
-   point it demonstrates is the shape — one sentence, standing on its own, with
-   the translation beside it. */
-const EXAMPLE_ZH_QUOTE = `帝王将相站在台前，台下推着剧情往前走的，是一张张要吃饭的嘴。`;
-const EXAMPLE_EN_QUOTE = `The emperors stood at the front of the stage; what moved the plot along from below was a great many people who needed to eat.`;
-
 const TAKE_EXAMPLE = `{
   "articles": [
     {
@@ -1065,10 +1068,7 @@ const TAKE_EXAMPLE = `{
       "zh_text": "${EXAMPLE_ZH_TEXT}",
       "en_title": "${EXAMPLE_EN_TITLE}",
       "en_thesis": "${EXAMPLE_EN_THESIS}",
-      "en_text": "${EXAMPLE_EN_TEXT}",
-      "zh_quote": "${EXAMPLE_ZH_QUOTE}",
-      "en_quote": "${EXAMPLE_EN_QUOTE}",
-      "category": "culture"
+      "en_text": "${EXAMPLE_EN_TEXT}"
     }
   ]
 }`;
@@ -1268,9 +1268,13 @@ function applyScores(
     // judged" path instead of scoring it as though the model had judged it
     // harshly. Partial replies were the failure mode the old single `score`
     // field hid, because one missing number looked like a low one.
+    const verdict = out.get(article.id)!;
+    // Read before the review and kept even when the review is unusable: the
+    // section is not part of the score, and `resolveCategory` already turns a
+    // missing or unknown value into the fallback.
+    verdict.category = resolveCategory(row.category);
     const review = readReview(row);
     if (!review) continue;
-    const verdict = out.get(article.id)!;
     verdict.judged = true;
     verdict.review = review;
     verdict.score = totalScore(review);
@@ -1316,21 +1320,14 @@ function applySummaries(
     const article = pick(group, row.index);
     if (!article) continue;
     const verdict = out.get(article.id)!;
-    const quote = quoteFrom(row, article);
 
     const zhThesis = asText(row.zh_thesis);
     if (zhThesis) {
-      verdict.category = resolveCategory(row.category);
       verdict.titleZh = rewrittenTitle(row.zh_title, article.title);
       verdict.titleEn = rewrittenTitle(row.en_title, article.title);
       verdict.zh = {
         thesis: zhThesis,
         text: asBody(row.zh_text),
-        // Omitted rather than stored empty, on the same rule as `titleZh` and
-        // the English half: an absent field means "there are none", and an
-        // empty string would make a model that skipped the field look like one
-        // that considered the question and came back with nothing.
-        ...(quote ? { quote: quote.zh } : {}),
       };
     }
 
@@ -1340,57 +1337,19 @@ function applySummaries(
       verdict.en = {
         thesis: enThesis,
         text: enText,
-        ...(quote ? { quote: quote.en } : {}),
       };
     }
   }
 }
 
-/**
- * The 「言论」 pair, or null — and null whenever the quote cannot be shown to be
- * in the article.
- *
- * A QUOTE IS THE ONE FIELD PRINTED AS SOMEBODY ELSE'S WORDS, so it is the one
- * field checked mechanically rather than trusted to the prompt. The half in the
- * article's own language has to appear in the body; the other half is a
- * translation and rides on that check. Both halves or neither — a quote in one
- * language only would put different sources' words on the two sites.
- *
- * Comparison ignores punctuation, symbols, whitespace and case on both sides:
- * curly versus straight quotes, an em dash for a hyphen and a line break inside
- * the sentence are how a faithful copy differs from the page, and none of them
- * changes a word. Every letter and every character still has to match in order.
- *
- * Which language is "the article's own" is read off the body — mostly CJK means
- * the Chinese half is the copy. No body (the fetch failed) means nothing to check
- * against, and an unchecked quote is not printed.
- */
-function quoteFrom(
-  row: Record<string, unknown>,
-  article: RawArticle,
-): { zh: string; en: string } | null {
-  const zh = asText(row.zh_quote);
-  const en = asText(row.en_quote);
-  if (!zh || !en) return null;
-
-  const body = article.body ?? "";
-  const letters = body.replace(/\s/g, "");
-  const cjk = (letters.match(/\p{Script=Han}/gu) ?? []).length;
-  const original = cjk > letters.length * 0.2 ? zh : en;
-
-  const bare = (text: string) =>
-    text.normalize("NFKC").toLowerCase().replace(/[\p{P}\p{S}\s]/gu, "");
-  if (body && bare(body).includes(bare(original))) return { zh, en };
-
-  console.warn(
-    `[daily] quote dropped — not found verbatim in the article: ${article.title}`,
-  );
-  return null;
-}
-
 function asText(value: unknown): string {
   return String(value ?? "").trim();
 }
+
+/* `quoteFrom` LIVED HERE — it read `zh_quote` / `en_quote` into
+   `SummaryText.quote` after checking the original-language half against the
+   body. The prompt stopped asking on 2026-12-04, when the day page's 「言论」
+   block went; archived digests still carry the field, and nothing reads it. */
 
 /* `whyItMatters` LIVED HERE — it read the long read's optional `zh_why` /
    `en_why` into `SummaryText.whyItMatters`. Nothing asks for that field any more;
@@ -2117,7 +2076,8 @@ async function summarizeGroup(
     if (!clear) continue;
     const verdict = out.get(article.id)!;
     const empty = emptyVerdict();
-    verdict.category = empty.category;
+    // `category` is left alone: it comes from the score pass, and clearing it
+    // here would file every re-summarized article under the fallback section.
     verdict.titleZh = empty.titleZh;
     verdict.titleEn = empty.titleEn;
     verdict.zh = empty.zh;

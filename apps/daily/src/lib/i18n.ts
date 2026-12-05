@@ -436,10 +436,9 @@ const STRINGS = {
 
     /* `whyItMatters`（「为什么值得读」）和 `longRead`（「今日长文」）原来在这里。
        2026-12-01 去掉了长文：每篇都是同一种推荐语，不再有要点进去读的那一篇，
-       也不再有概要末尾那块「为什么值得读」，两个标签一起删了。 */
-
-    /** 当天页面底部那一栏：从当天文章里各摘一句原话。 */
-    quotesHeading: "言论",
+       也不再有概要末尾那块「为什么值得读」，两个标签一起删了。
+       `quotesHeading`（「言论」）也在这里，2026-12-04 当天页面底部那一栏连同
+       `SummaryText.quote` 一起去掉了。 */
 
     /** 开头那张照片的出处，署名行里夹在作者和许可之间。作者名和许可名都是数据，
         只有这个词是文案，所以只有它在这里。 */
@@ -815,8 +814,8 @@ const STRINGS = {
 
     related: "You might also read",
 
-    /* `whyItMatters` and `longRead` went on 2026-12-01 — see the Chinese side. */
-    quotesHeading: "Quotes",
+    /* `whyItMatters` and `longRead` went on 2026-12-01, `quotesHeading` on
+       2026-12-04 — see the Chinese side. */
 
     photoSource: "Wikimedia Commons",
 

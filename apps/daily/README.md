@@ -15,7 +15,7 @@ git pull ──→ 当天已有就退出 ──→ 拉全部源，筛出过去 2
   ↓
 取正文（RSS 全文 / 抓原文页）
   ↓
-每篇两次 LLM 调用：① 只打分  ② 过了门槛的才写摘要 + 分类
+每篇两次 LLM 调用：① 打分 + 分类  ② 过了门槛的才写摘要
   ↓
 按分数过门槛 ──→ 按分类排序，每篇一张卡 ──→ 写 JSON ──→ git commit & push ──→ 邮件
 ```
@@ -2154,7 +2154,7 @@ id 就是 `config.json` 里的 `Category.id`：`tech` / `business` / `investing`
 得到，站上每一个 URL 从写出来的第二天早上开始贬值，没有任何一页在积累东西。话题页是相
 反的形状：地址永远不变，内容每周都在长，而且它是人真的会打进搜索框的词。
 
-**主语是 category，不是 tag。** `Article.category` 是摘要那一轮按 `config.json` 里写
+**主语是 category，不是 tag。** `Article.category` 是打分那一轮（12-04 之前是摘要那一轮）按 `config.json` 里写
 的边界（`Category.hint`）逐篇判的，一篇一个值，覆盖全归档。`SummaryText.tags` 是另一
 条路，而且不成立：prompt 早就不要它了，96 篇归档里只有 35 篇带，而且它当初是给小红书
 的分享文案用的，不是主题索引 —— 拿模型某个周二随口吐的三个词去造 URL，就是「为 SEO 造

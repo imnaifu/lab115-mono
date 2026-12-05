@@ -36,9 +36,10 @@ function absPathFor(date: string): string {
  * There is no separate plan file, and that is the point — the thing you edit is
  * the thing that gets published, so there is no second format to learn and no
  * question of which one is authoritative. Two commands, two halves of the
- * record: `score` writes `score` / `modelScore` / `review`, `summary` writes
- * `summary` / `category` / `titleZh`, and neither reads the other's back to
- * decide anything.
+ * record: `score` writes `score` / `modelScore` / `review` / `category`,
+ * `summary` writes `summary` / `titleZh` / `titleEn`, and neither reads the
+ * other's back to decide anything. (`category` was the summary half's until
+ * 2026-12-04; the summary pass now carries it through untouched.)
  *
  * ONE difference from a published digest, and it is temporary: every article
  * carries its `body`. The summary pass needs it, and re-fetching instead would
