@@ -24,7 +24,7 @@ Download a post's images, video and text
 
 1. Open any RedNote post
 
-2. Click the extension icon and open the "Download Single Post" tab
+2. Click the extension icon and open the "Download Post" tab
 
 3. Select the images, video and text you want, then download them into one folder
 

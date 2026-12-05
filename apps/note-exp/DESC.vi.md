@@ -32,7 +32,7 @@ Xuất danh sách ghi chú
 
 1. Mở trang chủ, trang kết quả tìm kiếm, trang cá nhân hoặc mục đã lưu trên Xiaohongshu và chờ ghi chú tải xong
 
-2. Nhấp vào biểu tượng tiện ích và mở thẻ "Xuất danh sách ghi chú"
+2. Nhấp vào biểu tượng tiện ích và mở thẻ "Xuất danh sách"
 
 3. Tiếp tục cuộn để thu thập thêm ghi chú, nhấp "Xuất CSV" để lưu, hoặc "Xóa" để bắt đầu lại
 

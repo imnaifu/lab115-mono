@@ -42,7 +42,7 @@ S["en"] = {
     ],
     "pv_h": "See it in action", "pv_label": "Screens",
     "pv": [
-        ("post", "Single post", "The Download Single Post tab listing a post's video and all of its images, each with a checkbox",
+        ("post", "Single post", "The Download Post tab listing a post's video and all of its images, each with a checkbox",
          "Every image &amp; video, saved in <mark>one&nbsp;click</mark>", "Open any RedNote post, tick what you want, and download it all into a single folder.",
          ["Watermark-free original video when available", "Live Photos and the post text (.txt) too", "Pick only the files you need"]),
         ("folder", "Auto-organized", "A Downloads folder named after the post title, holding title_1.mp4 and title_1.jpg to title_9.jpg",
@@ -58,7 +58,7 @@ S["en"] = {
     "how_h": "Three steps",
     "steps": [
         ("browser", "fill-sky", "Open RedNote", "The home feed, search results, a profile, your Collections, or any post."),
-        ("click", "fill-pink", "Click the icon", "Choose Export Note List or Download Single Post. On a list, keep scrolling to collect more notes."),
+        ("click", "fill-pink", "Click the icon", "Choose Export Note List or Download Post. On a list, keep scrolling to collect more notes."),
         ("saved", "fill-mint", "Export or download", "Click Export CSV for the spreadsheet, or tick images and video and download them. Clear starts over."),
     ],
     "priv_h": "Your notes stay with you",
@@ -746,7 +746,7 @@ S["vi"] = {
         ("folder", "Tự sắp xếp", "Thư mục Downloads: một thư mục đặt tên theo tiêu đề bài, chứa tiêu đề_1.mp4 và tiêu đề_1.jpg đến tiêu đề_9.jpg",
          "Một bài viết, <mark>một&nbsp;thư&nbsp;mục</mark>", "Mỗi lần tải vào một thư mục đặt tên theo tiêu đề bài; mỗi tệp mang tiêu đề kèm số thứ tự.",
          ["Thư mục theo tiêu đề bài", "Tệp đặt tên tiêu đề_1, tiêu đề_2…", "Không bao giờ ghi đè tệp cũ"]),
-        ("list", "Danh sách", "Thẻ Xuất danh sách ghi chú: đã thu thập 128 ghi chú, mỗi mục có tiêu đề, tác giả, số thích, lưu, bình luận và ngày",
+        ("list", "Danh sách", "Thẻ Xuất danh sách: đã thu thập 128 ghi chú, mỗi mục có tiêu đề, tác giả, số thích, lưu, bình luận và ngày",
          "Cuộn là thu thập, xuất <mark>bất cứ lúc nào</mark>", "Lướt trang chủ, kết quả tìm kiếm hoặc trang cá nhân — mọi ghi chú bạn lướt qua đều được thu thập và loại trùng.",
          ["Trang chủ · Tìm kiếm · Cá nhân · Đã lưu", "Tự loại trùng, đếm theo thời gian thực", "Tiêu đề, tác giả và số tương tác"]),
         ("csv", "CSV", "Tệp CSV đã xuất mở trong bảng tính, với các cột Title, Author Name, Publish Time, Like Count, Collect Count",
@@ -756,7 +756,7 @@ S["vi"] = {
     "how_h": "Ba bước",
     "steps": [
         ("browser", "fill-sky", "Mở Xiaohongshu", "Trang chủ, kết quả tìm kiếm, trang cá nhân, mục đã lưu hoặc một bài viết bất kỳ."),
-        ("click", "fill-pink", "Nhấp vào biểu tượng", "Chọn Xuất danh sách ghi chú hoặc Tải bài viết. Ở trang danh sách, cứ cuộn tiếp để thu thập thêm."),
+        ("click", "fill-pink", "Nhấp vào biểu tượng", "Chọn Xuất danh sách hoặc Tải bài viết. Ở trang danh sách, cứ cuộn tiếp để thu thập thêm."),
         ("saved", "fill-mint", "Xuất hoặc tải xuống", "Nhấp Xuất CSV để lưu bảng tính, hoặc chọn ảnh và video rồi tải xuống. Xóa để bắt đầu lại."),
     ],
     "priv_h": "Ghi chú ở lại với bạn",

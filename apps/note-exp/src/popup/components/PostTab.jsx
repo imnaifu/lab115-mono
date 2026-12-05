@@ -90,6 +90,9 @@ export default function PostTab({ L, s }) {
         <b className="font-display font-extrabold text-ink">{post.images.length}</b> {L.imageUnit}
         {liveCount > 0 && <> · {L.liveCount(liveCount)}</>}
       </div>
+      {/* The panel follows whatever note is open on the page, and nothing else
+          on this tab says how to get a different one in here. */}
+      <div className="text-[12px] leading-[18px] text-ink-muted -mt-1 mb-3">{L.postHint}</div>
 
       {/* note text → .txt file, first: it's the one thing every note has */}
       <Label className="mb-2">{L.textWord}</Label>

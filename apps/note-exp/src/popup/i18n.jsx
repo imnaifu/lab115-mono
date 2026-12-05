@@ -50,12 +50,12 @@ export const STR = {
     unit: "条",
     fromPages: (m) => `来自 ${m} 页`,
     capturing: "采集中…",
-    pageHint: "在网页上继续向下滚动，新加载的笔记会自动采集",
+    pageHint: "在网页上继续往下滚，笔记会自动加进来；采够了点下方「导出 CSV」",
     simScroll: "模拟页面滚动 +1 页",
     pageEnd: (t) => `页面已到底 · 共 ${t} 条`,
-    nopageT: "未检测到笔记列表",
+    nopageT: "先打开一个笔记列表",
     nopageS:
-      "打开小红书的首页推荐、搜索结果、用户主页或收藏页，笔记加载出来后会自动显示在这里。",
+      "小红书的首页推荐、搜索结果、用户主页或收藏页都行。在网页上往下滚，加载出来的笔记会自动加进来，采够了点「导出 CSV」。",
     back: "返回",
     footRows: (t, p) => `${t} 条 · ${p} 页`,
     exportCsv: "导出 CSV",
@@ -83,8 +83,9 @@ export const STR = {
     savedN: (n) => `已保存 ${n} 个文件`,
     savedPath: (name) => `下载/${name}`,
     dedup: (r, d) => (d > 0 ? `已接收 ${r} · 跳过 ${d} 条重复` : `已接收 ${r}`),
-    errT: "当前不是笔记详情页",
-    errS: "打开一篇小红书笔记，它的视频、图片和正文会自动显示在这里。",
+    errT: "先在网页上点开一篇笔记",
+    errS: "首页、搜索结果、用户主页里点开都行。点开后，它的视频、图片和正文会显示在这里，勾选要的内容，再点「下载选中」。",
+    postHint: "要下载别的笔记，在网页上点开它，这里会自动换过去",
     // A RedNote tab opened before install/update whose script couldn't be attached.
     reloadT: "刷新一下页面就能用",
     reloadS:
@@ -124,7 +125,7 @@ export const STR = {
     tip: "Buy me a coffee",
     tipDone: "Found it useful? Buy me a coffee",
     tabList: "Export Note List",
-    tabPost: "Download Single Post",
+    tabPost: "Download Post",
     openNote: "Open the post",
     demoH: "Jump to state · Demo",
     demoSearch: [
@@ -144,13 +145,12 @@ export const STR = {
     unit: "items",
     fromPages: (m) => `from ${m} ${m > 1 ? "pages" : "page"}`,
     capturing: "Capturing…",
-    pageHint:
-      "Scroll down on the page — newly loaded notes are captured automatically",
+    pageHint: "Keep scrolling the page to add notes; click Export CSV below when done",
     simScroll: "Simulate page scroll +1",
     pageEnd: (t) => `end of page · ${t} items total`,
-    nopageT: "No note list detected",
+    nopageT: "Open a note list first",
     nopageS:
-      "Open RedNote's home feed, a search results page, a user profile or a Collections tab. Notes show up here as soon as they load.",
+      "RedNote's home feed, search results, a user profile or a Collections tab all work. Scroll down the page and loaded notes are added here; click Export CSV when you have enough.",
     back: "Back",
     footRows: (t, p) => `${t} items · ${p} ${p > 1 ? "pages" : "page"}`,
     exportCsv: "Export CSV",
@@ -179,8 +179,9 @@ export const STR = {
     savedPath: (name) => `Downloads/${name}`,
     dedup: (r, d) =>
       d > 0 ? `${r} received · ${d} duplicate(s) skipped` : `${r} received`,
-    errT: "Not a post detail page",
-    errS: "Open a Xiaohongshu post and its video, images and text show up here automatically.",
+    errT: "Open a post on the page first",
+    errS: "Open one from the home feed, search results or a profile. Its video, images and text show up here; tick what you want, then click Download.",
+    postHint: "To download another post, open it on the page and this switches to it",
     reloadT: "Reload this page",
     reloadS:
       "This page was open before the extension was installed or updated, so the extension can't read it yet. Reload it and it will work.",
@@ -224,10 +225,10 @@ export const STR = {
     captured: "已收集",
     unit: "則",
     capturing: "收集中…",
-    pageHint: "在網頁上繼續往下捲動，新載入的筆記會自動收集",
-    nopageT: "未偵測到筆記列表",
+    pageHint: "在網頁上繼續往下捲動，筆記會自動加進來；收集夠了點下方「匯出 CSV」",
+    nopageT: "先開啟一個筆記列表",
     nopageS:
-      "開啟小紅書的首頁推薦、搜尋結果、使用者主頁或收藏頁，筆記載入後會自動顯示在這裡。",
+      "小紅書的首頁推薦、搜尋結果、使用者主頁或收藏頁都可以。在網頁上往下捲動，載入的筆記會自動加進來，收集夠了點「匯出 CSV」。",
     exportCsv: "匯出 CSV",
     clear: "清空",
     exporting: (t) => `正在匯出 ${t} 則資料…`,
@@ -252,8 +253,9 @@ export const STR = {
     savedN: (n) => `已儲存 ${n} 個檔案`,
     savedPath: (name) => `下載/${name}`,
     dedup: (r, d) => (d > 0 ? `已接收 ${r} · 略過 ${d} 則重複` : `已接收 ${r}`),
-    errT: "目前不是筆記頁面",
-    errS: "開啟一篇小紅書筆記，它的影片、圖片和內文會自動顯示在這裡。",
+    errT: "先在網頁上點開一篇筆記",
+    errS: "首頁、搜尋結果、使用者主頁裡點開都可以。點開後，它的影片、圖片和內文會顯示在這裡，勾選要的內容，再點「下載所選」。",
+    postHint: "要下載別的筆記，在網頁上點開它，這裡會自動換過去",
     reloadT: "重新整理一下頁面就能用",
     reloadS:
       "這個頁面是在擴充功能安裝或更新之前開啟的，擴充功能還讀不到它，重新整理一下就好。",
@@ -300,10 +302,10 @@ export const STR = {
     unit: "개",
     capturing: "수집 중…",
     pageHint:
-      "페이지를 계속 아래로 스크롤하면 새로 불러온 노트가 자동으로 수집됩니다",
-    nopageT: "노트 목록을 찾을 수 없습니다",
+      "페이지를 계속 아래로 스크롤하면 노트가 자동으로 추가됩니다. 다 모았으면 아래 'CSV 내보내기'를 누르세요",
+    nopageT: "먼저 노트 목록을 여세요",
     nopageS:
-      "샤오홍슈 홈 피드, 검색 결과, 프로필 또는 저장 탭을 열면 노트가 불러와지는 대로 여기에 자동으로 표시됩니다.",
+      "샤오홍슈 홈 피드, 검색 결과, 프로필, 저장 탭 모두 됩니다. 페이지를 아래로 스크롤하면 불러온 노트가 자동으로 추가되고, 다 모았으면 'CSV 내보내기'를 누르세요.",
     exportCsv: "CSV 내보내기",
     clear: "지우기",
     exporting: (t) => `${t}개 항목 내보내는 중…`,
@@ -329,8 +331,9 @@ export const STR = {
     savedPath: (name) => `다운로드/${name}`,
     dedup: (r, d) =>
       d > 0 ? `${r}개 받음 · 중복 ${d}개 건너뜀` : `${r}개 받음`,
-    errT: "게시물 페이지가 아닙니다",
-    errS: "샤오홍슈 게시물을 열면 동영상, 이미지, 본문이 여기에 자동으로 표시됩니다.",
+    errT: "먼저 페이지에서 게시물을 여세요",
+    errS: "홈 피드, 검색 결과, 프로필 어디서 열어도 됩니다. 게시물을 열면 동영상, 이미지, 본문이 여기에 표시되고, 원하는 항목을 고른 뒤 '다운로드'를 누르세요.",
+    postHint: "다른 게시물을 받으려면 페이지에서 그 게시물을 여세요. 여기가 자동으로 바뀝니다",
     reloadT: "페이지를 새로고침해 주세요",
     reloadS:
       "이 페이지는 확장 프로그램을 설치하거나 업데이트하기 전에 열려 있어서 아직 읽을 수 없습니다. 새로고침하면 바로 사용할 수 있어요.",
@@ -375,10 +378,10 @@ export const STR = {
     unit: "件",
     capturing: "収集中…",
     pageHint:
-      "ページを下にスクロールすると、新しく読み込まれたノートが自動で収集されます",
-    nopageT: "ノート一覧が見つかりません",
+      "ページを下にスクロールすると、ノートが自動で追加されます。集まったら下の「CSV を出力」を押してください",
+    nopageT: "まずノート一覧を開いてください",
     nopageS:
-      "小紅書のフィード、検索結果、プロフィール、またはコレクションを開くと、読み込まれたノートが自動でここに表示されます。",
+      "小紅書のフィード、検索結果、プロフィール、コレクションのどれでも使えます。ページを下にスクロールすると読み込まれたノートが自動で追加され、集まったら「CSV を出力」を押してください。",
     exportCsv: "CSV を出力",
     clear: "クリア",
     exporting: (t) => `${t} 件を出力中…`,
@@ -404,8 +407,9 @@ export const STR = {
     savedPath: (name) => `ダウンロード/${name}`,
     dedup: (r, d) =>
       d > 0 ? `${r} 件受信 · 重複 ${d} 件をスキップ` : `${r} 件受信`,
-    errT: "投稿ページではありません",
-    errS: "小紅書の投稿を開くと、動画・画像・本文が自動でここに表示されます。",
+    errT: "まずページで投稿を開いてください",
+    errS: "フィード、検索結果、プロフィールのどこから開いても大丈夫です。開くと動画・画像・本文がここに表示されるので、欲しいものを選んで「ダウンロード」を押してください。",
+    postHint: "別の投稿を保存するときは、ページでその投稿を開くと自動で切り替わります",
     reloadT: "ページを再読み込みしてください",
     reloadS:
       "このページは拡張機能をインストールまたは更新する前に開かれていたため、まだ読み取れません。再読み込みすると使えるようになります。",
@@ -440,7 +444,7 @@ export const STR = {
     rateIssue: "Gặp vấn đề?",
     tip: "Mời tác giả cà phê",
     tipDone: "Thấy hữu ích? Mời tác giả một ly cà phê",
-    tabList: "Xuất danh sách ghi chú",
+    tabList: "Xuất danh sách",
     tabPost: "Tải bài viết",
     openNote: "Mở bài gốc",
     connected: "Đã kết nối",
@@ -448,10 +452,10 @@ export const STR = {
     unit: "ghi chú",
     capturing: "Đang thu thập…",
     pageHint:
-      "Tiếp tục cuộn trang xuống — ghi chú mới tải sẽ được thu thập tự động",
-    nopageT: "Không tìm thấy danh sách ghi chú",
+      "Cứ cuộn trang xuống, ghi chú sẽ tự được thêm vào; đủ rồi thì bấm Xuất CSV bên dưới",
+    nopageT: "Hãy mở một danh sách ghi chú",
     nopageS:
-      "Hãy mở trang chủ, kết quả tìm kiếm, trang cá nhân hoặc mục đã lưu trên Xiaohongshu. Ghi chú sẽ tự hiện ở đây ngay khi tải xong.",
+      "Trang chủ, kết quả tìm kiếm, trang cá nhân hoặc mục đã lưu trên Xiaohongshu đều được. Cuộn trang xuống, ghi chú tải ra sẽ tự được thêm vào đây; đủ rồi thì bấm Xuất CSV.",
     exportCsv: "Xuất CSV",
     clear: "Xóa",
     exporting: (t) => `Đang xuất ${t} mục…`,
@@ -478,8 +482,9 @@ export const STR = {
     savedPath: (name) => `Downloads/${name}`,
     dedup: (r, d) =>
       d > 0 ? `Đã nhận ${r} · bỏ qua ${d} trùng lặp` : `Đã nhận ${r}`,
-    errT: "Đây không phải trang bài viết",
-    errS: "Mở một bài viết Xiaohongshu là video, ảnh và nội dung của bài sẽ tự hiện ở đây.",
+    errT: "Hãy mở một bài viết trên trang",
+    errS: "Mở từ trang chủ, kết quả tìm kiếm hay trang cá nhân đều được. Video, ảnh và nội dung của bài sẽ hiện ở đây; chọn những gì cần rồi bấm Tải xuống.",
+    postHint: "Muốn tải bài khác, chỉ cần mở bài đó trên trang, phần này sẽ tự chuyển sang",
     reloadT: "Hãy tải lại trang",
     reloadS:
       "Trang này được mở trước khi cài đặt hoặc cập nhật tiện ích nên tiện ích chưa đọc được. Tải lại trang là dùng được ngay.",
