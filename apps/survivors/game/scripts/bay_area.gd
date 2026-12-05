@@ -42,16 +42,22 @@ const MAP_EVENT := {"id": "quake", "at": 300.0, "seconds": 20.0, "text": "湾区
 	"name": "湾区地震", "hint": "躲开地上的红圈"}
 ## The district whose office blocks line a company campus wherever it stands (City._place_row).
 const CAMPUS_DISTRICT := "peninsula"
-## The map (.52): a square 1800 out every way from the start since .86 (the user: 地图改小一点;
-## 2300 until then; Game puts the player at City.BLOCK × (0.5, 0.45) = (280, 180)), about 400
-## past the corner landmarks. Outside it
-## counts as water (is_water, water_rects), so the collision, the enemies' paths, the spawns, the
-## cars and the weather all stay inside, and City draws it as the map's edge rather than as sea.
-const BOUNDS := Rect2(-1520.0, -1620.0, 3600.0, 3600.0)
+## No edge since 0.5.4 (the user: 地图改成无限的吧): the town goes on every way for ever (City
+## streams its blocks round the player), nothing counts as water, and the freeways and the railway
+## come round again every REPEAT_COLUMNS block columns. .52–0.5.3 it was a square 1800 out every
+## way from the start (BOUNDS, Rect2(-1520, -1620, 3600, 3600); 2300 until .86, the user: 地图改小
+## 一点), fenced, outside it counting as water; the other maps keep theirs. Game puts the player at
+## City.BLOCK × (0.5, 0.45) = (280, 180).
 ## Only the check-in landmarks stand (no rows of buildings), and trees don't block (City, .52).
 const OPEN_GROUND := true
-## The named part of the world (the minimap showed it until .44): the map itself since .52.
-const OVERVIEW := BOUNDS
+## The part of the world the 官网's map drawing shows (tools/dump_compendium.gd): the old square,
+## the HQ in the middle and the four corner landmarks (the minimap showed it until .44).
+const OVERVIEW := Rect2(-1520.0, -1620.0, 3600.0, 3600.0)
+## The freeways' and the railway's columns (FREEWAYS, RAILWAY_COLUMN: -2, -1 and 2) come round again
+## every this many block columns (Maps.road_column, 0.5.4): 280 / Caltrain / 101 at 6 / 7 / 10 too,
+## at -10 / -9 / -6, and so on, so the cars and the trains (赶上了 Caltrain) are there however far
+## east or west one walks. North of their first rows (San Francisco) there are none, as before.
+const REPEAT_COLUMNS := 8
 
 ## Block rows at or above / below these are San Francisco / San Jose; columns at or before
 ## HILLS_COLUMN are the hills, the map's west edge. (560 x 400 below is City.BLOCK, spelled out to
@@ -243,14 +249,15 @@ static func east_water_x(_row: int) -> float:
 	return INF
 
 
-## Off the map counts as water (.52): there is no sea, only the edge.
-static func is_water(point: Vector2) -> bool:
-	return not BOUNDS.has_point(point)
+## No water anywhere since 0.5.4 (no edge either); off the square counted as water .52–0.5.3.
+static func is_water(_point: Vector2) -> bool:
+	return false
 
 
-## What of `area` lies off the map, as up to four rects (together exactly is_water).
-static func water_rects(area: Rect2) -> Array[Rect2]:
-	return water_rects_outside(BOUNDS, area)
+## None (see is_water).
+static func water_rects(_area: Rect2) -> Array[Rect2]:
+	var none: Array[Rect2] = []
+	return none
 
 
 ## What of `area` lies outside `bounds`, as up to four rects: the bands north and south of it full

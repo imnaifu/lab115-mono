@@ -37,6 +37,9 @@ const ROUTE := ["sv"]
 
 static var current: GDScript = BayArea
 static var current_id := "sv"
+## The current map's REPEAT_COLUMNS, read once per map (_repeat_columns).
+static var _repeat_of: GDScript = null
+static var _repeat := 0
 ## The smoke test plays any map without earning it first.
 static var unlock_all := false
 ## The balance bot's extra multipliers on top of the map's DIFFICULTY (tests/balance_bot.gd: e.g.
@@ -68,6 +71,51 @@ static func use(id: String) -> void:
 	# plays a hidden one on purpose.
 	current_id = id if ALL.has(id) else "sv"
 	current = script_of(current_id)
+
+
+## Every this many block columns the current map's freeways and railway come round again: 硅谷's
+## REPEAT_COLUMNS since 0.5.4 (the user: 地图改成无限的吧), so there's traffic however far one walks;
+## 0 for a map whose roads are only where its FREEWAYS and RAILWAY_COLUMN say.
+static func _repeat_columns() -> int:
+	if _repeat_of != current:
+		_repeat_of = current
+		_repeat = int(current.get_script_constant_map().get("REPEAT_COLUMNS", 0))
+	return _repeat
+
+
+## The block column whose freeway and railway `column` has: itself, or on a map whose roads come
+## round again, the one near the start it repeats (硅谷: -2 / -1 / 2 again at 6 / 7 / 10, -10 / -9 /
+## -6, …).
+static func road_column(column: int) -> int:
+	var period := _repeat_columns()
+	if period <= 0:
+		return column
+	var half := int(period / 2.0)
+	return posmod(column + half, period) - half
+
+
+## The freeway at a block's west edge ({} for none): the map's freeway_at, repeated.
+static func freeway_at(column: int, row: int) -> Dictionary:
+	return current.freeway_at(road_column(column), row)
+
+
+## The freeway down a block column whatever the row, with its from_row ({} for none).
+static func freeway_column(column: int) -> Dictionary:
+	return current.FREEWAYS.get(road_column(column), {})
+
+
+## Whether the railway runs down block column `column` in row `row`.
+static func railway_at(column: int, row: int) -> bool:
+	return road_column(column) == current.RAILWAY_COLUMN and current.has_railway(row)
+
+
+## The railway's block column nearest world x: the map's one, or the nearest of its repeats.
+static func railway_column_near(x: float) -> int:
+	var column: int = current.RAILWAY_COLUMN
+	var period := _repeat_columns()
+	if period <= 0:
+		return column
+	return column + period * roundi((x / current.BLOCK_SIZE.x - column) / period)
 
 
 ## The map picked last on this device, if it is still open to it; else 硅谷.

@@ -75,6 +75,11 @@ const CULL_NEAR := 450.0
 ## world pixel.
 const SIGN_CAPTURE := Vector2(280.0, 100.0)
 const SIGN_SCALE := 3.0
+## Photographs kept for signs to come back to, the most recently used (0.5.4): on 硅谷 with no edge
+## every street corner's sign differs (its street names), so a long walk would otherwise keep
+## piling up textures. One still hanging on a sign stays alive with it; a dropped one is taken again
+## if its sign comes back.
+const SIGN_SHOTS_KEPT := 120
 
 enum Kind { CHARACTER, SCENERY, FLYING }
 
@@ -630,7 +635,11 @@ func _stand_up(sign: Node2D) -> void:
 	sign.visibility_layer = BIT_HIDDEN
 	var key := _sign_key(sign)
 	if _sign_shots.has(key):
-		_hang_shot(sign, _sign_shots[key])
+		var shot: Dictionary = _sign_shots[key]
+		# Moved to the back: the dictionary keeps its keys in the order put in, oldest first.
+		_sign_shots.erase(key)
+		_sign_shots[key] = shot
+		_hang_shot(sign, shot)
 		return
 	if _sign_waiting.has(key):
 		_sign_waiting[key].append(weakref(sign))
@@ -677,6 +686,8 @@ func _photograph(sign: Node2D, key: String) -> void:
 			cropped.generate_mipmaps()
 			shot = {"texture": ImageTexture.create_from_image(cropped), "offset": Vector2(used.position) - feet}
 	_sign_shots[key] = shot
+	while _sign_shots.size() > SIGN_SHOTS_KEPT:
+		_sign_shots.erase(_sign_shots.keys()[0])
 	for waiting: WeakRef in _sign_waiting.get(key, []):
 		var waiting_sign: Node2D = waiting.get_ref()
 		if waiting_sign != null:

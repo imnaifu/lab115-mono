@@ -78,11 +78,17 @@ func tick(delta: float, view: Rect2) -> void:
 	var area := view.grow(MARGIN)
 	var car_spots: Array = []
 	var vehicles: Array = Maps.current.VEHICLES
-	for column: int in Maps.current.FREEWAYS:
+	# The block columns in reach, each with its freeway if it has one (硅谷's come round again every
+	# REPEAT_COLUMNS columns since 0.5.4, Maps.freeway_column).
+	var first_column := floori((area.position.x - City.FREEWAY_HALF) / City.BLOCK.x)
+	var last_column := ceili((area.end.x + City.FREEWAY_HALF) / City.BLOCK.x)
+	for column in range(first_column, last_column + 1):
 		var x := column * City.BLOCK.x
 		if x < area.position.x - City.FREEWAY_HALF or x > area.end.x + City.FREEWAY_HALF:
 			continue
-		var freeway: Dictionary = Maps.current.FREEWAYS[column]
+		var freeway: Dictionary = Maps.freeway_column(column)
+		if freeway.is_empty():
+			continue
 		var start_y := maxf(area.position.y, freeway["from_row"] * City.BLOCK.y)
 		for northbound in [true, false]:
 			var shift := -_time * CAR_SPEED if northbound else _time * CAR_SPEED
@@ -100,7 +106,9 @@ func tick(delta: float, view: Rect2) -> void:
 		_show(_cars[art], car_spots.filter(func(spot: Array) -> bool: return spot[3] == art), art, _length(art))
 
 	var train_spots: Array = []
-	var track_x: float = Maps.current.RAILWAY_COLUMN * City.BLOCK.x + City.RAILWAY_OFFSET
+	# The line nearest the view: 硅谷's comes round again every REPEAT_COLUMNS columns (0.5.4), too
+	# far apart for two to be in view.
+	var track_x: float = Maps.railway_column_near(view.get_center().x) * City.BLOCK.x + City.RAILWAY_OFFSET
 	# Where the line ends to the south (Singapore's on Sentosa): trains come out of there.
 	var track_end: float = (Maps.current.RAILWAY_TO_ROW + 1) * City.BLOCK.y
 	var warn := false

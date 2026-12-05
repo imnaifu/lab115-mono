@@ -399,7 +399,9 @@ def map_plan(game_map: dict) -> str:
     shapes.append(f'<line x1="{rail_x}" y1="{rail_top:g}" x2="{rail_x}" y2="{rail_bottom:g}" stroke="#8a5a3c" stroke-width="20" stroke-dasharray="44 22"/>')
     start_x, start_y = layout["start"]
     shapes.append(f'<circle cx="{start_x}" cy="{start_y}" r="58" fill="#f7c948" stroke="#2f3542" stroke-width="14"/>')
-    shapes.append(f'<rect x="{left}" y="{top}" width="{width}" height="{height}" fill="none" stroke="#2f3542" stroke-width="40"/>')
+    # The fence round the map; none round 硅谷's drawing since 0.5.4 (no edge: it's the part round the start).
+    if not layout.get("endless"):
+        shapes.append(f'<rect x="{left}" y="{top}" width="{width}" height="{height}" fill="none" stroke="#2f3542" stroke-width="40"/>')
     svg = (f'<svg viewBox="{left:g} {top:g} {width:g} {height:g}" aria-hidden="true">' + "".join(shapes) + "</svg>")
     pins = []
     # The landmarks, without an opening time since 0.4.0 (no 打卡).
@@ -410,7 +412,8 @@ def map_plan(game_map: dict) -> str:
         pins.append(f'<span class="pin" style="left:{x:.1f}%;top:{y:.1f}%" title="{esc(landmark["name"])}">'
                     f'{art(landmark["art"], 30, landmark["name"])}</span>')
     return (f'<div class="plan">{svg}{"".join(pins)}</div>'
-            f'<p class="muted plan-key">黄点是出生点；灰色宽路是高速，棕色虚线是铁轨；图标是 {len(game_map["landmarks"])} 个地标。</p>')
+            f'<p class="muted plan-key">{"画的是出生点附近，地图往哪边都没有尽头；" if layout.get("endless") else ""}'
+            f'黄点是出生点；灰色宽路是高速，棕色虚线是铁轨；图标是 {len(game_map["landmarks"])} 个地标。</p>')
 
 
 def maps_section(data: dict) -> str:
@@ -433,8 +436,8 @@ def maps_section(data: dict) -> str:
     # 还在装修 line goes when nothing is coming (Maps.COMING_SOON empty).
     soon = "、".join(COMING_SOON_NAMES.get(city, city) for city in data["coming_soon"])
     soon_line = f'<p class="muted soon">还在装修：{esc(soon)}</p>' if soon else ""
-    return section("maps", "地图", "现在只有硅谷一张地图：一块空旷的方形地，四边是栅栏，哪里都能走；"
-                   "地上有 5 个地标：中间是 Goggle 总部，四个角是湾区地标，只是风景。5:00 来一次天气，天气和 4 个 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
+    return section("maps", "地图", "现在只有硅谷一张地图：一片空旷的地，没有边，往哪边走都走不到头（0.5.4 起；之前是四边围着栅栏的方形地）；"
+                   "出生点附近有 5 个地标：中间是 Goggle 总部，四周是湾区地标，只是风景；走远了也有高速和铁轨。5:00 来一次天气，天气和 4 个 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
                    "路上的车和火车不扣血，只会把人和怪推到路边；火车来之前铁轨会先闪。",
                    f'<div class="grid wide">{"".join(cards)}</div>{soon_line}')
 

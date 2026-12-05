@@ -290,9 +290,12 @@ func _maps() -> Array:
 
 ## A map's plan for the site's drawing of it (.77, the user: 改完后加到网站上): its edge, every
 ## block inside it with its district's ground colour, the freeways' and the railway's columns and
-## where a run starts (Game puts the player at City.BLOCK × (0.5, 0.45)).
+## where a run starts (Game puts the player at City.BLOCK × (0.5, 0.45)). A map with no edge
+## (硅谷 since 0.5.4) is drawn round the start (its OVERVIEW) and says it's `endless`.
 func _layout(map: Script) -> Dictionary:
-	var bounds: Rect2 = map.BOUNDS
+	var constants: Dictionary = map.get_script_constant_map()
+	var endless := not constants.has("BOUNDS")
+	var bounds: Rect2 = constants["OVERVIEW"] if endless else constants["BOUNDS"]
 	var block_size: Vector2 = map.BLOCK_SIZE
 	var blocks := []
 	for row in range(floori(bounds.position.y / block_size.y), ceili(bounds.end.y / block_size.y)):
@@ -306,7 +309,7 @@ func _layout(map: Script) -> Dictionary:
 	return {"bounds": [bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y],
 		"block": [block_size.x, block_size.y], "blocks": blocks, "freeways": freeways,
 		"railway": {"column": map.RAILWAY_COLUMN, "from_row": map.RAILWAY_FROM_ROW, "to_row": map.RAILWAY_TO_ROW},
-		"start": [block_size.x * 0.5, block_size.y * 0.45]}
+		"start": [block_size.x * 0.5, block_size.y * 0.45], "endless": endless}
 
 
 ## Every map's weather, any of which a run can draw (Spawner._draw_weather, .99), worded for 硅谷's damage.

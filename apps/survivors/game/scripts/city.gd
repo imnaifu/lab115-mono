@@ -285,7 +285,7 @@ func _draw() -> void:
 		for row in range(first.y - 1, last.y + 1):
 			var from := row * BLOCK.y + road_reach
 			var to := (row + 1) * BLOCK.y - road_reach
-			var freeway: Dictionary = Maps.current.freeway_at(column, row)
+			var freeway: Dictionary = Maps.freeway_at(column, row)
 			if freeway.is_empty():
 				for edge in [-road_reach, -ROAD_HALF, ROAD_HALF, road_reach]:
 					draw_line(Vector2(x + edge, from), Vector2(x + edge, to), Art.INK, 2.0)
@@ -293,7 +293,7 @@ func _draw() -> void:
 					draw_rect(Rect2(x - 1.5, y, 3, 15), Color.WHITE)
 			else:
 				_draw_freeway(x, row, freeway)
-			if column == Maps.current.RAILWAY_COLUMN and Maps.current.has_railway(row):
+			if Maps.railway_at(column, row):
 				_draw_railway(x + RAILWAY_OFFSET, row * BLOCK.y + road_reach, (row + 1) * BLOCK.y - road_reach)
 
 	if _bounds is Rect2:
@@ -327,7 +327,7 @@ func _draw() -> void:
 ## How far a north-south road's surface reaches either side of its centre line on a row (a
 ## freeway's further), so the east-west road markings stop at its edge.
 func _road_reach_at(column: int, row: int) -> float:
-	return FREEWAY_HALF + SIDEWALK if not Maps.current.freeway_at(column, row).is_empty() else ROAD_HALF + SIDEWALK
+	return FREEWAY_HALF + SIDEWALK if not Maps.freeway_at(column, row).is_empty() else ROAD_HALF + SIDEWALK
 
 
 ## A freeway's block-long segment: wider, darker asphalt carried over the crossings at either
@@ -533,7 +533,7 @@ func stamp_spot(block: Vector2i) -> Vector2:
 		return Vector2(origin.x + BLOCK.x * 0.62, lawn_top + 90.0)
 	if String(Maps.current.LANDMARKS.get(block, "")).begins_with("brand_row:"):
 		var inner_left := origin.x + _road_reach_at(block.x, block.y) + 14.0
-		if block.x == Maps.current.RAILWAY_COLUMN and Maps.current.has_railway(block.y):
+		if Maps.railway_at(block.x, block.y):
 			inner_left += RAILWAY_OFFSET + RAILWAY_HALF
 		return Vector2(inner_left + 70.0, lawn_top + 40.0)
 	if String(Maps.current.LANDMARKS.get(block, "")).begins_with("hq:"):
@@ -572,7 +572,7 @@ func _populate(block: Vector2i) -> Dictionary:
 	var district: Dictionary = Maps.current.DISTRICTS[Maps.current.district_of(block)]
 	var origin := Vector2(block) * BLOCK
 	var inner_left := origin.x + _road_reach_at(block.x, block.y) + 14.0
-	if block.x == Maps.current.RAILWAY_COLUMN and Maps.current.has_railway(block.y):
+	if Maps.railway_at(block.x, block.y):
 		inner_left += RAILWAY_OFFSET + RAILWAY_HALF
 	var inner_right := origin.x + BLOCK.x - _road_reach_at(block.x + 1, block.y) - 14.0
 	var street_y := origin.y + BLOCK.y - ROAD_HALF - SIDEWALK - 2.0
@@ -696,7 +696,7 @@ func _place_campus_sign(content: Dictionary, brand: String, feet: Vector2) -> vo
 
 ## A green overhead-style sign beside the freeway every other block, pointing each way.
 func _place_freeway_sign(content: Dictionary, block: Vector2i) -> void:
-	var freeway: Dictionary = Maps.current.freeway_at(block.x, block.y)
+	var freeway: Dictionary = Maps.freeway_at(block.x, block.y)
 	if freeway.is_empty() or posmod(block.y, 2) != 0:
 		return
 	# Below the street sign at the corner.

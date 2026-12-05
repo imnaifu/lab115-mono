@@ -67,14 +67,16 @@ const FOG_COLOR := Color(0.8, 0.82, 0.85)
 const FOG_CROWD_SLOW := 0.75
 ## Seconds the fog takes to roll in and to lift.
 const FOG_FADE := 1.5
-## The heat: as it starts, hot patches (radius HEAT_PATCH_RADIUS) are laid at random over the whole
-## map, HEAT_PER_SCREEN to every HEAT_SCREEN of it; they warm up for HEAT_WARM (drawn, harmless:
-## time to step off) and then burn until the heat ends, all fading together over HEAT_FADE after.
+## The heat: hot patches (radius HEAT_PATCH_RADIUS) are laid at random, HEAT_PER_SCREEN to every
+## HEAT_SCREEN of ground; they warm up for HEAT_WARM (drawn, harmless: time to step off) and then
+## burn until the heat ends, all fading together over HEAT_FADE after. Since 0.5.4 (硅谷 has no edge)
+## they're laid a HEAT_SCREEN cell at a time as the cells come near the player, not all over the map
+## as it starts; a cell reached later is laid then and warms up then.
 ## While it burns, everyone on it loses HEAT_DAMAGE every HEAT_TICK: the player times the map's damage, less armour,
 ## like any hit; the crowd and the bosses the same amount (not in the damage ranking).
 const HEAT_PATCH_RADIUS := [30.0, 45.0]
-## About six on a landscape screen (the viewport, 640 by 360): some 340 over a 3600 map, about a
-## third of the ground.
+## About six on a landscape screen (the viewport, 640 by 360): about a third of the ground (some 340
+## over the 3600 square 硅谷 was until 0.5.4).
 const HEAT_PER_SCREEN := 6.0
 const HEAT_SCREEN := Vector2(640.0, 360.0)
 const HEAT_WARM := 0.8
@@ -105,6 +107,8 @@ var _next_puddle := 0.0
 var _hot_patches: Array[Vector2] = []
 var _hot_radius: Array[float] = []
 var _hot_age: Array[float] = []
+## The HEAT_SCREEN cells laid with patches so far this heat.
+var _heat_cells := {}
 var _heat_tick := 0.0
 ## The puddles are drawn on the ground, under the crowd, unlike the rest of this node.
 var _ground: Node2D
@@ -138,6 +142,7 @@ func start(id: String, seconds: float) -> void:
 	_hot_patches.clear()
 	_hot_radius.clear()
 	_hot_age.clear()
+	_heat_cells.clear()
 
 
 ## Seconds the weather itself has left (0 once over, even while debris or puddles linger): the
@@ -241,7 +246,7 @@ func _tick_rain(delta: float) -> void:
 			enemy.slow(1.0 - RAIN_SLOW, 0.2, true)
 
 
-## The heat: hot patches laid over the whole map as it starts, each warming up and then burning
+## The heat: hot patches laid round the player as it goes (_lay_hot_patches), each warming up and then burning
 ## until the heat ends; every HEAT_TICK whoever stands on a burning one is hurt. After the heat they
 ## fade out together over HEAT_FADE (_left runs on below 0 while the event is still active).
 func _tick_heat(delta: float) -> void:
@@ -251,8 +256,9 @@ func _tick_heat(delta: float) -> void:
 		_hot_patches.clear()
 		_hot_radius.clear()
 		_hot_age.clear()
+		_heat_cells.clear()
 		return
-	if _left > 0.0 and _hot_patches.is_empty():
+	if _left > 0.0:
 		_lay_hot_patches()
 	_heat_tick -= delta
 	if _heat_tick > 0.0:
@@ -275,20 +281,28 @@ func _tick_heat(delta: float) -> void:
 		game.hurt_player(HEAT_DAMAGE * Maps.difficulty("damage"), "heat", "heat")
 
 
-## The heat's patches, at random over the map's land (Maps.current.BOUNDS), all at once.
+## The heat's patches in every HEAT_SCREEN cell the ground seen (and a cell past it) reaches that
+## hasn't had its share yet, at random over the cell's land (0.5.4; over the map's BOUNDS all at
+## once until then, which 硅谷 no longer has).
 func _lay_hot_patches() -> void:
-	var bounds: Rect2 = Maps.current.BOUNDS
-	var count := roundi(bounds.get_area() / (HEAT_SCREEN.x * HEAT_SCREEN.y) * HEAT_PER_SCREEN)
-	for n in count:
-		var at := bounds.get_center()
-		# A few tries for a spot on land.
-		for attempt in 8:
-			at = bounds.position + Vector2(game.event_rng.randf(), game.event_rng.randf()) * bounds.size
-			if not game.city.is_water(at):
-				break
-		_hot_patches.append(at)
-		_hot_radius.append(game.event_rng.randf_range(HEAT_PATCH_RADIUS[0], HEAT_PATCH_RADIUS[1]))
-		_hot_age.append(0.0)
+	var reach := game.view_half() + HEAT_SCREEN
+	var first := Vector2i(((game.player.position - reach) / HEAT_SCREEN).floor())
+	var last := Vector2i(((game.player.position + reach) / HEAT_SCREEN).floor())
+	for cell_x in range(first.x, last.x + 1):
+		for cell_y in range(first.y, last.y + 1):
+			var cell := Vector2i(cell_x, cell_y)
+			if _heat_cells.has(cell):
+				continue
+			_heat_cells[cell] = true
+			var corner := Vector2(cell) * HEAT_SCREEN
+			for n in roundi(HEAT_PER_SCREEN):
+				var at := corner + Vector2(game.event_rng.randf(), game.event_rng.randf()) * HEAT_SCREEN
+				# Not on the water (a map with an edge; the off-map cells lay none).
+				if game.city.is_water(at):
+					continue
+				_hot_patches.append(at)
+				_hot_radius.append(game.event_rng.randf_range(HEAT_PATCH_RADIUS[0], HEAT_PATCH_RADIUS[1]))
+				_hot_age.append(0.0)
 
 
 ## Whether hot patch `index` burns now: past its warming up, and the heat not over.
