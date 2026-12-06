@@ -46,6 +46,11 @@ def art(name: str, size: int = 56, label: str = "") -> str:
     return f'<img class="art" data-art="{esc(name)}" width="{size}" height="{size}" alt="{esc(label)}" loading="lazy">'
 
 
+def logo(height: int) -> str:
+    """The logo's badge (0.5.8), at its own shape: taller than wide, unlike art()'s square."""
+    return f'<img class="art" data-art="logo_badge" width="{round(height * 316 / 504)}" height="{height}" alt="">'
+
+
 def clock(seconds: float) -> str:
     seconds = int(seconds)
     return f"{seconds // 60}:{seconds % 60:02d}"
@@ -569,13 +574,13 @@ body{margin:0;background:var(--soft);color:var(--ink);font:15px/1.6 -apple-syste
 a{color:var(--link);text-decoration:none}a:hover{text-decoration:underline}
 nav.top{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.94);border-bottom:2px solid var(--ink);backdrop-filter:blur(6px)}
 nav.top .inner{max-width:1080px;margin:0 auto;padding:10px 16px;display:flex;gap:6px;align-items:center;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
-nav.top .brand{font-weight:900;margin-right:8px}
+nav.top .brand{font-weight:900;margin-right:8px;display:flex;align-items:center;gap:6px}
 nav.top a.link{color:var(--ink);padding:4px 10px;border-radius:999px;font-size:14px}
 nav.top a.link:hover{background:var(--sunk);text-decoration:none}
 nav.top a.play{margin-left:auto;background:var(--brand);border:2px solid var(--ink);border-radius:999px;padding:4px 14px;font-weight:800;color:var(--ink)}
 main{max-width:1080px;margin:0 auto;padding:0 16px 48px}
 header.hero{text-align:center;padding:48px 0 32px}
-header.hero h1{font-size:44px;line-height:1.15;margin:16px 0 4px;font-weight:900;letter-spacing:1px}
+header.hero h1{font-size:44px;line-height:1.15;margin:16px 0 4px;font-weight:900;letter-spacing:1px;display:flex;align-items:center;justify-content:center;gap:14px}
 header.hero .en{font-weight:800;color:var(--muted);letter-spacing:3px;font-size:13px}
 header.hero p.tagline{font-size:18px;margin:16px auto 24px;max-width:560px}
 .hero-art{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
@@ -667,6 +672,8 @@ def build(data: dict, art_dir: pathlib.Path) -> str:
     body = "".join([how_section(data), rules_section(data), jobs_section(data), stats_section(data), weapons_section(data), passives_section(data),
                     upgrades_section(data), drops_section(data), objects_section(data), maps_section(data), difficulty_section(data), landmarks_section(data), bestiary_section(data),
                     achievements_section(data), faq_section(data)])
+    # The logo's badge in the bar and beside the big name (0.5.8).
+    bar_logo, hero_logo = logo(24), logo(68)
     hero_arts = "".join(art(name, 56) for name in [data["jobs"][0]["art"], "bug", "meeting", "deadline", "ai_boss", "icon_trophy", "bell"])
     page = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -675,18 +682,19 @@ def build(data: dict, art_dir: pathlib.Path) -> str:
 <meta property="og:title" content="硅谷幸存者 Silicon Valley Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，看你能撑多久。打开网页就能玩。">
 <meta property="og:image" content="https://survivors.lab115.com/index.png"><meta property="og:url" content="https://survivors.lab115.com/guide/">
 <meta name="theme-color" content="#f7c948">
+<link rel="icon" href="/play/index.icon.png"><link rel="apple-touch-icon" href="/play/index.apple-touch-icon.png">
 <style>{STYLE}</style></head><body>
-<nav class="top"><div class="inner"><span class="brand">硅谷幸存者</span>
+<nav class="top"><div class="inner"><span class="brand">{bar_logo}硅谷幸存者</span>
 <a class="link" href="#how">怎么玩</a><a class="link" href="#rules">规则</a><a class="link" href="#jobs">职业</a><a class="link" href="#stats">属性</a><a class="link" href="#weapons">武器</a><a class="link" href="#passives">被动</a><a class="link" href="#upgrades">升级</a><a class="link" href="#drops">掉落</a><a class="link" href="#objects">地图上的东西</a><a class="link" href="#maps">地图</a><a class="link" href="#difficulty">难度</a><a class="link" href="#landmarks">地标</a><a class="link" href="#bestiary">图鉴</a><a class="link" href="#achievements">成就</a><a class="link" href="#faq">问答</a>
 <a class="play" href="{PLAY_URL}">开始玩</a></div></nav>
 <main><header class="hero"><div class="hero-art">{hero_arts}</div>
-<h1>硅谷幸存者</h1><div class="en">SILICON VALLEY SURVIVORS</div>
+<h1>{hero_logo}硅谷幸存者</h1><div class="en">SILICON VALLEY SURVIVORS</div>
 <p class="tagline">躲开 Bug、会议和 Deadline，看你能撑多久。<br>打开网页就能玩，手机单手、电脑键盘都行。</p>
 <a class="btn primary" href="{PLAY_URL}">开始搬砖</a>
 <span class="version">版本 {esc(data['version'])} · 本页内容由游戏数据生成</span></header>
 {body}</main>
 <footer>硅谷幸存者 · 所有公司名、招牌都是自己画的谐音梗，与真实公司无关 · <a href="{PLAY_URL}">survivors.lab115.com/play</a></footer>
-<script>var ART = {json.dumps(_arts(data, body + hero_arts, art_dir), ensure_ascii=False)};{SCRIPT}</script>
+<script>var ART = {json.dumps(_arts(data, body + hero_arts + bar_logo + hero_logo, art_dir), ensure_ascii=False)};{SCRIPT}</script>
 </body></html>"""
     return page
 

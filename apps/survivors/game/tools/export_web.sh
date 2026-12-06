@@ -20,7 +20,7 @@ cp assets/fonts/Nunito-OFL.txt assets/fonts/NotoSansSC-OFL.txt "$out/licenses/"
 # style, the art the race along the bar is drawn with, and Nunito for the numbers and the name.
 mkdir -p "$out/loading"
 cp web/loading.css web/loading.js "$out/loading/"
-cp assets/art/coder.svg assets/art/bug.svg assets/art/ping.svg assets/art/ghost404.svg assets/art/star_gold.svg "$out/loading/"
+cp assets/art/coder.svg assets/art/bug.svg assets/art/ping.svg assets/art/ghost404.svg assets/art/star_gold.svg assets/art/logo_badge.svg "$out/loading/"
 cp assets/fonts/Nunito.ttf "$out/loading/"
 # PWA is off, but browsers from the PWA days still run its caching worker; this replacement
 # clears it out (see the file). Keep it until nobody can still have the old one.

@@ -28,6 +28,10 @@ const SLOT_SIZE := 19.0
 const SLOT_ROWS_MAX := 3
 ## The title screen's cast standing on a line: art, height, how high it hops from.
 const TITLE_SIZE := 44
+## The logo's badge left of the name on the home screen (0.5.8): its height and the gap after it,
+## as shares of the name's font size, so the two shrink together when the name has to.
+const TITLE_BADGE_HEIGHT := 1.4
+const TITLE_BADGE_GAP := 0.3
 const LOW_HP_RATIO := 0.35
 ## How red the screen's edges flash for a hit just taken (of the low-health vignette's full red).
 const HURT_FLASH := 0.6
@@ -170,6 +174,7 @@ var _touch_index := -1
 var _title_overlay: Control
 var _title_holder: Control
 var _title_heading: Control
+var _title_badge: TextureRect
 var _level_up_overlay: Control
 var _cards_holder: CenterContainer
 var _pause_overlay: Control
@@ -1240,8 +1245,23 @@ func _show_title() -> void:
 	column.add_child(UiKit.filler())
 	# No kicker over the name (.98, the user: 上面那个灰色中英文版本都去掉吧): in English it said the
 	# same thing twice.
+	# The logo's badge left of the name (0.5.8, the user: 工牌在左、字在右): one row, so the page
+	# 360 high sideways doesn't lose any height to it.
+	var title_row := HBoxContainer.new()
+	title_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	column.add_child(title_row)
+	_title_badge = TextureRect.new()
+	_title_badge.texture = Art.texture("logo_badge")
+	_title_badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_title_badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	_title_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_title_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(_title_badge)
 	_title_heading = _heading("硅谷幸存者", TITLE_SIZE if portrait else 40)
-	column.add_child(_title_heading)
+	title_row.add_child(_title_heading)
+	_size_title(TITLE_SIZE if portrait else 40)
 	# The day's job since 0.4.3 (今日局, the user: 每天固定职业), the jobs' faces to pick from in 测试模式
 	# only (0.4.1–0.4.2 while more than one was open). Sideways the page is 360 high: the gaps tighten.
 	column.add_child(UiKit.gap(32 if portrait else 6))
@@ -1822,7 +1842,26 @@ func _fit_title() -> void:
 	var label: Label = _title_heading.get_child(1)
 	var room := minf(_root.size.x - 40.0, 600.0)
 	var width := Art.display_font(900).get_string_size(label.atr(label.text), HORIZONTAL_ALIGNMENT_LEFT, -1, TITLE_SIZE).x
-	_size_heading(_title_heading, TITLE_SIZE if width <= room else floori(TITLE_SIZE * room / width))
+	# The badge and its gap scale with the font size too, so the row is the name plus that share.
+	width += TITLE_SIZE * (TITLE_BADGE_HEIGHT * _badge_aspect() + TITLE_BADGE_GAP)
+	_size_title(TITLE_SIZE if width <= room else floori(TITLE_SIZE * room / width))
+
+
+## The name at `font_size`, the badge beside it in proportion.
+func _size_title(font_size: int) -> void:
+	_size_heading(_title_heading, font_size)
+	if _title_badge == null or not is_instance_valid(_title_badge):
+		return
+	var height := font_size * TITLE_BADGE_HEIGHT
+	_title_badge.custom_minimum_size = Vector2(height * _badge_aspect(), height)
+	(_title_badge.get_parent() as HBoxContainer).add_theme_constant_override("separation", roundi(font_size * TITLE_BADGE_GAP))
+
+
+## The badge's width over its height (it is taller than wide, lanyard and all).
+func _badge_aspect() -> float:
+	var picture := Art.texture("logo_badge")
+	# The sizes are ints: whole-number division would make it 0.
+	return float(picture.get_width()) / picture.get_height()
 
 
 # --- Level-up ------------------------------------------------------------------------------

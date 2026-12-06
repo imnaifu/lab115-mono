@@ -112,6 +112,8 @@
 		status.insertBefore(page, notice);
 
 		var title = element('h1', 'ld-title', page);
+		// The logo's badge (0.5.8) hangs off the name's left (loading.css), dropping in first.
+		picture('logo_badge', 'ld-logo', title);
 		Array.prototype.forEach.call(text.title, function (character, index) {
 			if (character === ' ') {
 				element('span', 'ld-space', title);
