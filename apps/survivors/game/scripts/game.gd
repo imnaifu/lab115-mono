@@ -212,7 +212,8 @@ var nap_left := 0.0
 ## stream a system, so each draws the same on a day whatever the others draw (_seed_streams). `rng`
 ## is the rest's: the town's look, where enemies come from, drops.
 var rng := RandomNumberGenerator.new()
-## The level-up and desk cards' (Upgrades).
+## The level-up, boss and desk cards' (Upgrades): every run its own since 0.5.9, not the day's (see
+## _seed_streams).
 var card_rng := RandomNumberGenerator.new()
 ## The spawner's: the run's weather and bosses, which enemy comes next (Spawner).
 var spawn_rng := RandomNumberGenerator.new()
@@ -1415,7 +1416,14 @@ func _begin_run() -> void:
 func _seed_streams() -> void:
 	run_day = Daily.today()
 	rng = Daily.stream("run")
-	card_rng = Daily.stream("cards")
+	# The cards are drawn afresh every run (0.5.9, the user: 不要固定第一次升级出的卡，不要和选什么规则有关):
+	# the day's stream made the same offers run after run, the first level-up's every time. A test's
+	# --seed still fixes them (Daily.stream), so a seed replays and paired bot runs stay paired.
+	if Settings.overrides.has("seed"):
+		card_rng = Daily.stream("cards")
+	else:
+		card_rng = RandomNumberGenerator.new()
+		card_rng.randomize()
 	spawn_rng = Daily.stream("spawns")
 	object_rng = Daily.stream("objects")
 	event_rng = Daily.stream("events")
