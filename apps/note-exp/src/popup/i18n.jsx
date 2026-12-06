@@ -65,7 +65,7 @@ export const STR = {
     rows: (t) => `${t} 行`,
     savedTo: "已保存到 下载文件夹",
     coverOnly: (n) =>
-      `有 ${n} 条只有封面图：首页推荐和用户主页的列表不带全部图片、发布时间和收藏、评论、分享数，点开过的笔记和搜索结果才有。`,
+      `有 ${n} 条只有封面图：首页推荐、用户主页和精选视频的列表不带全部图片、发布时间和收藏、评论、分享数，点开过的笔记和搜索结果才有。`,
     openFolder: "打开文件夹",
     done: "完成",
     videoUnit: "个视频",
@@ -160,7 +160,7 @@ export const STR = {
     rows: (t) => `${t} rows`,
     savedTo: "Saved to your Downloads folder",
     coverOnly: (n) =>
-      `${n} ${n === 1 ? "row has" : "rows have"} only the cover image: home feed and profile lists don't include all images, the publish time or collect, comment and share counts. Notes you opened and search results do.`,
+      `${n} ${n === 1 ? "row has" : "rows have"} only the cover image: home feed, profile and featured video lists don't include all images, the publish time or collect, comment and share counts. Notes you opened and search results do.`,
     openFolder: "Open folder",
     done: "Done",
     videoUnit: "video",
@@ -236,7 +236,7 @@ export const STR = {
     rows: (t) => `${t} 列`,
     savedTo: "已儲存到「下載」資料夾",
     coverOnly: (n) =>
-      `有 ${n} 則只有封面圖：首頁推薦和使用者主頁的列表不帶全部圖片、發布時間和收藏、留言、分享數，點開過的筆記和搜尋結果才有。`,
+      `有 ${n} 則只有封面圖：首頁推薦、使用者主頁和精選影片的列表不帶全部圖片、發布時間和收藏、留言、分享數，點開過的筆記和搜尋結果才有。`,
     done: "完成",
     videoUnit: "部影片",
     imageUnit: "張圖片",
@@ -313,7 +313,7 @@ export const STR = {
     rows: (t) => `${t}행`,
     savedTo: "다운로드 폴더에 저장됨",
     coverOnly: (n) =>
-      `${n}개 행은 커버 이미지만 있습니다. 홈 피드와 프로필 목록에는 전체 이미지, 게시 시간, 저장·댓글·공유 수가 없고, 열어 본 노트와 검색 결과에만 있습니다.`,
+      `${n}개 행은 커버 이미지만 있습니다. 홈 피드, 프로필, 추천 동영상 목록에는 전체 이미지, 게시 시간, 저장·댓글·공유 수가 없고, 열어 본 노트와 검색 결과에만 있습니다.`,
     done: "완료",
     videoUnit: "동영상",
     imageUnit: "이미지",
@@ -389,7 +389,7 @@ export const STR = {
     rows: (t) => `${t} 行`,
     savedTo: "ダウンロードフォルダに保存しました",
     coverOnly: (n) =>
-      `${n} 件はカバー画像のみです。フィードとプロフィールの一覧には全画像・投稿日時・コレクト／コメント／シェア数が含まれず、開いたノートと検索結果にだけあります。`,
+      `${n} 件はカバー画像のみです。フィード、プロフィール、おすすめ動画の一覧には全画像・投稿日時・コレクト／コメント／シェア数が含まれず、開いたノートと検索結果にだけあります。`,
     done: "完了",
     videoUnit: "本の動画",
     imageUnit: "枚の画像",
@@ -463,7 +463,7 @@ export const STR = {
     rows: (t) => `${t} dòng`,
     savedTo: "Đã lưu vào thư mục Tải xuống",
     coverOnly: (n) =>
-      `${n} dòng chỉ có ảnh bìa: danh sách trang chủ và trang cá nhân không có đủ ảnh, thời gian đăng hay số lưu, bình luận, chia sẻ — chỉ ghi chú bạn đã mở và kết quả tìm kiếm mới có.`,
+      `${n} dòng chỉ có ảnh bìa: danh sách trang chủ, trang cá nhân và video nổi bật không có đủ ảnh, thời gian đăng hay số lưu, bình luận, chia sẻ — chỉ ghi chú bạn đã mở và kết quả tìm kiếm mới có.`,
     done: "Xong",
     videoUnit: "video",
     imageUnit: "ảnh",

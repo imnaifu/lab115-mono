@@ -92,14 +92,18 @@
   // - profile:  /api/sns/web/v1/user_posted (a user's posted notes)
   // - collects: /api/sns/web/v2/note/collect/page (a profile's 收藏 tab;
   //             same data.notes shape as user_posted)
+  // - featured videos: /api/sns/web/v1/common/dual_feed (the 精选视频 page,
+  //             /red_video; flat cards under data.data, see dualFeedToListItem)
   // Host differs per endpoint/version but all are under xiaohongshu.com /
   // rednote.com, which the domain check below already covers.
+  const DUAL_FEED_PATH = "/api/sns/web/v1/common/dual_feed";
   const NOTE_LIST_PATHS = [
     "/api/sns/web/v2/search/notes",
     "/api/sns/web/v1/search/notes",
     "/api/sns/web/v1/homefeed",
     "/api/sns/web/v1/user_posted",
     "/api/sns/web/v2/note/collect/page",
+    DUAL_FEED_PATH,
   ];
 
   // Note-detail (feed) endpoint. Unlike the search/list endpoints above, the
@@ -273,6 +277,35 @@
   }
 
   /**
+   * Rebuilds a 精选视频 card from common/dual_feed into the list-item shape
+   * the popup parser reads. These cards are flat (title, liked_count, user
+   * {nickname, userid, images}, images_list holding just the cover, and
+   * xsec_token on the item itself, no note_card) and carry nothing more: no
+   * publish time, no collect / comment / share counts.
+   */
+  function dualFeedToListItem(item: any): any | null {
+    if (!item?.id) return null;
+    const cover = Array.isArray(item.images_list) ? item.images_list[0] : null;
+    return {
+      id: item.id,
+      xsec_token: item.xsec_token ?? "",
+      note_card: {
+        note_id: item.id,
+        type: item.type,
+        // An untitled video still gets its text, so rows can be told apart.
+        display_title: item.title || item.desc || "",
+        user: {
+          nickname: item.user?.nickname ?? "",
+          user_id: item.user?.userid ?? "",
+          avatar: item.user?.images ?? "",
+        },
+        interact_info: { liked_count: item.liked_count },
+        cover: cover ? { url_default: cover.url ?? "", url_pre: cover.pre_url ?? "" } : undefined,
+      },
+    };
+  }
+
+  /**
    * Appends normalized list items to the cache, deduping by id, and updates
    * the before-dedup counter the popup shows as "received".
    */
@@ -432,8 +465,14 @@
           // list endpoints use data.items. Normalize entries and keep only
           // real note items so non-note cards don't pollute the received /
           // unique / duplicate counts.
-          const listEntries = data?.data?.items ?? data?.data?.notes ?? [];
-          const noteItems = listEntries.map(toListItem).filter(Boolean);
+          // dual_feed (精选视频) is the odd one out: flat cards under data.data.
+          const isDualFeed = url.includes(DUAL_FEED_PATH);
+          const listEntries = isDualFeed
+            ? data?.data?.data ?? []
+            : data?.data?.items ?? data?.data?.notes ?? [];
+          const noteItems = listEntries
+            .map(isDualFeed ? dualFeedToListItem : toListItem)
+            .filter(Boolean);
           appendListItems(noteItems);
           sendToContentScript({
             type: "DATA_CACHED",
