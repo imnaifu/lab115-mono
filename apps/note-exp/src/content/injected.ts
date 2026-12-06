@@ -18,9 +18,10 @@
   (window as any).__XHS_EXPORTER_INJECTED__ = true;
 
   // Note items accumulated from EVERY list source: search results, the
-  // homepage feed (API + SSR first screen) and user-profile note lists. The
-  // cache is never reset automatically — navigating between pages or searches
-  // keeps accumulating; only the popup's Clear button empties it.
+  // homepage feed (API + SSR first screen) and user-profile note lists (API +
+  // SSR first screen). The cache is never reset automatically — navigating
+  // between pages or searches keeps accumulating; only the popup's Clear
+  // button empties it.
   let cachedListItems: any[] = [];
   // Track note ids we've already cached. List APIs are paginated and different
   // sources can return the same note, so we dedupe by `item.id` to avoid
@@ -34,6 +35,12 @@
   // (those notes are still in __INITIAL_STATE__, but the user asked for them
   // to be gone; a page reload starts seeding again).
   let listCleared = false;
+  // Profile notes that were on screen when the user cleared, so the profile
+  // seeding below doesn't put them straight back from the still-populated
+  // store. Per id rather than a flag like listCleared: after a Clear, opening
+  // another profile in the same tab (no reload) must still pick up that
+  // profile's first screen.
+  const clearedProfileNoteIds = new Set<string>();
 
   // Raw single-post items captured from the note-detail (feed) endpoint —
   // both image (图文) and video notes. We store raw items (mirroring
@@ -329,6 +336,60 @@
     }
   }
 
+  /**
+   * The notes of a profile's own Notes tab as the page holds them in
+   * window.__INITIAL_STATE__ (user.notes[0]); empty off /user/profile/ pages.
+   * The other user.notes slots are the profile's other tabs, which load
+   * through requests: collections via the hooked collect endpoint, and likes
+   * aren't exported.
+   */
+  function profileStoreNotes(): any[] {
+    if (!window.location.pathname.startsWith("/user/profile/")) return [];
+    const unref = (val: any) =>
+      val && typeof val === "object" && val.__v_isRef ? val._value : val;
+    const groups = unref((window as any).__INITIAL_STATE__?.user?.notes);
+    const ownNotes = Array.isArray(groups) ? unref(groups[0]) : null;
+    return Array.isArray(ownNotes) ? ownNotes : [];
+  }
+
+  function profileNoteId(rawItem: any): string {
+    const unref = (val: any) =>
+      val && typeof val === "object" && val.__v_isRef ? val._value : val;
+    return unref(rawItem?.id) || unref(rawItem?.noteCard)?.noteId || "";
+  }
+
+  /**
+   * Seeds cachedListItems from a profile's server-rendered notes. A profile's
+   * first screen (up to 30 notes) comes with the page and never goes through
+   * user_posted, so a profile with a single screen of notes captured nothing
+   * and a longer one lost its newest notes. Logged-out pages render these
+   * notes with empty ids; they are skipped (no link to build, and they would
+   * all dedupe into one row).
+   */
+  function captureInitialStateProfile() {
+    try {
+      const freshItems: any[] = [];
+      for (const rawItem of profileStoreNotes()) {
+        const id = profileNoteId(rawItem);
+        if (!id || seenNoteIds.has(id) || clearedProfileNoteIds.has(id)) continue;
+        const plainItem = JSON.parse(
+          JSON.stringify(rawItem, (_key, val) =>
+            val && typeof val === "object" && val.__v_isRef ? val._value : val
+          )
+        );
+        if (!plainItem?.noteCard) continue;
+        freshItems.push({
+          id,
+          xsec_token: plainItem.xsecToken ?? plainItem.noteCard.xsecToken ?? "",
+          note_card: camelToSnakeDeep(plainItem.noteCard),
+        });
+      }
+      if (freshItems.length) appendListItems(freshItems);
+    } catch {
+      // __INITIAL_STATE__ shape changed or unreadable — fail quietly.
+    }
+  }
+
   function hookXHR() {
     const originalOpen = XMLHttpRequest.prototype.open;
     const originalSend = XMLHttpRequest.prototype.send;
@@ -429,6 +490,8 @@
         // The homepage first screen is server-rendered and fires no list API
         // request; pull it from __INITIAL_STATE__ so the list tab still gets it.
         captureInitialStateHomeFeed();
+        // Same for a profile's first screen of notes.
+        captureInitialStateProfile();
         sendToContentScript({
           type: "DATA_RESPONSE",
           data: cachedListItems,
@@ -456,6 +519,15 @@
         // Stop SSR homefeed seeding from re-adding the homepage first screen
         // the user just cleared (see captureInitialStateHomeFeed).
         listCleared = true;
+        // Likewise the profile notes now on screen (see clearedProfileNoteIds).
+        try {
+          for (const rawItem of profileStoreNotes()) {
+            const id = profileNoteId(rawItem);
+            if (id) clearedProfileNoteIds.add(id);
+          }
+        } catch {
+          // store unreadable — nothing to remember
+        }
         // Also drop captured posts so Clear resets both lists together
         cachedPostItems = [];
         sendToContentScript({
