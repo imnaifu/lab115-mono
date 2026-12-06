@@ -1287,25 +1287,24 @@ func _show_title() -> void:
 	_fit_title()
 
 
-## The home screen's way into the 个人 page: the job's face, the 昵称 (or 我的 without one) and ›.
+## The home screen's way into the 个人 page: the 昵称 (or 我的 without one) and ›. The job's face
+## went in 0.5.6 (the user: 左上角个人，职业头像去掉): the job card under the title shows it already.
 func _profile_chip() -> Button:
 	var chip := UiKit.secondary_button("", _open_profile, 44.0, 14)
 	var cloud := Cloud.shared()
 	var shown_name := cloud.display_name if cloud != null and cloud.display_name != "" else tr("我的")
 	var content := HBoxContainer.new()
-	content.add_theme_constant_override("separation", 6)
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	content.offset_left = 6
+	content.offset_left = 12
 	content.offset_right = -12
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(UiKit.icon(Jobs.data(game.player.job)["art"], 30))
 	var label := UiKit.label(shown_name + "  ›", 14, "strong", Art.INK)
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	content.add_child(label)
 	chip.add_child(content)
-	# Wide enough for the face and the name: the button doesn't size itself to a child.
-	chip.custom_minimum_size.x = 30.0 + 6.0 + 18.0 + Art.font(700).get_string_size(shown_name + "  ›", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	# Wide enough for the name: the button doesn't size itself to a child.
+	chip.custom_minimum_size.x = 24.0 + Art.font(700).get_string_size(shown_name + "  ›", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	chip.tooltip_text = tr("个人")
 	return chip
 

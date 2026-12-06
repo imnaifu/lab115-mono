@@ -223,32 +223,59 @@ class Drop:
 
 	var jab: Jab
 
+	func _ready() -> void:
+		# In 2.5D it flies at body height on the overlay (draw_upright), as high as the needle and the
+		# enemies' middles: drawn here it raced along the ground under them and its data points lay
+		# flat at their feet (0.5.6, the user: 数据的抽样攻击落点很奇怪，2.5D 导致的).
+		add_to_group(View25D.UPRIGHT_GROUP)
+
 	func _draw() -> void:
+		if View25D.live == null:
+			var direction := jab._direction
+			_draw_drop(self, func(along: float) -> Vector2: return direction * along)
+
+	## On the 2.5D overlay (View25D.UPRIGHT_GROUP): the poke's line at body height.
+	func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+		var origin := global_position
 		var direction := jab._direction
+		_draw_drop(canvas, func(along: float) -> Vector2:
+			return view.card_point(origin + direction * along, View25D.BODY_HEIGHT))
+
+	## The drop, or its data points once it landed, on `canvas`; `place` turns a distance along the
+	## poke into a point there (the line itself in 2D, that line standing in the 2.5D view). Across
+	## and the sizes are the canvas's own, so the drop keeps its width however the line looks.
+	func _draw_drop(canvas: CanvasItem, place: Callable) -> void:
 		var reach := jab._reach
 		var age := jab._age
-		var side := direction.orthogonal()
 		if age < Jab.FLY_SECONDS:
 			# The drop, pointed at its front and round at its back, racing out from the tip.
 			# Starts off the tip, or at the enemy when that is closer.
 			var from := minf(Jab.HOLD + Jab.THRUST, reach)
-			var head := direction * lerpf(from, reach, ease(age / Jab.FLY_SECONDS, 0.4))
-			var length := minf(Jab.DROP_LENGTH, head.length() - from)
+			var along := lerpf(from, reach, ease(age / Jab.FLY_SECONDS, 0.4))
+			var head: Vector2 = place.call(along)
+			var tail: Vector2 = place.call(maxf(from, along - Jab.DROP_LENGTH))
+			var length := head.distance_to(tail)
 			# Just off the tip it is too short to draw: a flat triangle won't triangulate.
-			if length < 4.0:
+			if not head.is_finite() or not tail.is_finite() or length < 4.0:
 				return
-			var tail := head - direction * length
+			var toward := (head - tail) / length
+			var side := toward.orthogonal()
 			var drop := PackedVector2Array([head, tail + side * Jab.DROP_WIDTH / 2.0, tail - side * Jab.DROP_WIDTH / 2.0])
-			draw_circle(tail, Jab.DROP_WIDTH / 2.0 + 1.0, Art.INK)
-			draw_colored_polygon(drop, Art.INK)
-			draw_circle(tail, Jab.DROP_WIDTH / 2.0 - 0.5, Jab.SAMPLE_COLOR)
-			var inner := PackedVector2Array([head - direction * 2.0, tail + side * (Jab.DROP_WIDTH / 2.0 - 1.2), tail - side * (Jab.DROP_WIDTH / 2.0 - 1.2)])
-			draw_colored_polygon(inner, Jab.SAMPLE_COLOR)
+			canvas.draw_circle(tail, Jab.DROP_WIDTH / 2.0 + 1.0, Art.INK)
+			canvas.draw_colored_polygon(drop, Art.INK)
+			canvas.draw_circle(tail, Jab.DROP_WIDTH / 2.0 - 0.5, Jab.SAMPLE_COLOR)
+			var inner := PackedVector2Array([head - toward * 2.0, tail + side * (Jab.DROP_WIDTH / 2.0 - 1.2), tail - side * (Jab.DROP_WIDTH / 2.0 - 1.2)])
+			canvas.draw_colored_polygon(inner, Jab.SAMPLE_COLOR)
 			return
 		# Where the poke ends: a few data points, fading.
 		var fade := 1.0 - clampf((age - Jab.FLY_SECONDS) / Jab.POINTS_SECONDS, 0.0, 1.0)
-		var at := direction * reach
+		var at: Vector2 = place.call(reach)
+		var before: Vector2 = place.call(reach - 10.0)
+		if not at.is_finite() or not before.is_finite():
+			return
+		var toward := (at - before).normalized()
+		var side := toward.orthogonal()
 		for point: Array in Jab.POINTS:
-			var spot: Vector2 = at + side * point[0] + direction * point[1]
-			draw_circle(spot, point[2] + 1.0, Color(Art.INK, fade))
-			draw_circle(spot, point[2], Color(Jab.SAMPLE_COLOR, fade))
+			var spot: Vector2 = at + side * point[0] + toward * point[1]
+			canvas.draw_circle(spot, point[2] + 1.0, Color(Art.INK, fade))
+			canvas.draw_circle(spot, point[2], Color(Jab.SAMPLE_COLOR, fade))

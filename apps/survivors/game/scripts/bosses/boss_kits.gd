@@ -94,7 +94,10 @@ const KITS := {
 	"redundancy": {
 		# 0.3.16 (the user: 冗余通知 boss 的扇形宽度小点，长度长一点，这样可以侧边走位躲): 60° and 120 long
 		# (100° and 80 until then): a step aside in the second's warning clears it; backing off doesn't.
-		"attacks": [{"kind": "melee", "form": "sweep", "name": "一刀切", "radius": 120.0, "angle": 60.0, "warn": 1.0, "damage": 15.0}],
+		# 40° since 0.5.6 (the user: 冗余通知太难躲了，扇形改窄一点): 80 away from it a step of 33
+		# sideways clears it, 46 at 60° (every job walks 60–66 a second, and a second's warning
+		# leaves about 0.7 of it after seeing the fan come up).
+		"attacks": [{"kind": "melee", "form": "sweep", "name": "一刀切", "radius": 120.0, "angle": 40.0, "warn": 1.0, "damage": 15.0}],
 		"lines": {"arrive": "Hi，约你 15 分钟聊聊", "attack": ["一刀切"], "kill": "请把工牌留在前台", "death": "这份通知发错人了"},
 	},
 	"gdpr": {
