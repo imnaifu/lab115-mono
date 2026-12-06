@@ -63,7 +63,7 @@ const STRINGS = {
      * 成立，而现在这一页上方还有首页、话题、归档三个入口，读者是带着「今天有什么」
      * 来的 —— 先回答有多少，再说是哪天。日期没丢，它在 kicker 里，而且带星期。
      *
-     * 篇数是插值的，不是写死的。见 `subscribePitch` 那笔旧账。
+     * 篇数是当天真实的篇数，插值进来的，不是写死的。
      */
     dayHeading: (n: number) => `今天的 ${n} 篇`,
     /** 标题下面那一句。它和站点 tagline 不是一回事：tagline 说这个站是什么，这句
@@ -76,12 +76,11 @@ const STRINGS = {
     /**
      * 首页那块大图上的标语。
      *
-     * 篇数插值的是 `MAIL_TOP_N` —— 也就是**邮件每天发几篇**，不是当天发布了几篇。
-     * 这两个数不一样（邮件 5，当天十几），而这句话是站在首页说「订阅这件事能给你
-     * 什么」，所以用前者。日页标题 `dayHeading` 用的是后者，那里回答的是另一个问题。
-     * 见 `subscribePitch` 里那笔「五条写死」的旧账 —— 这两处都不写死。
+     * 不带篇数。原来是「每天 5 篇，理解更大的世界」，5 取自 `MAIL_TOP_N`，而每天
+     * 实际发几篇是分数线和来源名额决定的（2026-12-05 是 4 篇）—— 一个每天都可能
+     * 不成立的数字不该写在标题里。当天真实的篇数在日页标题 `dayHeading`。
      */
-    homeHeading: (n: number) => `每天 ${n} 篇，理解更大的世界`,
+    homeHeading: "每天读一点，理解更大的世界",
     /** 大图上那两颗按钮。左边进当天，右边开订阅面板。 */
     homeSeeToday: "查看今日文章",
     homeSubscribe: "订阅更新",
@@ -463,16 +462,14 @@ const STRINGS = {
     /**
      * 订阅这件事的**价值主张**，换掉表单里那一句站点 tagline。
      *
-     * 篇数是插值进来的，不是写死的 —— 上面那段注释记了一笔旧账：这里曾经有一句
-     * 「每天早上一封，五条精选」，而「五条」是写死的，改 `MAIL_TOP_N` 就得记得回来
-     * 改文案。于是整句被删掉，站上从此不承诺任何条数。现在承诺回来了，但数字由
-     * `MAIL_TOP_N` 自己给（见 `SubscribeDialog` 的调用处），所以那笔旧账不会重演。
+     * 不带篇数，和 `homeHeading` 同一个理由：这里先后写过「五条精选」（写死）和
+     * 「每天 5 篇」（从 `MAIL_TOP_N` 插值），两次承诺的都是一个每天实际对不上的数。
      *
      * 为什么值得把 tagline 换掉：tagline 说的是这个**站**是什么，而这里要回答的是
      * 「我为什么要把邮箱给你」。同一句话干不了两件事 —— 表单里放站点简介，等于在
      * 转化的那一步什么都没多说。
      */
-    subscribePitch: (n: number) => `每天 ${n} 篇真正值得读的文章`,
+    subscribePitch: "每天挑出真正值得读的文章",
     subscribePitchSub:
       "从全球优质信息源中筛选，几分钟了解当天最值得关注的观点。",
     /**
@@ -601,9 +598,8 @@ const STRINGS = {
     dayHeading: (n: number) => `Today's ${n}`,
     dayLead: "Dozens of blogs and magazines, read for you every morning — the few worth talking about",
 
-    /* The count is MAIL_TOP_N — what the mail sends, not what the day holds.
-       See the Chinese note for why the two numbers are different questions. */
-    homeHeading: (n: number) => `${n} pieces a day, a bigger picture`,
+    /* No count — see the Chinese note: the day's real number varies. */
+    homeHeading: "A little reading every day, a bigger picture",
     /* NOT "Today's picks", which is what this said — the exact string the
        front page's list of picks used as its heading, on a button that went
        somewhere else entirely. The Chinese side reads 查看今日文章 (see today's
@@ -826,9 +822,8 @@ const STRINGS = {
     subscribe: "Subscribe by email",
     subscribeEmail: "Your email",
     subscribeGo: "Subscribe",
-    /* The count is interpolated, not written in — see the Chinese note for the
-       old bug that rule exists to prevent. */
-    subscribePitch: (n: number) => `${n} articles worth reading every day`,
+    /* No count, like `homeHeading` — see the Chinese note. */
+    subscribePitch: "Articles worth reading, picked every day",
     subscribePitchSub:
       "Curated from high-quality sources, with concise summaries and key takeaways.",
     subscribeCta: "Send me the daily picks",

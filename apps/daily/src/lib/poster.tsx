@@ -21,7 +21,7 @@ import {
   POSTER_MARK,
   posterText,
 } from "@/lib/poster-assets";
-import { MAIL_TOP_N, SITE } from "@/lib/config";
+import { SITE } from "@/lib/config";
 import { topicFillHex, topicIconUri } from "@/lib/topic-art";
 import { sourceOf } from "@/lib/sources";
 import { strings } from "@/lib/i18n";
@@ -115,17 +115,16 @@ export async function renderPoster({
    * `homeHeading` RATHER THAN `tagline`, and the swap is site-wide.
    * The line under the wordmark used to read 「过滤信息噪音，严选各领域的犀利
    * 见解」 — a claim about what the site FILTERS OUT, which is a description of
-   * a pipeline. 「每天 5 篇，理解更大的世界」 is a claim about what a reader
+   * a pipeline. 「每天读一点，理解更大的世界」 is a claim about what a reader
    * GETS, and it is the same sentence the front page's own heading makes, so
    * the poster, the card, the mail and the page now say one thing rather than
    * three. `tagline` is not deleted: it is still every page's
    * `<meta name="description">` and the feed's `<subtitle>` — see lib/i18n.
    *
-   * THE COUNT IS INTERPOLATED FROM `MAIL_TOP_N`, never written out. That was
-   * settled the last time a number appeared in copy on this site; see the note
-   * on `subscribePitch` in lib/i18n for the bill the hard-coded 「五条」 left.
+   * NO COUNT IN IT — see the note on `homeHeading` in lib/i18n for why the
+   * number it used to carry was taken out.
    */
-  const tagline = posterClean(strings(lang).homeHeading(MAIL_TOP_N)).replace(
+  const tagline = posterClean(strings(lang).homeHeading).replace(
     /[。.]$/,
     "",
   );

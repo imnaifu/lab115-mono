@@ -2,7 +2,6 @@ import { notFound } from "next/navigation";
 import type { Metadata } from "next";
 import { PageShell } from "@/components/PageShell";
 import { EndLink, Footer, Masthead, PAD } from "@/components/Shell";
-import { MAIL_TOP_N } from "@/lib/config";
 import { strings } from "@/lib/i18n";
 import { DEFAULT_LANG, href, isLang } from "@/lib/lang";
 import { segmentFor, subscribeContact } from "@/lib/mail/resend";
@@ -100,7 +99,7 @@ export default async function ConfirmPage({
         <EndLink
           href={href(lang, "/")}
           label={t.backHome}
-          sub={t.homeHeading(MAIL_TOP_N)}
+          sub={t.homeHeading}
         />
       </div>
 

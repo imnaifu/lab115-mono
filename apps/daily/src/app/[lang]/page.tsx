@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { PageShell } from "@/components/PageShell";
 import { SubscribeDialog } from "@/components/SubscribeDialog";
 import { Footer, HEADING, PAD, SECTION } from "@/components/Shell";
-import { MAIL_TOP_N, SITE } from "@/lib/config";
+import { SITE } from "@/lib/config";
 import { strings } from "@/lib/i18n";
 import { signupOpen } from "@/lib/mail/resend";
 import { DEFAULT_LANG, href, isLang } from "@/lib/lang";
@@ -253,7 +253,7 @@ export default async function Home({
 
           <div className="relative flex min-h-[260px] flex-col items-center justify-center px-6 py-12 text-center sm:min-h-[320px] sm:px-8 sm:py-16">
             <h1 className="max-w-xl font-display text-3xl leading-tight font-extrabold text-pretty text-ink sm:text-4xl">
-              <HighlightTail text={t.homeHeading(MAIL_TOP_N)} />
+              <HighlightTail text={t.homeHeading} />
             </h1>
             <p className="mt-3 max-w-md text-base leading-relaxed font-normal text-pretty text-ink-soft">
               {t.dayLead}
@@ -279,7 +279,7 @@ export default async function Home({
                   see `SubscribeVariant`. `hero` is its third trigger; without
                   `onPhoto` it draws as the outlined secondary pill. */}
               {signupOpen() ? (
-                <SubscribeDialog lang={lang} variant="hero" picks={MAIL_TOP_N} />
+                <SubscribeDialog lang={lang} variant="hero" />
               ) : null}
             </div>
           </div>

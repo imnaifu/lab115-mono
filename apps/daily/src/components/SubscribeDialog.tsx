@@ -165,25 +165,10 @@ function loadTurnstile(): Promise<Turnstile> {
 export function SubscribeDialog({
   lang,
   variant = "bar",
-  picks,
   onPhoto,
 }: {
   lang: Lang;
   variant?: SubscribeVariant;
-  /**
-   * How many pieces the mail carries — `MAIL_TOP_N`, PASSED IN rather than
-   * imported.
-   *
-   * This is a client component, and lib/config is a server-side module holding
-   * (among a hundred literals) the values read out of `process.env`. Importing
-   * it here to read one number would pull that whole module into the browser
-   * bundle. Both call sites are server components and already have it.
-   *
-   * Optional, and the pitch falls back to the site's tagline without it — which
-   * is what the sheet said before this copy existed. A number is a promise, and
-   * a promise nobody handed us is one this component must not invent.
-   */
-  picks?: number;
   /**
    * `hero` ONLY: whether the pill is sitting on a photograph.
    *
@@ -392,7 +377,7 @@ export function SubscribeDialog({
          */
         <div className="rounded-panel bg-brand-soft px-5 py-6 text-center">
           <h2 className="font-display text-xl font-extrabold text-pretty text-ink">
-            {picks ? t.subscribePitch(picks) : t.tagline}
+            {t.subscribePitch}
           </h2>
           <p className="mx-auto mt-2 text-sm leading-relaxed font-normal text-pretty text-ink-mid">
             {t.subscribePitchSub}
@@ -492,13 +477,10 @@ export function SubscribeDialog({
                     hand over my address". Those are different sentences and this
                     slot only ever fits one.
 
-                    The count comes from `picks` — see the prop, and see
-                    `subscribePitch` in lib/i18n for the old hardcoded 「五条」
-                    this interpolation exists to avoid repeating. Without one the
-                    tagline is still the fallback, which is exactly what this
-                    line was. */}
+                    No count in it — see `subscribePitch` in lib/i18n for why
+                    the number that used to be here was taken out. */}
                 <p className="mt-1.5 text-base font-bold text-pretty text-ink">
-                  {picks ? t.subscribePitch(picks) : t.tagline}
+                  {t.subscribePitch}
                 </p>
                 <p className="mt-1.5 text-sm font-normal text-pretty text-ink-mid">
                   {t.subscribePitchSub}

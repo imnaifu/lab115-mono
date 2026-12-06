@@ -1,5 +1,5 @@
 import { ImageResponse } from "next/og";
-import { MAIL_TOP_N, SITE } from "./config";
+import { SITE } from "./config";
 import { strings } from "./i18n";
 import type { Lang } from "./lang";
 import { POSTER_MARK, posterFonts } from "./poster-assets";
@@ -258,7 +258,7 @@ export async function renderOgCard({
    * measurement below (`taglineSize`, `taglineGap`, and share.ts's arithmetic)
    * is named for the slot.
    */
-  const tagline = posterClean(t.homeHeading(MAIL_TOP_N)).replace(/[。.]$/, "");
+  const tagline = posterClean(t.homeHeading).replace(/[。.]$/, "");
 
   /**
    * CLEANED AND TRUNCATED BEFORE THE SUBSET IS ASKED FOR, not after.

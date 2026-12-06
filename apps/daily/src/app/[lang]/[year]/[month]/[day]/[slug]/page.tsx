@@ -11,7 +11,7 @@ import { SubscribeDialog } from "@/components/SubscribeDialog";
 import { Summary } from "@/components/Summary";
 import { TopicIcon } from "@/components/TopicIcon";
 import { categoryName, categoryOf } from "@/lib/categories";
-import { MAIL_TOP_N, SITE } from "@/lib/config";
+import { SITE } from "@/lib/config";
 import { strings } from "@/lib/i18n";
 import { DEFAULT_LANG, href as langHref, isLang } from "@/lib/lang";
 import { signupOpen } from "@/lib/mail/resend";
@@ -813,7 +813,7 @@ export default async function ArticlePage({ params }: Params) {
           full-width block; the component itself draws the plate. */}
       {signupOpen() ? (
         <div className={`${SECTION} ${PAD}`}>
-          <SubscribeDialog lang={lang} variant="inline" picks={MAIL_TOP_N} />
+          <SubscribeDialog lang={lang} variant="inline" />
         </div>
       ) : null}
 

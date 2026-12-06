@@ -186,7 +186,7 @@ function masthead(lang: Lang): string {
     t.brand,
   )}</div>
 <div style="${type(500, 13, "19px")}color:${INK_MID};padding-top:5px;${bare}">${escapeHtml(
-    t.homeHeading(MAIL_TOP_N),
+    t.homeHeading,
   )}</div>
 </a>
 </td>
@@ -363,7 +363,7 @@ ${button(confirmUrl, t.confirmMailButton)}
 
   const text = [
     t.brand,
-    t.homeHeading(MAIL_TOP_N),
+    t.homeHeading,
     "",
     t.confirmMailLead,
     confirmUrl,
@@ -583,7 +583,7 @@ ${endLink(dayUrl, t.wholeDay, t.wholeDaySub(digest.date, digest.stats.shown))}
 
   const text = [
     t.brand,
-    t.homeHeading(MAIL_TOP_N),
+    t.homeHeading,
     "",
     t.date(year, month, day, weekday),
     `${t.posts(digest.stats.shown)}${minutes > 0 ? ` · ${t.readTime(minutes)}` : ""}`,

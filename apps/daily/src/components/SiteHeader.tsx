@@ -2,7 +2,6 @@ import { InstallApp } from "./InstallApp";
 import { MenuDrawer } from "./MenuDrawer";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { ThemeToggle } from "./ThemeToggle";
-import { MAIL_TOP_N } from "@/lib/config";
 import { strings } from "@/lib/i18n";
 import { href, otherLang, type Lang } from "@/lib/lang";
 import {
@@ -418,7 +417,7 @@ export function SiteHeader({
                 `<meta name="description">` on every page and the feed's
                 `<subtitle>` — see lib/i18n. What replaced it in the places it
                 was DRAWN (the poster, the OG card, the mail masthead) is
-                `homeHeading`, which says how many pieces a day rather than what
+                `homeHeading`, which says what a reader gets rather than what
                 the site filters out. */}
           </span>
         </a>
@@ -549,10 +548,7 @@ export function SiteHeader({
               a card. Its own file carries the button's styling and the budget
               note's `hidden sm:block`, since the two have to agree. */}
           {signupOpen ? (
-            /* `picks` is MAIL_TOP_N, handed down rather than imported by the sheet:
-               that file is a client component and lib/config is server-side. See
-               the prop's note in SubscribeDialog. */
-            <SubscribeDialog lang={lang} picks={MAIL_TOP_N} />
+            <SubscribeDialog lang={lang} />
           ) : null}
 
           {/* THE PHONE'S COPY OF THE FOUR LINKS ABOVE. `sm:hidden` on the
