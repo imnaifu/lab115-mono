@@ -57,14 +57,19 @@ func _lob(at: Vector2) -> void:
 	var tween := shell.create_tween()
 	tween.tween_method(func(t: float) -> void:
 		shell.position = from.lerp(at, t) + Vector2(0.0, -40.0 * sin(PI * t)), 0.0, 1.0, SHELL_SECONDS)
+	# The shell (and its tween) outlives the turret when it is fired in the turret's last 0.3 s, so
+	# the landing must not call back into the turret: it would land on a freed object (0.5.7; it
+	# logged 「Nonexistent function '_burst'」 and that last shell never burst).
+	var host := game
+	var hit := damage
 	tween.tween_callback(func() -> void:
 		shell.queue_free()
-		_burst(at))
+		_burst(host, at, hit))
 
 
-func _burst(at: Vector2) -> void:
-	if not is_instance_valid(game):
+static func _burst(host: Game, at: Vector2, hit: float) -> void:
+	if not is_instance_valid(host):
 		return
-	Effects.explosion(game, at, BLAST_RADIUS)
-	for enemy in game.query_enemies(at, BLAST_RADIUS):
-		game.damage_enemy(enemy, damage, (enemy.position - at).normalized() * 60.0, SOURCE, true)
+	Effects.explosion(host, at, BLAST_RADIUS)
+	for enemy in host.query_enemies(at, BLAST_RADIUS):
+		host.damage_enemy(enemy, hit, (enemy.position - at).normalized() * 60.0, SOURCE, true)

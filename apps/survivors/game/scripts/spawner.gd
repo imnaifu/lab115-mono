@@ -218,12 +218,20 @@ const ENEMY_TYPES := {
 ## .57 added 小需求 (from 1:00), KPI (2:30) and 流量洪峰 (5:30), weighted so each stretch's average
 ## health per enemy stays within 6% of what it was (and its stars about the same): more kinds,
 ## about the same difficulty.
+## 0.5.7 (the user: 六七分钟后有点难了) split 5:30–7:30 into four steps. 5:30 used to bring 流量洪峰
+## and 服务器 together, the average health per enemy going 34 → 63 and the health coming in each
+## second doubling at once (it grows about 10% every 30 s otherwise), so whoever killed slowly fell
+## behind from there and the crowd hit MAX_ALIVE by 6:30. Now the heavy ones come one step at a time
+## (38, 46, 55, then 63 at 7:00, each step +25–32%); from 7:00 on it is as before.
 const WAVES := [
 	{"until": 30.0, "mix": {"ping": 1}},
 	{"until": 60.0, "mix": {"bug": 3, "ping": 2}},
 	{"until": 150.0, "mix": {"ping": 2, "small_req": 2, "bug": 3, "mail": 2}},
 	{"until": 240.0, "mix": {"bug": 1, "small_req": 1, "mail": 3, "meeting": 2, "kpi": 1, "ghost": 1}},
 	{"until": 330.0, "mix": {"mail": 2, "meeting": 2, "kpi": 2, "ghost": 2, "techdebt": 2}},
+	{"until": 360.0, "mix": {"mail": 1, "meeting": 2, "kpi": 2, "ghost": 2, "techdebt": 3}},
+	{"until": 390.0, "mix": {"mail": 1, "meeting": 2, "kpi": 2, "ghost": 2, "techdebt": 3, "traffic_flood": 1}},
+	{"until": 420.0, "mix": {"meeting": 2, "kpi": 2, "ghost": 2, "techdebt": 3, "traffic_flood": 2}},
 	{"until": 450.0, "mix": {"meeting": 2, "kpi": 1, "ghost": 2, "techdebt": 3, "traffic_flood": 1, "server": 1}},
 	{"until": 600.0, "mix": {"mail": 2, "kpi": 2, "ghost": 2, "techdebt": 2, "traffic_flood": 1, "server": 2}},
 ]
