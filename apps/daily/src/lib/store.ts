@@ -107,6 +107,44 @@ export async function writeDigest(
   return rel;
 }
 
+/** `daily/2026/08/2026-08-10.bodies.json`, beside that day's digest. */
+export function bodiesRelPathFor(date: string): string {
+  return relPathFor(date).replace(/\.json$/, ".bodies.json");
+}
+
+/**
+ * The original text of the day's chosen articles, `{ [article id]: body }`,
+ * pushed beside the digest for the summary pipeline to read.
+ *
+ * A SEPARATE FILE, NOT A FIELD ON THE DIGEST: the digest is what the page
+ * reads and it stays body-free (see lib/body-cache.ts). The pipeline that
+ * writes the takes runs elsewhere and used to re-fetch every original itself,
+ * which fails on exactly the sources this job can read and it cannot — a site
+ * whose robots.txt turns AI crawlers away, a page that only the feed carries
+ * whole. 2026-12-05: 7 chosen, 3 never got a take for that reason.
+ *
+ * `listDigestFiles` cannot mistake it for a day: "2026-08-10.bodies" fails
+ * DATE_RE.
+ *
+ * Returns null and writes nothing when there is no text to write. A rerun
+ * works from a file whose bodies were already dropped, and an empty write
+ * would replace the copy the first run pushed.
+ */
+export async function writeChosenBodies(
+  date: string,
+  bodies: Record<string, string>,
+): Promise<string | null> {
+  const held = Object.fromEntries(
+    Object.entries(bodies).filter(([, body]) => body.trim() !== ""),
+  );
+  if (Object.keys(held).length === 0) return null;
+  const rel = bodiesRelPathFor(date);
+  const abs = path.join(REPO_PATH, rel);
+  await fs.mkdir(path.dirname(abs), { recursive: true });
+  await fs.writeFile(abs, `${JSON.stringify(held, null, 2)}\n`, "utf8");
+  return rel;
+}
+
 /**
  * null when that day was never generated (or the clone isn't there yet).
  *

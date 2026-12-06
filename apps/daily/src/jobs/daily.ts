@@ -17,6 +17,7 @@ import {
   relPathFor,
   shownArticles,
   retiredFor,
+  writeChosenBodies,
   writeDigest,
   type WorkingArticle,
   type WorkingDigest,
@@ -551,8 +552,22 @@ async function publishFrom(
   // `digest` has no `body` anywhere, so the file that lands in git is the
   // published shape and nothing has to strip anything.
   const rel = await writeDigest(digest);
+  // The chosen articles' text goes out in the same commit, in its own file, so
+  // the summary pipeline reads what this run read instead of re-fetching it —
+  // see writeChosenBodies in lib/store.ts. Only on a run that leaves the takes
+  // to the pipeline: one that wrote them itself has no reader for the file.
+  const bodiesRel = summarize
+    ? null
+    : await writeChosenBodies(
+        digest.date,
+        Object.fromEntries(
+          raw
+            .filter((article) => published.has(article.id))
+            .map((article) => [article.id, article.body]),
+        ),
+      );
   await commitAndPush(
-    [rel],
+    bodiesRel ? [rel, bodiesRel] : [rel],
     `daily: ${digest.date} — ${digest.stats.fetched} article(s)`,
   );
 
