@@ -6,7 +6,10 @@ extends Weapon
 ## there to take the hits.) They used to walk out and fight enemies near the player, as the drones
 ## and the ops' guard wall do in their own ways.
 
-const COUNT := [2, 3, 3, 4, 5]
+## Fewer since 0.5.10 (the user: 外包数量砍一下; was 2/3/3/4/5): with one standing, the player is
+## inside its LURE_RADIUS, so no small enemy walks into them; fewer hands mean more of the time with
+## everyone down.
+const COUNT := [1, 2, 2, 3, 3]
 ## Per hit on whatever touches the worker, every ATTACK_GAP seconds.
 const DAMAGE := [6.0, 6.0, 9.0, 9.0, 12.0]
 const WORKER_HP := [40.0, 40.0, 60.0, 60.0, 80.0]

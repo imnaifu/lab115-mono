@@ -95,7 +95,7 @@ const WEAPONS := {
 	"drone": {"name": "无人机", "art": "drone", "behavior": "bomber", "type": "summon",
 		"levels": ["飞到怪最多的地方扔炸弹，炸一片", "多一架无人机", "伤害 +3，炸得更大", "伤害 +3", "多一架，炸得更大"]},
 	"outsource": {"name": "外包团队", "art": "outsourcing", "behavior": "squad", "type": "summon",
-		"levels": ["招 2 个外包站在你身边，附近的怪会先去打他们；被打倒几秒后重新招人", "多招 1 个", "更抗揍，伤害 +3", "多招 1 个", "多招 1 个，更抗揍，伤害 +3"]},
+		"levels": ["招 1 个外包站在你身边，附近的怪会先去打他；被打倒几秒后重新招人", "多招 1 个", "更抗揍，伤害 +3", "多招 1 个", "更抗揍，伤害 +3"]},
 }
 
 ## A weapon at full level evolved at the next year-end bonus while the player carried its passive
