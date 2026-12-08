@@ -153,6 +153,20 @@ const BOSS_PICK_DELAY := 0.6
 const DUST_PUSH := 120.0
 ## Every job talks trash (Jobs "lines") when its own weapon lands a hit, at most this often.
 const TAUNT_GAP := 3.0
+## A regular enemy going down says something (Spawner.QUIPS, 0.5.11) once in this many seconds, the
+## gap drawn each time so it doesn't land on a beat.
+const QUIP_GAP := Vector2(3.0, 6.0)
+## What the player says when something happens to them (0.5.11, the user: 游戏能多一些梗): a 珍珠奶茶,
+## a 午休, health falling under LOW_HP_SHARE, a weapon taken as far as it goes.
+const REACTIONS := {
+	"heal": ["续命", "三分糖去冰", "加珍珠"],
+	"nap": ["带薪午睡", "午休不回消息"],
+	"low_hp": ["血条比工资条还薄", "我先请个病假", "需要支援"],
+	"maxed": ["这块我熟", "可以写进晋升材料了", "我是这方面的专家"],
+}
+const LOW_HP_SHARE := 0.3
+## The low-health line comes at most this often, so health hovering at the line doesn't repeat it.
+const LOW_HP_LINE_GAP := 30.0
 
 ## Set by restart() so "play again" skips the title screen; static so it survives the reload.
 static var skip_title := false
@@ -270,6 +284,8 @@ const CORNER_CUT_IN_GAP := 20.0
 var _corner_cut_in_at := -INF
 ## Run time (`elapsed`) before which the job's weapon keeps quiet.
 var _next_taunt_at := 0.0
+var _next_quip_at := 0.0
+var _next_low_hp_line_at := 0.0
 ## Where the outsourced workers stand this frame (SquadWeapon sets it): enemies near one go for it
 ## instead of the player.
 var decoys: Array[Vector2] = []
@@ -495,6 +511,11 @@ func hurt_player(amount: float, by: String, how: String = "contact") -> void:
 	player.take_damage(amount * rules.damage_times(by))
 	if player.hp < hp_before:
 		achievements.on_hurt()
+	# Crossing under LOW_HP_SHARE (still standing): a line about it (0.5.11).
+	var low_hp := player.max_hp * LOW_HP_SHARE
+	if player.hp > 0.0 and player.hp <= low_hp and hp_before > low_hp and elapsed >= _next_low_hp_line_at:
+		_next_low_hp_line_at = elapsed + LOW_HP_LINE_GAP
+		say(REACTIONS["low_hp"])
 
 
 ## All living enemies whose body overlaps the circle. For an attack (`attack`, the default) a
@@ -751,9 +772,24 @@ func damage_enemy(enemy: Enemy, amount: float, push: Vector2 = Vector2.ZERO, sou
 func _taunt() -> void:
 	if elapsed < _next_taunt_at:
 		return
+	say(Jobs.data(player.job)["lines"])
+
+
+## One of `lines` over the player. Pushes the next trash talk back a whole TAUNT_GAP so the two
+## don't stack over their head. (The global randi(): a run's own draws come from the day's streams,
+## Daily.stream, and nothing said may shift them.)
+func say(lines: Array) -> void:
 	_next_taunt_at = elapsed + TAUNT_GAP
-	var lines: Array = Jobs.data(player.job)["lines"]
 	Effects.callout(self, player.position + Vector2(0.0, -10.0), tr(lines[randi() % lines.size()]), Art.PAPER)
+
+
+## A regular enemy's last word (Spawner.QUIPS) over where it fell, once in a QUIP_GAP.
+func _quip(enemy: Enemy) -> void:
+	if elapsed < _next_quip_at or not Spawner.QUIPS.has(enemy.type_name):
+		return
+	_next_quip_at = elapsed + randf_range(QUIP_GAP.x, QUIP_GAP.y)
+	var lines: Array = Spawner.QUIPS[enemy.type_name]
+	Effects.callout(self, enemy.position + Vector2(0.0, -8.0), tr(lines[randi() % lines.size()]), Art.PAPER, 11)
 
 
 ## A point just outside the visible screen in the given direction from the player, or, if
@@ -821,6 +857,8 @@ func _kill(enemy: Enemy) -> void:
 		Sound.play("kill")
 	Effects.poof(self, enemy.position, enemy.color)
 	Effects.death_pop(self, enemy.body_sprite(), enemy.position, enemy.is_elite)
+	if not enemy.is_elite:
+		_quip(enemy)
 	if enemy.is_elite:
 		achievements.on_boss_killed(enemy.type_name)
 		# Its last word, and whatever it left on the ground goes with it.
@@ -1066,6 +1104,7 @@ func _collect(pickup: Pickup) -> void:
 			Sound.play("heal")
 			player.heal(HEAL_AMOUNT)
 			announce(tr("珍珠奶茶，回血 %d！") % roundi(HEAL_AMOUNT))
+			say(REACTIONS["heal"])
 		Pickup.Kind.MAGNET:
 			Sound.play("magnet")
 			# Only the stars on screen (.48, the user: 不是全图，而是全屏幕): the view is centred on
@@ -1093,6 +1132,7 @@ func _take_nap() -> void:
 	Sound.play("standup")
 	Effects.ring(self, player.position, view_half().length(), Art.BLUE)
 	announce(tr("午休！所有怪定住 %d 秒") % roundi(NAP_SECONDS))
+	say(REACTIONS["nap"])
 
 
 ## A source's damage per second while the player had it (.46, the result's 伤害排行): its total
@@ -1187,8 +1227,14 @@ func choose_upgrade(index: int) -> void:
 	if desk_offer:
 		_take_desk(current_choices[index])
 		return
-	upgrades.apply(current_choices[index])
-	telemetry.on_pick(current_choices[index])
+	var picked: Dictionary = current_choices[index]
+	upgrades.apply(picked)
+	telemetry.on_pick(picked)
+	# A weapon taken as far as it goes (0.5.11): a line about it, said once play resumes.
+	if picked["kind"] == "weapon":
+		var weapon := player.get_weapon(picked["id"])
+		if weapon != null and Upgrades.weapon_maxed(weapon):
+			say(REACTIONS["maxed"])
 	if boss_offer:
 		queued_boss_picks -= 1
 		boss_picks += 1

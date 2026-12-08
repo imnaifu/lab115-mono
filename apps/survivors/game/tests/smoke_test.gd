@@ -121,6 +121,9 @@ var _last_frame_usec := 0
 func _initialize() -> void:
 	Settings.overrides["sound"] = false
 	Settings.overrides["music"] = false
+	# Chinese unless --lang says otherwise: since 0.5.11 the game goes by the device's language
+	# when none was picked, and a test run shouldn't change with the machine it runs on.
+	Settings.overrides["language"] = "zh"
 	Progress.to_disk = false
 	for arg in OS.get_cmdline_user_args():
 		var value := arg.get_slice("=", 1)

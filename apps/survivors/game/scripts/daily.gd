@@ -78,6 +78,32 @@ static func date_text(day_number: int = -1) -> String:
 	return TranslationServer.translate("%d 月 %d 日") % [date["month"], date["day"]]
 
 
+## A line for the day under the home page's 今日局 (0.5.11, the user: 游戏能多一些梗): a date's own
+## when it has one (month * 100 + day), otherwise the weekday's. Words only: nothing in the run
+## changes. It goes by the same day as date_text, so 周五 never sits under Saturday's date.
+const DATE_TAGLINES := {
+	101: "新年第一天，先定个 OKR",
+	214: "情人节，和 Deadline 约会",
+	401: "今天的需求都是真的",
+	501: "劳动节，劳动光荣",
+	1024: "1024，程序员节快乐",
+	1111: "双 11，服务器先倒",
+	1224: "平安夜，on-call 的是你",
+	1225: "圣诞节，on-call 的是你",
+	1231: "年终述职季",
+}
+## Sunday first, as Time's weekday counts.
+const WEEKDAY_TAGLINES := ["周日，明天又是周一", "周一，先开个周会", "周二，需求又改了", "周三，离周末还有两天",
+	"周四，周报该写了", "周五下午不上线", "周六还在搬砖？"]
+
+
+static func tagline(day_number: int = -1) -> String:
+	if day_number < 0:
+		day_number = today()
+	var date := Time.get_datetime_dict_from_unix_time(day_number * DAY_SECONDS)
+	return DATE_TAGLINES.get(date["month"] * 100 + date["day"], WEEKDAY_TAGLINES[date["weekday"]])
+
+
 ## `items` in a round's order (rotation), before the swap that keeps one from two days running.
 ## The jobs' seeds are "jobs|<round>", as they were before rotation took over from job_for.
 static func _round_order(items: Array, tag: String, round_index: int) -> Array:

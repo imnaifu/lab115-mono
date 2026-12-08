@@ -1648,10 +1648,19 @@ func _today_job(portrait: bool) -> Control:
 	var holder := VBoxContainer.new()
 	holder.add_theme_constant_override("separation", 6 if portrait else 3)
 	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var day := UiKit.label(tr("%s 的今日局") % Daily.date_text(), 13, "strong", Art.INK_MUTED)
+	# With the day's line (0.5.11, Daily.tagline): under it upright, after it sideways, where the
+	# home page is 360 high and has no room for another line.
+	var day_text := tr("%s 的今日局") % Daily.date_text()
+	if not portrait:
+		day_text = "%s · %s" % [day_text, tr(Daily.tagline())]
+	var day := UiKit.label(day_text, 13, "strong", Art.INK_MUTED)
 	day.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	day.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	holder.add_child(day)
+	if portrait:
+		var tagline := UiKit.label(Daily.tagline(), 12, "body", Art.INK_MUTED)
+		tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		holder.add_child(tagline)
 	# Sideways the face goes small into the name's line (0.4.5): the 今日规则 under it needs the room.
 	if portrait:
 		var face := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE_HEAVY, UiKit.PILL))
@@ -1887,8 +1896,13 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 	# Every level-up is a promotion to the next grade (.33). `game.level` already counts the
 	# level-ups still banked, so name the one this panel is for.
 	var heading := tr("选一张规则卡") if rules else tr("工位充好电了") if desk else game.boss_offer_title if boss \
-		else tr("升职！%s") % Maps.rank_of(game.level - game.queued_level_ups + 1)
-	var title := UiKit.label(heading, 28, "display", Art.PAPER)
+		else tr("升职！%s") % Maps.rank_with_title(game.level - game.queued_level_ups + 1)
+	# The grade's title (0.5.11) makes the heading longer; in English "Promoted! L52 · Financial
+	# Freedom" runs past an upright phone at 28, so a heading too wide for the screen is set smaller,
+	# just enough to fit (not under 16).
+	var heading_width := Art.display_font(900).get_string_size(heading, HORIZONTAL_ALIGNMENT_LEFT, -1, 28).x
+	var heading_size := clampi(floori(28.0 * (_root.size.x - 48.0) / maxf(heading_width, 1.0)), 16, 28)
+	var title := UiKit.label(heading, heading_size, "display", Art.PAPER)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	column.add_child(title)
 	var sub_row := HBoxContainer.new()
@@ -2186,7 +2200,8 @@ func _show_pause() -> void:
 	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(header)
 	header.add_theme_constant_override("separation", 8)
-	var title := UiKit.label("暂停", 22, "heavy")
+	# 带薪摸鱼中 rather than 暂停 (0.5.11, the user: 游戏能多一些梗); the buttons keep plain words.
+	var title := UiKit.label("带薪摸鱼中", 22, "heavy")
 	header.add_child(title)
 	var job_tag := UiKit.tag(Jobs.data(game.player.job)["name"], Art.PAPER_SUNK, Art.INK)
 	header.add_child(job_tag)
@@ -2385,7 +2400,8 @@ func _show_end() -> void:
 	stats.add_theme_constant_override("separation", 8)
 	left.add_child(stats)
 	# The time is the title now (0.4.1): the cards are the rest (存活 first until then).
-	for stat: Array in [["职级", Maps.rank_of(game.level)], ["击杀", str(game.kills)], ["打掉 boss", str(game.achievements.boss_kills())]]:
+	# The grade's caption is its title (0.5.11): L12 over 资深.
+	for stat: Array in [[Maps.title_of(game.level), Maps.rank_of(game.level)], ["击杀", str(game.kills)], ["打掉 boss", str(game.achievements.boss_kills())]]:
 		var card := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(4, 6, 4, 6)))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var card_column := VBoxContainer.new()

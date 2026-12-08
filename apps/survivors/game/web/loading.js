@@ -21,7 +21,11 @@
 				'星星走近就会自动吸过来，捡满就升级',
 				'快递里有珍珠奶茶回血，午休让所有怪都定住',
 				'运气越高，越容易抽到稀有的升级卡',
-				'每局开局都一样，比的是这一局怎么选'
+				'每局开局都一样，比的是这一局怎么选',
+				// Three that aren't help at all (0.5.11, the user: 游戏能多一些梗).
+				'本游戏没有 bug，只有 feature',
+				'加载慢？在等 CI',
+				'据统计，Deadline 从不迟到'
 			]
 		},
 		en: {
@@ -37,16 +41,41 @@
 				'Walk close to stars and they fly to you; enough of them and you level up',
 				'Parcels hold bubble tea to heal, and naps that stop every enemy in its tracks',
 				'The more Luck, the rarer the level-up cards',
-				'Every run starts the same; it\'s your picks that count'
+				'Every run starts the same; it\'s your picks that count',
+				'This game has no bugs, only features',
+				'Loading slowly? It\'s waiting on CI',
+				'Studies show Deadlines are never late'
 			]
 		}
 	};
-	// The game's choice of language, mirrored to localStorage by Lang.apply; Chinese until the
-	// player picks, as in the game.
-	var language = 'zh';
+	// The language for someone who hasn't picked one (0.5.11, the user: 根据设备/浏览器的语言自动选择):
+	// Chinese when the device reads Chinese, English for everyone else. Inside WeChat its own
+	// setting counts (Language/zh_CN at the end of its user agent): plenty of people keep WeChat in
+	// Chinese on a phone set to English. Elsewhere any Chinese among the browser's languages counts,
+	// not just the first: the game is made for Chinese players first. The game asks this too
+	// (Lang.setup), so both make the same call.
+	function detectLanguage() {
+		var agent = navigator.userAgent || '';
+		var wechat = agent.match(/MicroMessenger.*\bLanguage\/([A-Za-z_-]+)/);
+		if (wechat) {
+			return /^zh/i.test(wechat[1]) ? 'zh' : 'en';
+		}
+		var languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language || ''];
+		for (var i = 0; i < languages.length; i++) {
+			if (/^zh/i.test(languages[i])) {
+				return 'zh';
+			}
+		}
+		return 'en';
+	}
+	window.survivorsDetectLanguage = detectLanguage;
+	// The language the game showed last, mirrored to localStorage by Lang.apply (the player's pick,
+	// or what was detected); detected when there's none yet.
+	var language = detectLanguage();
 	try {
-		if (localStorage.getItem('survivors-language') === 'en') {
-			language = 'en';
+		var shown = localStorage.getItem('survivors-language');
+		if (shown === 'en' || shown === 'zh') {
+			language = shown;
 		}
 	} catch (error) {}
 	var text = TEXT[language];

@@ -18,6 +18,12 @@ var toward_north := "San Francisco"
 var toward_south := "San Jose"
 
 
+## What _draw covers, around the posts' feet (0.5.12, View25D sizes the sign's picture by it): the
+## board with its 2-pixel ink edge, and the posts down to the ground.
+func capture_rect() -> Rect2:
+	return Rect2(-SIZE.x / 2.0 - 2.0, -POST - SIZE.y - 2.0, SIZE.x + 4.0, POST + SIZE.y + 2.0)
+
+
 func _draw() -> void:
 	var board := Rect2(-SIZE.x / 2.0, -POST - SIZE.y, SIZE.x, SIZE.y)
 	for post_x in [board.position.x + 10.0, board.end.x - 10.0]:

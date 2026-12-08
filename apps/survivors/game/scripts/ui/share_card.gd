@@ -13,52 +13,62 @@ const SIZE := Vector2i(720, 1280)
 const SCALE := 2
 ## Job grade by level, the result's headline number: one grade per level since .33 (L1, L2… on
 ## 硅谷, P1, P2… on 北京; Maps.rank_of).
-## Roasts by what ended the run, then by how it went.
+## Roasts by what ended the run, then by how it went. Since 0.5.11 (the user: 游戏能多一些梗) each
+## killer has a list and the card picks one, and 硅谷's regular crowd have their own too (_roast).
 const KILLER_ROASTS := {
-	"deadline": "死于 Deadline。经典。",
-	"layoff": "被裁员通知带走，N+1 都没拿到",
-	"pie_boss": "吃了老板画的饼，然后倒下了",
-	"spaghetti": "被屎山代码埋了",
-	"spaghetti_small": "被屎山代码埋了",
-	"meeting": "开会开死了",
-	"techdebt": "被技术债压垮了",
-	"scope_change": "需求又变了，人没了",
-	"incident": "P0 事故，背锅下岗",
-	"server_elite": "主库一宕，人也跟着宕了",
-	"ai_clone": "输给了 AI 的幻觉",
+	"deadline": ["死于 Deadline。经典。", "延期申请还在审批", "Deadline 是第一生产力，也是第一杀手"],
+	"layoff": ["被裁员通知带走，N+1 都没拿到"],
+	"pie_boss": ["吃了老板画的饼，然后倒下了", "期权还有三年才兑现", "饼太大，噎着了"],
+	"spaghetti": ["被屎山代码埋了"],
+	"spaghetti_small": ["被屎山代码埋了"],
+	"meeting": ["开会开死了", "这个会本可以是一封邮件"],
+	"techdebt": ["被技术债压垮了", "祖传代码，终于轮到你还了"],
+	"scope_change": ["需求又变了，人没了"],
+	"incident": ["P0 事故，背锅下岗"],
+	"server_elite": ["主库一宕，人也跟着宕了", "rm -rf 之前没看目录", "回滚方案写在下周的计划里"],
+	"ai": ["被 AI 取代了，它还谢谢你的数据", "AI 说你的岗位可以优化", "输给了一个还在内测的模型"],
+	"ai_clone": ["输给了 AI 的幻觉", "被一个不存在的东西打倒了"],
+	# 硅谷's regular crowd (0.5.11; until then their kills fell through to the time lines).
+	"ping": ["被消息红点淹没了", "未读 99+，人已下线"],
+	"bug": ["被 Bug 咬死了", "这不是 bug，是 feature"],
+	"mail": ["倒在了未读邮件堆里", "最后一封邮件：Re: 离职交接"],
+	"ghost": ["被 404 幽灵带走了", "查无此人：404"],
+	"server": ["跟服务器一起宕机了", "服务器重启了，人没有"],
+	"small_req": ["只是一个小需求", "「就改一行」，改没了"],
+	"traffic_flood": ["流量来了，人没扛住", "被流量冲走了"],
 	# Each map's own versions of the ones above (.36).
-	"annual_party": "年会上被画的饼噎住了",
-	"all_hands": "全员大会开到一半，人先倒了",
-	"zhongtai": "被大中台压在了下面",
-	"zhongtai_small": "被大中台压在了下面",
-	"monolith": "被十年的巨石应用砸中",
-	"microservice": "被微服务围殴",
-	"group_chat": "被拉进第 99 个群，没出来",
-	"one_on_one": "1:1 聊着聊着，就聊没了",
-	"kpi": "被 KPI 压垮了",
-	"six_pager": "被六页纸淹没了",
-	"sale_618": "618 大促，人比服务器先宕",
-	"us_east_1": "us-east-1 一挂，人也挂了",
+	"annual_party": ["年会上被画的饼噎住了"],
+	"all_hands": ["全员大会开到一半，人先倒了"],
+	"zhongtai": ["被大中台压在了下面"],
+	"zhongtai_small": ["被大中台压在了下面"],
+	"monolith": ["被十年的巨石应用砸中"],
+	"microservice": ["被微服务围殴"],
+	"group_chat": ["被拉进第 99 个群，没出来"],
+	"one_on_one": ["1:1 聊着聊着，就聊没了"],
+	"kpi": ["被 KPI 压垮了", "KPI 完成了，人没了"],
+	"six_pager": ["被六页纸淹没了"],
+	"sale_618": ["618 大促，人比服务器先宕"],
+	"us_east_1": ["us-east-1 一挂，人也挂了"],
 	# 伦敦's (.37).
-	"scone_boss": "老板递来的司康，噎住了",
-	"committee": "被委员会讨论没了",
-	"subcommittee": "被委员会讨论没了",
-	"pub_invite": "下班那杯酒喝多了",
-	"compliance": "被合规流程压垮了",
-	"signal_failure": "地铁信号故障，人也故障了",
-	"redundancy": "被冗余了，遣散费都没谈",
-	"eu_fine": "被欧盟罚到破产",
-	"cctv": "被监控拍下了最后一刻",
+	"scone_boss": ["老板递来的司康，噎住了"],
+	"committee": ["被委员会讨论没了"],
+	"subcommittee": ["被委员会讨论没了"],
+	"pub_invite": ["下班那杯酒喝多了"],
+	"compliance": ["被合规流程压垮了"],
+	"signal_failure": ["地铁信号故障，人也故障了"],
+	"redundancy": ["被冗余了，遣散费都没谈"],
+	"eu_fine": ["被欧盟罚到破产"],
+	"cctv": ["被监控拍下了最后一刻"],
 	# 新加坡's (.38).
-	"kaya_boss": "咖椰吐司画得太香，噎住了",
-	"forms": "表格还没填完，人先没了",
-	"form_small": "表格还没填完，人先没了",
-	"durian": "被一颗榴莲砸倒了",
-	"fine_notice": "被罚到破产",
-	"fine_officer": "红灯时动了一下，罚没了",
-	"ep_expiry": "准证到期，人也到期了",
-	"apac_cut": "被亚太区优化了",
-	"thunderstorm": "被午后雷暴劈中",
+	"kaya_boss": ["咖椰吐司画得太香，噎住了"],
+	"forms": ["表格还没填完，人先没了"],
+	"form_small": ["表格还没填完，人先没了"],
+	"durian": ["被一颗榴莲砸倒了"],
+	"fine_notice": ["被罚到破产"],
+	"fine_officer": ["红灯时动了一下，罚没了"],
+	"ep_expiry": ["准证到期，人也到期了"],
+	"apac_cut": ["被亚太区优化了"],
+	"thunderstorm": ["被午后雷暴劈中"],
 }
 ## By how long the run lasted (0.4.1: no win, so no lines about falling short of 10:00 — 倒在了 IPO
 ## 前夜, 就差最后几分钟 — and none about 下班): under EARLY_SECONDS, under 10:00, past it, and past
@@ -137,8 +147,14 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	grade_row.add_theme_constant_override("separation", 8 * SCALE)
 	grade_pill.add_child(grade_row)
 	# The job goes with the grade: 产品经理 职级 L5 (the facts row below has no room for a third).
-	grade_row.add_child(_middle(UiKit.label(Jobs.data(game.player.job)["name"], 13 * SCALE, "heavy", Art.PAPER)))
-	grade_row.add_child(_middle(UiKit.label("职级", 13 * SCALE, "body", Art.PAPER)))
+	# Since 0.5.11 the grade's title stands in place of the word 职级: 程序员 资深 L12. The longest
+	# pairs in English (Data Scientist · Financial Freedom) run past the card at 13, so they go a size
+	# down.
+	var job_name := tr(Jobs.data(game.player.job)["name"])
+	var title_name := tr(Maps.title_of(game.level))
+	var pill_size := (13 if (job_name + title_name).length() <= 26 else 11) * SCALE
+	grade_row.add_child(_middle(UiKit.label(job_name, pill_size, "heavy", Art.PAPER)))
+	grade_row.add_child(_middle(UiKit.label(title_name, pill_size, "body", Art.PAPER)))
 	# The grade is the level since .33 (L12), so there is no separate "Lv" after it.
 	grade_row.add_child(_middle(UiKit.label(grade(game.level), 20 * SCALE, "display", Art.BRAND)))
 	column.add_child(grade_pill)
@@ -231,9 +247,9 @@ static func _total_damage(game: Game) -> float:
 	return maxf(total, 1.0)
 
 
+## A boss's lines alone; a regular enemy's (0.5.11) together with the ones for how long the run went,
+## since most runs end on the crowd and 试用期都没过 should still come up.
 static func _roast(game: Game, survived: bool, killer: String) -> String:
-	if not survived and KILLER_ROASTS.has(killer):
-		return KILLER_ROASTS[killer]
 	var lines: Array = EARLY_ROASTS
 	if survived or game.elapsed >= ENDLESS_SECONDS:
 		lines = ENDLESS_ROASTS
@@ -241,6 +257,9 @@ static func _roast(game: Game, survived: bool, killer: String) -> String:
 		lines = LONG_ROASTS
 	elif game.elapsed >= EARLY_SECONDS:
 		lines = MIDDLE_ROASTS
+	if not survived and KILLER_ROASTS.has(killer):
+		var boss: bool = Spawner.ENEMY_TYPES.has(killer) and Spawner.ENEMY_TYPES[killer].get("elite", false)
+		lines = KILLER_ROASTS[killer] if boss else KILLER_ROASTS[killer] + lines
 	return lines[randi() % lines.size()]
 
 

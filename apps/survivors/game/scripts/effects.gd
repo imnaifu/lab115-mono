@@ -14,48 +14,44 @@ const DEATH_POP_GROUP := "death_pop"
 ## A bomb's scorch mark sits on the ground: over the town and the stars, under everyone.
 const SCORCH_Z := -3
 
-static var _number_settings: LabelSettings
-static var _big_number_settings: LabelSettings
 static var _fade_ramp: Gradient
 static var _dot: GradientTexture2D
 
 
 static func damage_number(game: Game, at: Vector2, amount: float) -> void:
+	var texts := floating_text(game)
 	# Capped because the aura and lightning can land dozens of hits per second.
-	if game.number_layer.get_child_count() >= MAX_DAMAGE_NUMBERS:
+	if texts.entries.size() >= MAX_DAMAGE_NUMBERS:
 		return
-	if _number_settings == null:
-		_number_settings = _number_style(10, Color.WHITE)
-		_big_number_settings = _number_style(13, Art.YELLOW)
 	var big := amount >= BIG_HIT
-	var label := Label.new()
-	label.text = str(roundi(amount))
-	label.label_settings = _big_number_settings if big else _number_settings
-	# Digits never need translating; skip the lookup for the dozens spawned per second.
-	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(32, 18 if big else 14)
-	label.position = at + Vector2(randf_range(-4, 4) - 16, -22)
-	# Pops in oversized and settles, so a hit lands with a beat instead of a label appearing.
-	label.pivot_offset = label.size / 2.0
-	label.scale = Vector2.ONE * (1.8 if big else 1.5)
-	game.number_layer.add_child(label)
-	var tween := label.create_tween()
-	tween.tween_property(label, "scale", Vector2.ONE, 0.1).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_BACK)
-	tween.parallel().tween_property(label, "position:y", label.position.y - 10.0, 0.45) \
-		.set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.2).set_delay(0.25)
-	tween.tween_callback(label.queue_free)
+	var entry := FloatingText.Entry.new()
+	entry.text = str(roundi(amount))
+	entry.font_size = 13 if big else 10
+	entry.color = Art.YELLOW if big else Color.WHITE
+	entry.outline = 4
+	# The middle of the Label each was until 0.5.12: 32 wide and 14 tall (18 for a big one; as tall
+	# as its font where that's taller), its corner at (-16, -22) from the hit, a little jitter.
+	var tall := maxf(18.0 if big else 14.0, FloatingText.font().get_height(entry.font_size))
+	entry.start = at + Vector2(randf_range(-4, 4), -22.0 + tall / 2.0)
+	entry.rise = 10.0
+	entry.rise_seconds = 0.45
+	entry.fade_at = 0.25
+	entry.fade_seconds = 0.2
+	# Pops in oversized and settles, so a hit lands with a beat instead of a number appearing.
+	entry.pop = 1.8 if big else 1.5
+	texts.add(entry)
 
 
-static func _number_style(size: int, color: Color) -> LabelSettings:
-	var settings := LabelSettings.new()
-	settings.font = Art.display_font(900)
-	settings.font_size = size
-	settings.font_color = color
-	settings.outline_size = 4
-	settings.outline_color = Art.INK
-	return settings
+## The game's one node drawing every damage number and callout (FloatingText).
+static func floating_text(game: Game) -> FloatingText:
+	var layer := game.number_layer.get_node_or_null(^"FloatingText") as FloatingText
+	if layer == null:
+		layer = FloatingText.new()
+		layer.name = "FloatingText"
+		# In 2.5D the view draws them over the 3D picture (View25D._draw_numbers).
+		layer.drawn_here = game.view_25d == null
+		game.number_layer.add_child(layer)
+	return layer
 
 
 ## A white star where a hit landed, bigger for a heavy one.
@@ -208,23 +204,108 @@ static func lash(game: Game, at: Vector2, direction: Vector2, length: float, wid
 ## A word or two popping up over the world and drifting up (屏保 hitting a corner, every job's
 ## trash talk, a car's 砰).
 static func callout(game: Game, at: Vector2, text: String, color: Color, size: int = 13) -> void:
-	var label := Label.new()
-	label.text = text
-	var settings := LabelSettings.new()
-	settings.font = Art.display_font(900)
-	settings.font_size = size
-	settings.font_color = color
-	settings.outline_size = 5
-	settings.outline_color = Art.INK
-	label.label_settings = settings
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.size = Vector2(120, 18)
-	label.position = at + Vector2(-60, -30)
-	game.number_layer.add_child(label)
-	var tween := label.create_tween()
-	tween.tween_property(label, "position:y", label.position.y - 16.0, 0.8).set_ease(Tween.EASE_OUT).set_trans(Tween.TRANS_QUAD)
-	tween.parallel().tween_property(label, "modulate:a", 0.0, 0.3).set_delay(0.5)
-	tween.tween_callback(label.queue_free)
+	var entry := FloatingText.Entry.new()
+	entry.text = text
+	entry.font_size = size
+	entry.color = color
+	entry.outline = 5
+	# The middle of the Label each was until 0.5.12: 18 tall (or as tall as its font), its top 30
+	# above `at`, centred across.
+	entry.start = at + Vector2(0.0, -30.0 + maxf(18.0, FloatingText.font().get_height(size)) / 2.0)
+	entry.rise = 16.0
+	entry.rise_seconds = 0.8
+	entry.fade_at = 0.5
+	entry.fade_seconds = 0.3
+	floating_text(game).add(entry)
+
+
+## Damage numbers and callouts, all drawn by this one node (0.5.12): until then each was a Label
+## with its own LabelSettings and Tween, about 30 µs to make, and a bomb in a crowd or the aura
+## makes dozens at once. Each rises, pops and fades the way those tweens moved it. In 2.5D this
+## node is hidden and View25D draws `entries` over the 3D picture instead.
+class FloatingText:
+	extends Node2D
+
+	## One number or callout: what it says and how, where its middle started and how it moves.
+	class Entry:
+		var text := ""
+		var font_size := 13
+		var color := Color.WHITE
+		## The ink outline's width.
+		var outline := 4
+		var start := Vector2.ZERO
+		## How far it rises, over how long (easing out).
+		var rise := 0.0
+		var rise_seconds := 1.0
+		## When it starts fading out (seconds old), and over how long.
+		var fade_at := 0.0
+		var fade_seconds := 0.2
+		## How big it starts, settling to 1 over POP_SECONDS with an overshoot (1: no pop).
+		var pop := 1.0
+		var age := 0.0
+		## Where its middle is now, how big and how opaque (_process).
+		var middle := Vector2.ZERO
+		var scale := 1.0
+		var alpha := 1.0
+		## From its middle to where its text starts on the baseline, measured once (add).
+		var text_offset := Vector2.ZERO
+
+	const POP_SECONDS := 0.1
+
+	var entries: Array[Entry] = []
+	## False in 2.5D, where View25D draws the entries.
+	var drawn_here := true
+	## Whether anything was drawn last frame, so the last one fading still clears.
+	var _drawn := false
+
+	static func font() -> Font:
+		return Art.display_font(900)
+
+	func add(entry: Entry) -> void:
+		var used := font()
+		var width := used.get_string_size(entry.text, HORIZONTAL_ALIGNMENT_LEFT, -1, entry.font_size).x
+		# Centred across, and the ink centred between ascent and descent, as View25D drew a Label.
+		entry.text_offset = Vector2(-width / 2.0, (used.get_ascent(entry.font_size) - used.get_descent(entry.font_size)) / 2.0)
+		entry.middle = entry.start
+		entry.scale = entry.pop
+		entries.append(entry)
+
+	func _process(delta: float) -> void:
+		var kept := 0
+		for entry in entries:
+			entry.age += delta
+			if entry.age >= maxf(entry.rise_seconds, entry.fade_at + entry.fade_seconds):
+				continue
+			# The easings the tweens used: out-quadratic for the rise, out-back (an overshoot) for
+			# the pop, linear for the fade.
+			var risen := minf(entry.age / entry.rise_seconds, 1.0)
+			entry.middle.y = entry.start.y - entry.rise * risen * (2.0 - risen)
+			if entry.pop != 1.0:
+				var settled := minf(entry.age / POP_SECONDS, 1.0) - 1.0
+				entry.scale = lerpf(entry.pop, 1.0, settled * settled * (2.70158 * settled + 1.70158) + 1.0)
+			entry.alpha = 1.0 - clampf((entry.age - entry.fade_at) / entry.fade_seconds, 0.0, 1.0)
+			# Kept in order, packed to the front: the ones done drop off the end below.
+			entries[kept] = entry
+			kept += 1
+		entries.resize(kept)
+		if drawn_here and (_drawn or kept > 0):
+			queue_redraw()
+		_drawn = kept > 0
+
+	func _draw() -> void:
+		for entry in entries:
+			draw_set_transform(entry.middle, 0.0, Vector2.ONE * entry.scale)
+			draw_entry(self, entry)
+		draw_set_transform(Vector2.ZERO)
+
+	## An entry centred on the canvas's origin (its transform set to where and how big it goes):
+	## the ink outline, then the fill, both as faded as it is.
+	static func draw_entry(canvas: CanvasItem, entry: Entry) -> void:
+		var used := font()
+		canvas.draw_string_outline(used, entry.text_offset, entry.text, HORIZONTAL_ALIGNMENT_LEFT, -1, entry.font_size,
+			entry.outline, Color(Art.INK, Art.INK.a * entry.alpha))
+		canvas.draw_string(used, entry.text_offset, entry.text, HORIZONTAL_ALIGNMENT_LEFT, -1, entry.font_size,
+			Color(entry.color, entry.color.a * entry.alpha))
 
 
 ## Hit sparks, dust clouds and impact streaks, all drawn by this one node: each is a kind, a

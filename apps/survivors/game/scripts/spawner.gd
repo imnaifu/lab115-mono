@@ -210,6 +210,22 @@ const ENEMY_TYPES := {
 		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 }
 
+## What a regular enemy says as it goes down (0.5.11, the user: 游戏能多一些梗), now and then
+## (Game.QUIP_GAP): the ten in every map's mix. Kept out of ENEMY_TYPES so the numbers stay a table
+## of numbers.
+const QUIPS := {
+	"ping": ["已读", "99+", "收到"],
+	"bug": ["wontfix", "无法复现", "已知问题"],
+	"mail": ["Re: Re: Fw:", "已归档", "标为已读"],
+	"meeting": ["已拒绝", "这个会我就不去了", "能发邮件吗"],
+	"ghost": ["200 OK", "页面已恢复"],
+	"techdebt": ["TODO: 下个迭代还", "先这样吧"],
+	"server": ["重启好了", "503"],
+	"small_req": ["已排期", "就改一行"],
+	"kpi": ["超额完成", "明年翻倍"],
+	"traffic_flood": ["已扩容", "限流成功"],
+}
+
 ## Mix of the steady trickle by run time; each entry applies until its `until` second.
 ## The opening is pings only since .57 (the user: 刚开始出来的应该是红点，因为他血量最少): one hit
 ## of the starting weapons kills one (4 health; a bug's 8 takes two), so the first star comes

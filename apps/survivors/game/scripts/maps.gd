@@ -167,6 +167,26 @@ static func rank_of(level: int) -> String:
 	return "%s%d" % [current.RANK_PREFIX, level]
 
 
+## The title a level's grade carries (0.5.11, the user: 职级带头衔), the same ladder on every map and
+## for every job: [lowest level, title], highest first. The steps follow the XP curve (DESIGN.md
+## 2.4: about level 11 at 3:00, 20 at 5:00, 40 at 10:00), so a usual run climbs most of the ladder
+## and only a long one reaches the top.
+const TITLES := [[50, "财务自由"], [40, "董事会"], [35, "CXO"], [30, "VP"], [25, "总监"], [20, "首席"],
+	[15, "专家"], [10, "资深"], [6, "骨干"], [3, "校招"], [1, "实习生"]]
+
+
+static func title_of(level: int) -> String:
+	for step: Array in TITLES:
+		if level >= step[0]:
+			return step[1]
+	return TITLES[-1][1]
+
+
+## The grade with its title, translated: L12 · 资深 (the level-up heading).
+static func rank_with_title(level: int) -> String:
+	return "%s · %s" % [rank_of(level), TranslationServer.translate(title_of(level))]
+
+
 ## The map's name with its stars, for the title screen's map button: 北京 ★★★ (.60; until then its
 ## working week, 北京 · 996).
 static func label_of(id: String) -> String:

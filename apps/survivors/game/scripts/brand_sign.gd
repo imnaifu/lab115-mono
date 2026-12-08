@@ -23,15 +23,10 @@ func _draw() -> void:
 	var color: Color = brand["color"]
 	var icon_art: String = brand.get("icon", "")
 	var badge: String = brand.get("badge", "")
-	var text_width := font.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
-	var badge_width := 0.0
-	if badge != "":
-		badge_width = font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 6.0
-	var width := PADDING * 2.0 + text_width
-	if icon_art != "":
-		width += ICON + 3.0
-	if badge != "":
-		width += badge_width + 2.0
+	var widths := _widths(font)
+	var text_width := widths.x
+	var badge_width := widths.y
+	var width := widths.z
 	var board := Rect2(-width / 2.0, -LEG - HEIGHT, width, HEIGHT)
 
 	for leg_x in [board.position.x + 5.0, board.end.x - 5.0]:
@@ -48,6 +43,28 @@ func _draw() -> void:
 	if badge != "":
 		draw_rect(Rect2(x, board.position.y + 3.0, badge_width, HEIGHT - 6.0), color)
 		draw_string(font, Vector2(x + 3.0, baseline), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE, Color.WHITE)
+
+
+## The name's width (x), the badge's with its padding (y, 0 for none) and the whole board's (z).
+func _widths(font: Font) -> Vector3:
+	var text_width := font.get_string_size(brand["text"], HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x
+	var badge: String = brand.get("badge", "")
+	var badge_width := 0.0
+	if badge != "":
+		badge_width = font.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE).x + 6.0
+	var width := PADDING * 2.0 + text_width
+	if brand.get("icon", "") != "":
+		width += ICON + 3.0
+	if badge != "":
+		width += badge_width + 2.0
+	return Vector3(text_width, badge_width, width)
+
+
+## What _draw covers, around the legs' feet (0.5.12, View25D sizes the sign's picture by it): the
+## board with its outline, and the legs down to the roof.
+func capture_rect() -> Rect2:
+	var width := _widths(Art.display_font(800)).z
+	return Rect2(-width / 2.0 - 1.0, -LEG - HEIGHT - 1.0, width + 2.0, LEG + HEIGHT + 1.0)
 
 
 static func _board_style() -> StyleBoxFlat:

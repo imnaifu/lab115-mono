@@ -1574,6 +1574,93 @@ const EN := {
 	"boss 提前到 1:30、3:30、5:30、7:30，血量 −20%": "Bosses come early, at 1:30, 3:30, 5:30 and 7:30, with 20% less health",
 	"工位翻倍": "Double Desks",
 	"工位从每 3 分钟一个变成每 1.5 分钟一个": "A desk every 1.5 min instead of 3",
+	# 0.5.11 (the user: 游戏能多一些梗): the grades' titles (Maps.TITLES), the pause screen's heading
+	"实习生": "Intern",
+	"校招": "New Grad",
+	"骨干": "Mid-level",
+	"资深": "Senior",
+	"专家": "Staff",
+	"首席": "Principal",
+	"总监": "Director",
+	"董事会": "Board",
+	"带薪摸鱼中": "Paid Break",
+	# What regular enemies say as they go down (Spawner.QUIPS)
+	"已读": "Seen",
+	"收到": "Noted",
+	"无法复现": "Can't reproduce",
+	"已知问题": "Known issue",
+	"已归档": "Archived",
+	"标为已读": "Marked as read",
+	"已拒绝": "Declined",
+	"这个会我就不去了": "I'll skip this one",
+	"能发邮件吗": "Could this be an email?",
+	"页面已恢复": "Page restored",
+	"TODO: 下个迭代还": "TODO: next sprint",
+	"先这样吧": "Good enough",
+	"重启好了": "Rebooted",
+	"已排期": "Scheduled",
+	"就改一行": "Just one line",
+	"超额完成": "Target smashed",
+	"明年翻倍": "Double it next year",
+	"已扩容": "Scaled up",
+	"限流成功": "Throttled",
+	# What the player says (Game.REACTIONS)
+	"续命": "Life support",
+	"三分糖去冰": "Less sugar, no ice",
+	"加珍珠": "Extra pearls",
+	"带薪午睡": "Paid nap",
+	"午休不回消息": "No replies at lunch",
+	"血条比工资条还薄": "Thinner than my payslip",
+	"我先请个病假": "Calling in sick",
+	"需要支援": "Need backup",
+	"这块我熟": "I know this one",
+	"可以写进晋升材料了": "Promo material!",
+	"我是这方面的专家": "I'm the expert here",
+	# The day's line under 今日局 (Daily.tagline)
+	"新年第一天，先定个 OKR": "New year: set the OKRs first",
+	"情人节，和 Deadline 约会": "Valentine's: a date with a Deadline",
+	"今天的需求都是真的": "Every request today is real",
+	"劳动节，劳动光荣": "Labour Day: labour on",
+	"1024，程序员节快乐": "Happy 1024, programmers",
+	"双 11，服务器先倒": "Singles' Day: the servers fall first",
+	"平安夜，on-call 的是你": "Christmas Eve: you're on call",
+	"圣诞节，on-call 的是你": "Christmas: you're on call",
+	"年终述职季": "Year-end review season",
+	"周日，明天又是周一": "Sunday: Monday's tomorrow",
+	"周一，先开个周会": "Monday: weekly sync first",
+	"周二，需求又改了": "Tuesday: the spec changed again",
+	"周三，离周末还有两天": "Wednesday: two days to the weekend",
+	"周四，周报该写了": "Thursday: weekly report time",
+	"周五下午不上线": "No deploys on Friday afternoon",
+	"周六还在搬砖？": "Still grinding on Saturday?",
+	# More roasts for the result image (ShareCard.KILLER_ROASTS)
+	"延期申请还在审批": "The extension request is still pending",
+	"Deadline 是第一生产力，也是第一杀手": "Deadlines drive everything, including you into the ground",
+	"期权还有三年才兑现": "The options vest in three more years",
+	"饼太大，噎着了": "The pie was too big to swallow",
+	"这个会本可以是一封邮件": "This meeting could have been an email",
+	"祖传代码，终于轮到你还了": "Legacy code: your turn to pay it off",
+	"rm -rf 之前没看目录": "Ran rm -rf without checking the folder",
+	"回滚方案写在下周的计划里": "The rollback plan was due next week",
+	"被 AI 取代了，它还谢谢你的数据": "Replaced by AI, which thanks you for the data",
+	"AI 说你的岗位可以优化": "The AI says your role can be optimised",
+	"输给了一个还在内测的模型": "Beaten by a model still in beta",
+	"被一个不存在的东西打倒了": "Taken out by something that doesn't exist",
+	"被消息红点淹没了": "Drowned in notifications",
+	"未读 99+，人已下线": "99+ unread, and now offline",
+	"被 Bug 咬死了": "Bitten to death by a bug",
+	"这不是 bug，是 feature": "It's not a bug, it's a feature",
+	"倒在了未读邮件堆里": "Fell into the unread pile",
+	"最后一封邮件：Re: 离职交接": "Last email: Re: handover",
+	"被 404 幽灵带走了": "Taken by a 404 ghost",
+	"查无此人：404": "Person not found: 404",
+	"跟服务器一起宕机了": "Went down with the server",
+	"服务器重启了，人没有": "The server rebooted. You didn't.",
+	"只是一个小需求": "It was just a small request",
+	"「就改一行」，改没了": "‘Just one line’, and then gone",
+	"流量来了，人没扛住": "The traffic came; you didn't hold",
+	"被流量冲走了": "Swept away by the traffic",
+	"KPI 完成了，人没了": "KPI met, person gone",
 }
 
 ## localStorage key the loading page reads the language from (web/loading.js; as Device's
@@ -1583,8 +1670,8 @@ const LANGUAGE_KEY := "survivors-language"
 static var _registered := false
 
 
-## Registers the English table and applies the saved language, or Chinese for anyone who
-## hasn't picked one: the game is made for Chinese players first.
+## Registers the English table and applies the saved language, or for anyone who hasn't picked one
+## the device's (detect(); Chinese for everyone until 0.5.11).
 static func setup() -> void:
 	if _registered:
 		return
@@ -1595,7 +1682,19 @@ static func setup() -> void:
 		english.add_message(source, EN[source])
 	TranslationServer.add_translation(english)
 	var saved: String = Settings.get_value("language", "")
-	apply(saved if saved in LANGUAGES else "zh")
+	apply(saved if saved in LANGUAGES else detect())
+
+
+## The device's language (0.5.11, the user: 根据设备/浏览器的语言自动选择): Chinese when it reads
+## Chinese, English otherwise. On the web the loading page's rule (web/loading.js,
+## survivorsDetectLanguage: WeChat's own setting, else any Chinese among the browser's languages),
+## so the page and the game agree; elsewhere, or without the page, the system's language.
+static func detect() -> String:
+	if OS.has_feature("web"):
+		var detected: Variant = JavaScriptBridge.eval("window.survivorsDetectLanguage ? window.survivorsDetectLanguage() : ''", true)
+		if detected is String and detected in LANGUAGES:
+			return detected
+	return "zh" if OS.get_locale_language() == "zh" else "en"
 
 
 static func current() -> String:

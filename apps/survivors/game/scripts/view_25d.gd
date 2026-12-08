@@ -80,15 +80,13 @@ const GROUND_SCALE_MAX_HANDHELD := 1.5
 const CULL_SIDE := 400.0
 const CULL_FAR := 60.0
 const CULL_NEAR := 450.0
-## Drawn signs (brand, street, freeway) are photographed once into a texture to stand up: the
-## area photographed around their feet (centred across, all above), and its texture pixels per
-## world pixel.
-const SIGN_CAPTURE := Vector2(280.0, 100.0)
+## Drawn signs (brand, street, freeway) are photographed once into a texture to stand up (_photograph):
+## the most texture pixels per world pixel (a phone's screen has about 3 per world pixel).
 const SIGN_SCALE := 3.0
-## Photographs kept for signs to come back to, the most recently used (0.5.4): on 硅谷 with no edge
-## every street corner's sign differs (its street names), so a long walk would otherwise keep
-## piling up textures. One still hanging on a sign stays alive with it; a dropped one is taken again
-## if its sign comes back.
+## Street signs' photographs kept for signs to come back to, the most recently used (0.5.4): on 硅谷
+## with no edge every street corner's sign differs (its street names), so a long walk would
+## otherwise keep piling up textures. One still hanging on a sign is kept; a dropped one is taken
+## again if its sign comes back.
 const SIGN_SHOTS_KEPT := 120
 
 enum Kind { CHARACTER, SCENERY, FLYING }
@@ -105,6 +103,12 @@ class Card:
 	## Half the width of its shadow (SHADOW_*), world pixels: 0 for none, -1 until worked out.
 	var shadow := -1.0
 	var on_exit: Callable
+	## What the mirror was last placed from (_update, 0.5.12): while none of it changes (a building,
+	## a tree, a star lying still) the placing is skipped.
+	var placed_texture: Texture2D
+	var placed_root := Vector2(NAN, NAN)
+	var placed_drawn := Transform2D()
+	var placed_offset := Vector2.ZERO
 
 var game: Game
 var camera: Camera3D
@@ -138,10 +142,11 @@ var _overlay: Node2D
 ## Draws the characters' shadows into the 2D world (so onto the ground texture only).
 var _shadow_layer: Node2D
 var _shadow_texture: GradientTexture2D
-## Signs' photographs by what they show (_sign_key): {texture, offset}, or {} if nothing came out.
+## Signs' photographs by what they show (_sign_key): {texture, offset, scale, studio, hung} (_photograph),
+## the most recently used last. The map's brand and freeway signs are in _sign_kept instead.
 var _sign_shots := {}
-## Signs waiting for their photograph to come back, by key (weak refs).
-var _sign_waiting := {}
+## The map's brand and freeway signs' photographs, taken before the run (_photograph_map_signs).
+var _sign_kept := {}
 ## The camera's axes before any turn: cards are drawn in the plane of _right and _up, square
 ## to the view, and stay upright in the world however the camera is turned.
 var _right := Vector3.RIGHT
@@ -231,6 +236,7 @@ func _ready() -> void:
 
 	_fit()
 	get_tree().root.size_changed.connect(_fit)
+	_photograph_map_signs()
 	get_tree().node_added.connect(_on_node_added)
 	_scan(game)
 	live = self
@@ -532,13 +538,35 @@ func _update(card: Card) -> void:
 	if texture == null or not _keep.has_point(root_at) or not sprite.is_visible_in_tree():
 		mirror.visible = false
 		return
-	if mirror.texture != texture:
-		mirror.texture = texture
+	var drawn := sprite.global_transform
+	var offset := sprite.offset
+	# The placing is most of a card's cost, so it's redone only when something it reads changed
+	# (0.5.12): the town, and the stars on the ground, mostly stand still. (Writing an unchanged
+	# value to the mirror is cheap: Godot skips it. Working the value out is what costs.)
+	if texture != card.placed_texture or root_at != card.placed_root or drawn != card.placed_drawn \
+			or offset != card.placed_offset:
+		card.placed_texture = texture
+		card.placed_root = root_at
+		card.placed_drawn = drawn
+		card.placed_offset = offset
+		_place(card, texture, root_at, drawn, offset)
 	mirror.flip_h = sprite.flip_h
 	mirror.flip_v = sprite.flip_v
+	_paint(card)
+	mirror.visible = true
+
+
+## Stands the card where its sprite is drawn (_update).
+func _place(card: Card, texture: Texture2D, root_at: Vector2, drawn: Transform2D, offset: Vector2) -> void:
+	var mirror := card.mirror
+	if mirror.texture != texture:
+		mirror.texture = texture
+		# A sign's photograph is a studio's texture, which has no mipmaps (_photograph): asking for
+		# them could leave it blank on some browsers.
+		mirror.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR if texture is ViewportTexture \
+			else BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var size := texture.get_size()
-	var drawn := sprite.global_transform
-	var center := sprite.offset + (Vector2.ZERO if sprite.centered else size / 2.0)
+	var center := offset + (Vector2.ZERO if card.sprite.centered else size / 2.0)
 	# The middle of the drawing, relative to the root, in world pixels (y down = up the card).
 	var from_root := drawn * center - root_at
 	if is_nan(card.ground_y):
@@ -549,10 +577,28 @@ func _update(card: Card) -> void:
 	var axis_x := _right * drawn.x.x - _up * drawn.x.y
 	var axis_y := -_right * drawn.y.x + _up * drawn.y.y
 	mirror.transform = Transform3D(Basis(axis_x, axis_y, _back), origin)
-	mirror.modulate = _tint(sprite)
-	# Same-spot ties go the 2D way: the effect layer over the entities, a higher z on top.
-	mirror.sorting_offset = _z(sprite) * 0.05
-	mirror.visible = true
+
+
+## The card's colour (its sprite's own and every parent's modulate) and its order among cards at the
+## same spot (the 2D way: the effect layer over the entities, a higher z on top; its z_index added
+## up through relative parents, ±30 at most), worked out in one walk up the parents (0.5.12;
+## _tint and _z walked them once each): a building fades while the player is behind it, a parcel
+## changes z as it lands.
+func _paint(card: Card) -> void:
+	var sprite := card.sprite
+	var color := sprite.self_modulate * sprite.modulate
+	var z := sprite.z_index
+	var relative := sprite.z_as_relative
+	var node := sprite.get_parent()
+	while node != game and node is CanvasItem:
+		var item := node as CanvasItem
+		color *= item.modulate
+		if relative:
+			z += item.z_index
+			relative = item.z_as_relative
+		node = node.get_parent()
+	card.mirror.modulate = color
+	card.mirror.sorting_offset = clampi(z, -30, 30) * 0.05
 
 
 ## The sprite-space y that stands on the ground (see Card.ground_y).
@@ -592,29 +638,6 @@ func _first_sprite(root: Node) -> Sprite2D:
 		if child is Sprite2D:
 			return child
 	return null
-
-
-## The colour the sprite is drawn in: its own and every parent's modulate.
-func _tint(sprite: Sprite2D) -> Color:
-	var color := sprite.self_modulate * sprite.modulate
-	var node := sprite.get_parent()
-	while node != game and node is CanvasItem:
-		color *= (node as CanvasItem).modulate
-		node = node.get_parent()
-	return color
-
-
-## The sprite's draw order in 2D (its z_index added up through relative parents).
-func _z(sprite: Sprite2D) -> int:
-	var z := 0
-	var node: Node = sprite
-	while node != game and node is CanvasItem:
-		var item := node as CanvasItem
-		z += item.z_index
-		if not item.z_as_relative:
-			break
-		node = node.get_parent()
-	return clampi(z, -30, 30)
 
 
 # --- Shadows ---------------------------------------------------------------------------------
@@ -677,18 +700,16 @@ func _shadow_half(card: Card) -> float:
 func _stand_up(sign: Node2D) -> void:
 	sign.visibility_layer = BIT_HIDDEN
 	var key := _sign_key(sign)
-	if _sign_shots.has(key):
-		var shot: Dictionary = _sign_shots[key]
+	var shot: Dictionary = _sign_kept.get(key, {})
+	if shot.is_empty():
+		shot = _sign_shots.get(key, {})
+		if shot.is_empty():
+			shot = _photograph(sign)
 		# Moved to the back: the dictionary keeps its keys in the order put in, oldest first.
 		_sign_shots.erase(key)
 		_sign_shots[key] = shot
-		_hang_shot(sign, shot)
-		return
-	if _sign_waiting.has(key):
-		_sign_waiting[key].append(weakref(sign))
-		return
-	_sign_waiting[key] = [weakref(sign)]
-	_photograph(sign, key)
+		_drop_old_shots()
+	_hang_shot(sign, shot)
 
 
 ## What a sign shows: its script and every value its drawing reads (its script variables).
@@ -700,54 +721,107 @@ func _sign_key(sign: Node2D) -> String:
 	return "|".join(parts)
 
 
-func _photograph(sign: Node2D, key: String) -> void:
-	var view := SubViewport.new()
-	view.transparent_bg = true
-	view.disable_3d = true
-	view.size = Vector2i(SIGN_CAPTURE * SIGN_SCALE)
-	view.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
-	view.render_target_update_mode = SubViewport.UPDATE_ONCE
+## A copy of the sign drawn in a SubViewport (a studio) just big enough for it (its capture_rect),
+## once, whose texture is the photograph. Until 0.5.12 the studio's picture was read back from the
+## graphics card, cropped and given mipmaps, and the studio thrown away: the read waits for the
+## card to finish the frame, which on a phone cost a frame each time a new corner came into
+## view. Now the studio stays (freed with its photograph) and its texture is used as it is: with
+## no mipmaps, so it's drawn at about the screen's own pixels per world pixel (no more, or it
+## would shimmer as it shrinks).
+func _photograph(sign: Node2D) -> Dictionary:
+	var drawn: Rect2 = sign.call(&"capture_rect")
+	var shot_scale := _sign_scale()
+	# Whole texture pixels, with one spare all round for the smoothing at the edges.
+	var corner := (drawn.position * shot_scale).floor() - Vector2.ONE
+	var far_corner := (drawn.end * shot_scale).ceil() + Vector2.ONE
+	var studio := SubViewport.new()
+	studio.transparent_bg = true
+	studio.disable_3d = true
+	studio.gui_disable_input = true
+	studio.size = Vector2i(far_corner - corner)
+	studio.canvas_item_default_texture_filter = Viewport.DEFAULT_CANVAS_ITEM_TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	studio.render_target_update_mode = SubViewport.UPDATE_ONCE
 	var copy := (sign.get_script() as GDScript).new() as Node2D
 	for property in sign.get_property_list():
 		if property["usage"] & PROPERTY_USAGE_SCRIPT_VARIABLE:
 			copy.set(property["name"], sign.get(property["name"]))
-	# The sign's feet near the bottom middle of the photograph.
-	var feet := Vector2(SIGN_CAPTURE.x / 2.0, SIGN_CAPTURE.y - 4.0) * SIGN_SCALE
-	copy.position = feet
-	copy.scale = Vector2.ONE * SIGN_SCALE
-	view.add_child(copy)
-	add_child(view)
-	await RenderingServer.frame_post_draw
-	var image := view.get_texture().get_image()
-	view.queue_free()
-	var shot := {}
-	# Headless runs (the tests) have no pictures to take.
-	if image != null and not image.is_empty():
-		var used := image.get_used_rect()
-		if used.has_area():
-			var cropped := image.get_region(used)
-			cropped.generate_mipmaps()
-			shot = {"texture": ImageTexture.create_from_image(cropped), "offset": Vector2(used.position) - feet}
-	_sign_shots[key] = shot
-	while _sign_shots.size() > SIGN_SHOTS_KEPT:
-		_sign_shots.erase(_sign_shots.keys()[0])
-	for waiting: WeakRef in _sign_waiting.get(key, []):
-		var waiting_sign: Node2D = waiting.get_ref()
-		if waiting_sign != null:
-			_hang_shot(waiting_sign, shot)
-	_sign_waiting.erase(key)
+	copy.position = -corner
+	copy.scale = Vector2.ONE * shot_scale
+	studio.add_child(copy)
+	add_child(studio)
+	return {"texture": studio.get_texture(), "offset": corner, "scale": shot_scale, "studio": studio, "hung": []}
+
+
+## Texture pixels per world pixel for a photograph: the screen's (its pixels over the world's
+## pixels across it), a quarter more for a sign nearer the camera than the player, in half steps,
+## from 1.5 up to SIGN_SCALE.
+func _sign_scale() -> float:
+	var world_across := get_viewport().get_visible_rect().size.x
+	var pixels_across := float(get_window().size.x)
+	if world_across <= 0.0 or pixels_across <= 0.0:
+		return SIGN_SCALE
+	return clampf(ceilf(pixels_across / world_across * 1.25 * 2.0) / 2.0, 1.5, SIGN_SCALE)
+
+
+## Every brand and freeway sign the map can put up, photographed as the game loads (0.5.12), so a
+## run takes no photographs of them: a few dozen, against a street sign at every corner of a map
+## with no edge (those are taken as they come).
+func _photograph_map_signs() -> void:
+	var constants: Dictionary = Maps.current.get_script_constant_map()
+	var samples: Array[Node2D] = []
+	for brand: Dictionary in constants.get("BRANDS", {}).values():
+		var brand_sign := BrandSign.new()
+		brand_sign.brand = brand
+		samples.append(brand_sign)
+	for freeway: Dictionary in constants.get("FREEWAYS", {}).values():
+		for north: bool in [true, false]:
+			var freeway_sign := FreewaySign.new()
+			freeway_sign.number = freeway["number"]
+			freeway_sign.north = north
+			freeway_sign.toward_north = freeway["north"]
+			freeway_sign.toward_south = freeway["south"]
+			samples.append(freeway_sign)
+	for sample in samples:
+		_sign_kept[_sign_key(sample)] = _photograph(sample)
+		sample.free()
+
+
+## Past SIGN_SHOTS_KEPT, the least recently used photographs no sign is showing are let go.
+func _drop_old_shots() -> void:
+	var extra := _sign_shots.size() - SIGN_SHOTS_KEPT
+	if extra <= 0:
+		return
+	for key: String in _sign_shots.keys():
+		var shot: Dictionary = _sign_shots[key]
+		var showing := false
+		for hung: WeakRef in shot["hung"]:
+			if hung.get_ref() != null:
+				showing = true
+				break
+		if showing:
+			continue
+		(shot["studio"] as Node).queue_free()
+		_sign_shots.erase(key)
+		extra -= 1
+		if extra == 0:
+			return
 
 
 func _hang_shot(sign: Node2D, shot: Dictionary) -> void:
-	if shot.is_empty() or not sign.is_inside_tree():
+	if not sign.is_inside_tree():
 		return
 	var proxy := Sprite2D.new()
 	proxy.texture = shot["texture"]
 	proxy.centered = false
 	proxy.offset = shot["offset"]
-	proxy.scale = Vector2.ONE / SIGN_SCALE
+	proxy.scale = Vector2.ONE / shot["scale"]
 	# Over the building it stands on (a tie at the same spot goes to the higher z).
 	proxy.z_index = 1
+	# The signs showing it (freed with their block), so _drop_old_shots keeps it while one is up;
+	# only the ones still up, so the list doesn't grow with every sign that came and went.
+	var hung: Array = shot["hung"]
+	hung.assign(hung.filter(func(ref: WeakRef) -> bool: return ref.get_ref() != null))
+	hung.append(weakref(sign))
 	# Deferred: this can run while the sign is still entering the tree.
 	sign.add_child.call_deferred(proxy)
 
@@ -766,33 +840,18 @@ func _draw_uprights() -> void:
 		_overlay.draw_set_transform(Vector2.ZERO)
 
 
-## Damage numbers and callouts are Labels in Game.number_layer, in world pixels; each is drawn
-## here, the same size as in 2D, over the spot it was put at (upright on a turned screen too:
-## the overlay turns with the HUD).
+## Damage numbers and callouts (Effects.FloatingText; Labels in Game.number_layer until 0.5.12), in
+## world pixels; each is drawn here, the same size as in 2D, over the spot it was put at (upright
+## on a turned screen too: the overlay turns with the HUD).
 func _draw_numbers() -> void:
-	for child in game.number_layer.get_children():
-		var label := child as Label
-		if label == null or not label.visible or label.label_settings == null:
+	var texts := game.number_layer.get_node_or_null(^"FloatingText") as Effects.FloatingText
+	if texts == null:
+		return
+	for entry in texts.entries:
+		if camera.is_position_behind(Vector3(entry.middle.x, NUMBER_HEIGHT, entry.middle.y)):
 			continue
-		var settings := label.label_settings
-		var middle := label.position + label.size / 2.0
-		var spot := Vector3(middle.x, NUMBER_HEIGHT, middle.y)
-		if camera.is_position_behind(spot):
-			continue
-		var font := settings.font if settings.font != null else ThemeDB.fallback_font
-		var font_size := settings.font_size
-		var width := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		var baseline := Vector2(-width / 2.0, (font.get_ascent(font_size) - font.get_descent(font_size)) / 2.0)
-		var alpha := label.modulate.a * label.self_modulate.a
-		_overlay.draw_set_transform(to_screen(middle, NUMBER_HEIGHT), 0.0, label.scale)
-		if settings.outline_size > 0:
-			var outline := settings.outline_color
-			outline.a *= alpha
-			_overlay.draw_string_outline(font, baseline, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size,
-				settings.outline_size, outline)
-		var fill := settings.font_color
-		fill.a *= alpha
-		_overlay.draw_string(font, baseline, label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size, fill)
+		_overlay.draw_set_transform(to_screen(entry.middle, NUMBER_HEIGHT), 0.0, Vector2.ONE * entry.scale)
+		Effects.FloatingText.draw_entry(_overlay, entry)
 	_overlay.draw_set_transform(Vector2.ZERO)
 
 

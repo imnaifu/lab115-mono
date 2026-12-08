@@ -45,8 +45,11 @@ extends RefCounted
 ##   `timeline` of
 ##   "seconds:level/HP/enemies" every 30 s to 10:00 (from 0.3.30 `timeline_late` goes on past it,
 ##   every 60 s, about to 40:00 within MAX_TEXT; `timeline` alone stopped near 17:00), bosses met and killed, the `district` the run ended
-##   in, and frames per second (average and worst second). `dmg_<weapon>` is each weapon's share of
-##   all damage in percent, for the weapons (and damaging perks) that dealt any. From .19,
+##   in, and frames per second (average and worst second; from 0.5.12 also `fps_timeline`, each
+##   FPS_WINDOW_SECONDS of the run's "average/worst", e.g. 58/41;57/39, the n-th the stretch up to
+##   30·n seconds, "-" for one with no second sampled (the first 5 seconds aren't), the last the
+##   stretch the run ended in, as far as it got; about 40 minutes fit in MAX_TEXT).
+##   `dmg_<weapon>` is each weapon's share of all damage in percent, for the weapons (and damaging perks) that dealt any. From .19,
 ##   `new_stamps` and `new_achievements`: the ids checked in at and earned this run. From .21,
 ##   `boss_rolls`: the run's bosses as planned (Spawner.boss_rolls, e.g. 120:deadline,240:server_elite);
 ##   from .21 to .44 which boss came when, with which extra moves and affixes, changed every run,
@@ -123,11 +126,13 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.5.10"
+const VERSION := "0.5.12"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.
 const LATE_TIMELINE_SECONDS := 60.0
+## run_end's `fps_timeline` (0.5.12): the frames per second in each stretch this long of the run.
+const FPS_WINDOW_SECONDS := 30.0
 const SNAPSHOT_SECONDS := 10.0
 ## Umami keeps string values up to 500 characters.
 const MAX_TEXT := 480
@@ -157,6 +162,12 @@ var _snapshot_left := SNAPSHOT_SECONDS
 var _fps_sum := 0.0
 var _fps_count := 0
 var _fps_worst := INF
+## Each finished FPS_WINDOW_SECONDS stretch's "average/worst" (fps_timeline), and the one going on.
+var _fps_windows := PackedStringArray()
+var _window_sum := 0.0
+var _window_count := 0
+var _window_worst := INF
+var _window_end := FPS_WINDOW_SECONDS
 var _second_left := 1.0
 var _bosses_seen := 0
 var _bosses_killed := 0
@@ -254,6 +265,15 @@ func tick(delta: float) -> void:
 			_fps_sum += fps
 			_fps_count += 1
 			_fps_worst = minf(_fps_worst, fps)
+			_window_sum += fps
+			_window_count += 1
+			_window_worst = minf(_window_worst, fps)
+	if _game.elapsed >= _window_end:
+		_window_end += FPS_WINDOW_SECONDS
+		_fps_windows.append(_fps_window())
+		_window_sum = 0.0
+		_window_count = 0
+		_window_worst = INF
 	if _game.elapsed >= _next_sample:
 		var late := _game.elapsed > Game.TEN_MINUTES
 		_next_sample += LATE_TIMELINE_SECONDS if late else TIMELINE_SECONDS
@@ -266,6 +286,13 @@ func tick(delta: float) -> void:
 	if _snapshot_left <= 0.0:
 		_snapshot_left = SNAPSHOT_SECONDS
 		_save_snapshot()
+
+
+## The stretch so far's "average/worst" frames per second, "-" if it had no second sampled.
+func _fps_window() -> String:
+	if _window_count == 0:
+		return "-"
+	return "%d/%d" % [roundi(_window_sum / _window_count), roundi(_window_worst)]
 
 
 func _save_snapshot() -> void:
@@ -341,6 +368,11 @@ func _summary(result: String) -> Dictionary:
 	var offered := PackedStringArray()
 	for card_id: String in _offered:
 		offered.append("%s:%d" % [card_id, _offered[card_id]])
+	# The stretch the run ended in counts too, as far as it got. (A copy: a snapshot every
+	# SNAPSHOT_SECONDS builds this summary as well, and the run goes on.)
+	var fps_windows := _fps_windows.duplicate()
+	if _window_count > 0:
+		fps_windows.append(_fps_window())
 	var data := {
 		"version": VERSION,
 		"run": _run_id,
@@ -384,6 +416,7 @@ func _summary(result: String) -> Dictionary:
 		"peak_enemies": _peak_enemies,
 		"fps_avg": roundi(_fps_sum / _fps_count) if _fps_count > 0 else 0,
 		"fps_worst": roundi(_fps_worst) if _fps_count > 0 else 0,
+		"fps_timeline": ";".join(fps_windows).left(MAX_TEXT),
 		"device": "phone" if Device.is_handheld() else "desktop",
 		"new_achievements": ",".join(_game.achievements.new_ids),
 		"boss_rolls": _game.spawner.boss_rolls().left(MAX_TEXT),
