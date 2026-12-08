@@ -1,0 +1,105 @@
+// Progress kept in localStorage: which words the learner has discovered, and their review
+// deck. No account, no server — clearing site data resets everything.
+
+const SEEN_KEY = 'english-village.seen.v1';
+const CARDS_KEY = 'english-village.cards.v1';
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+// Days until the next review after each successful recall in a row.
+const INTERVAL_DAYS = [1, 3, 7, 14, 30, 60];
+
+export interface Card {
+  wordId: string;
+  addedAt: number;
+  due: number;
+  /** Consecutive successful recalls; indexes INTERVAL_DAYS. */
+  streak: number;
+}
+
+type Listener = () => void;
+const listeners = new Set<Listener>();
+
+function read<T>(key: string, fallback: T): T {
+  try {
+    const raw = localStorage.getItem(key);
+    return raw ? (JSON.parse(raw) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+}
+
+function write(key: string, value: unknown): void {
+  try {
+    localStorage.setItem(key, JSON.stringify(value));
+  } catch {
+    // Private mode / quota: progress just won't persist across visits.
+  }
+  listeners.forEach((listener) => listener());
+}
+
+let seen = new Set<string>(read<string[]>(SEEN_KEY, []));
+let cards: Record<string, Card> = read<Record<string, Card>>(CARDS_KEY, {});
+
+export function onStoreChange(listener: Listener): void {
+  listeners.add(listener);
+}
+
+export function markSeen(wordId: string): boolean {
+  if (seen.has(wordId)) return false;
+  seen.add(wordId);
+  write(SEEN_KEY, [...seen]);
+  return true;
+}
+
+export function seenCount(): number {
+  return seen.size;
+}
+
+export function hasCard(wordId: string): boolean {
+  return wordId in cards;
+}
+
+export function addCard(wordId: string): void {
+  if (hasCard(wordId)) return;
+  // New cards are due right away so they show up in the next review session.
+  cards[wordId] = { wordId, addedAt: Date.now(), due: Date.now(), streak: 0 };
+  write(CARDS_KEY, cards);
+}
+
+export function removeCard(wordId: string): void {
+  delete cards[wordId];
+  write(CARDS_KEY, cards);
+}
+
+export function allCards(): Card[] {
+  return Object.values(cards).sort((a, b) => a.addedAt - b.addedAt);
+}
+
+export function dueCards(now = Date.now()): Card[] {
+  return allCards()
+    .filter((card) => card.due <= now)
+    .sort((a, b) => a.due - b.due);
+}
+
+/** Record a review answer and schedule the card's next appearance. */
+export function gradeCard(wordId: string, remembered: boolean): void {
+  const card = cards[wordId];
+  if (!card) return;
+  if (remembered) {
+    const days = INTERVAL_DAYS[Math.min(card.streak, INTERVAL_DAYS.length - 1)];
+    card.streak += 1;
+    card.due = Date.now() + days * DAY_MS;
+  } else {
+    // Forgotten cards come back in ten minutes, and the streak starts over.
+    card.streak = 0;
+    card.due = Date.now() + 10 * 60 * 1000;
+  }
+  write(CARDS_KEY, cards);
+}
+
+export function resetProgress(): void {
+  seen = new Set();
+  cards = {};
+  write(SEEN_KEY, []);
+  write(CARDS_KEY, {});
+}

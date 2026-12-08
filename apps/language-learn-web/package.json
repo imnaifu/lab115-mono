@@ -1,0 +1,21 @@
+{
+  "name": "language-learn-web",
+  "version": "0.1.0",
+  "description": "English Village — learn English in a small toon-shaded 3D village (three.js)",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview"
+  },
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "@fontsource/nunito": "^5.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.4.2"
+  }
+}
