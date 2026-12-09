@@ -11,6 +11,10 @@ extends SubViewport
 const SIZE := Vector2i(720, 1280)
 ## The design board is 360x640; everything below is its sizes doubled.
 const SCALE := 2
+## The yellow frame and the card's column, kept to measure after layout (capture): what's on the
+## card can run taller than SIZE (0.6.1).
+var _background: ColorRect
+var _frame: MarginContainer
 ## Job grade by level, the result's headline number: one grade per level since .33 (L1, L2… on
 ## 硅谷, P1, P2… on 北京; Maps.rank_of).
 ## Roasts by what ended the run, then by how it went. Since 0.5.11 (the user: 游戏能多一些梗) each
@@ -98,12 +102,16 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	background.size = SIZE
 	background.theme = theme
 	add_child(background)
+	_background = background
 	var frame := MarginContainer.new()
+	_frame = frame
 	frame.size = SIZE
 	for side in ["left", "right", "top", "bottom"]:
 		frame.add_theme_constant_override("margin_" + side, 18 * SCALE)
 	background.add_child(frame)
-	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, 3 * SCALE, 20 * SCALE, Vector4(18, 20, 18, 16) * SCALE))
+	# Spacing tightened in 0.6.1 (the user: 战绩图的下面没渲染完全): with a 凶手 row the card ran
+	# 56px past the image's bottom and lost its bottom edge. Clock 64 → 56, the gaps a little smaller.
+	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, 3 * SCALE, 20 * SCALE, Vector4(18, 16, 18, 14) * SCALE))
 	frame.add_child(card)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
@@ -121,7 +129,7 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	badge.custom_minimum_size.x = badge.custom_minimum_size.y * badge.texture.get_width() / badge.texture.get_height()
 	masthead.add_child(badge)
 	masthead.add_child(UiKit.kicker(tr("硅谷幸存者").to_upper() + " · " + Daily.date_text(game.run_day), Art.INK_MUTED, 11 * SCALE))
-	column.add_child(UiKit.gap(8 * SCALE))
+	column.add_child(UiKit.gap(6 * SCALE))
 	var headline := HBoxContainer.new()
 	headline.alignment = BoxContainer.ALIGNMENT_CENTER
 	headline.add_theme_constant_override("separation", 8 * SCALE)
@@ -133,14 +141,14 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	var headline_text := "还在搬砖…" if ongoing else "撑满 60 分钟！" if survived else "项目黄了…"
 	headline.add_child(UiKit.label(headline_text, 32 * SCALE, "heavy"))
 
-	column.add_child(UiKit.gap(10 * SCALE))
+	column.add_child(UiKit.gap(6 * SCALE))
 	var seconds := floori(game.elapsed)
-	column.add_child(_centered(UiKit.label("%02d:%02d" % [floori(seconds / 60.0), seconds % 60], 64 * SCALE, "display")))
+	column.add_child(_centered(UiKit.label("%02d:%02d" % [floori(seconds / 60.0), seconds % 60], 56 * SCALE, "display")))
 	# What the big clock is (0.4.1; 离上市还差 3:21 under 10:00 and 10:00 下班，又加班 2:10 past it
 	# until then).
 	column.add_child(_centered(UiKit.label("存活时间", 13 * SCALE, "muted")))
 
-	column.add_child(UiKit.gap(12 * SCALE))
+	column.add_child(UiKit.gap(10 * SCALE))
 	var grade_pill := UiKit.panel(UiKit.box(Art.INK, Color.TRANSPARENT, 0, UiKit.PILL, Vector4(16, 6, 16, 6) * SCALE))
 	grade_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var grade_row := HBoxContainer.new()
@@ -164,7 +172,7 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	rules_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	column.add_child(rules_line)
 
-	column.add_child(UiKit.gap(16 * SCALE))
+	column.add_child(UiKit.gap(12 * SCALE))
 	var facts := HBoxContainer.new()
 	facts.add_theme_constant_override("separation", 8 * SCALE)
 	column.add_child(facts)
@@ -181,7 +189,7 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 		column.add_child(UiKit.gap(8 * SCALE))
 		column.add_child(_culprit(Spawner.ENEMY_TYPES[killer], survived))
 
-	column.add_child(UiKit.gap(14 * SCALE))
+	column.add_child(UiKit.gap(10 * SCALE))
 	var roast := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(14, 10, 14, 10) * SCALE))
 	var roast_text: String = ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game, survived, killer)
 	var roast_line := UiKit.label(tr("「%s」") % tr(roast_text), 14 * SCALE, "heavy")
@@ -195,7 +203,7 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	rule.color = Art.LINE
 	rule.custom_minimum_size = Vector2(0, 2 * SCALE)
 	column.add_child(rule)
-	column.add_child(UiKit.gap(12 * SCALE))
+	column.add_child(UiKit.gap(10 * SCALE))
 	var footer := HBoxContainer.new()
 	footer.add_theme_constant_override("separation", 12 * SCALE)
 	column.add_child(footer)
@@ -222,6 +230,15 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 func capture() -> Image:
 	await get_tree().process_frame
 	await get_tree().process_frame
+	# Still too tall for SIZE (a roast on two lines, long English names): the image grows to fit
+	# rather than cutting the bottom off (0.6.1). The frame has already grown to its content; the
+	# viewport and the yellow behind it follow.
+	var needed := ceili(_frame.get_combined_minimum_size().y)
+	if needed > size.y:
+		size = Vector2i(SIZE.x, needed)
+		_background.size = Vector2(size)
+		_frame.size = Vector2(size)
+		await get_tree().process_frame
 	render_target_update_mode = SubViewport.UPDATE_ONCE
 	await RenderingServer.frame_post_draw
 	return get_texture().get_image()
@@ -277,7 +294,7 @@ func _fact(caption: String, value: Control) -> Control:
 
 ## Who ended the run (or, after the full hour, came closest), with its face on a pink disc.
 func _culprit(data: Dictionary, survived: bool) -> Control:
-	var cell := UiKit.panel(UiKit.box(Art.PAPER_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(10, 10, 10, 10) * SCALE))
+	var cell := UiKit.panel(UiKit.box(Art.PAPER_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(10, 7, 10, 7) * SCALE))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10 * SCALE)
 	cell.add_child(row)
