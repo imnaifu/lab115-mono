@@ -42,7 +42,7 @@ export class WordSheet {
         h('button', { class: 'iconbtn iconbtn--soft', 'aria-label': '朗读单词', onclick: () => void speak(word.en) }, icon('speaker')),
         h('button', { class: 'iconbtn', 'aria-label': '关闭', onclick: () => this.hide() }, icon('close')),
       ),
-      h('div', { class: 'word__meta' }, h('span', {}, word.pos), h('span', { class: 'word__ipa' }, word.ipa)),
+      h('div', { class: 'word__meta' }, h('span', {}, word.pos), word.ipa ? h('span', { class: 'word__ipa' }, word.ipa) : null),
       h('p', { class: 'word__zh' }, word.zh),
       word.note ? h('p', { class: 'word__note' }, word.note) : null,
       h(
@@ -66,7 +66,7 @@ export class WordSheet {
               {
                 class: 'btn btn--primary',
                 onclick: () => {
-                  addCard(word.id);
+                  addCard(word);
                   this.onAdded(word);
                   this.render();
                 },

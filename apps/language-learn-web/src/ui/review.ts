@@ -1,9 +1,19 @@
 // Review session for saved cards: English first, tap to flip, then "记得" / "不记得".
 
-import { getWord } from '../data/words';
+import { cardWord, findWord, shortZh, type CardWord } from '../data/words';
+import { WORDS as VILLAGE_WORDS } from '../scenes/village/words';
 import { speak } from '../speech';
 import { allCards, dueCards, gradeCard, type Card } from '../store';
 import { h, icon } from './dom';
+
+const VILLAGE_BY_ID = new Map(VILLAGE_WORDS.map((word) => [word.id, word]));
+
+/** The card's word: kept on the card, or (cards saved before there were scenes) a village word. */
+function wordOf(card: Card): CardWord {
+  if (card.word) return card.word;
+  const word = findWord(card.wordId) ?? VILLAGE_BY_ID.get(card.wordId);
+  return word ? cardWord(word) : { en: card.wordId, pos: 'n.', zh: '', example: '', exampleZh: '' };
+}
 
 function formatDue(due: number): string {
   const minutes = Math.round((due - Date.now()) / 60000);
@@ -50,7 +60,7 @@ export class ReviewModal {
 
   private speakCurrent(): void {
     const card = this.queue[0];
-    if (card) void speak(getWord(card.wordId).en);
+    if (card) void speak(wordOf(card).en);
   }
 
   private flip(): void {
@@ -85,7 +95,7 @@ export class ReviewModal {
           'div',
           { class: 'review__empty' },
           h('strong', {}, this.total > 0 ? '这一轮复习完啦！' : cards.length ? '现在没有要复习的词卡' : '还没有词卡'),
-          h('p', {}, cards.length ? '记得的词会隔 1、3、7、14……天再出现。' : '在村子里点任何东西，看到喜欢的词就点「加入词卡」。'),
+          h('p', {}, cards.length ? '记得的词会隔 1、3、7、14……天再出现。' : '在场景里点任何东西，看到喜欢的词就点「加入词卡」。'),
           cards.length
             ? h(
                 'ul',
@@ -94,25 +104,25 @@ export class ReviewModal {
                   .slice()
                   .sort((a, b) => a.due - b.due)
                   .map((item) => {
-                    const word = getWord(item.wordId);
-                    return h('li', {}, h('span', {}, h('span', { class: 'en' }, word.en), ' ', word.zh.split('；')[0]), h('small', {}, formatDue(item.due)));
+                    const word = wordOf(item);
+                    return h('li', {}, h('span', {}, h('span', { class: 'en' }, word.en), ' ', shortZh(word)), h('small', {}, formatDue(item.due)));
                   }),
               )
             : null,
-          h('button', { class: 'btn btn--primary btn--block', style: 'margin-top:16px', onclick: () => this.close() }, '回到村子'),
+          h('button', { class: 'btn btn--primary btn--block', style: 'margin-top:16px', onclick: () => this.close() }, '回去接着玩'),
         ),
       );
       return;
     }
 
-    const word = getWord(card.wordId);
+    const word = wordOf(card);
     const done = this.total - this.queue.length;
     const face = this.flipped
       ? h(
           'div',
           { class: 'flashcard', role: 'button', tabindex: '0', onclick: () => void speak(word.en) },
           h('span', { class: 'flashcard__en', lang: 'en' }, word.en),
-          h('span', { class: 'flashcard__hint' }, `${word.pos} ${word.ipa}`),
+          h('span', { class: 'flashcard__hint' }, word.ipa ? `${word.pos} ${word.ipa}` : word.pos),
           h('span', { class: 'flashcard__zh' }, word.zh),
           h('p', { class: 'flashcard__example', lang: 'en' }, word.example),
           h('p', { class: 'flashcard__exzh' }, word.exampleZh),

@@ -1,8 +1,13 @@
 import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import './style.css';
-import { App } from './app';
+import { completeSignIn } from './auth';
+import { findScene, type SceneEntry } from './scenes/catalog';
 import { h } from './ui/dom';
+
+// Routes: "/" lists the scenes, "/<lang>/<scene>" opens one (e.g. /en/village), and
+// "/callback" is where Logto sends the learner back after signing in.
+const SCENE_PATH = /^\/([a-z]{2})\/([a-z0-9-]+)\/?$/;
 
 function supportsWebGL2(): boolean {
   try {
@@ -12,22 +17,54 @@ function supportsWebGL2(): boolean {
   }
 }
 
-async function boot(): Promise<void> {
-  const root = document.getElementById('app');
-  if (!root) return;
+async function openScene(root: HTMLElement, entry: SceneEntry, notice?: string): Promise<void> {
+  document.title = `${entry.titleZh} · lingo`;
   if (!supportsWebGL2()) {
     root.append(
       h('div', { class: 'fatal' }, h('p', {}, '这个浏览器打不开 3D 画面。请换用新版的 Chrome、Safari 或 Edge，或者在浏览器设置里打开"硬件加速"。')),
     );
     return;
   }
-  // The stall sign and price tags are drawn on canvases with Nunito, so wait for the font
-  // (briefly — a slow network shouldn't block the village).
-  await Promise.race([
-    Promise.all([document.fonts.load('800 64px Nunito'), document.fonts.load('700 16px Nunito')]),
-    new Promise((resolve) => setTimeout(resolve, 1500)),
+  const loading = h('div', { class: 'loading', role: 'status' }, `正在打开${entry.titleZh}…`);
+  root.append(loading);
+  // The engine (with three.js) and the scene are fetched only now, in parallel with the font.
+  // Signs and price tags are drawn on canvases with Nunito, so wait for it (briefly — a slow
+  // network shouldn't block the scene).
+  const [{ Game }, definition] = await Promise.all([
+    import('./engine/game'),
+    entry.load(),
+    Promise.race([
+      Promise.all([document.fonts.load('800 64px Nunito'), document.fonts.load('700 16px Nunito')]),
+      new Promise((resolve) => setTimeout(resolve, 1500)),
+    ]),
   ]);
-  new App(root);
+  loading.remove();
+  new Game(root, definition, entry, notice);
+}
+
+async function boot(): Promise<void> {
+  const root = document.getElementById('app');
+  if (!root) return;
+  let notice: string | undefined;
+  try {
+    // Puts the page back at where sign-in started (a scene, or the list).
+    await completeSignIn();
+  } catch {
+    notice = '登录没有完成，请再试一次';
+  }
+  const match = SCENE_PATH.exec(location.pathname);
+  const entry = match ? findScene(match[1], match[2]) : undefined;
+  if (entry) {
+    await openScene(root, entry, notice);
+    return;
+  }
+  if (location.pathname !== '/') {
+    // Unknown address: show the list there, but with its own address.
+    history.replaceState(null, '', '/');
+    notice ??= '没有找到这个场景，看看下面这些吧。';
+  }
+  const { showHome } = await import('./home/home');
+  showHome(root, notice);
 }
 
 void boot();

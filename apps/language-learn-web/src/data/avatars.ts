@@ -17,8 +17,8 @@ export const AVATARS: Avatar[] = [
   { id: 'bear', name: '小熊', voice: 'bm_george' },
 ];
 
-/** Rosie, and everything that isn't the learner's own line (word cards, subtitles). */
-export const VENDOR_VOICE = 'af_heart';
+/** Word cards and words tapped in subtitles: everything not said by someone in a scene. */
+export const NARRATOR_VOICE = 'af_heart';
 
 export function getAvatar(id: string | null | undefined): Avatar | undefined {
   return AVATARS.find((avatar) => avatar.id === id);

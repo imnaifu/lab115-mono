@@ -1,3 +1,5 @@
+import { cardWord, type CardWord, type Word } from './data/words';
+
 // Progress kept in localStorage: which words the learner has discovered, their review deck
 // and their character. This is the working copy; sync.ts keeps it in step with the learner's
 // account, so it follows them from device to device.
@@ -18,6 +20,9 @@ export interface Card {
   streak: number;
   /** Last added or reviewed. Missing on cards saved before syncing existed (use addedAt). */
   updatedAt?: number;
+  /** The word as it was when saved, so the deck shows it on any scene's page. Missing on
+   *  cards saved before there were several scenes (all of them village words). */
+  word?: CardWord;
 }
 
 /** Everything the village remembers about a learner, as one value to sync. */
@@ -62,18 +67,19 @@ export function markSeen(wordId: string): boolean {
   return true;
 }
 
-export function seenCount(): number {
-  return seen.size;
+/** How many of these words (one scene's) the learner has discovered. */
+export function seenAmong(wordIds: readonly string[]): number {
+  return wordIds.filter((id) => seen.has(id)).length;
 }
 
 export function hasCard(wordId: string): boolean {
   return wordId in cards;
 }
 
-export function addCard(wordId: string): void {
-  if (hasCard(wordId)) return;
+export function addCard(word: Word): void {
+  if (hasCard(word.id)) return;
   // New cards are due right away so they show up in the next review session.
-  cards[wordId] = { wordId, addedAt: Date.now(), due: Date.now(), streak: 0, updatedAt: Date.now() };
+  cards[word.id] = { wordId: word.id, addedAt: Date.now(), due: Date.now(), streak: 0, updatedAt: Date.now(), word: cardWord(word) };
   write(CARDS_KEY, cards);
 }
 

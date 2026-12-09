@@ -1,6 +1,6 @@
-# English Village
+# lingo
 
-在一个开阔的 3D 小村子里学英语（three.js）。没有课：带着自己的角色在村子里走，点任何东西听它的英文、看中文意思、存成词卡；走到摊主 Rosie 跟前，用英语买一次水果。
+在一个个 3D 小场景里学英语（three.js）。没有课：带着自己的角色在场景里走，点任何东西听它的英文、看中文意思、存成词卡；跟场景里的人用英语办一件事。首页（`/`）是场景列表，每个场景有自己的地址（`/en/village`），单独打包、打开时才下载。现在有两个场景：村口水果摊（`/en/village`，跟摊主 Rosie 买水果）；医院（`/en/hospital`，演准妈妈，从前台登记、待产、打无痛、分娩、新生儿检查一直到抱宝宝出院，六段对话按顺序走，每局的周数、宫缩、疼痛分、男女、体重身长都随机，答案在左上角的「待产卡」上）。
 
 ```bash
 npm install
@@ -11,45 +11,64 @@ npm run voice    # 新增或改了要读的句子后，重新录音（见下面�
 
 ## 玩法
 
-- **登录**：进村前要先登录，用的是 lab115 各站共用的账号（auth.lab115.com，自建 Logto，见根目录 README 的「Sign-in」）。开始卡片上「用邮箱登录 / 注册」去 Logto 的登录页收验证码；「用 Google 登录」直接跳到 Google（大陆打不开，所以邮箱是主按钮）。
+- **登录**：进场景前要先登录（首页和场景的开始卡片都能登），登录完回到原来那一页。用的是 lab115 各站共用的账号（auth.lab115.com，自建 Logto，见根目录 README 的「Sign-in」）。开始卡片上「用邮箱登录 / 注册」去 Logto 的登录页收验证码；「用 Google 登录」直接跳到 Google（大陆打不开，所以邮箱是主按钮）。
 - **进度存在账号里**：发现的词、词卡、角色都放在账号的 `customData.lingo` 里，浏览器 localStorage 只是工作副本。每次进来先从账号读，改动 2 秒后写回去，切走或关掉页面时再写一次。这个浏览器第一次登录时，会把之前存在本地的进度合并进账号；换成别的账号登录则从那个账号的进度开始，不混在一起。退出登录会清掉本地这份。
-- **角色**：第一次进村先在开始卡片上选一个：狐狸、兔子、小熊（都背着背包、系着围巾，直立走路）。选择跟着账号走，之后直接进；左上角的头像可以随时换（对话中不能换）。
+- **角色**：第一次进场景先在开始卡片上选一个：狐狸、兔子、小熊（都背着背包、系着围巾，直立走路）。选择跟着账号走，之后直接进；左上角的头像可以随时换（对话中不能换）。
 - **走路**：点地面走过去（地上出一个小标签，比如 grass 草，点它才打开词卡），电脑上也能用 WASD / 方向键，方向跟着镜头。镜头跟在主角身后，拖动绕着主角转。
-- **点物品**：41 个可点的东西（水果、摊上的物件、村子里的树 / 房子 / 猫、远处的 hill / cliff / mountain……），不用先走过去。点了会弹一下、读出英文，底部出词卡（音标、中文、例句），主角会转头看过去。
+- **点物品**：村子里 41 个可点的东西（水果、摊上的物件、村子里的树 / 房子 / 猫、远处的 hill / cliff / mountain……），不用先走过去。点了会弹一下、读出英文，底部出词卡（音标、中文、例句），主角会转头看过去。
 - **买水果**：点 Rosie，主角先走到摊前再开始对话，镜头换到主角肩后。每次随机一种水果、数量（2–5）和价钱（= 数量，价签写着 $1 each）。购物清单只画图、不写英文。选错了 Rosie 会按情理回应；中间要在摊上点出她要的纸袋；付钱那步的干扰项是 three / thirteen / thirty 这类易混的数，选对后主角伸手、硬币从手里飞到柜台上。
-- **词卡复习**：存在账号里，记得的按 1、3、7、14、30、60 天往后排，不记得的 10 分钟后再来。
-- **朗读**：所有会读出来的句子都提前用 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)（开源 TTS，Apache-2.0）录成 mp3，放在 `public/voice/`，每个人听到的声音一样。Rosie、词卡、字幕里点的单词用 `af_heart`；主角说的话按角色换声音（狐狸 `am_puck`、兔子 `af_bella`、小熊 `bm_george`，在 `src/data/avatars.ts` 改）。「慢一点」是 0.75 倍速播放（音调不变）。查不到录音的句子才退回浏览器自带的朗读。
+- **词卡复习**：存在账号里，记得的按 1、3、7、14、30、60 天往后排，不记得的 10 分钟后再来。每张卡存着这个词本身（拼写、音标、中文、例句），在哪个场景都能复习；多场景之前存的卡没有这份，按村子的词表补。右上角「已发现」只数当前场景的词。
+- **朗读**：所有会读出来的句子都提前用 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)（开源 TTS，Apache-2.0）录成 mp3，放在 `public/voice/`，每个人听到的声音一样。词卡、字幕里点的单词用旁白声音 `af_heart`（`NARRATOR_VOICE`），场景里每个人用自己的声音（Rosie 也是 `af_heart`，在各场景的 `content.ts` 改）；主角说的话按角色换声音（狐狸 `am_puck`、兔子 `af_bella`、小熊 `bm_george`，在 `src/data/avatars.ts` 改）；场景可以用 `content.ts` 的 `learnerVoice` 统一主角的声音（医院里主角是准妈妈，不管选哪个动物都用 `af_bella`）。「慢一点」是 0.75 倍速播放（音调不变）。查不到录音的句子才退回浏览器自带的朗读。
 
 ## 代码结构
 
 | 位置 | 内容 |
 | --- | --- |
-| `src/data/words.ts` | 词表（id 存进了用户的词卡，别改名） |
-| `src/data/dialogue.ts` | 买水果的对话脚本、随机生成、字幕词义表 |
-| `src/data/avatars.ts` | 可选角色和各自的配音声音 |
-| `src/data/spoken.ts` | 所有要录音的句子（词、例句、对话所有组合、字幕单词），按谁说分组 |
+| `src/main.ts` | 路由：`/` 场景列表，`/<语言>/<场景>` 打开一个场景，`/callback` 登录回来 |
+| `src/home/home.ts` | 首页：场景卡片 + 登录（纯 DOM，不加载 three.js） |
+| `src/scenes/catalog.ts` | 场景清单（首页顺序、标题、封面颜色），每个场景按需加载 |
+| `src/scenes/<id>/content.ts` | 场景的词、人物（名字和声音）、所有台词；不碰 three.js，录音脚本也读它 |
+| `src/scenes/<id>/index.ts` | 场景的 3D：搭场景、地面和碰撞、镜头参数、每个人的对话和场景反馈 |
+| `src/scenes/village/` | 村子：词表（id 存进了用户的词卡，别改名）、买水果的对话、地形、天空、草、树、水果摊、Rosie |
+| `src/scenes/hospital/` | 医院：词表、六段对话（`dialogue.ts`）、医院专用道具（`props.ts`）、医护人员的衣着（`people.ts`）、房间布局和剧情推进（`index.ts`） |
+| `src/engine/game.ts` | 所有场景共用的页面：主角、跟随镜头、点东西、标签、词卡、复习、开始卡片 |
+| `src/engine/scene.ts` | 场景要交给引擎的东西（接口） |
+| `src/engine/nav.ts` | 室内寻路（网格 A*）：点人或地面时绕开墙和家具走过去 |
+| `src/engine/conversation.ts` | 对话流程：说台词、选回答、在场景里点东西、跑场景给的反馈动画 |
+| `src/engine/dialogue.ts` | 对话的数据结构、「That's a … I need …」这类通用句子 |
+| `src/engine/glossary.ts` | 字幕里点单词的词义（常用词在这里，场景补自己的） |
+| `src/engine/content.ts` | 场景内容的接口；列出一个场景所有要录音的句子 |
+| `src/data/words.ts` | 词的结构、当前页面的词表登记 |
+| `src/data/avatars.ts` | 可选角色和各自的配音声音、旁白声音 |
+| `src/session.ts` | 登录状态（首页和场景共用）：找到用户、同步进度、退出 |
 | `src/auth.ts` | 登录 / 退出（`@logto/browser`），读写账号的 custom data |
 | `src/sync.ts` | 进度和账号同步：第一次登录合并，之后以账号为准，改动写回 |
 | `src/store.ts` | 进度的本地工作副本（localStorage） |
 | `src/speech.ts` | 播放录音；没有录音时用浏览器朗读 |
 | `src/voiceKey.ts` | 录音文件名 = 声音 + 句子的哈希（浏览器和录音脚本共用） |
 | `tools/voice/` | 录音脚本（`npm run voice`），依赖单独安装，不进网站构建 |
-| `src/conversation.ts` | 对话流程和场景反馈（水果进袋、硬币落桌） |
 | `src/world/renderer.ts` | 离屏渲染 → 泛光（仅高画质）→ 细描边 + 调色 → 草最后单独画（不描边） |
 | `src/world/toon.ts` | 材质：两阶柔和明暗、世界坐标的笔触纹理、边缘光 |
-| `src/world/environment.ts` | 天空、阳光、空气透视（替换了 three 的雾 shader chunk）、小路、云 |
-| `src/world/terrain.ts` | 地形高度（唯一来源）、丘陵和台地、远处山脉 |
-| `src/world/person.ts` | Rosie 的人物骨架 |
+| `src/world/person.ts` | 人物骨架（场景里的人） |
+| `src/world/npc.ts` | 场景里的人：站姿、看人、说话、挥手点头；衣着由场景加 |
+| `src/world/indoor.ts` | 室内通用件：地板、带门窗的墙（镜头被挡时降成矮墙）、桌椅柜子水槽钟画等家具 |
 | `src/world/critter.ts` | 主角的三种动物造型（和 person.ts 同样的关节，外加尾巴、耳朵） |
-| `src/world/player.ts` | 主角：围巾背包、走路、碰撞、动作、换造型 |
-| `src/world/*.ts` | 其余：草、树、水果摊、村子、Rosie |
+| `src/world/player.ts` | 主角：围巾背包、走路、碰撞（地面由场景给）、动作、换造型 |
 | `src/ui/*.ts` | 词卡底栏、对话面板、复习弹窗、3D 标签 |
+
+### 加一个场景
+
+1. 建 `src/scenes/<id>/`：`words.ts`（词；和别的场景同一个词就用同一个 id 和同样的内容）、`content.ts`（导出 `SceneContent`）、`index.ts`（默认导出 `SceneDefinition`）。
+2. 在 `src/scenes/catalog.ts` 里加一项。
+3. `npm run voice` 录新句子。
+
+开发时（只在 `npm run dev`）控制台里有 `lingoGame`（正在跑的页面）；医院另有 `lingoHospital.goto(n)` 直接跳到第 n 段（0 登记 … 5 产后病房，6 出院后）。
 
 画风是开阔、有绘画感的卡通渲染：两阶柔和明暗（阳光偏暖、阴影偏蓝）、边缘光、手绘笔触、细描边、越远越淡的空气透视、风吹草浪。模型全部用代码拼，没有外部素材；不用任何现成游戏的角色、地名、界面或音乐。手机等低画质设备关掉泛光、草和阴影贴图减量。
 
 ## 录音
 
-改了 `words.ts`、`dialogue.ts` 或 `avatars.ts` 里的声音之后：
+改了任何场景的词、台词或人物声音，或者 `avatars.ts` 里的声音之后（脚本按 `catalog.ts` 读每个场景的 `content.ts`）：
 
 ```bash
 npm --prefix tools/voice install   # 只要一次；第一次跑会下载约 300 MB 的模型
@@ -62,4 +81,4 @@ npm run voice                      # 只录新句子，删掉没用的录音，�
 
 线上是 https://lingo.lab115.com（根目录 `docker-compose.yml` 里的 `lingo` 服务），推到 `main` 后 Coolify 自动部署。`Dockerfile` 先用 Node 构建，再用 nginx 提供 `dist/`。
 
-域名不绑定英语，也不绑定村子：以后加语言或场景用路径区分（比如 `/en/village`、`/ja/market`），现在根路径就是英语村子。
+域名不绑定英语，也不绑定村子：语言和场景都在路径里（`/en/village`，以后 `/ja/market` 这样加），根路径是场景列表。nginx 把不存在的路径都交给 `index.html`，由 `src/main.ts` 分路。

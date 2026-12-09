@@ -8,8 +8,7 @@ import type { AvatarId } from '../data/avatars';
 import { ease, onFrame, tween } from './anim';
 import { buildCritter, type CritterRig } from './critter';
 import { blinker } from './person';
-import { terrainHeight, VILLAGE_CENTER, WALK_RADIUS } from './terrain';
-import { at, box, cylinder, mesh, toon } from './toon';
+import { at, box, cylinder, mesh, sphere, toon } from './toon';
 
 export interface CircleCollider {
   x: number;
@@ -23,6 +22,19 @@ export interface BoxCollider {
   minZ: number;
   maxZ: number;
 }
+
+/** What a scene's floor is like: the walker stands on it and can't leave it. */
+export interface Ground {
+  heightAt(x: number, z: number): number;
+  /** Whether a tapped point is somewhere to walk to. */
+  isWalkable(x: number, z: number): boolean;
+  /** Move a point back inside the walkable area if it has left it. */
+  confine(position: THREE.Vector3): void;
+  /** The word for a tapped point on a terrain mesh (userData.terrain), e.g. grass or path. */
+  wordAt?(point: THREE.Vector3): string;
+}
+
+const FLAT: Ground = { heightAt: () => 0, isWalkable: () => true, confine: () => undefined };
 
 const WALK_SPEED = 2.5; // m/s
 const BODY_RADIUS = 0.28;
@@ -69,6 +81,30 @@ function dressTraveller(rig: CritterRig): THREE.Object3D {
   return tailPivot;
 }
 
+/** A hospital gown: pale blue with small dots, over the body down to the legs. */
+function dressGown(rig: CritterRig): THREE.Object3D {
+  const { neckY, bodyRadius, bodyHeight } = rig.fit;
+  const fabric = toon('#a9cbe3');
+  const gown = mesh(new THREE.CylinderGeometry(bodyRadius * 0.82, bodyRadius * 1.16, bodyHeight * 1.08, 20, 1, true), fabric);
+  rig.torso.add(at(gown, 0, bodyHeight * 0.42, 0));
+  const collar = mesh(new THREE.TorusGeometry(bodyRadius * 0.6, 0.03, 8, 20), toon('#8fb6d3'));
+  collar.rotation.x = Math.PI / 2;
+  rig.torso.add(at(collar, 0, neckY - 0.02, 0.005));
+  // A scatter of darker dots, the classic hospital print.
+  for (let i = 0; i < 14; i++) {
+    const angle = i * 2.4;
+    const height = bodyHeight * (0.05 + ((i * 0.37) % 0.8));
+    const radius = bodyRadius * (0.86 + (height / bodyHeight) * -0.22 + 0.3);
+    const dot = sphere(0.014, '#6f9cc0', 6, 4);
+    dot.scale.z = 0.35;
+    dot.lookAt(Math.sin(angle), 0, Math.cos(angle));
+    rig.torso.add(at(dot, Math.sin(angle) * radius, height, Math.cos(angle) * radius));
+  }
+  gown.receiveShadow = false;
+  // Nothing streams behind: the walk animation still has a "scarf tail" to move.
+  return new THREE.Object3D();
+}
+
 function angleLerp(from: number, to: number, amount: number): number {
   let difference = to - from;
   while (difference > Math.PI) difference -= Math.PI * 2;
@@ -98,12 +134,20 @@ export class Player {
   private stuckTime = 0;
   private nodStart = -10;
   private time = 0;
+  private ground: Ground = FLAT;
+  private circles: CircleCollider[] = [];
+  private boxes: BoxCollider[] = [];
+  private outfit: 'traveller' | 'gown' = 'traveller';
+  /** Something carried in both arms (a baby), in front of the chest. */
+  private held: THREE.Object3D | null = null;
+  /** Height while sitting up on something (a bed); null when standing on the ground. */
+  private perchY: number | null = null;
+  /** Worn on the right paw (a hospital bracelet); kept when the character changes. */
+  private wristItem: THREE.Object3D | null = null;
+  /** Bent forward (rounding the back for an epidural, or pushing). */
+  private curled = false;
 
-  constructor(
-    private readonly circles: CircleCollider[],
-    private readonly boxes: BoxCollider[],
-    avatar: AvatarId,
-  ) {
+  constructor(avatar: AvatarId) {
     this.group = new THREE.Group();
     this.group.userData.noPick = true;
     this.setAvatar(avatar);
@@ -114,13 +158,97 @@ export class Player {
     });
   }
 
+  /** The scene the player is in: its floor and what can't be walked through. */
+  setWorld(ground: Ground, circles: CircleCollider[], boxes: BoxCollider[]): void {
+    this.ground = ground;
+    this.circles = circles;
+    this.boxes = boxes;
+  }
+
   /** Swap the character model in place; position, facing and any walk carry on. */
   setAvatar(avatar: AvatarId): void {
     if (this.rig) this.group.remove(this.rig.root);
+    this.avatar = avatar;
     this.rig = buildCritter(avatar);
-    this.scarfTail = dressTraveller(this.rig);
+    this.scarfTail = this.outfit === 'gown' ? dressGown(this.rig) : dressTraveller(this.rig);
     this.blink = blinker(this.rig.eyes);
     this.group.add(this.rig.root);
+    if (this.held) this.hold(this.held);
+    if (this.wristItem) this.wear(this.wristItem);
+  }
+
+  /** Put something on the right paw (null takes it off). */
+  wear(object: THREE.Object3D | null): void {
+    if (this.wristItem && this.wristItem !== object) this.wristItem.removeFromParent();
+    this.wristItem = object;
+    if (object) this.rig.rightHand.add(object);
+  }
+
+  /** Round the back forward (true) or sit up straight again. */
+  curl(on: boolean): void {
+    this.curled = on;
+  }
+
+  private avatar: AvatarId = 'fox';
+
+  /** The traveller's scarf and backpack, or a hospital gown. */
+  setOutfit(outfit: 'traveller' | 'gown'): void {
+    if (outfit === this.outfit) return;
+    this.outfit = outfit;
+    this.setAvatar(this.avatar);
+  }
+
+  /** Carry something in both arms in front of the chest (null puts it down). */
+  hold(object: THREE.Object3D | null): void {
+    // Something handed on (moved out of the arms first) stays where it went.
+    if (this.held && this.held !== object && this.held.parent === this.rig.torso) this.held.removeFromParent();
+    this.held = object;
+    if (!object) return;
+    // The caller turns it as it should lie in the arms; only its place is set here.
+    const { bodyRadius, bodyHeight } = this.rig.fit;
+    object.position.set(0, bodyHeight * 0.5, bodyRadius + 0.06);
+    this.rig.torso.add(object);
+  }
+
+  get holding(): THREE.Object3D | null {
+    return this.held;
+  }
+
+  /** Hop up onto something (a bed) and sit there, facing a direction, until getDown. */
+  async perchOn(point: THREE.Vector3, facing: number): Promise<void> {
+    this.stop();
+    const from = this.position.clone();
+    const fromFacing = this.facing;
+    this.perchY = Math.max(from.y, point.y);
+    await tween(0.55, (t) => {
+      const eased = ease.inOutCubic(t);
+      this.position.lerpVectors(from, point, eased);
+      this.position.y += Math.sin(t * Math.PI) * 0.35;
+      this.facing = angleLerp(fromFacing, facing, eased);
+      this.perchY = this.position.y;
+    });
+    this.perchY = point.y;
+  }
+
+  /** Hop down from a perch onto the ground at a point, turning to `facing` if given. */
+  async getDown(point: THREE.Vector3, facing?: number): Promise<void> {
+    if (this.perchY === null) return;
+    // Turned at once (before the hop), so a follow camera placed right after lands behind
+    // the new heading instead of behind the way she sat.
+    if (facing !== undefined) this.facing = facing;
+    const from = this.position.clone();
+    const to = new THREE.Vector3(point.x, this.ground.heightAt(point.x, point.z), point.z);
+    await tween(0.5, (t) => {
+      const eased = ease.inOutCubic(t);
+      this.position.lerpVectors(from, to, eased);
+      this.position.y += Math.sin(t * Math.PI) * 0.3;
+      this.perchY = this.position.y;
+    });
+    this.perchY = null;
+  }
+
+  get isPerched(): boolean {
+    return this.perchY !== null;
   }
 
   /** Eye level above the ground, for whoever looks at the player. */
@@ -143,7 +271,10 @@ export class Player {
   }
 
   place(x: number, z: number, facing: number): void {
-    this.position.set(x, terrainHeight(x, z), z);
+    this.perchY = null;
+    this.waypoints = [];
+    this.onArrive = null;
+    this.position.set(x, this.ground.heightAt(x, z), z);
     this.facing = facing;
     this.velocity.set(0, 0, 0);
     this.syncTransform();
@@ -214,6 +345,14 @@ export class Player {
 
   private update(delta: number): void {
     if (delta <= 0) return;
+    if (this.perchY !== null) {
+      // Sitting up on something: no walking, just breathing and looking about.
+      this.position.y = this.perchY;
+      this.velocity.set(0, 0, 0);
+      this.animate(0, 0, delta);
+      this.syncTransform();
+      return;
+    }
     const desired = new THREE.Vector3();
     let finishedWalk = false;
     if (!this.frozen && this.input.lengthSq() > 0) {
@@ -238,7 +377,7 @@ export class Player {
     if (desired.lengthSq() === 0 && this.velocity.lengthSq() < 0.0004) this.velocity.set(0, 0, 0);
     this.position.addScaledVector(this.velocity, delta);
     this.collide();
-    this.position.y = terrainHeight(this.position.x, this.position.z);
+    this.position.y = this.ground.heightAt(this.position.x, this.position.z);
 
     // Give up on a tap target we can't reach (walking into a wall) after a moment.
     const moved = Math.hypot(this.position.x - before.x, this.position.z - before.z);
@@ -295,14 +434,7 @@ export class Player {
         }
       }
     }
-    // A soft edge to the world: the village green and the near hills.
-    const fromCenterX = this.position.x - VILLAGE_CENTER.x;
-    const fromCenterZ = this.position.z - VILLAGE_CENTER.y;
-    const fromCenter = Math.hypot(fromCenterX, fromCenterZ);
-    if (fromCenter > WALK_RADIUS) {
-      this.position.x = VILLAGE_CENTER.x + (fromCenterX / fromCenter) * WALK_RADIUS;
-      this.position.z = VILLAGE_CENTER.y + (fromCenterZ / fromCenter) * WALK_RADIUS;
-    }
+    this.ground.confine(this.position);
   }
 
   private animate(moved: number, speed: number, delta: number): void {
@@ -318,9 +450,24 @@ export class Player {
     // short quick swings read as a toddler's patter.
     rightHip.rotation.x = -swing * 0.6 * amount;
     leftHip.rotation.x = swing * 0.6 * amount;
+    // Sitting up on a bed: legs straight out in front.
+    const sitting = this.perchY !== null;
+    if (sitting) {
+      rightHip.rotation.x = -1.35;
+      leftHip.rotation.x = -1.35;
+    }
 
-    if (!this.gesturing) {
+    // The arms rest a little out from the body (critter.ts); remember that tilt once.
+    for (const shoulder of rig.shoulders) shoulder.userData.restZ ??= shoulder.rotation.z;
+    if (this.held) {
+      // Both arms forward and in, cradling what is carried.
+      for (const shoulder of rig.shoulders) {
+        shoulder.rotation.x = -1.05 + Math.sin(time * 1.4) * 0.02;
+        shoulder.rotation.z = (shoulder.userData.restZ as number) * -0.4;
+      }
+    } else if (!this.gesturing) {
       const [rightShoulder, leftShoulder] = rig.shoulders;
+      for (const shoulder of rig.shoulders) shoulder.rotation.z = shoulder.userData.restZ as number;
       // Arms swing against the legs; a little sway when standing.
       const idle = Math.sin(time * 1.4) * 0.03 * (1 - amount);
       rightShoulder.rotation.x = swing * 0.5 * amount + idle;
@@ -330,8 +477,8 @@ export class Player {
     // Body: sinks as the legs spread (a stiff leg swung out lifts its foot, so this keeps
     // the planted foot on the ground), with a small bounce as the legs pass each other;
     // leans into the walk and waddles side to side; breathes when still.
-    rig.body.position.y = (Math.abs(Math.cos(phase)) * 0.012 - swing * swing * 0.027 * amount) * amount + Math.sin(time * 1.7) * 0.004;
-    rig.torso.rotation.x = 0.07 * amount;
+    rig.body.position.y = (Math.abs(Math.cos(phase)) * 0.012 - swing * swing * 0.027 * amount) * amount + Math.sin(time * 1.7) * 0.004 - (sitting ? 0.12 : 0);
+    rig.torso.rotation.x += ((this.curled ? 0.5 : 0.07 * amount) - rig.torso.rotation.x) * (1 - Math.exp(-6 * delta));
     rig.torso.rotation.y = swing * 0.05 * amount;
     rig.torso.rotation.z = swing * 0.12 * amount;
 

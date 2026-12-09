@@ -3,12 +3,13 @@
 // offers. Anything without a recording falls back to the browser's built-in voices
 // (Web Speech API), whose quality varies a lot by device.
 
-import { VENDOR_VOICE } from './data/avatars';
+import { NARRATOR_VOICE } from './data/avatars';
 import clipKeys from './data/voiceClips.json';
 import { voiceKey } from './voiceKey';
 
 export type Speed = 'normal' | 'slow';
-type Speaker = 'vendor' | 'learner';
+/** Who is speaking: the learner (in their character's voice), or a Kokoro voice id. */
+export type Speaker = 'learner' | (string & {});
 
 const RECORDED = new Set<string>(clipKeys);
 // Recordings are slowed by playback rate; browsers keep the pitch while doing so.
@@ -23,7 +24,7 @@ export function setLearnerVoice(voice: string): void {
 }
 
 function clipUrl(text: string, who: Speaker): string | null {
-  const key = voiceKey(who === 'learner' ? learnerVoiceId : VENDOR_VOICE, text);
+  const key = voiceKey(who === 'learner' ? learnerVoiceId : who, text);
   return RECORDED.has(key) ? `${CLIP_BASE}${key}.mp3` : null;
 }
 
@@ -96,7 +97,7 @@ const RATE: Record<Speed, number> = { normal: 0.92, slow: 0.62 };
 // Substrings that usually mark the better neural/enhanced voices on each platform.
 const GOOD_NAME_HINTS = ['natural', 'neural', 'premium', 'enhanced', 'online', 'google', 'samantha', 'ava', 'allison', 'aria', 'jenny'];
 
-let vendorVoice: SpeechSynthesisVoice | null = null;
+let otherVoice: SpeechSynthesisVoice | null = null;
 let learnerVoice: SpeechSynthesisVoice | null = null;
 let voicesReady: Promise<void> | null = null;
 
@@ -118,8 +119,8 @@ function pickVoices(): void {
     .getVoices()
     .filter((voice) => voice.lang.toLowerCase().startsWith('en'))
     .sort((a, b) => scoreVoice(b) - scoreVoice(a));
-  vendorVoice = english[0] ?? null;
-  learnerVoice = english.find((voice) => voice !== vendorVoice && scoreVoice(voice) > 20) ?? vendorVoice;
+  otherVoice = english[0] ?? null;
+  learnerVoice = english.find((voice) => voice !== otherVoice && scoreVoice(voice) > 20) ?? otherVoice;
 }
 
 export function speechSupported(): boolean {
@@ -147,13 +148,14 @@ export function loadVoices(): Promise<void> {
 }
 
 export function hasEnglishVoice(): boolean {
-  return vendorVoice !== null;
+  return otherVoice !== null;
 }
 
 function speakWithBrowser(text: string, speed: Speed, who: Speaker): Promise<void> {
   if (!speechSupported()) return Promise.resolve();
   const utterance = new SpeechSynthesisUtterance(text);
-  const voice = who === 'learner' ? learnerVoice : vendorVoice;
+  // The fallback has only two voices: the learner's, and one for everyone else.
+  const voice = who === 'learner' ? learnerVoice : otherVoice;
   if (voice) utterance.voice = voice;
   utterance.lang = voice?.lang ?? 'en-US';
   utterance.rate = RATE[speed];
@@ -192,7 +194,7 @@ export function stopSpeaking(): void {
 /** Speak a line; resolves when it ends or is interrupted, never later than a timeout. */
 export function speak(text: string, options: { speed?: Speed; who?: Speaker } = {}): Promise<void> {
   const speed = options.speed ?? 'normal';
-  const who = options.who ?? 'vendor';
+  const who = options.who ?? NARRATOR_VOICE;
   const url = clipUrl(text, who);
   if (url) return playClip(url, speed);
   stopSpeaking();

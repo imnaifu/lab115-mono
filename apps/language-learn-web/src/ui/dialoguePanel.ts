@@ -1,17 +1,22 @@
-// The conversation panel: Rosie's current line (every word tappable for a gloss), replay /
+// The conversation panel: the NPC's current line (every word tappable for a gloss), replay /
 // slower / Chinese toggles, and either answer choices or a "tap it in the scene" prompt.
 
-import { gloss, VENDOR_NAME, type Choice, type Line } from '../data/dialogue';
+import { shortZh, type Word } from '../data/words';
+import type { Choice, Line } from '../engine/dialogue';
+import { findTerms, gloss } from '../engine/glossary';
 import { speak } from '../speech';
+import { addCard, hasCard } from '../store';
 import { h, icon, tokenize } from './dom';
 
 export interface DialoguePanelCallbacks {
   onReplay: () => void;
   onSlow: () => void;
   onLeave: () => void;
+  /** A scene word was tapped in a line (it counts as discovered). */
+  onWord?: (word: Word) => void;
 }
 
-export type ChoiceState = 'wrong' | 'right';
+export type ChoiceState = 'wrong' | 'right' | 'asked';
 
 export class DialoguePanel {
   readonly element: HTMLElement;
@@ -19,15 +24,19 @@ export class DialoguePanel {
   private readonly zhElement: HTMLElement;
   private readonly body: HTMLElement;
   private readonly zhToggle: HTMLButtonElement;
+  private readonly nameElement: HTMLElement;
+  private readonly initialElement: HTMLElement;
   private showZh = false;
   private line: Line | null = null;
   private popover: HTMLElement | null = null;
   private rerenderBody: (() => void) | null = null;
 
-  constructor(callbacks: DialoguePanelCallbacks) {
+  constructor(private readonly callbacks: DialoguePanelCallbacks) {
     this.lineElement = h('p', { class: 'dialogue__line', lang: 'en' });
     this.zhElement = h('p', { class: 'dialogue__zh', hidden: true });
     this.body = h('div');
+    this.nameElement = h('span', { class: 'dialogue__name' });
+    this.initialElement = h('span', { class: 'avatar', 'aria-hidden': 'true' });
     this.zhToggle = h(
       'button',
       { class: 'tool', 'aria-pressed': 'false', title: '显示中文', 'aria-label': '显示中文', onclick: () => this.toggleZh() },
@@ -36,13 +45,13 @@ export class DialoguePanel {
     );
     this.element = h(
       'section',
-      { class: 'sheet dialogue', hidden: true, 'aria-label': `和 ${VENDOR_NAME} 对话` },
+      { class: 'sheet dialogue', hidden: true },
       h('div', { class: 'sheet__grip' }),
       h(
         'div',
         { class: 'dialogue__who' },
-        h('span', { class: 'avatar', 'aria-hidden': 'true' }, VENDOR_NAME[0]),
-        h('span', { class: 'dialogue__name' }, VENDOR_NAME),
+        this.initialElement,
+        this.nameElement,
         h(
           'div',
           { class: 'dialogue__tools' },
@@ -71,6 +80,13 @@ export class DialoguePanel {
     this.element.hidden = true;
   }
 
+  /** Whose line is shown (a conversation can have several people in it). */
+  setSpeaker(name: string): void {
+    this.nameElement.textContent = name;
+    this.initialElement.textContent = name[0];
+    this.element.setAttribute('aria-label', `和 ${name} 对话`);
+  }
+
   get isOpen(): boolean {
     return !this.element.hidden;
   }
@@ -79,13 +95,29 @@ export class DialoguePanel {
     this.line = line;
     this.closePopover();
     this.lineElement.classList.toggle('is-reply', isReply);
-    this.lineElement.replaceChildren(
-      ...tokenize(line.en).map(({ text, isWord }) =>
+    // The scene's own words and phrases are one tap each (and can become cards); every
+    // other word still glosses on its own.
+    const plain = (text: string) =>
+      tokenize(text).map(({ text: token, isWord }) =>
         isWord
-          ? h('span', { class: 'token', role: 'button', tabindex: '0', onclick: (event: Event) => this.openPopover(event.currentTarget as HTMLElement, text) }, text)
-          : document.createTextNode(text),
-      ),
-    );
+          ? h('span', { class: 'token', role: 'button', tabindex: '0', onclick: (event: Event) => this.openPopover(event.currentTarget as HTMLElement, token) }, token)
+          : document.createTextNode(token),
+      );
+    const parts: Node[] = [];
+    let at = 0;
+    for (const { start, end, word } of findTerms(line.en)) {
+      parts.push(...plain(line.en.slice(at, start)));
+      parts.push(
+        h(
+          'span',
+          { class: 'token token--word', role: 'button', tabindex: '0', onclick: (event: Event) => this.openWordPopover(event.currentTarget as HTMLElement, word) },
+          line.en.slice(start, end),
+        ),
+      );
+      at = end;
+    }
+    parts.push(...plain(line.en.slice(at)));
+    this.lineElement.replaceChildren(...parts);
     this.zhElement.textContent = line.zh;
     this.zhElement.hidden = !this.showZh;
   }
@@ -101,7 +133,7 @@ export class DialoguePanel {
             return h(
               'div',
               {
-                class: `choice${state === 'wrong' ? ' is-wrong' : ''}${state === 'right' ? ' is-right' : ''}`,
+                class: `choice${state ? ` is-${state}` : ''}`,
                 role: 'button',
                 tabindex: state || busy ? '-1' : '0',
                 'aria-disabled': state || busy ? 'true' : 'false',
@@ -148,7 +180,8 @@ export class DialoguePanel {
     render();
   }
 
-  setDone(title: string, text: string, onAgain: () => void, onLeave: () => void): void {
+  /** The end of a conversation; `again` is the label of a button to have it once more. */
+  setDone(title: string, text: string, leave: { label: string; onClick: () => void; main?: boolean }, again?: { label: string; onClick: () => void }): void {
     this.closePopover();
     this.lineElement.hidden = true;
     this.zhElement.hidden = true;
@@ -159,12 +192,20 @@ export class DialoguePanel {
           { class: 'dialogue__done' },
           h('h2', {}, title),
           h('p', {}, text),
-          h(
-            'div',
-            { class: 'done__actions' },
-            h('button', { class: 'btn btn--secondary', onclick: onLeave }, '回到村子'),
-            h('button', { class: 'btn btn--primary', onclick: onAgain }, '再买一次'),
-          ),
+          // The main button goes on the right: "again" in a shop, "leave" when the story moves on.
+          leave.main || !again
+            ? h(
+                'div',
+                { class: 'done__actions' },
+                again ? h('button', { class: 'btn btn--secondary', onclick: again.onClick }, again.label) : null,
+                h('button', { class: 'btn btn--primary', onclick: leave.onClick }, leave.label),
+              )
+            : h(
+                'div',
+                { class: 'done__actions' },
+                h('button', { class: 'btn btn--secondary', onclick: leave.onClick }, leave.label),
+                h('button', { class: 'btn btn--primary', onclick: again.onClick }, again.label),
+              ),
         ),
       );
     this.rerenderBody = render;
@@ -208,6 +249,48 @@ export class DialoguePanel {
     // Fixed-positioned on the page (the panel scrolls and would clip it), clamped so it
     // never runs off the panel's sides.
     const x = Math.min(Math.max(anchorBox.left + anchorBox.width / 2, panelBox.left + 90), panelBox.right - 90);
+    popover.style.left = `${x}px`;
+    popover.style.top = `${anchorBox.top}px`;
+    document.body.append(popover);
+    this.popover = popover;
+  }
+
+  /** A scene word: its dictionary form, meaning, and a button to keep it as a card. */
+  private openWordPopover(anchor: HTMLElement, word: Word): void {
+    this.closePopover();
+    anchor.classList.add('is-active');
+    void speak(word.en);
+    this.callbacks.onWord?.(word);
+    const keep = h('button', { class: 'popover__keep' });
+    const refreshKeep = () => {
+      const kept = hasCard(word.id);
+      keep.textContent = kept ? '已在词卡' : '+ 词卡';
+      keep.toggleAttribute('disabled', kept);
+    };
+    keep.addEventListener('click', () => {
+      addCard(word);
+      refreshKeep();
+    });
+    refreshKeep();
+    const popover = h(
+      'div',
+      { class: 'popover', role: 'dialog' },
+      h(
+        'div',
+        { class: 'popover__text' },
+        h('span', { class: 'popover__en', lang: 'en' }, word.en),
+        h('span', { class: 'popover__zh' }, shortZh(word)),
+      ),
+      h('button', { class: 'iconbtn', 'aria-label': '朗读', onclick: () => void speak(word.en) }, icon('speaker')),
+      keep,
+    );
+    this.placePopover(popover, anchor);
+  }
+
+  private placePopover(popover: HTMLElement, anchor: HTMLElement): void {
+    const panelBox = this.element.getBoundingClientRect();
+    const anchorBox = anchor.getBoundingClientRect();
+    const x = Math.min(Math.max(anchorBox.left + anchorBox.width / 2, panelBox.left + 110), panelBox.right - 110);
     popover.style.left = `${x}px`;
     popover.style.top = `${anchorBox.top}px`;
     document.body.append(popover);

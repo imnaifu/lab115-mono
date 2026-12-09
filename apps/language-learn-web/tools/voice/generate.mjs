@@ -26,22 +26,28 @@ function fail(message) {
 if (spawnSync('ffmpeg', ['-version']).status !== 0) fail('ffmpeg not found: install it first (brew install ffmpeg).');
 
 // The line lists and the key function live in the app's TypeScript; load them through Vite
-// so this script and the browser use exactly the same code.
+// so this script and the browser use exactly the same code. Each scene's content.ts is free
+// of three.js, so it loads in Node.
 const vite = await createServer({ root: APP_ROOT, logLevel: 'error', appType: 'custom', server: { middlewareMode: true, hmr: false } });
-const { spokenTexts } = await vite.ssrLoadModule('/src/data/spoken.ts');
-const { AVATARS, VENDOR_VOICE } = await vite.ssrLoadModule('/src/data/avatars.ts');
+const { SCENES } = await vite.ssrLoadModule('/src/scenes/catalog.ts');
+const { spokenTexts } = await vite.ssrLoadModule('/src/engine/content.ts');
+const { AVATARS, NARRATOR_VOICE } = await vite.ssrLoadModule('/src/data/avatars.ts');
 const { voiceKey } = await vite.ssrLoadModule('/src/voiceKey.ts');
+const spoken = [];
+for (const scene of SCENES) spoken.push(spokenTexts(await scene.content(), NARRATOR_VOICE));
 await vite.close();
 
-const { vendor, learner } = spokenTexts();
 const jobs = new Map(); // key → { voice, text }
 const add = (voice, text) => {
   const key = voiceKey(voice, text);
   // First spelling wins: "Good" from a subtitle reads better than a lower-cased "good".
   if (!jobs.has(key)) jobs.set(key, { voice, text });
 };
-for (const text of vendor) add(VENDOR_VOICE, text);
-for (const avatar of AVATARS) for (const text of learner) add(avatar.voice, text);
+for (const { byVoice, learner } of spoken) {
+  for (const [voice, texts] of byVoice) for (const text of texts) add(voice, text);
+  // The learner's lines, in every character's voice (it can be switched at any time).
+  for (const avatar of AVATARS) for (const text of learner) add(avatar.voice, text);
+}
 
 mkdirSync(OUT_DIR, { recursive: true });
 const missing = [...jobs].filter(([key]) => !existsSync(join(OUT_DIR, `${key}.mp3`)));

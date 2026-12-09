@@ -22,13 +22,24 @@ export interface Identity {
   email: string | null;
 }
 
-/** If Logto just sent the learner back here, finish signing in; then tidy the address bar. */
+/** Where to come back to after Logto's sign-in page (the scene, or the list of scenes). */
+const RETURN_KEY = 'lingo.sign-in-return';
+
+/** If Logto just sent the learner back here, finish signing in; then go back where they were. */
 export async function completeSignIn(): Promise<void> {
   if (location.pathname !== CALLBACK_PATH) return;
+  let back = '/';
+  try {
+    back = sessionStorage.getItem(RETURN_KEY) ?? '/';
+    sessionStorage.removeItem(RETURN_KEY);
+  } catch {
+    // Storage blocked: back to the list of scenes.
+  }
   try {
     if (await client.isSignInRedirected(location.href)) await client.handleSignInCallback(location.href);
   } finally {
-    history.replaceState(null, '', '/');
+    // Only a path on this site, never somewhere a crafted value could send the learner.
+    history.replaceState(null, '', back.startsWith('/') && !back.startsWith('//') ? back : '/');
   }
 }
 
@@ -45,6 +56,11 @@ export async function currentIdentity(): Promise<Identity | null> {
  * ever switched off, Logto falls back to its own sign-in page.
  */
 export function signIn(provider?: 'google'): Promise<void> {
+  try {
+    sessionStorage.setItem(RETURN_KEY, location.pathname);
+  } catch {
+    // Storage blocked: the learner lands on the list of scenes instead.
+  }
   return client.signIn({
     redirectUri: `${location.origin}${CALLBACK_PATH}`,
     ...(provider ? { directSignIn: { method: 'social' as const, target: provider } } : {}),

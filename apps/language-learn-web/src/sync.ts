@@ -153,6 +153,9 @@ export async function startSync(identity: Identity, whenExpired: () => void): Pr
  * can't be sent, this browser keeps it (and whose it is) for their next sign-in here to merge.
  */
 export async function endSync(): Promise<void> {
+  // Changes the account hasn't confirmed (the page-hide write, or from a visit whose sign-in
+  // ran out) go up now; if that can't be done, they stay.
+  if (readKey(UNSYNCED_KEY) !== null) dirty = true;
   await push();
   if (dirty) return;
   applying = true;
