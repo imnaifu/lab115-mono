@@ -41,8 +41,15 @@ export function renderFruitIcons(ids: string[], size = 128): Map<string, string>
 }
 
 /** Head-and-shoulders portraits of each character, a little turned, for the picker. */
-export function renderAvatarPortraits(size = 160): Map<AvatarId, string> {
-  const portraits = new Map<AvatarId, string>();
+export interface AvatarPortrait {
+  /** Head and shoulders, for small round buttons. */
+  face: string;
+  /** The whole character, for the start card picker. */
+  full: string;
+}
+
+export function renderAvatarPortraits(size = 160): Map<AvatarId, AvatarPortrait> {
+  const portraits = new Map<AvatarId, AvatarPortrait>();
   const canvas = document.createElement('canvas');
   const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true, preserveDrawingBuffer: true });
   renderer.setSize(size, size, false);
@@ -55,23 +62,29 @@ export function renderAvatarPortraits(size = 160): Map<AvatarId, string> {
   light.position.set(-1.5, 2, 2.5);
   scene.add(light);
   const camera = new THREE.PerspectiveCamera(26, 1, 0.05, 20);
+  // Fit the camera to a vertical span of the character, looking slightly down at it.
+  const shoot = (bottom: number, top: number, margin: number): string => {
+    const center = new THREE.Vector3(0, (top + bottom) / 2, 0);
+    const half = (top - bottom) / 2;
+    const distance = (half / Math.tan(THREE.MathUtils.degToRad(13))) * margin;
+    camera.position.set(center.x + distance * 0.12, center.y + distance * 0.08, center.z + distance);
+    camera.lookAt(center);
+    renderer.render(scene, camera);
+    return canvas.toDataURL('image/png');
+  };
 
   for (const avatar of AVATARS) {
     const rig = buildCritter(avatar.id);
     rig.root.rotation.y = 0.35;
     scene.add(rig.root);
     rig.root.updateMatrixWorld(true);
-    // Frame from mid-chest to above the ears.
-    const head = new THREE.Box3().setFromObject(rig.head);
-    const top = head.max.y;
-    const bottom = rig.chestHeight * 0.92;
-    const center = new THREE.Vector3(0, (top + bottom) / 2, 0);
-    const half = (top - bottom) / 2;
-    const distance = (half / Math.tan(THREE.MathUtils.degToRad(13))) * 1.08;
-    camera.position.set(center.x + distance * 0.12, center.y + distance * 0.08, center.z + distance);
-    camera.lookAt(center);
-    renderer.render(scene, camera);
-    portraits.set(avatar.id, canvas.toDataURL('image/png'));
+    const top = new THREE.Box3().setFromObject(rig.head).max.y;
+    portraits.set(avatar.id, {
+      // Mid-chest to above the ears.
+      face: shoot(rig.chestHeight * 0.92, top, 1.08),
+      // Feet to ears: the plush proportions are the point.
+      full: shoot(-0.02, top, 1.12),
+    });
     scene.remove(rig.root);
   }
   renderer.dispose();

@@ -20,7 +20,7 @@ import { Player, type BoxCollider, type CircleCollider } from './world/player';
 import { detectQuality, ToonRenderer } from './world/renderer';
 import { buildStall } from './world/stall';
 import { isWalkable, terrainHeight, terrainWordAt } from './world/terrain';
-import { renderAvatarPortraits, renderFruitIcons } from './world/thumbs';
+import { renderAvatarPortraits, renderFruitIcons, type AvatarPortrait } from './world/thumbs';
 import { buildForest } from './world/trees';
 import { buildVendor } from './world/vendor';
 import { buildVillage } from './world/village';
@@ -71,7 +71,7 @@ export class App {
   private readonly progressPill: HTMLElement;
   private readonly cardsBadge: HTMLElement;
   private readonly talkBubble: HTMLElement;
-  private readonly portraits: Map<AvatarId, string>;
+  private readonly portraits: Map<AvatarId, AvatarPortrait>;
   private readonly avatarButton: HTMLButtonElement;
   private readonly avatarMenu: HTMLElement;
   /** Null until the learner picks a character (first visit). */
@@ -185,7 +185,7 @@ export class App {
         h(
           'button',
           { class: 'avatar-menu__item', role: 'menuitemradio', 'data-avatar': avatar.id, onclick: () => this.chooseFromMenu(avatar.id) },
-          h('img', { src: this.portraits.get(avatar.id), alt: '' }),
+          h('img', { src: this.portraits.get(avatar.id)?.face, alt: '' }),
           avatar.name,
         ),
       ),
@@ -306,7 +306,7 @@ export class App {
       h(
         'button',
         { class: 'picker__item', role: 'radio', 'data-avatar': avatar.id, onclick: () => pick(avatar.id) },
-        h('img', { src: this.portraits.get(avatar.id), alt: '' }),
+        h('img', { src: this.portraits.get(avatar.id)?.full, alt: '' }),
         h('span', {}, avatar.name),
       ),
     );
@@ -375,7 +375,7 @@ export class App {
 
   private refreshAvatarButton(): void {
     const id = this.avatarId ?? 'fox';
-    this.avatarButton.replaceChildren(h('img', { src: this.portraits.get(id), alt: '' }));
+    this.avatarButton.replaceChildren(h('img', { src: this.portraits.get(id)?.face, alt: '' }));
     this.avatarButton.hidden = !this.entered;
     this.avatarMenu.querySelectorAll<HTMLElement>('.avatar-menu__item').forEach((item) => {
       item.setAttribute('aria-checked', String(item.dataset.avatar === this.avatarId));

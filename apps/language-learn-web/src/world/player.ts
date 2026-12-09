@@ -196,23 +196,18 @@ export class Player {
     return this.rig.rightHand.getWorldPosition(target);
   }
 
-  /** Hold the right hand out (to pay), then lower it. Resolves when the hand is out. */
+  /** Hold the right paw out (to pay), then lower it. Resolves when the paw is out. */
   async reach(): Promise<void> {
+    // The arm is one piece, so the whole gesture is a swing from the shoulder.
     const shoulder = this.rig.shoulders[0];
-    const elbow = this.rig.elbows[0];
     this.gesturing = true;
     const fromShoulder = shoulder.rotation.x;
-    const fromElbow = elbow.rotation.x;
     await tween(0.35, (t) => {
-      const eased = ease.outCubic(t);
-      shoulder.rotation.x = THREE.MathUtils.lerp(fromShoulder, -1.15, eased);
-      elbow.rotation.x = THREE.MathUtils.lerp(fromElbow, -0.35, eased);
+      shoulder.rotation.x = THREE.MathUtils.lerp(fromShoulder, -1.3, ease.outCubic(t));
     });
     window.setTimeout(() => {
       void tween(0.4, (t) => {
-        const eased = ease.inOutCubic(t);
-        shoulder.rotation.x = THREE.MathUtils.lerp(-1.15, 0, eased);
-        elbow.rotation.x = THREE.MathUtils.lerp(-0.35, -0.2, eased);
+        shoulder.rotation.x = THREE.MathUtils.lerp(-1.3, 0, ease.inOutCubic(t));
       }).then(() => (this.gesturing = false));
     }, 700);
   }
@@ -319,28 +314,26 @@ export class Player {
     const swing = Math.sin(phase);
 
     const [rightHip, leftHip] = rig.hips;
-    const [rightKnee, leftKnee] = rig.knees;
-    // Negative x rotation swings a leg forward. Knees bend while their leg swings through.
-    rightHip.rotation.x = -swing * 0.5 * amount;
-    leftHip.rotation.x = swing * 0.5 * amount;
-    rightKnee.rotation.x = Math.max(0, Math.cos(phase)) * 0.85 * amount + 0.04;
-    leftKnee.rotation.x = Math.max(0, -Math.cos(phase)) * 0.85 * amount + 0.04;
+    // Negative x rotation swings a leg forward. The legs are one piece (no knees), so
+    // short quick swings read as a toddler's patter.
+    rightHip.rotation.x = -swing * 0.6 * amount;
+    leftHip.rotation.x = swing * 0.6 * amount;
 
     if (!this.gesturing) {
       const [rightShoulder, leftShoulder] = rig.shoulders;
-      const [rightElbow, leftElbow] = rig.elbows;
       // Arms swing against the legs; a little sway when standing.
       const idle = Math.sin(time * 1.4) * 0.03 * (1 - amount);
-      rightShoulder.rotation.x = swing * 0.42 * amount + idle;
-      leftShoulder.rotation.x = -swing * 0.42 * amount - idle;
-      rightElbow.rotation.x = -0.18 - 0.3 * amount - Math.max(0, -swing) * 0.25 * amount;
-      leftElbow.rotation.x = -0.18 - 0.3 * amount - Math.max(0, swing) * 0.25 * amount;
+      rightShoulder.rotation.x = swing * 0.5 * amount + idle;
+      leftShoulder.rotation.x = -swing * 0.5 * amount - idle;
     }
 
-    // Body: dips at each footfall, leans into the walk, breathes when still.
-    rig.body.position.y = -Math.abs(Math.cos(phase)) * 0.035 * amount + Math.sin(time * 1.7) * 0.004;
+    // Body: sinks as the legs spread (a stiff leg swung out lifts its foot, so this keeps
+    // the planted foot on the ground), with a small bounce as the legs pass each other;
+    // leans into the walk and waddles side to side; breathes when still.
+    rig.body.position.y = (Math.abs(Math.cos(phase)) * 0.012 - swing * swing * 0.027 * amount) * amount + Math.sin(time * 1.7) * 0.004;
     rig.torso.rotation.x = 0.07 * amount;
-    rig.torso.rotation.y = swing * 0.07 * amount;
+    rig.torso.rotation.y = swing * 0.05 * amount;
+    rig.torso.rotation.z = swing * 0.12 * amount;
 
     // Scarf tail streams back with speed and flutters in the wind.
     this.scarfTail.rotation.x = 0.12 + 0.75 * amount + Math.sin(time * 6.5) * 0.06 * (0.3 + amount);
