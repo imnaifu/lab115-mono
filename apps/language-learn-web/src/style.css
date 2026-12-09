@@ -57,6 +57,8 @@ button { font: inherit; color: inherit; }
 .btn--ghost { background: transparent; color: var(--link); padding-left: var(--space-2); padding-right: var(--space-2); }
 .btn--sm { min-height: var(--control-h-sm); padding: var(--space-1) var(--space-4); font-size: 13px; }
 .btn--block { display: flex; width: 100%; }
+/* A class that sets display would otherwise win over the hidden attribute. */
+.btn[hidden] { display: none; }
 .btn[disabled] { background: var(--paper-sunk); color: var(--ink-muted); border-color: transparent; cursor: default; }
 .iconbtn {
   display: inline-grid; place-items: center; width: var(--tap-min); height: var(--tap-min);
@@ -92,7 +94,8 @@ button { font: inherit; color: inherit; }
 .avatar-btn:hover { background: var(--paper-soft); }
 .avatar-menu {
   position: absolute; top: calc(100% + var(--space-2)); left: 0; z-index: 30;
-  display: flex; gap: var(--space-1); padding: var(--space-2); background: var(--paper);
+  /* Three characters in a row; the account line spans the row below. */
+  display: grid; grid-template-columns: repeat(3, auto); gap: var(--space-1); padding: var(--space-2); background: var(--paper);
   border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); animation: pop-in 160ms var(--ease);
 }
 .avatar-menu[hidden] { display: none; }
@@ -104,6 +107,13 @@ button { font: inherit; color: inherit; }
 .avatar-menu__item img { width: 60px; height: 60px; }
 .avatar-menu__item:hover { background: var(--paper-soft); }
 .avatar-menu__item[aria-checked="true"] { border-color: var(--brand); background: var(--brand-soft); }
+.avatar-menu__account {
+  grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-2);
+  margin-top: var(--space-1); padding: var(--space-2) var(--space-1) 0; border-top: 1px solid var(--line);
+  font-size: 12px; color: var(--ink-muted);
+}
+.avatar-menu__account[hidden] { display: none; }
+.avatar-menu__email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill {
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px;
   padding: var(--space-1) var(--space-4); background: var(--paper); border-radius: var(--radius-pill);
@@ -329,6 +339,13 @@ button.pill:hover { background: var(--paper-soft); }
 .start__steps { list-style: none; margin: 0 0 var(--space-5); padding: 0; display: grid; gap: var(--space-2); text-align: left; }
 .start__steps li { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) var(--space-3); background: var(--paper-soft); border-radius: var(--radius-md); font-size: 14px; line-height: 20px; }
 .start__steps .num { width: 26px; height: 26px; border-radius: var(--radius-pill); background: var(--brand); display: grid; place-items: center; font: 800 13px/1 var(--font-display); flex: none; }
+/* Sits right under the email button, with the G mark before its label. */
+.start__google { margin-top: var(--space-2); gap: var(--space-2); }
+.start__account {
+  display: flex; align-items: center; justify-content: center; gap: var(--space-1);
+  margin: var(--space-2) 0 0; font-size: 13px; color: var(--ink-muted);
+}
+.start__account[hidden] { display: none; }
 .start__note { font-size: 12px; line-height: 18px; color: var(--ink-muted); margin: var(--space-3) 0 0; }
 .start__label { font: 800 15px/20px var(--font-sans); margin: 0 0 var(--space-2); }
 /* Character picker: three portraits, the chosen one ringed in the brand yellow. */

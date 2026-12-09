@@ -1,5 +1,6 @@
-// Progress kept in localStorage: which words the learner has discovered, and their review
-// deck. No account, no server — clearing site data resets everything.
+// Progress kept in localStorage: which words the learner has discovered, their review deck
+// and their character. This is the working copy; sync.ts keeps it in step with the learner's
+// account, so it follows them from device to device.
 
 const SEEN_KEY = 'english-village.seen.v1';
 const CARDS_KEY = 'english-village.cards.v1';
@@ -15,6 +16,15 @@ export interface Card {
   due: number;
   /** Consecutive successful recalls; indexes INTERVAL_DAYS. */
   streak: number;
+  /** Last added or reviewed. Missing on cards saved before syncing existed (use addedAt). */
+  updatedAt?: number;
+}
+
+/** Everything the village remembers about a learner, as one value to sync. */
+export interface Progress {
+  seen: string[];
+  cards: Record<string, Card>;
+  avatar: string | null;
 }
 
 type Listener = () => void;
@@ -63,7 +73,7 @@ export function hasCard(wordId: string): boolean {
 export function addCard(wordId: string): void {
   if (hasCard(wordId)) return;
   // New cards are due right away so they show up in the next review session.
-  cards[wordId] = { wordId, addedAt: Date.now(), due: Date.now(), streak: 0 };
+  cards[wordId] = { wordId, addedAt: Date.now(), due: Date.now(), streak: 0, updatedAt: Date.now() };
   write(CARDS_KEY, cards);
 }
 
@@ -95,6 +105,7 @@ export function gradeCard(wordId: string, remembered: boolean): void {
     card.streak = 0;
     card.due = Date.now() + 10 * 60 * 1000;
   }
+  card.updatedAt = Date.now();
   write(CARDS_KEY, cards);
 }
 
@@ -112,4 +123,23 @@ export function savedAvatar(): string | null {
 
 export function saveAvatar(id: string): void {
   write(AVATAR_KEY, id);
+}
+
+export function exportProgress(): Progress {
+  return { seen: [...seen], cards: structuredClone(cards), avatar: savedAvatar() };
+}
+
+/** Replace everything (a learner's progress from their account, or nothing at all). */
+export function importProgress(progress: Progress): void {
+  seen = new Set(progress.seen);
+  cards = structuredClone(progress.cards);
+  try {
+    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
+    localStorage.setItem(CARDS_KEY, JSON.stringify(cards));
+    if (progress.avatar) localStorage.setItem(AVATAR_KEY, JSON.stringify(progress.avatar));
+    else localStorage.removeItem(AVATAR_KEY);
+  } catch {
+    // Private mode / quota: the account still has it.
+  }
+  listeners.forEach((listener) => listener());
 }

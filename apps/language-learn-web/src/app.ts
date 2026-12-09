@@ -2,12 +2,14 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
+import { completeSignIn, currentIdentity, signIn, signOut, type Identity } from './auth';
 import { Conversation } from './conversation';
 import { AVATARS, getAvatar, type AvatarId } from './data/avatars';
 import { VENDOR_NAME } from './data/dialogue';
 import { getWord, WORDS, type Word } from './data/words';
 import { hasEnglishVoice, hasRecordings, loadVoices, setLearnerVoice, speak, speechSupported, unlockSpeech } from './speech';
 import { dueCards, markSeen, onStoreChange, saveAvatar, savedAvatar, seenCount } from './store';
+import { endSync, startSync } from './sync';
 import { DialoguePanel } from './ui/dialoguePanel';
 import { h, icon } from './ui/dom';
 import { LabelLayer } from './ui/labels';
@@ -41,6 +43,17 @@ const PLAYER_START = { x: 1.6, z: 7.4, facing: Math.PI + 0.2 };
 const FOLLOW_BACK = 5.2;
 const FOLLOW_UP = 1.6;
 const FOLLOW_SIDE = 1.0;
+// Google's four-colour "G", which its sign-in branding rules ask for on a Google button.
+const GOOGLE_MARK =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48">' +
+      '<path fill="#EA4335" d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"/>' +
+      '<path fill="#4285F4" d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"/>' +
+      '<path fill="#FBBC05" d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"/>' +
+      '<path fill="#34A853" d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"/>' +
+      '</svg>',
+  );
 
 interface Hit {
   object: THREE.Object3D;
@@ -74,6 +87,9 @@ export class App {
   private readonly portraits: Map<AvatarId, AvatarPortrait>;
   private readonly avatarButton: HTMLButtonElement;
   private readonly avatarMenu: HTMLElement;
+  private readonly accountLine: HTMLElement;
+  /** The signed-in learner; entering the village waits for one. */
+  private identity: Identity | null = null;
   /** Null until the learner picks a character (first visit). */
   private avatarId: AvatarId | null = getAvatar(savedAvatar())?.id ?? null;
   private readonly keys = new Set<string>();
@@ -190,6 +206,9 @@ export class App {
         ),
       ),
     );
+    // Who is signed in, under the characters; filled in once known.
+    this.accountLine = h('div', { class: 'avatar-menu__account', hidden: true });
+    this.avatarMenu.append(this.accountLine);
     document.addEventListener('pointerdown', (event) => {
       if (this.avatarMenu.hidden) return;
       const target = event.target as HTMLElement;
@@ -302,6 +321,15 @@ export class App {
     this.camera.position.set(16, 13, 26);
     this.controls.enabled = false;
     const enterButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => this.enter(start) });
+    const signInButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => void signIn() }, '用邮箱登录 / 注册');
+    // Secondary: Google doesn't open in mainland China, so email stays the main way in.
+    const googleButton = h(
+      'button',
+      { class: 'btn btn--secondary btn--block start__google', onclick: () => void signIn('google') },
+      h('img', { src: GOOGLE_MARK, alt: '', width: '18', height: '18' }),
+      '用 Google 登录',
+    );
+    const account = h('p', { class: 'start__account' });
     const items = AVATARS.map((avatar) =>
       h(
         'button',
@@ -311,16 +339,24 @@ export class App {
       ),
     );
     // The first visit asks for a pick before entering; later visits keep the last one.
+    let loading = true;
     const refresh = () => {
       for (const item of items) item.setAttribute('aria-checked', String(item.dataset.avatar === this.avatarId));
-      enterButton.disabled = this.avatarId === null;
-      enterButton.textContent = this.avatarId === null ? '先选一个角色' : '进入村子';
+      enterButton.disabled = loading || this.avatarId === null;
+      enterButton.textContent = loading ? '正在读取进度…' : this.avatarId === null ? '先选一个角色' : '进入村子';
     };
     const pick = (id: AvatarId) => {
       this.setAvatar(id);
       refresh();
     };
     refresh();
+    const pickGroup = h(
+      'div',
+      {},
+      h('p', { class: 'start__label' }, '你是谁？'),
+      h('div', { class: 'picker', role: 'radiogroup', 'aria-label': '选一个角色' }, ...items),
+    );
+    const note = h('p', { class: 'start__note' });
     const start = h(
       'div',
       { class: 'start' },
@@ -329,8 +365,7 @@ export class App {
         { class: 'start__card' },
         h('h1', { class: 'start__title' }, h('mark', {}, 'English'), ' Village'),
         h('p', { class: 'start__sub' }, '在一个小村子里学英语。没有课，看到什么就点什么。'),
-        h('p', { class: 'start__label' }, '你是谁？'),
-        h('div', { class: 'picker', role: 'radiogroup', 'aria-label': '选一个角色' }, ...items),
+        pickGroup,
         h(
           'ol',
           { class: 'start__steps' },
@@ -338,15 +373,71 @@ export class App {
           h('li', {}, h('span', { class: 'num' }, '2'), '点任何东西：听它的英文，看中文意思，存成词卡'),
           h('li', {}, h('span', { class: 'num' }, '3'), `点摊主 ${VENDOR_NAME}，用英语买一次水果`),
         ),
+        signInButton,
+        googleButton,
         enterButton,
-        h('p', { class: 'start__note' }, '进度、词卡和角色只存在这个浏览器里，左上角能换角色。建议打开声音。'),
+        account,
+        note,
       ),
     );
     this.root.append(start);
+
+    // Signed out: only the sign-in button. Signed in: the characters and the way in, once the
+    // account's progress is here (it may bring a character).
+    const showSignedIn = (signedIn: boolean) => {
+      pickGroup.hidden = !signedIn;
+      enterButton.hidden = !signedIn;
+      account.hidden = !signedIn;
+      signInButton.hidden = signedIn;
+      googleButton.hidden = signedIn;
+      note.textContent = signedIn ? '左上角能换角色。建议打开声音。' : '登录后，进度、词卡和角色都存在账号里，换设备也能接着玩。';
+    };
+    showSignedIn(false);
+    signInButton.disabled = true;
+    googleButton.disabled = true;
+    signInButton.textContent = '正在确认登录…';
+    void (async () => {
+      try {
+        await completeSignIn();
+      } catch {
+        this.toast('登录没有完成，请再试一次', 4000);
+      }
+      const identity = await currentIdentity().catch(() => null);
+      signInButton.disabled = false;
+      googleButton.disabled = false;
+      signInButton.textContent = '用邮箱登录 / 注册';
+      if (!identity) return;
+      this.showIdentity(identity, account);
+      showSignedIn(true);
+      refresh();
+      try {
+        await startSync(identity);
+      } catch {
+        this.toast('没能读取账号里的进度，这次先存在这台设备上', 4000);
+      }
+      this.useAvatar(getAvatar(savedAvatar())?.id ?? null);
+      loading = false;
+      refresh();
+    })();
+  }
+
+  private showIdentity(identity: Identity, startLine: HTMLElement): void {
+    this.identity = identity;
+    const who = identity.email ?? '已登录';
+    const signOutButton = () => h('button', { class: 'btn btn--ghost btn--sm', onclick: () => void this.signOutNow() }, '退出');
+    startLine.replaceChildren(h('span', {}, who), signOutButton());
+    this.accountLine.replaceChildren(h('span', { class: 'avatar-menu__email' }, who), signOutButton());
+    this.accountLine.hidden = false;
+  }
+
+  private async signOutNow(): Promise<void> {
+    // Pending changes go up first, then this browser forgets the learner and Logto signs out.
+    await endSync();
+    await signOut();
   }
 
   private enter(start: HTMLElement): void {
-    if (this.avatarId === null) return;
+    if (this.avatarId === null || !this.identity) return;
     // Speech has to be unlocked inside this tap on iOS.
     unlockSpeech();
     start.hidden = true;
@@ -364,12 +455,18 @@ export class App {
 
   // ── Character ───────────────────────────────────────────────────────
 
+  /** A character the learner picked: shown and remembered (and so synced). */
   private setAvatar(id: AvatarId): void {
-    const avatar = getAvatar(id)!;
-    this.avatarId = id;
     saveAvatar(id);
-    this.player.setAvatar(id);
-    setLearnerVoice(avatar.voice);
+    this.useAvatar(id);
+  }
+
+  /** Show a character without saving it again (e.g. the one their account came back with). */
+  private useAvatar(id: AvatarId | null): void {
+    this.avatarId = id;
+    const shown = getAvatar(id ?? 'fox')!;
+    this.player.setAvatar(shown.id);
+    setLearnerVoice(shown.voice);
     this.refreshAvatarButton();
   }
 
