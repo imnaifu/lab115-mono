@@ -2,7 +2,7 @@
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
-import { completeSignIn, currentIdentity, signIn, signOut, type Identity } from './auth';
+import { completeSignIn, currentIdentity, SessionExpiredError, signIn, signOut, type Identity } from './auth';
 import { Conversation } from './conversation';
 import { AVATARS, getAvatar, type AvatarId } from './data/avatars';
 import { VENDOR_NAME } from './data/dialogue';
@@ -411,8 +411,17 @@ export class App {
       showSignedIn(true);
       refresh();
       try {
-        await startSync(identity);
-      } catch {
+        // Mid-visit expiry: keep playing on this device; the next sign-in merges it in.
+        await startSync(identity, () => this.toast('登录过期了，进度先存在这台设备上，重新登录后会合并进账号', 5000));
+      } catch (error) {
+        if (error instanceof SessionExpiredError) {
+          // Back to the sign-in buttons; what this browser holds merges in after signing in again.
+          this.identity = null;
+          this.accountLine.hidden = true;
+          showSignedIn(false);
+          note.textContent = '登录过期了，请重新登录。这台设备上的进度登录后会合并进账号。';
+          return;
+        }
         this.toast('没能读取账号里的进度，这次先存在这台设备上', 4000);
       }
       this.useAvatar(getAvatar(savedAvatar())?.id ?? null);
