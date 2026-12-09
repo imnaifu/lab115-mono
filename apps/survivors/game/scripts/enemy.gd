@@ -18,6 +18,10 @@ const FLASH_SECONDS := 0.08
 const FLASH_COLOR := Color(6, 6, 6)
 ## How far a hop squashes and stretches the sprite, as a fraction of its size.
 const SQUASH := 0.08
+## Leans into its walk across (0.6.0, like the player's Player.LEAN, a little less), easing in at
+## LEAN_RATE; upright when it stops (stunned) or hovers (a ghost).
+const LEAN := 0.09
+const LEAN_RATE := 8.0
 ## A hit presses the sprite in along the blow (by up to HIT_SQUASH of its size), and it springs
 ## back a little past its shape before settling; harder pushes squash more, bosses less.
 const HIT_SQUASH := 0.25
@@ -107,6 +111,7 @@ var _spin_left := 0.0
 var _spin_way := 1.0
 var _wobble := 0.0
 var _phase := 0.0
+var _lean := 0.0
 var _flash_left := 0.0
 var _base_modulate := Color.WHITE
 var _base_scale := 1.0
@@ -210,8 +215,10 @@ func tick(delta: float, direction: Vector2, separation: Vector2) -> void:
 
 	_phase += delta * 10.0
 	var body_scale := Vector2.ONE * _base_scale
+	var lean_to := 0.0
 	if ghostly:
-		_sprite.position.y = sin(_phase * 0.3) * 2.0
+		# Across set too: the lean below adds to it every frame.
+		_sprite.position = Vector2(0.0, sin(_phase * 0.3) * 2.0)
 	elif bracing or _guard_left > 0.0:
 		# Shudders in place while bracing for an attack.
 		_sprite.position = Vector2(sin(_phase * 6.0) * 1.5, 0.0)
@@ -221,9 +228,13 @@ func tick(delta: float, direction: Vector2, separation: Vector2) -> void:
 		_sprite.position = Vector2(0.0, -hop * 2.0)
 		var squash := (hop - 0.5) * 2.0 * SQUASH
 		body_scale = Vector2(_base_scale * (1.0 - squash), _base_scale * (1.0 + squash))
+		lean_to = clampf(velocity.x / maxf(walk, 1.0), -1.0, 1.0) * LEAN
+	_lean = lerpf(_lean, lean_to, minf(1.0, LEAN_RATE * delta))
 	_sprite.position.y -= lift
 	_sprite.scale = body_scale * _hit_shape(delta)
-	_sprite.rotation = _spin_angle(delta)
+	_sprite.rotation = _spin_angle(delta) + _lean
+	# About the feet rather than the middle (the turn would swing them the other way).
+	_sprite.position += Vector2(sin(_lean) * _size / 2.0, 0.0)
 	if absf(direction.x) > 0.2:
 		_sprite.flip_h = direction.x < 0.0
 

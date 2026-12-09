@@ -219,6 +219,42 @@ static func callout(game: Game, at: Vector2, text: String, color: Color, size: i
 	floating_text(game).add(entry)
 
 
+## The promotion's light before a level-up's cards (0.6.0, Game.LEVEL_UP_GLOW_SECONDS): a gold ring
+## closing in on the player with sparkles drawn in from around it, then a flash as they land.
+## `timer` is the game's standing still meanwhile (Game.freeze), which the light keeps time with.
+static func level_up_glow(game: Game, timer: SceneTreeTimer) -> void:
+	if timer == null:
+		return
+	var glow := LevelUpGlow.new()
+	glow.game = game
+	glow.timer = timer
+	glow.seconds = Game.LEVEL_UP_GLOW_SECONDS
+	game.effect_layer.add_child(glow)
+
+
+## The game's one node for the stars' trails as they fly in and the glint as each is picked up
+## (0.6.0, PickupGlints): a magnet pulls in hundreds at once.
+static func pickup_glints(game: Game) -> PickupGlints:
+	var layer := game.effect_layer.get_node_or_null(^"PickupGlints") as PickupGlints
+	if layer == null:
+		layer = PickupGlints.new()
+		layer.name = "PickupGlints"
+		layer.game = game
+		game.effect_layer.add_child(layer)
+	return layer
+
+
+## A four-pointed star like a hit's spark (Bursts._draw_spark), `reach` from its middle to a point.
+static func draw_sparkle(canvas: CanvasItem, at: Vector2, reach: float, fill: Color, alpha: float) -> void:
+	var star := PackedVector2Array()
+	for point in 8:
+		var length := reach if point % 2 == 0 else reach * 0.35
+		star.append(at + Vector2.from_angle(TAU * point / 8.0) * length)
+	canvas.draw_colored_polygon(star, Color(fill, alpha))
+	star.append(star[0])
+	canvas.draw_polyline(star, Color(Art.INK, alpha), 1.2, true)
+
+
 ## Damage numbers and callouts, all drawn by this one node (0.5.12): until then each was a Label
 ## with its own LabelSettings and Tween, about 30 µs to make, and a bomb in a crowd or the aura
 ## makes dozens at once. Each rises, pops and fades the way those tweens moved it. In 2.5D this
@@ -554,3 +590,187 @@ static func _dot_texture() -> GradientTexture2D:
 		_dot.width = 16
 		_dot.height = 16
 	return _dot
+
+
+## The promotion's light (Effects.level_up_glow): the game stands still meanwhile (Game.freeze), so it
+## runs on that wait's timer (real time, as the frames step: in step with the cards coming up), and
+## goes on through the level-up's pause to free itself. In 2D it draws
+## itself round the player; in 2.5D over the player's card on the overlay (View25D.UPRIGHT_GROUP),
+## the ring square to the screen like a halo.
+class LevelUpGlow:
+	extends Node2D
+
+	## The ring's radius at the start and as it closes; how far the sparkles start out.
+	const RING_FROM := 52.0
+	const RING_TO := 14.0
+	const SPARKLES := 8
+	## The share of the time spent closing in; the rest is the flash.
+	const CLOSING := 0.7
+	## How far the flash's ring spreads.
+	const BURST_TO := 44.0
+
+	var game: Game
+	var timer: SceneTreeTimer
+	var seconds := 0.35
+	var _angles := PackedFloat32Array()
+
+	func _ready() -> void:
+		process_mode = Node.PROCESS_MODE_ALWAYS
+		# Evenly round, each nudged a little (cosmetic: the global random, not the run's).
+		for i in SPARKLES:
+			_angles.append(TAU * i / SPARKLES + randf_range(-0.25, 0.25))
+		if game.view_25d != null:
+			add_to_group(View25D.UPRIGHT_GROUP)
+
+	func _progress() -> float:
+		return 1.0 - timer.time_left / seconds
+
+	func _process(_delta: float) -> void:
+		if _progress() >= 1.0:
+			queue_free()
+			return
+		if game.view_25d == null:
+			position = game.player.position
+			queue_redraw()
+
+	func _draw() -> void:
+		if game.view_25d == null:
+			_draw_glow(self, Vector2.ZERO)
+
+	func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+		# The middle of the player's body, standing.
+		var at := view.over(game.player, Vector2.ZERO)
+		if at.is_finite():
+			_draw_glow(canvas, at)
+
+	func _draw_glow(canvas: CanvasItem, at: Vector2) -> void:
+		var progress := _progress()
+		if progress >= 1.0:
+			return
+		if progress < CLOSING:
+			var closing := progress / CLOSING
+			var eased := closing * closing * (3.0 - 2.0 * closing)
+			var alpha := clampf(closing / 0.25, 0.0, 1.0)
+			var radius := lerpf(RING_FROM, RING_TO, eased)
+			canvas.draw_arc(at, radius, 0.0, TAU, 48, Color(Art.INK, alpha), 5.0, true)
+			canvas.draw_arc(at, radius, 0.0, TAU, 48, Color(Art.BRAND, alpha), 3.0, true)
+			# Drawn in, gathering speed, swirling a little on the way.
+			var pulled := closing * closing
+			for angle in _angles:
+				var spot := at + Vector2.from_angle(angle + pulled * 1.2) * lerpf(RING_FROM * 1.15, 4.0, pulled)
+				Effects.draw_sparkle(canvas, spot, lerpf(6.0, 3.5, pulled), Art.BRAND, alpha)
+			return
+		var burst := (progress - CLOSING) / (1.0 - CLOSING)
+		var spread := 1.0 - (1.0 - burst) * (1.0 - burst)
+		var fade := 1.0 - burst
+		canvas.draw_circle(at, lerpf(RING_TO, 4.0, burst), Color(Art.PAPER, 0.85 * fade))
+		canvas.draw_arc(at, lerpf(RING_TO, BURST_TO, spread), 0.0, TAU, 48, Color(Art.BRAND, fade), 3.0, true)
+
+
+## The stars' trails as they fly to the player, and a glint at the player as each is picked up
+## (Effects.pickup_glints). In 2D it draws in world pixels (it stays at the effect layer's origin);
+## in 2.5D on the overlay over the cards (View25D.UPRIGHT_GROUP), from each one's card.
+class PickupGlints:
+	extends Node2D
+
+	## A trail's length at full pull (TRAIL_FULL_SPEED and over); shorter while it gathers speed.
+	const TRAIL_LENGTH := 14.0
+	const TRAIL_FULL_SPEED := 300.0
+	const TRAIL_WIDTH := 3.0
+	## From the star's middle, so the trail starts behind it rather than across it.
+	const TRAIL_GAP := 4.0
+	## Past this many flying at once (a magnet), the rest go without.
+	const MAX_TRAILS := 60
+	const GLINT_SECONDS := 0.2
+	## Glints at once: a magnet's stars arrive dozens a second, and past a few they'd only blur.
+	const MAX_GLINTS := 8
+
+	var game: Game
+	## Each glint: where, relative to the player (they move on), and how old.
+	var _glint_offsets := PackedVector2Array()
+	var _glint_ages := PackedFloat32Array()
+	var _drawn := false
+
+	func _ready() -> void:
+		if game.view_25d != null:
+			add_to_group(View25D.UPRIGHT_GROUP)
+
+	## A star picked up `offset` from the player.
+	func collected(offset: Vector2) -> void:
+		if _glint_ages.size() >= MAX_GLINTS:
+			return
+		_glint_offsets.append(offset)
+		_glint_ages.append(0.0)
+
+	func _process(delta: float) -> void:
+		for i in range(_glint_ages.size() - 1, -1, -1):
+			_glint_ages[i] += delta
+			if _glint_ages[i] >= GLINT_SECONDS:
+				_glint_ages.remove_at(i)
+				_glint_offsets.remove_at(i)
+		if game.view_25d != null:
+			return
+		var busy := not _glint_ages.is_empty() or _any_flying()
+		if busy or _drawn:
+			queue_redraw()
+		_drawn = busy
+
+	func _any_flying() -> bool:
+		for pickup in game.pickups:
+			if pickup.pull_speed() > 0.0:
+				return true
+		return false
+
+	## How long a trail is behind a pickup pulled at `speed`.
+	static func trail_length(speed: float) -> float:
+		return clampf(speed / TRAIL_FULL_SPEED, 0.0, 1.0) * TRAIL_LENGTH
+
+	func _draw() -> void:
+		if game.view_25d != null:
+			return
+		var player_at := game.player.position
+		var drawn := 0
+		for pickup in game.pickups:
+			var length := trail_length(pickup.pull_speed())
+			if length < 1.0:
+				continue
+			var away := (pickup.position - player_at).normalized()
+			_draw_trail(self, pickup.position + away * TRAIL_GAP, away, length)
+			drawn += 1
+			if drawn >= MAX_TRAILS:
+				break
+		for i in _glint_ages.size():
+			_draw_glint(self, player_at + _glint_offsets[i], _glint_ages[i] / GLINT_SECONDS)
+
+	func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+		var player_at := view.over(game.player, Vector2.ZERO)
+		if not player_at.is_finite():
+			return
+		var drawn := 0
+		for pickup in game.pickups:
+			var length := trail_length(pickup.pull_speed())
+			if length < 1.0:
+				continue
+			var head := view.over(pickup, Vector2.ZERO)
+			if not head.is_finite():
+				continue
+			# Flying straight at the player, so on screen too it comes from the side away from them.
+			var away := (head - player_at).normalized()
+			_draw_trail(canvas, head + away * TRAIL_GAP, away, length)
+			drawn += 1
+			if drawn >= MAX_TRAILS:
+				break
+		for i in _glint_ages.size():
+			_draw_glint(canvas, player_at + Vector2(_glint_offsets[i].x, 0.0), _glint_ages[i] / GLINT_SECONDS)
+
+	## Gold at the star fading out to nothing at the tail, tapering to a point.
+	static func _draw_trail(canvas: CanvasItem, head: Vector2, away: Vector2, length: float) -> void:
+		var side := away.orthogonal() * TRAIL_WIDTH / 2.0
+		canvas.draw_polygon(PackedVector2Array([head + side, head - side, head + away * length]),
+			PackedColorArray([Color(Art.BRAND, 0.9), Color(Art.BRAND, 0.9), Color(Art.BRAND, 0.0)]))
+
+	## A white ring spreading and a small gold sparkle shrinking, both fading.
+	static func _draw_glint(canvas: CanvasItem, at: Vector2, progress: float) -> void:
+		var fade := 1.0 - progress
+		canvas.draw_arc(at, lerpf(3.0, 12.0, 1.0 - fade * fade), 0.0, TAU, 24, Color(Art.PAPER, fade), 2.0, true)
+		Effects.draw_sparkle(canvas, at, 5.0 * fade + 1.0, Art.BRAND, fade)

@@ -74,6 +74,12 @@ func attracted() -> bool:
 	return _attracted
 
 
+## How fast it's flying to the player, pixels per second (0 while lying there or hopping off before
+## it comes): its trail's length (Effects.PickupGlints, 0.6.0).
+func pull_speed() -> float:
+	return maxf(_speed, 0.0) if _attracted else 0.0
+
+
 func attract() -> void:
 	if _attracted:
 		return

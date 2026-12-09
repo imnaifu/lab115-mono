@@ -17,6 +17,9 @@ signal corner_hit
 ## A moment worth stopping for (play_cut_in): its cut-in, `art` / `title` / `line`, which Hud plays
 ## while the game stands still CUT_IN_SECONDS.
 signal cut_in(art: String, title: String, line: String)
+## The player went down (0.6.0): the second before the result screen starts (DEATH_SECONDS); the
+## HUD greys the screen.
+signal death_started
 
 ## LEVEL_UP is any pick on the level-up panel: a level-up's, a boss's (boss_offer) or a desk's.
 ## CHEST (the year-end bonus's dialog) and REVIVE (返聘's) went with them in 0.4.0.
@@ -271,6 +274,17 @@ var _star_hint_done := false
 var _next_hitstop_msec := 0
 ## Standing still for a 技能 going off (freeze): no hit-stop may start or end meanwhile.
 var _frozen := false
+## Going down (0.6.0): DEATH_SECONDS of real time in slow motion (DEATH_SPEED) while the player falls
+## over and the screen goes grey (Hud), then the result screen. The run's clock has stopped: only
+## the crowd moves on, and nothing hurts anyone (hurt_player, damage_enemy).
+const DEATH_SECONDS := 1.0
+const DEATH_SPEED := 0.25
+var dying := false
+## The promotion's light (0.6.0, Effects.level_up_glow): the game stands still this long, a ring
+## closing in on the player with stars drawn in, before the level-up's cards. Only for a level-up
+## earned in play; the ones banked behind it, a boss's pick and a desk's come straight up.
+const LEVEL_UP_GLOW_SECONDS := 0.35
+var _glowing := false
 ## 撞角了 (0.3.15, the user: 屏保撞角暂停下，做个特效，类似技能): the game stands still CORNER_FREEZE seconds
 ## for a cut-in like a 技能's, at most once every CORNER_CUT_IN_GAP seconds of play (three logos can
 ## hit corners close together); in between a corner just blasts and says so, as before.
@@ -369,6 +383,8 @@ func _ready() -> void:
 		view_25d = View25D.new()
 		view_25d.game = self
 		add_child(view_25d)
+	# The stars' trails from the first star on (it decides how to draw by the view, so after it).
+	Effects.pickup_glints(self)
 	# Frame costs printed for comparing the views; only ever in a 测试模式 run.
 	if TestMode.on and View25D.metering:
 		var meter := View25D.Meter.new()
@@ -394,7 +410,11 @@ func _process(delta: float) -> void:
 		return
 	if state != State.PLAYING:
 		return
+	if dying:
+		_tick_dying(delta)
+		return
 	elapsed += delta
+	_apply_daylight()
 	# A run goes on until the player goes down, or the full hour (every run since 0.3.29).
 	if elapsed >= ENDLESS_MAX_SECONDS:
 		elapsed = ENDLESS_MAX_SECONDS
@@ -421,6 +441,23 @@ func _process(delta: float) -> void:
 	_check_player_contact()
 	map_objects.tick(delta)
 	achievements.tick(delta)
+
+
+## The town in the run's light (DayLight): the ground and the buildings (the city) and everyone
+## standing in it (the entity layer). In 2.5D the cards take it from their parents (View25D._paint)
+## and the ground texture draws the city with it.
+func _apply_daylight() -> void:
+	var color := DayLight.tint(elapsed)
+	city.modulate = color
+	entity_layer.modulate = color
+
+
+## The dying second's frames: the crowd and the boss shots carry on in slow motion, nothing else.
+func _tick_dying(delta: float) -> void:
+	flow_field.update(delta, player.position)
+	_rebuild_grid()
+	_tick_enemies(delta)
+	_tick_hostile_shots(delta)
 
 
 func _notification(what: int) -> void:
@@ -501,8 +538,9 @@ func fire_bullet(at: Vector2, velocity: Vector2, damage: float, thrower: String,
 ## (a boss rushing down its lane) or the attack's form (BossKits; the result screen's cause of
 ## death).
 func hurt_player(amount: float, by: String, how: String = "contact") -> void:
-	# 测试模式's invincibility.
-	if TestMode.god:
+	# 测试模式's invincibility; and the player already going down keeps the hit that did it as the
+	# killer (Telemetry.last_hurt_by).
+	if TestMode.god or dying:
 		return
 	telemetry.last_hurt_by = by
 	telemetry.last_hurt_how = how
@@ -605,7 +643,7 @@ func melee_impact(hits: int, hit_boss: bool) -> void:
 
 ## Nearly freezes the game for `seconds` (at most once every HITSTOP_GAP).
 func hitstop(seconds: float) -> void:
-	if _frozen or Time.get_ticks_msec() < _next_hitstop_msec:
+	if _frozen or dying or Time.get_ticks_msec() < _next_hitstop_msec:
 		return
 	_next_hitstop_msec = Time.get_ticks_msec() + roundi(HITSTOP_GAP * 1000.0)
 	Engine.time_scale = HITSTOP_SPEED
@@ -615,8 +653,9 @@ func hitstop(seconds: float) -> void:
 
 
 func _end_hitstop() -> void:
-	# A hit-stop begun just before a 技能 must not let the game go on halfway through its cut-in.
-	if not _frozen:
+	# A hit-stop begun just before a 技能 must not let the game go on halfway through its cut-in, nor
+	# one begun just before going down end the slow motion.
+	if not _frozen and not dying:
 		Engine.time_scale = 1.0
 
 
@@ -727,10 +766,17 @@ func _tick_preview(delta: float) -> void:
 			ultimates.cast()
 
 
-func freeze(seconds: float, then: Callable) -> void:
+## Returns the wait's timer (null when going down), for what plays meanwhile to keep time with it.
+func freeze(seconds: float, then: Callable) -> SceneTreeTimer:
+	# Going down: no standing still (it would end the slow motion); what was to follow happens now.
+	if dying:
+		then.call()
+		return null
 	_frozen = true
 	Engine.time_scale = 0.0
-	get_tree().create_timer(seconds, false, false, true).timeout.connect(_thaw.bind(then))
+	var timer := get_tree().create_timer(seconds, false, false, true)
+	timer.timeout.connect(_thaw.bind(then))
+	return timer
 
 
 func _thaw(then: Callable) -> void:
@@ -742,7 +788,9 @@ func _thaw(then: Callable) -> void:
 ## `silent` skips the hit sound, for damage that ticks constantly (the Wi-Fi field) and would
 ## otherwise patter non-stop; kills still pop.
 func damage_enemy(enemy: Enemy, amount: float, push: Vector2 = Vector2.ZERO, source: String = "", silent: bool = false) -> void:
-	if enemy.dead:
+	# Shots still flying as the player goes down pass through: no kills, stars or damage counted
+	# after the run's clock stopped.
+	if enemy.dead or dying:
 		return
 	# A boss bracing for its second phase can't be hurt.
 	if enemy.guarded():
@@ -1099,6 +1147,7 @@ func _collect(pickup: Pickup) -> void:
 	match pickup.kind:
 		Pickup.Kind.XP:
 			Sound.xp()
+			Effects.pickup_glints(self).collected(pickup.position - player.position)
 			add_xp(pickup.value)
 		Pickup.Kind.HEAL:
 			Sound.play("heal")
@@ -1169,13 +1218,21 @@ func add_xp(amount: int) -> void:
 		xp -= xp_to_next()
 		level += 1
 		queued_level_ups += 1
-	_offer_level_up()
+	_offer_level_up(true)
 
 
 ## The next pick due, if the game is free for it: a boss's first (offer_boss_pick), then the
-## banked level-ups.
-func _offer_level_up() -> void:
-	if state != State.PLAYING or (queued_level_ups <= 0 and queued_boss_picks <= 0):
+## banked level-ups. `glow`: a level-up just earned in play, which gets the promotion's light first
+## (LEVEL_UP_GLOW_SECONDS); `sound` false once the light already played it.
+func _offer_level_up(glow := false, sound := true) -> void:
+	if state != State.PLAYING or dying or _glowing or (queued_level_ups <= 0 and queued_boss_picks <= 0):
+		return
+	# Not over a cut-in's standing still (it holds the game already), nor before a boss's pick (its
+	# own cut-in came first).
+	if glow and not _frozen and queued_boss_picks <= 0:
+		_glowing = true
+		Sound.play("level_up")
+		Effects.level_up_glow(self, freeze(LEVEL_UP_GLOW_SECONDS, _after_level_up_glow))
 		return
 	boss_offer = queued_boss_picks > 0
 	if boss_offer:
@@ -1189,8 +1246,14 @@ func _offer_level_up() -> void:
 		telemetry.on_lucky_card()
 	state = State.LEVEL_UP
 	get_tree().paused = true
-	Sound.play("level_up")
+	if sound:
+		Sound.play("level_up")
 	level_up_offered.emit(current_choices, _offer_lucky)
+
+
+func _after_level_up_glow() -> void:
+	_glowing = false
+	_offer_level_up(false, false)
 
 
 ## Whether the level-up on screen can be redrawn (刷新, .96): a 刷新 left this run, and something to
@@ -1315,7 +1378,7 @@ func _pick_after_cut_in(art: String, title: String, line: String, pick_title: St
 ## False, and nothing happens, when one can't play: the game already stands still (a 技能's, a corner's
 ## or another cut-in), a dialog is up, or it is the 出发 page's demo; the caller says it its usual way.
 func play_cut_in(art: String, title: String, line: String, then := Callable()) -> bool:
-	if state != State.PLAYING or _frozen or previewing:
+	if state != State.PLAYING or _frozen or previewing or dying:
 		return false
 	cut_in.emit(art, title, line)
 	freeze(CUT_IN_SECONDS, then if then.is_valid() else func() -> void: pass)
@@ -1512,7 +1575,7 @@ func test_level_up() -> void:
 
 
 func set_paused(value: bool) -> void:
-	if value and state == State.PLAYING:
+	if value and state == State.PLAYING and not dying:
 		state = State.PAUSED
 		get_tree().paused = true
 	elif not value and state == State.PAUSED:
@@ -1534,8 +1597,24 @@ func restart() -> void:
 	get_tree().reload_current_scene()
 
 
-## Going down ends the run (返聘 brought a player back once until 0.4.0).
+## Going down ends the run (返聘 brought a player back once until 0.4.0): since 0.6.0 after a second
+## of slow motion with the player falling over and the screen going grey (DEATH_SECONDS).
 func _on_player_died() -> void:
+	if dying or state != State.PLAYING:
+		return
+	dying = true
+	# The weapons stop with their owner; what they already fired flies on harmlessly (damage_enemy).
+	for weapon in player.weapons:
+		weapon.process_mode = Node.PROCESS_MODE_DISABLED
+	player.fall()
+	Engine.time_scale = DEATH_SPEED
+	death_started.emit()
+	# Real time, and on through a pause (none can open meanwhile, set_paused).
+	get_tree().create_timer(DEATH_SECONDS, true, false, true).timeout.connect(_after_dying)
+
+
+func _after_dying() -> void:
+	Engine.time_scale = 1.0
 	_end_run()
 
 

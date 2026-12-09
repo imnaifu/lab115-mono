@@ -74,7 +74,8 @@ func _init(game: Game) -> void:
 
 func ready() -> bool:
 	# The 出发 page's demo (Game.previewing) sets it off on the title screen.
-	return charge >= CHARGE_FULL and (_game.state == Game.State.PLAYING or _game.previewing)
+	# Not as the player goes down (Game.dying): the run is over, only not on screen yet.
+	return charge >= CHARGE_FULL and (_game.state == Game.State.PLAYING or _game.previewing) and not _game.dying
 
 
 ## Share of the way to the next one, 0 to 1.

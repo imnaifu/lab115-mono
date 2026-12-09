@@ -169,6 +169,21 @@ var _warning_tween: Tween
 ## Boss moves already explained this run.
 var _warned := {}
 var _vignette: TextureRect
+## The screen going grey as the player goes down (0.6.0, Game.death_started), and staying grey behind
+## the result screen: a filter over everything drawn before the HUD, hidden until then (it copies
+## the screen every frame it shows).
+var _death_grey: ColorRect
+const DEATH_GREY_SECONDS := 0.7
+const DEATH_GREY := 0.85
+const DEATH_GREY_SHADER := """shader_type canvas_item;
+uniform sampler2D screen : hint_screen_texture, filter_linear;
+uniform float amount = 0.0;
+void fragment() {
+	vec3 color = texture(screen, SCREEN_UV).rgb;
+	float grey = dot(color, vec3(0.299, 0.587, 0.114));
+	COLOR = vec4(mix(color, vec3(grey * 0.92), amount), 1.0);
+}
+"""
 var _joystick: Joystick
 var _touch_index := -1
 var _title_overlay: Control
@@ -258,6 +273,7 @@ func _ready() -> void:
 	_root.theme = UiKit.build_theme()
 	add_child(_root)
 
+	_build_death_grey()
 	_build_vignette()
 	_joystick = Joystick.new()
 	_joystick.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -297,6 +313,7 @@ func _ready() -> void:
 	game.inventory_changed.connect(_refresh_inventory)
 	game.level_up_offered.connect(_show_level_up)
 	game.run_ended.connect(_show_end)
+	game.death_started.connect(_grey_out)
 	game.announced.connect(_show_toast)
 	game.boss_move.connect(_on_boss_move)
 	game.achievements.unlocked.connect(_on_achievement)
@@ -349,12 +366,13 @@ func _process(delta: float) -> void:
 	var danger := clampf((LOW_HP_RATIO - hp_ratio) / LOW_HP_RATIO, 0.0, 1.0)
 	# Low health keeps the edges pulsing; a hit just taken flashes them whatever the health.
 	var glow := maxf(danger * (0.75 + 0.25 * sin(_clock * 6.0)), game.player.hurt_glow() * HURT_FLASH)
-	_vignette.modulate.a = glow if game.state == Game.State.PLAYING else 0.0
+	# Not while going down: the screen goes grey then, and the heartbeat stops (below).
+	_vignette.modulate.a = glow if game.state == Game.State.PLAYING and not game.dying else 0.0
 	# The music follows the screen: it steps back under a dialog, the heartbeat goes with the
 	# vignette. The last minute before 10:00 played faster until 0.4.1, when 10:00 stopped being a
 	# goal to count down to; 加班's red alarm light at the sides and red clock went in 0.4.6 (the
 	# user: 都推荐来), with nothing left at 10:00 to mark.
-	var playing := game.state == Game.State.PLAYING
+	var playing := game.state == Game.State.PLAYING and not game.dying
 	var dialog := game.state in [Game.State.PAUSED, Game.State.LEVEL_UP]
 	Sound.set_mix(dialog, danger if playing else 0.0, false)
 
@@ -1186,8 +1204,48 @@ func _on_boss_move(ability: String) -> void:
 	_warning_tween.tween_callback(func() -> void: _warning.visible = false)
 
 
-## Red edges that pulse in as HP runs low.
+func _build_death_grey() -> void:
+	_death_grey = ColorRect.new()
+	_death_grey.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_death_grey.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var grey_material := ShaderMaterial.new()
+	grey_material.shader = Shader.new()
+	grey_material.shader.code = DEATH_GREY_SHADER
+	_death_grey.material = grey_material
+	_death_grey.visible = false
+	_root.add_child(_death_grey)
+
+
+func _grey_out() -> void:
+	_death_grey.visible = true
+	# Real time: the game is in slow motion meanwhile (Game.DEATH_SPEED).
+	# Through the material's setter rather than its property path, which exists only once the shader
+	# is compiled (never in a headless run).
+	var grey_material := _death_grey.material as ShaderMaterial
+	var tween := _death_grey.create_tween().set_ignore_time_scale()
+	tween.tween_method(func(amount: float) -> void: grey_material.set_shader_parameter("amount", amount),
+		0.0, DEATH_GREY, DEATH_GREY_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+
+
+## The edges a little darker (0.6.0), drawing the eye in to the player, in both views; and the red
+## edges that pulse in as HP runs low.
 func _build_vignette() -> void:
+	var shade := Gradient.new()
+	shade.offsets = PackedFloat32Array([0.0, 0.62, 1.0])
+	shade.colors = PackedColorArray([Color(Art.INK, 0.0), Color(Art.INK, 0.0), Color(Art.INK, 0.3)])
+	var shade_texture := GradientTexture2D.new()
+	shade_texture.gradient = shade
+	shade_texture.fill = GradientTexture2D.FILL_RADIAL
+	shade_texture.fill_from = Vector2(0.5, 0.5)
+	shade_texture.fill_to = Vector2(1.0, 1.0)
+	var edges := TextureRect.new()
+	edges.texture = shade_texture
+	edges.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	edges.stretch_mode = TextureRect.STRETCH_SCALE
+	edges.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	edges.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_root.add_child(edges)
+
 	var gradient := Gradient.new()
 	gradient.offsets = PackedFloat32Array([0.0, 0.6, 1.0])
 	gradient.colors = PackedColorArray([Color(Art.HP_RED, 0.0), Color(Art.HP_RED, 0.0), Color(Art.HP_RED, 0.7)])
@@ -2353,6 +2411,8 @@ func _chip_grid(entries: Array, fill: Color) -> Control:
 # --- Result --------------------------------------------------------------------------------
 
 func _show_end() -> void:
+	# The result page covers the whole screen: no need to keep greying (and copying) what's under it.
+	_death_grey.visible = false
 	_clear(_end_holder)
 	var portrait := _is_portrait()
 	var page := _page(Vector4(16, 22, 16, 26) if portrait else Vector4(24, 16, 24, 24))

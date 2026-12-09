@@ -40,6 +40,20 @@ const HURT_GLOW_SECONDS := 0.3
 ## Shoved by traffic: leans over (up to TILT radians) and back upright.
 const TILT := 0.5
 const TILT_SECONDS := 0.4
+## Walking (0.6.0): leans up to LEAN radians the way they're going across, easing into it at
+## LEAN_RATE. Stopping: lands squashed and springs back (SETTLE, over about SETTLE_SECONDS).
+## Standing: breathes, BREATH taller and back every BREATH_SECONDS. All pivot on the feet, so the
+## feet stay where they are on the ground.
+const LEAN := 0.12
+const LEAN_RATE := 10.0
+const SETTLE := 0.12
+const SETTLE_SECONDS := 0.3
+const BREATH := 0.025
+const BREATH_SECONDS := 1.6
+## Going down (0.6.0, Game.DEATH_SECONDS): tips over backwards about the heel over FALL_SECONDS of
+## real time (whatever the slow motion), then bounces once on the ground.
+const FALL_SECONDS := 0.4
+const FALL_BOUNCE_SECONDS := 0.18
 
 var game: Game
 var job := Jobs.DEFAULT
@@ -103,6 +117,13 @@ var _hurt_left := 0.0
 var _tilt_left := 0.0
 var _tilt_way := 1.0
 var _shake_strength := 2.0
+var _lean := 0.0
+var _was_walking := false
+var _settle_clock := SETTLE_SECONDS
+var _idle_clock := 0.0
+## Going down: seconds of real time since it began, -1 while standing; and the side fallen to.
+var _fall_clock := -1.0
+var _fall_way := -1.0
 
 
 ## The health bar stands under the card in 2.5D (View25D.UPRIGHT_GROUP); here, not in _ready,
@@ -137,6 +158,9 @@ func setup_job(job_id: String) -> void:
 
 
 func _process(delta: float) -> void:
+	if _fall_clock >= 0.0:
+		_tick_fall(delta)
+		return
 	var direction: Vector2
 	if input_override != null:
 		direction = input_override
@@ -151,20 +175,39 @@ func _process(delta: float) -> void:
 	_shove = _shove.lerp(Vector2.ZERO, minf(1.0, SHOVE_DECAY * delta))
 	_shove_cooldown = maxf(0.0, _shove_cooldown - delta)
 
-	if direction.length_squared() > 0.01:
+	var walking := direction.length_squared() > 0.01
+	if walking:
 		facing = direction.normalized()
 		if absf(direction.x) > 0.01:
 			_sprite.flip_h = direction.x < 0.0
 		_walk_phase += delta * 14.0
 		var hop := absf(sin(_walk_phase))
-		_sprite.position.y = -hop * 2.0
+		_sprite.position = Vector2(0.0, -hop * 2.0)
 		var squash := (hop - 0.5) * 2.0 * SQUASH
 		_sprite.scale = Vector2(_base_scale * (1.0 - squash), _base_scale * (1.0 + squash))
+		_idle_clock = 0.0
 	else:
-		_sprite.position.y = 0.0
-		_sprite.scale = Vector2.ONE * _base_scale
+		if _was_walking:
+			_settle_clock = 0.0
+		_settle_clock += delta
+		_idle_clock += delta
+		# Taller is positive. Landing from the walk: pressed down, up past upright, settled (a damped
+		# spring); then the breathing, which starts from upright as the landing dies away.
+		var stretch := 0.0
+		if _settle_clock < SETTLE_SECONDS:
+			stretch = -SETTLE * cos(_settle_clock * TAU / (SETTLE_SECONDS * 0.75)) * exp(-_settle_clock * 12.0)
+		stretch += BREATH * sin(_idle_clock * TAU / BREATH_SECONDS) * smoothstep(0.0, SETTLE_SECONDS, _idle_clock)
+		_sprite.scale = Vector2(_base_scale * (1.0 - stretch * 0.5), _base_scale * (1.0 + stretch))
+		# Pivoting on the feet: the middle goes up by half of what the body grew.
+		_sprite.position = Vector2(0.0, -stretch * _drawn_size().y / 2.0)
+	_was_walking = walking
 	_sprite.scale *= _hurt_shape(delta)
-	_sprite.rotation = _tilt_angle(delta)
+	_lean = lerpf(_lean, direction.x * LEAN if walking else 0.0, minf(1.0, LEAN_RATE * delta))
+	var angle := _tilt_angle(delta) + _lean
+	_sprite.rotation = angle
+	# Turning about the middle swings the feet the other way; this puts them back under it.
+	var half_height := _drawn_size().y / 2.0
+	_sprite.position += Vector2(sin(angle) * half_height, (1.0 - cos(angle)) * half_height)
 
 	if regen > 0.0 and hp < max_hp:
 		heal(regen * delta)
@@ -201,13 +244,15 @@ func _hp_fill_color(ratio: float) -> Color:
 
 
 func _draw() -> void:
-	# In 2.5D the overlay draws the bar, standing (draw_upright).
-	if View25D.live == null:
+	# In 2.5D the overlay draws the bar, standing (draw_upright). None once down.
+	if View25D.live == null and _fall_clock < 0.0:
 		_draw_hp_bar(self)
 
 
 ## The health bar just under the feet, on the 2.5D overlay (View25D.UPRIGHT_GROUP).
 func draw_upright(view: View25D, canvas: CanvasItem) -> void:
+	if _fall_clock >= 0.0:
+		return
 	var feet := Vector2(0.0, SIZE / 2.0)
 	var at := view.over(self, feet)
 	if at.is_finite():
@@ -337,6 +382,44 @@ func _hurt_shape(delta: float) -> Vector2:
 		return Vector2.ONE
 	var amount := HURT_SQUASH * cos(progress * PI * 1.5) * (1.0 - progress)
 	return Vector2(1.0 + amount, 1.0 - amount)
+
+
+## The body's size as drawn at rest (its art in the SIZE box).
+func _drawn_size() -> Vector2:
+	return _sprite.texture.get_size() * _base_scale if _sprite.texture != null else Vector2.ONE * SIZE
+
+
+## Goes down (Game._on_player_died): falls over backwards, the way they aren't facing.
+func fall() -> void:
+	_fall_clock = 0.0
+	_fall_way = 1.0 if _sprite.flip_h else -1.0
+	_camera.offset = Vector2.ZERO
+	_shake_left = 0.0
+	queue_redraw()
+
+
+## A frame of falling over: about the heel on the falling side, so the body ends lying on the ground
+## beside the feet rather than half in it, eased in like something toppling; then a little bounce.
+func _tick_fall(delta: float) -> void:
+	# Real time: the game around is in slow motion meanwhile.
+	var landed_before := _fall_clock >= FALL_SECONDS
+	_fall_clock += delta / maxf(Engine.time_scale, 0.01)
+	var progress := clampf(_fall_clock / FALL_SECONDS, 0.0, 1.0)
+	var angle := _fall_way * PI / 2.0 * progress * progress
+	var size := _drawn_size()
+	var heel := Vector2(_fall_way * size.x / 2.0, size.y / 2.0)
+	_sprite.rotation = angle
+	_sprite.scale = Vector2.ONE * _base_scale
+	_sprite.position = heel + (-heel).rotated(angle)
+	# The killing hit's red flash fades back to its own colours (the rest of _process is skipped).
+	_sprite.modulate = Color(1, 0.45, 0.45).lerp(Color.WHITE, clampf(_fall_clock / HIT_FLASH_SECONDS, 0.0, 1.0))
+	var bounce := (_fall_clock - FALL_SECONDS) / FALL_BOUNCE_SECONDS
+	if bounce > 0.0 and bounce < 1.0:
+		_sprite.position.y -= sin(bounce * PI) * 3.0
+	# A puff of dust each side as the body hits the ground.
+	if not landed_before and _fall_clock >= FALL_SECONDS:
+		Effects.dust(game, position + Vector2(_fall_way * size.y / 2.0, size.y / 2.0), Vector2(-_fall_way, 0.0))
+		Effects.dust(game, position + Vector2(_fall_way * size.y / 4.0, size.y / 2.0), Vector2(_fall_way, 0.0))
 
 
 ## How far over a shove has tipped the player: out and back upright.

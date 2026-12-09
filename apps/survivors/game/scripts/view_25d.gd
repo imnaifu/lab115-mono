@@ -47,6 +47,28 @@ const SHADOW_SQUASH := 0.45
 const SHADOW_ALPHA := 0.4
 ## Over City's ground (z -10), under everything else laid on it (rings, telegraphs, glows).
 const SHADOW_Z := -9
+## The scenery's shadows (0.6.0): each building, tree, car and street or freeway sign lays its own
+## outline on the ground, away from the sun (DayLight.shadow_offset: longer as the run's afternoon
+## goes on, faint at night), this dark by day. Flat: the shadow material keeps only the picture's
+## outline, in the draw's colour (SHADOW_SHADER), so pale walls don't show through. Each is a canvas
+## item of its own under the shadow layer, recorded when its card moves or the light has changed by
+## SHADOW_LIGHT_STEP (_lay_shadow), not every frame: drawn every frame, a town's worth cost 0.7-1 ms
+## of CPU a frame (headless 3-minute runs, 0.6.0).
+const SCENERY_SHADOW_ALPHA := 0.26
+const SHADOW_LIGHT_STEP := 0.01
+const SHADOW_SHADER := """shader_type canvas_item;
+varying vec4 shade;
+void vertex() {
+	shade = COLOR;
+}
+void fragment() {
+	COLOR = vec4(shade.rgb, shade.a * texture(TEXTURE, UV).a);
+}
+"""
+## The haze over the far side (0.6.0): from the top of the screen, fading out this far down, in the
+## run's light (DayLight.haze: pale blue by day, gold, pink, deep blue at night), so what's far off
+## sits back. Drawn over the cards and under the numbers and bars.
+const HAZE_SHARE := 0.45
 ## The camera's angles and the shadows, from the constants; on a computer --pitch=N, --fov=N and
 ## --shadows=0 change them for one run, to compare screenshots (0.5.3).
 static var pitch_degrees : float = PITCH_DEGREES
@@ -102,6 +124,13 @@ class Card:
 	var ground_y := NAN
 	## Half the width of its shadow (SHADOW_*), world pixels: 0 for none, -1 until worked out.
 	var shadow := -1.0
+	## Whether it lays its own outline on the ground as its shadow (SCENERY_SHADOW_ALPHA): the
+	## scenery's cards and the signs' photographs; that shadow's canvas item once made, whether it's
+	## showing, and the light it was laid in (View25D._shadow_light).
+	var casts := false
+	var shadow_item := RID()
+	var shadow_shown := false
+	var shadow_light := -1
 	var on_exit: Callable
 	## What the mirror was last placed from (_update, 0.5.12): while none of it changes (a building,
 	## a tree, a star lying still) the placing is skipped.
@@ -142,6 +171,16 @@ var _overlay: Node2D
 ## Draws the characters' shadows into the 2D world (so onto the ground texture only).
 var _shadow_layer: Node2D
 var _shadow_texture: GradientTexture2D
+## The light the scenery's shadows are laid in (DayLight, moved on in SHADOW_LIGHT_STEPs) and its
+## count, which a card's shadow_light is checked against.
+var _shadow_reach := Vector2.ZERO
+var _shadow_strength := 0.0
+var _shadow_light := 0
+## The haze (HAZE_SHARE), its gradient, and the colour and screen size it was last drawn for.
+var _haze: Node2D
+var _haze_texture: GradientTexture2D
+var _haze_drawn_color := Color.TRANSPARENT
+var _haze_drawn_size := Vector2.ZERO
 ## Signs' photographs by what they show (_sign_key): {texture, offset, scale, studio, hung} (_photograph),
 ## the most recently used last. The map's brand and freeway signs are in _sign_kept instead.
 var _sign_shots := {}
@@ -210,6 +249,11 @@ func _ready() -> void:
 	# Under the HUD (layer 1); the world's own canvas isn't drawn on this viewport at all.
 	_overlay_layer.layer = 0
 	add_child(_overlay_layer)
+	# Before the overlay, so under the numbers and bars it draws.
+	_haze_texture = _make_haze_texture()
+	_haze = Node2D.new()
+	_haze.draw.connect(_draw_haze)
+	_overlay_layer.add_child(_haze)
 	_overlay = Node2D.new()
 	# The upright things first, so the damage numbers go over them.
 	_overlay.draw.connect(_draw_uprights)
@@ -226,6 +270,10 @@ func _ready() -> void:
 		_shadow_texture = _make_shadow_texture()
 		_shadow_layer = Node2D.new()
 		_shadow_layer.z_index = SHADOW_Z
+		var shadow_material := ShaderMaterial.new()
+		shadow_material.shader = Shader.new()
+		shadow_material.shader.code = SHADOW_SHADER
+		_shadow_layer.material = shadow_material
 		_shadow_layer.draw.connect(_draw_shadows)
 		game.add_child(_shadow_layer)
 
@@ -246,6 +294,8 @@ func _exit_tree() -> void:
 	# A new run's view can be ready before the old one leaves.
 	if live == self:
 		live = null
+	for card in _cards:
+		_free_shadow(card)
 
 
 ## Where a point `height` up a card standing at `point` (world pixels) shows on the overlay; not
@@ -410,11 +460,24 @@ func _process(_delta: float) -> void:
 	_ground_view.canvas_transform = Transform2D(0.0, Vector2.ONE * _ground_scale, 0.0, -corner * _ground_scale)
 	_ground.position = Vector3(corner.x + _ground_size.x / 2.0, 0.0, corner.y + _ground_size.y / 2.0)
 	_keep = Rect2(corner, _ground_size).grow_individual(CULL_SIDE, CULL_FAR, CULL_SIDE, CULL_NEAR)
+	var reach := DayLight.shadow_offset(game.elapsed)
+	var strength := DayLight.shadow_strength(game.elapsed)
+	if reach.distance_to(_shadow_reach) > SHADOW_LIGHT_STEP or absf(strength - _shadow_strength) > SHADOW_LIGHT_STEP:
+		_shadow_reach = reach
+		_shadow_strength = strength
+		_shadow_light += 1
 	for card in _cards:
 		_update(card)
 	_overlay.queue_redraw()
 	if _shadow_layer != null:
 		_shadow_layer.queue_redraw()
+	# Only when it changed: the light moves slowly, and most frames it's the same.
+	var haze := DayLight.haze(game.elapsed)
+	var screen := screen_size()
+	if not haze.is_equal_approx(_haze_drawn_color) or screen != _haze_drawn_size:
+		_haze_drawn_color = haze
+		_haze_drawn_size = screen
+		_haze.queue_redraw()
 	sync_usec += Time.get_ticks_usec() - started
 
 
@@ -491,6 +554,8 @@ func _consider(sprite: Sprite2D) -> void:
 	card.sprite = sprite
 	card.root = root as Node2D
 	card.kind = kind
+	var parent := sprite.get_parent()
+	card.casts = kind == Kind.SCENERY or parent is StreetSign or parent is FreewaySign
 	card.mirror = _spare.pop_back() if not _spare.is_empty() else _new_mirror()
 	# Bound to the id, not the card: a card holding a callable that holds the card never frees.
 	card.on_exit = _release.bind(sprite.get_instance_id())
@@ -524,6 +589,7 @@ func _release(sprite_id: int) -> void:
 	sprite.visibility_layer = BIT_DEFAULT
 	_by_sprite.erase(sprite.get_instance_id())
 	_cards.erase(card)
+	_free_shadow(card)
 	card.mirror.visible = false
 	card.mirror.texture = null
 	_spare.append(card.mirror)
@@ -537,19 +603,25 @@ func _update(card: Card) -> void:
 	# Far off screen (most of the streamed town, the crowd behind): nothing to place.
 	if texture == null or not _keep.has_point(root_at) or not sprite.is_visible_in_tree():
 		mirror.visible = false
+		if card.shadow_shown:
+			RenderingServer.canvas_item_set_visible(card.shadow_item, false)
+			card.shadow_shown = false
 		return
 	var drawn := sprite.global_transform
 	var offset := sprite.offset
 	# The placing is most of a card's cost, so it's redone only when something it reads changed
 	# (0.5.12): the town, and the stars on the ground, mostly stand still. (Writing an unchanged
 	# value to the mirror is cheap: Godot skips it. Working the value out is what costs.)
-	if texture != card.placed_texture or root_at != card.placed_root or drawn != card.placed_drawn \
-			or offset != card.placed_offset:
+	var moved := texture != card.placed_texture or root_at != card.placed_root or drawn != card.placed_drawn \
+			or offset != card.placed_offset
+	if moved:
 		card.placed_texture = texture
 		card.placed_root = root_at
 		card.placed_drawn = drawn
 		card.placed_offset = offset
 		_place(card, texture, root_at, drawn, offset)
+	if card.casts and _shadow_layer != null:
+		_lay_shadow(card, moved or mirror.flip_h != sprite.flip_h)
 	mirror.flip_h = sprite.flip_h
 	mirror.flip_v = sprite.flip_v
 	_paint(card)
@@ -658,9 +730,10 @@ func _make_shadow_texture() -> GradientTexture2D:
 
 
 ## Every character standing in view gets its shadow at its feet, faded with it (a dying enemy's).
+## (The scenery's are canvas items of their own, _lay_shadow.)
 func _draw_shadows() -> void:
 	for card in _cards:
-		if card.kind != Kind.CHARACTER or not card.mirror.visible:
+		if card.kind != Kind.CHARACTER or card.casts or not card.mirror.visible:
 			continue
 		if card.shadow < 0.0:
 			card.shadow = _shadow_half(card)
@@ -669,6 +742,70 @@ func _draw_shadows() -> void:
 		var half := Vector2(card.shadow, card.shadow * SHADOW_SQUASH)
 		var color := Color(Art.INK, SHADOW_ALPHA * card.mirror.modulate.a)
 		_shadow_layer.draw_texture_rect(_shadow_texture, Rect2(card.root.global_position - half, half * 2.0), false, color)
+
+
+## A standing card's own picture laid on the ground as its shadow, in a canvas item of its own under
+## the shadow layer (SCENERY_SHADOW_ALPHA): (re)recorded when the card moved or flipped (`moved`) or
+## the light changed, else only shown. Each point of the drawing stands at some height over the
+## card's foot line, and its shadow falls that height times the reach further on: an affine map of
+## the 2D drawing onto the ground, so one textured rect.
+func _lay_shadow(card: Card, moved: bool) -> void:
+	var server := RenderingServer
+	if not card.shadow_item.is_valid():
+		card.shadow_item = server.canvas_item_create()
+		server.canvas_item_set_parent(card.shadow_item, _shadow_layer.get_canvas_item())
+		# The shadow material, which keeps only the picture's outline.
+		server.canvas_item_set_use_parent_material(card.shadow_item, true)
+		moved = true
+	if not card.shadow_shown:
+		server.canvas_item_set_visible(card.shadow_item, true)
+		card.shadow_shown = true
+	if not moved and card.shadow_light == _shadow_light:
+		return
+	card.shadow_light = _shadow_light
+	var sprite := card.sprite
+	var texture := sprite.texture
+	var root_at := card.root.global_position
+	# Where the foot line is on the ground, and the 2D y that's at height 0 on the card (_place):
+	# the same for scenery, the root's own y for a sign standing as a character.
+	var feet_z := root_at.y + (card.ground_y if card.kind == Kind.SCENERY else 0.0)
+	var feet_y := root_at.y + card.ground_y
+	var reach := _shadow_reach
+	var laid := Transform2D(Vector2(1.0, 0.0), -reach, Vector2(reach.x * feet_y, feet_z + reach.y * feet_y))
+	var size := texture.get_size()
+	var rect := Rect2(sprite.offset - (size / 2.0 if sprite.centered else Vector2.ZERO), size)
+	if sprite.flip_h:
+		rect = Rect2(rect.position.x + rect.size.x, rect.position.y, -rect.size.x, rect.size.y)
+	server.canvas_item_set_transform(card.shadow_item, laid * sprite.global_transform)
+	server.canvas_item_clear(card.shadow_item)
+	server.canvas_item_add_texture_rect(card.shadow_item, rect, texture.get_rid(), false,
+		Color(Art.INK, SCENERY_SHADOW_ALPHA * _shadow_strength))
+
+
+func _free_shadow(card: Card) -> void:
+	if card.shadow_item.is_valid():
+		RenderingServer.free_rid(card.shadow_item)
+		card.shadow_item = RID()
+		card.shadow_shown = false
+
+
+## Top (the far side) to bottom: the haze's colour, then nothing (its colour comes from the draw).
+func _make_haze_texture() -> GradientTexture2D:
+	var gradient := Gradient.new()
+	gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	gradient.colors = PackedColorArray([Color(1, 1, 1, 1), Color(1, 1, 1, 0.45), Color(1, 1, 1, 0)])
+	var texture := GradientTexture2D.new()
+	texture.gradient = gradient
+	texture.fill_from = Vector2(0.5, 0.0)
+	texture.fill_to = Vector2(0.5, 1.0)
+	texture.width = 4
+	texture.height = 64
+	return texture
+
+
+func _draw_haze() -> void:
+	var screen := screen_size()
+	_haze.draw_texture_rect(_haze_texture, Rect2(0.0, 0.0, screen.x, screen.y * HAZE_SHARE), false, _haze_drawn_color)
 
 
 ## Half a character's shadow width: from its body's resting size, for the card of its body only
