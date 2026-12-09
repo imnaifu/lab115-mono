@@ -32,11 +32,16 @@ function isProgress(value: unknown): value is Progress {
   return !!candidate && Array.isArray(candidate.seen) && typeof candidate.cards === 'object' && candidate.cards !== null;
 }
 
+/** The name field only when there is a name, so progress without one keeps its old shape. */
+function withName(name: string | undefined): { name?: string } {
+  return name ? { name } : {};
+}
+
 function cardTime(card: Card): number {
   return card.updatedAt ?? card.addedAt;
 }
 
-/** Both sides' words; for a card on both, the copy changed last; the account's character first. */
+/** Both sides' words; for a card on both, the copy changed last; the account's character and name first. */
 export function mergeProgress(local: Progress, remote: Progress): Progress {
   const cards: Record<string, Card> = { ...local.cards };
   for (const [wordId, card] of Object.entries(remote.cards)) {
@@ -47,6 +52,7 @@ export function mergeProgress(local: Progress, remote: Progress): Progress {
     seen: [...new Set([...local.seen, ...remote.seen])],
     cards,
     avatar: remote.avatar ?? local.avatar,
+    ...withName(remote.name ?? local.name),
   };
 }
 
@@ -132,8 +138,14 @@ export async function startSync(identity: Identity, whenExpired: () => void): Pr
     // This browser's first sign-in: keep both.
     progress = isProgress(remote) ? mergeProgress(local, remote) : local;
   } else if (syncedUser === identity.id) {
-    // Changes here never went up: keep both, and this browser's character is the newer pick.
-    progress = isProgress(remote) ? { ...mergeProgress(local, remote), avatar: local.avatar ?? remote.avatar } : local;
+    // Changes here never went up: keep both, and this browser's character and name are the newer
+    // pick. The name is taken as it is here even when empty: clearing it is a change too.
+    if (isProgress(remote)) {
+      const { name: _remoteName, ...merged } = mergeProgress(local, remote);
+      progress = { ...merged, avatar: local.avatar ?? remote.avatar, ...withName(local.name) };
+    } else {
+      progress = local;
+    }
   } else {
     // Someone else's progress is in this browser: start from this learner's own, never mix.
     progress = isProgress(remote) ? remote : { seen: [], cards: {}, avatar: null };

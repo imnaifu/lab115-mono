@@ -10,10 +10,11 @@ import { getWord, registerWords, shortZh, type Word } from '../data/words';
 import type { SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
 import { hasEnglishVoice, hasRecordings, loadVoices, setLearnerVoice, speak, speechSupported, unlockSpeech } from '../speech';
-import { dueCards, markSeen, onStoreChange, saveAvatar, savedAvatar, seenAmong } from '../store';
+import { dueCards, markSeen, onStoreChange, saveAvatar, savedAvatar, savedName, seenAmong } from '../store';
 import { DialoguePanel } from '../ui/dialoguePanel';
 import { h, icon } from '../ui/dom';
 import { LabelLayer } from '../ui/labels';
+import { createNameField, type NameField } from '../ui/nameField';
 import { ReviewModal } from '../ui/review';
 import { WordSheet } from '../ui/wordSheet';
 import { bounce, ease, onFrame, tick, tween } from '../world/anim';
@@ -61,6 +62,12 @@ export class Game {
   private readonly avatarButton: HTMLButtonElement;
   private readonly avatarMenu: HTMLElement;
   private readonly accountLine: HTMLElement;
+  /** The learner's name in the character menu, to change it mid-visit. */
+  private readonly menuName: NameField;
+  /** Rides on the player at the top of their head; the name tag is pinned to it. */
+  private readonly nameAnchor = new THREE.Object3D();
+  private readonly nameTag: HTMLElement;
+  private learnerName: string | null = savedName();
   /** The signed-in learner; entering the scene waits for one. */
   private identity: Identity | null = null;
   /** Null until the learner picks a character (first visit). */
@@ -190,9 +197,10 @@ export class Game {
         ),
       ),
     );
+    this.menuName = createNameField('name-menu', '英文名');
     // Who is signed in, under the characters; filled in once known.
     this.accountLine = h('div', { class: 'avatar-menu__account', hidden: true });
-    this.avatarMenu.append(this.accountLine);
+    this.avatarMenu.append(h('div', { class: 'avatar-menu__name' }, this.menuName.element), this.accountLine);
     document.addEventListener('pointerdown', (event) => {
       if (this.avatarMenu.hidden) return;
       const target = event.target as HTMLElement;
@@ -269,7 +277,17 @@ export class Game {
       this.bubbles.set(npc.id, bubble);
     }
 
-    onStoreChange(() => this.refreshHud());
+    // The learner's name over their own head (and, in a multiplayer mode, over others').
+    this.player.group.add(this.nameAnchor);
+    this.nameTag = h('div', { class: 'label label--name', 'aria-hidden': 'true' }, h('div', { class: 'label__box' }));
+    this.nameTag.hidden = true;
+    this.labels.pin(this.nameTag, this.nameAnchor, 0.06);
+    this.refreshName();
+
+    onStoreChange(() => {
+      this.refreshHud();
+      this.refreshName();
+    });
     setInterval(() => this.refreshHud(), 60_000);
     this.refreshHud();
 
@@ -308,7 +326,9 @@ export class Game {
     this.camera.position.copy(this.built.startCamera);
     this.controls.enabled = false;
     const { intro } = this.definition;
-    const enterButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => this.enter(start) });
+    const startName = createNameField('name-start', '英文名（可不填）');
+    // A name that can't be used keeps the card up, with the hint showing.
+    const enterButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => startName.commit() && this.enter(start) });
     const signInButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => void signIn() }, '用邮箱登录 / 注册');
     // Secondary: Google doesn't open in mainland China, so email stays the main way in.
     const googleButton = h(
@@ -343,6 +363,7 @@ export class Game {
       {},
       h('p', { class: 'start__label' }, '你是谁？'),
       h('div', { class: 'picker', role: 'radiogroup', 'aria-label': '选一个角色' }, ...items),
+      startName.element,
     );
     const note = h('p', { class: 'start__note' });
     const start = h(
@@ -404,6 +425,8 @@ export class Game {
       }
       if (!session.synced) this.toast('没能读取账号里的进度，这次先存在这台设备上', 4000);
       this.useAvatar(getAvatar(savedAvatar())?.id ?? null);
+      // The account may have brought a name.
+      startName.reset();
       loading = false;
       refresh();
     })();
@@ -473,6 +496,13 @@ export class Game {
       return;
     }
     this.avatarMenu.hidden = !this.avatarMenu.hidden;
+    if (!this.avatarMenu.hidden) this.menuName.reset();
+  }
+
+  /** The name tag follows the saved name (typed on the card or in the menu, or from the account). */
+  private refreshName(): void {
+    this.learnerName = savedName();
+    this.nameTag.firstElementChild!.textContent = this.learnerName ?? '';
   }
 
   private chooseFromMenu(id: AvatarId): void {
@@ -787,6 +817,9 @@ export class Game {
       const npc = this.npcs.get(id)!;
       bubble.hidden = !this.entered || this.conversation.isActive || this.goingToTalk !== null || !(npc.available?.() ?? true);
     }
+    // Hidden in conversations: the camera is close in on the two faces then.
+    this.nameTag.hidden = !this.entered || this.conversation.isActive || !this.learnerName;
+    this.nameAnchor.position.y = this.player.headTop;
 
     if (this.following) {
       // Move the orbit centre (and the camera with it) toward the player, smoothly.

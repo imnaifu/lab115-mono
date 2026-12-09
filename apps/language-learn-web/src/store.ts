@@ -7,6 +7,7 @@ import { cardWord, type CardWord, type Word } from './data/words';
 const SEEN_KEY = 'english-village.seen.v1';
 const CARDS_KEY = 'english-village.cards.v1';
 const AVATAR_KEY = 'english-village.avatar.v1';
+const NAME_KEY = 'english-village.name.v1';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Days until the next review after each successful recall in a row.
@@ -30,6 +31,9 @@ export interface Progress {
   seen: string[];
   cards: Record<string, Card>;
   avatar: string | null;
+  /** The learner's English name, shown above their character. Left out until they set one
+   *  (and on progress saved before names existed), so older accounts compare unchanged. */
+  name?: string;
 }
 
 type Listener = () => void;
@@ -131,8 +135,29 @@ export function saveAvatar(id: string): void {
   write(AVATAR_KEY, id);
 }
 
+/** The learner's English name; null until they type one. */
+export function savedName(): string | null {
+  return read<string | null>(NAME_KEY, null);
+}
+
+/** Save a cleaned name, or null to have none. */
+export function saveName(name: string | null): void {
+  if (name === savedName()) return;
+  if (name) {
+    write(NAME_KEY, name);
+    return;
+  }
+  try {
+    localStorage.removeItem(NAME_KEY);
+  } catch {
+    // Private mode: nothing was stored anyway.
+  }
+  listeners.forEach((listener) => listener());
+}
+
 export function exportProgress(): Progress {
-  return { seen: [...seen], cards: structuredClone(cards), avatar: savedAvatar() };
+  const name = savedName();
+  return { seen: [...seen], cards: structuredClone(cards), avatar: savedAvatar(), ...(name ? { name } : {}) };
 }
 
 /** Replace everything (a learner's progress from their account, or nothing at all). */
@@ -144,6 +169,8 @@ export function importProgress(progress: Progress): void {
     localStorage.setItem(CARDS_KEY, JSON.stringify(cards));
     if (progress.avatar) localStorage.setItem(AVATAR_KEY, JSON.stringify(progress.avatar));
     else localStorage.removeItem(AVATAR_KEY);
+    if (progress.name) localStorage.setItem(NAME_KEY, JSON.stringify(progress.name));
+    else localStorage.removeItem(NAME_KEY);
   } catch {
     // Private mode / quota: the account still has it.
   }

@@ -173,6 +173,9 @@ export class Player {
     this.scarfTail = this.outfit === 'gown' ? dressGown(this.rig) : dressTraveller(this.rig);
     this.blink = blinker(this.rig.eyes);
     this.group.add(this.rig.root);
+    // Measured before anything is put in the paws, so a held baby doesn't lift the name tag.
+    this.group.updateMatrixWorld(true);
+    this.top = new THREE.Box3().setFromObject(this.rig.root).max.y - this.group.getWorldPosition(new THREE.Vector3()).y;
     if (this.held) this.hold(this.held);
     if (this.wristItem) this.wear(this.wristItem);
   }
@@ -190,6 +193,7 @@ export class Player {
   }
 
   private avatar: AvatarId = 'fox';
+  private top = 1;
 
   /** The traveller's scarf and backpack, or a hospital gown. */
   setOutfit(outfit: 'traveller' | 'gown'): void {
@@ -254,6 +258,11 @@ export class Player {
   /** Eye level above the ground, for whoever looks at the player. */
   get eyeHeight(): number {
     return this.rig.eyeHeight;
+  }
+
+  /** The top of the character (ears included) above its feet: where a name tag sits. */
+  get headTop(): number {
+    return this.top;
   }
 
   /** Where the follow camera orbits, above the ground. */

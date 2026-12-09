@@ -117,6 +117,9 @@ a.logo:hover { background: var(--paper-soft); }
   font-size: 12px; color: var(--ink-muted);
 }
 .avatar-menu__account[hidden] { display: none; }
+.avatar-menu__name { grid-column: 1 / -1; padding: var(--space-2) var(--space-1) var(--space-1); border-top: 1px solid var(--line); text-align: left; }
+.avatar-menu__name .name-field__label { font-size: 13px; line-height: 18px; color: var(--ink-muted); font-weight: 700; }
+.avatar-menu__name .name-field__input { height: var(--control-h-sm); }
 .avatar-menu__email { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pill {
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px;
@@ -165,6 +168,13 @@ button.pill:hover { background: var(--paper-soft); }
 .label--ground .label__box { padding: 4px 12px 5px; background: rgb(255 255 255 / 0.82); }
 .label--ground .label__word { font-size: 16px; }
 .label--fade { opacity: 0; transition: opacity 400ms; }
+/* The learner's name over their head: small and quiet, no pointer (it isn't something to tap). */
+.label--name { padding-bottom: 4px; }
+.label--name .label__box {
+  padding: 3px 12px 4px; background: rgb(255 255 255 / 0.88); box-shadow: var(--shadow-hover);
+  font: 800 14px/18px var(--font-en); color: var(--ink);
+}
+.label--name .label__box::after { display: none; }
 @keyframes pop-in { from { transform: scale(0.6); opacity: 0; } to { transform: scale(1); opacity: 1; } }
 @keyframes bob { 50% { transform: translateY(-4px); } }
 
@@ -417,6 +427,18 @@ button.pill:hover { background: var(--paper-soft); }
 .picker__item:hover { border-color: var(--line-strong); }
 .picker__item:active { transform: translateY(1px); }
 .picker__item[aria-checked="true"] { border-color: var(--brand); background: var(--brand-soft); }
+/* The learner's English name (start card and character menu). */
+.picker + .name-field { margin: calc(-1 * var(--space-2)) 0 var(--space-5); }
+.name-field { display: flex; flex-direction: column; gap: var(--space-2); }
+.name-field__label { font: 800 15px/20px var(--font-sans); }
+.name-field__input {
+  height: var(--control-h); padding: 0 var(--space-4); border: 2px solid var(--line); border-radius: var(--radius-pill);
+  background: var(--paper); color: var(--ink); font: 700 16px/1 var(--font-en); /* 16px: iOS doesn't zoom in */
+}
+.name-field__input::placeholder { color: var(--ink-muted); font-family: var(--font-sans); font-weight: 500; }
+.name-field__input:focus { outline: none; border-color: var(--focus); }
+.name-field__hint { margin: 0; font-size: 13px; line-height: 18px; color: var(--danger); }
+.name-field__hint[hidden] { display: none; }
 
 /* ── Toast ── */
 .toast {
