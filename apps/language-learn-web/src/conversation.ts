@@ -2,9 +2,9 @@
 // scene, and triggers the world reactions (fruit into the bag, coins on the counter).
 
 import * as THREE from 'three';
-import { createRun, namingLine, type Line, type Run, type Step } from './data/dialogue';
+import { createRun, wrongPickReply, type Line, type Run, type Step } from './data/dialogue';
 import { getWord } from './data/words';
-import { speak, stopSpeaking, type Speed } from './speech';
+import { prefetch, speak, stopSpeaking, type Speed } from './speech';
 import { arc, bounce, tween } from './world/anim';
 import type { Player } from './world/player';
 import { makeFruit, type Stall } from './world/stall';
@@ -54,6 +54,20 @@ export class Conversation {
     this.cleanup();
     this.generation++;
     this.run = createRun();
+    // Fetch this run's recordings now so each line starts the moment it is due.
+    prefetch(
+      this.run.steps.flatMap((step) =>
+        step.kind === 'pick'
+          ? [{ text: step.line.en, who: 'vendor' as const }, { text: step.after.en, who: 'vendor' as const }]
+          : [
+              { text: step.line.en, who: 'vendor' as const },
+              ...step.choices.flatMap((choice) => [
+                { text: choice.en, who: 'learner' as const },
+                ...(choice.reply ? [{ text: choice.reply.en, who: 'vendor' as const }] : []),
+              ]),
+            ],
+      ),
+    );
     this.stepIndex = 0;
     this.states = new Map();
     this.active = true;
@@ -90,9 +104,7 @@ export class Conversation {
       return;
     }
     this.wrongPicks++;
-    const naming = namingLine(wordId);
-    const target = getWord(step.targetId);
-    const reply: Line = { en: `${naming.en} I need a ${target.en}.`, zh: `${naming.zh}我要的是${target.zh}。` };
+    const reply = wrongPickReply(wordId, step.targetId);
     this.host.vendor.shake();
     this.host.panel.setLine(reply, true);
     void this.vendorSays(reply).then(() => {

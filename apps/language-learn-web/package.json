@@ -1,11 +1,12 @@
 {
   "name": "language-learn-web",
   "version": "0.1.0",
-  "description": "English Village — learn English in a small toon-shaded 3D village (three.js)",
+  "description": "English Village — learn a language by walking a small painted 3D village (three.js)",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "voice": "node tools/voice/generate.mjs"
   },
   "private": true,
   "type": "module",

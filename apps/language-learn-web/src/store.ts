@@ -3,6 +3,7 @@
 
 const SEEN_KEY = 'english-village.seen.v1';
 const CARDS_KEY = 'english-village.cards.v1';
+const AVATAR_KEY = 'english-village.avatar.v1';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Days until the next review after each successful recall in a row.
@@ -102,4 +103,13 @@ export function resetProgress(): void {
   cards = {};
   write(SEEN_KEY, []);
   write(CARDS_KEY, {});
+}
+
+/** The character picked on the start card; null until the learner has chosen one. */
+export function savedAvatar(): string | null {
+  return read<string | null>(AVATAR_KEY, null);
+}
+
+export function saveAvatar(id: string): void {
+  write(AVATAR_KEY, id);
 }

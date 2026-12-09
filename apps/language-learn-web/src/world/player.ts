@@ -1,10 +1,13 @@
-// The learner's own character: a traveller with a scarf and a backpack. Walks to a tapped
-// point or with the keyboard, slides around obstacles, and has a procedural walk cycle,
-// idle breathing, blinking, a talking mouth and a few gestures for the dialogue.
+// The learner's own character: a small animal traveller (fox, rabbit or bear, picked on
+// the start card) with a scarf and a backpack. Walks to a tapped point or with the
+// keyboard, slides around obstacles, and has a procedural walk cycle, idle breathing,
+// blinking, a wagging tail, a talking mouth and a few gestures for the dialogue.
 
 import * as THREE from 'three';
+import type { AvatarId } from '../data/avatars';
 import { ease, onFrame, tween } from './anim';
-import { blinker, buildPerson, type PersonRig } from './person';
+import { buildCritter, type CritterRig } from './critter';
+import { blinker } from './person';
 import { terrainHeight, VILLAGE_CENTER, WALK_RADIUS } from './terrain';
 import { at, box, cylinder, mesh, toon } from './toon';
 
@@ -23,43 +26,42 @@ export interface BoxCollider {
 
 const WALK_SPEED = 2.5; // m/s
 const BODY_RADIUS = 0.28;
-const STRIDE = 1.3; // metres per full walk cycle (two steps)
 
-function dressTraveller(rig: PersonRig): THREE.Object3D {
-  // Open leather vest over the shirt (a cylinder with a gap at the front).
-  const vest = mesh(new THREE.CylinderGeometry(0.162, 0.168, 0.4, 18, 1, true, 0.5, Math.PI * 2 - 1), toon('#7a5a3e', { side: THREE.DoubleSide }));
-  vest.scale.set(1.14, 1, 0.8);
-  rig.torso.add(at(vest, 0, 0.17, 0));
-  const belt = mesh(new THREE.CylinderGeometry(0.168, 0.168, 0.05, 18), toon('#4b3627'));
-  belt.scale.set(1.12, 1, 0.82);
-  rig.torso.add(at(belt, 0, -0.01, 0));
-  rig.torso.add(at(box(0.05, 0.04, 0.02, '#c9a85a'), 0, -0.01, 0.135));
+/** The traveller's kit, fitted to the animal's body: a scarf and a backpack. */
+function dressTraveller(rig: CritterRig): THREE.Object3D {
+  const { neckY, bodyRadius, bodyHeight } = rig.fit;
+  const kit: THREE.Object3D[] = [];
 
-  // Scarf: a roll around the neck and a tail that streams behind.
+  // Scarf: a roll where the head meets the chest, and a tail that streams behind.
   const scarfMaterial = toon('#bf6140');
-  const roll = mesh(new THREE.TorusGeometry(0.075, 0.038, 8, 18), scarfMaterial);
+  const roll = mesh(new THREE.TorusGeometry(bodyRadius * 0.62, 0.042, 8, 20), scarfMaterial);
   roll.rotation.x = Math.PI / 2;
-  rig.torso.add(at(roll, 0, 0.43, 0.005));
-  const tailPivot = at(new THREE.Group(), 0.05, 0.43, -0.07);
-  const tail = mesh(new THREE.BoxGeometry(0.075, 0.3, 0.022), scarfMaterial);
-  tailPivot.add(at(tail, 0, -0.15, 0));
+  rig.torso.add(at(roll, 0, neckY - 0.01, 0.01));
+  const tailPivot = at(new THREE.Group(), 0.05, neckY - 0.01, -bodyRadius * 0.58);
+  const tail = mesh(new THREE.BoxGeometry(0.07, 0.24, 0.022), scarfMaterial);
+  tailPivot.add(at(tail, 0, -0.12, 0));
   rig.torso.add(tailPivot);
+  kit.push(roll, tail);
 
-  // Backpack with a rolled blanket on top, straps over the shoulders.
+  // Backpack with a rolled blanket on top, straps over the shoulders; sized to the back.
+  const width = bodyRadius * 1.45;
+  const height = bodyHeight * 0.72;
   const pack = new THREE.Group();
-  pack.add(at(box(0.27, 0.32, 0.13, '#a58d63'), 0, 0, 0));
-  pack.add(at(box(0.28, 0.1, 0.145, '#8b744d'), 0, 0.12, 0.003));
-  pack.add(at(box(0.18, 0.1, 0.05, '#8b744d'), 0, -0.07, -0.08));
-  const blanket = cylinder(0.058, 0.058, 0.34, '#6d7f8c', 12);
+  pack.add(at(box(width, height, 0.12, '#a58d63'), 0, 0, 0));
+  pack.add(at(box(width + 0.01, height * 0.3, 0.135, '#8b744d'), 0, height * 0.36, 0.003));
+  pack.add(at(box(width * 0.65, height * 0.3, 0.05, '#8b744d'), 0, -height * 0.2, -0.075));
+  const blanket = cylinder(0.052, 0.052, width + 0.06, '#6d7f8c', 12);
   blanket.rotation.z = Math.PI / 2;
-  pack.add(at(blanket, 0, 0.21, 0));
-  rig.torso.add(at(pack, 0, 0.2, -0.19));
+  pack.add(at(blanket, 0, height / 2 + 0.05, 0));
+  rig.torso.add(at(pack, 0, bodyHeight * 0.55, -(bodyRadius * 0.86 + 0.06)));
+  kit.push(pack);
   for (const side of [-1, 1]) {
-    const strap = box(0.032, 0.32, 0.012, '#5c4531');
-    strap.rotation.x = -0.12;
-    rig.torso.add(at(strap, side * 0.085, 0.24, 0.113));
+    const strap = box(0.03, bodyHeight * 0.62, 0.012, '#5c4531');
+    strap.rotation.x = -0.18;
+    rig.torso.add(at(strap, side * bodyRadius * 0.48, bodyHeight * 0.6, bodyRadius * 0.82));
+    kit.push(strap);
   }
-  for (const object of [vest, belt, roll, tail, pack]) {
+  for (const object of kit) {
     object.traverse((child) => {
       if (child instanceof THREE.Mesh) child.receiveShadow = false;
     });
@@ -81,8 +83,9 @@ export class Player {
   /** While true, input is ignored (e.g. during the conversation). */
   frozen = false;
 
-  private readonly rig: PersonRig;
-  private readonly scarfTail: THREE.Object3D;
+  private rig!: CritterRig;
+  private scarfTail!: THREE.Object3D;
+  private blink: (time: number) => void = () => undefined;
   private readonly velocity = new THREE.Vector3();
   private readonly input = new THREE.Vector2();
   private waypoints: THREE.Vector3[] = [];
@@ -99,25 +102,35 @@ export class Player {
   constructor(
     private readonly circles: CircleCollider[],
     private readonly boxes: BoxCollider[],
+    avatar: AvatarId,
   ) {
-    this.rig = buildPerson({
-      height: 1.66,
-      skin: '#eec19c',
-      hair: '#4a3426',
-      hairStyle: 'short',
-      shirt: '#e6dcc6',
-      trousers: '#5e6452',
-      boots: '#4d3828',
-    });
-    this.group = this.rig.root;
+    this.group = new THREE.Group();
     this.group.userData.noPick = true;
-    this.scarfTail = dressTraveller(this.rig);
-    const blink = blinker(this.rig.eyes);
+    this.setAvatar(avatar);
     onFrame((time, delta) => {
       this.time = time;
-      blink(time);
+      this.blink(time);
       this.update(delta);
     });
+  }
+
+  /** Swap the character model in place; position, facing and any walk carry on. */
+  setAvatar(avatar: AvatarId): void {
+    if (this.rig) this.group.remove(this.rig.root);
+    this.rig = buildCritter(avatar);
+    this.scarfTail = dressTraveller(this.rig);
+    this.blink = blinker(this.rig.eyes);
+    this.group.add(this.rig.root);
+  }
+
+  /** Eye level above the ground, for whoever looks at the player. */
+  get eyeHeight(): number {
+    return this.rig.eyeHeight;
+  }
+
+  /** Where the follow camera orbits, above the ground. */
+  get chestHeight(): number {
+    return this.rig.chestHeight;
   }
 
   get isMoving(): boolean {
@@ -301,7 +314,7 @@ export class Player {
     const rig = this.rig;
     const time = this.time;
     const amount = THREE.MathUtils.clamp(speed / WALK_SPEED, 0, 1);
-    this.walkPhase += (moved / STRIDE) * Math.PI * 2;
+    this.walkPhase += (moved / rig.stride) * Math.PI * 2;
     const phase = this.walkPhase;
     const swing = Math.sin(phase);
 
@@ -333,6 +346,16 @@ export class Player {
     this.scarfTail.rotation.x = 0.12 + 0.75 * amount + Math.sin(time * 6.5) * 0.06 * (0.3 + amount);
     this.scarfTail.rotation.z = Math.sin(time * 3.1) * 0.08;
 
+    // Tail: a lazy sway standing, a quicker wag in step with the walk. Ears twitch now
+    // and then (a short flick every few seconds, each ear at its own time).
+    rig.tail.rotation.y = Math.sin(time * 1.6) * 0.25 * (1 - amount) + swing * 0.3 * amount;
+    rig.tail.rotation.z = Math.sin(time * 1.1) * 0.06;
+    rig.ears.forEach((ear, index) => {
+      const cycle = (time + index * 1.7) % 4.3;
+      const rest = (ear.userData.restX as number | undefined) ?? 0;
+      ear.rotation.x = rest + (cycle < 0.25 ? Math.sin((cycle / 0.25) * Math.PI) * -0.3 : 0) - amount * 0.12;
+    });
+
     // Head: look at something that was just tapped, otherwise ahead; nod on request.
     let yaw = 0;
     let pitch = 0;
@@ -340,7 +363,7 @@ export class Player {
       const dx = this.lookPoint.x - this.position.x;
       const dz = this.lookPoint.z - this.position.z;
       yaw = THREE.MathUtils.clamp(angleLerp(0, Math.atan2(dx, dz) - this.facing, 1), -1.1, 1.1);
-      const dy = this.lookPoint.y - (this.position.y + 1.55);
+      const dy = this.lookPoint.y - (this.position.y + rig.eyeHeight);
       pitch = THREE.MathUtils.clamp(-Math.atan2(dy, Math.hypot(dx, dz)), -0.5, 0.5);
     }
     const sinceNod = time - this.nodStart;

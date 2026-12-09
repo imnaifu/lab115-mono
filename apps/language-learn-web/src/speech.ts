@@ -1,8 +1,95 @@
-// English text-to-speech through the browser's built-in voices (Web Speech API).
-// Voice quality varies a lot by device, so we rank the available English voices and pick
-// the most natural-sounding one, with a second, different voice for the learner's lines.
+// Speech. Every line the site knows about is pre-recorded with Kokoro (tools/voice) and
+// played from /voice/<key>.mp3, so everyone hears the same voices whatever their device
+// offers. Anything without a recording falls back to the browser's built-in voices
+// (Web Speech API), whose quality varies a lot by device.
+
+import { VENDOR_VOICE } from './data/avatars';
+import clipKeys from './data/voiceClips.json';
+import { voiceKey } from './voiceKey';
 
 export type Speed = 'normal' | 'slow';
+type Speaker = 'vendor' | 'learner';
+
+const RECORDED = new Set<string>(clipKeys);
+// Recordings are slowed by playback rate; browsers keep the pitch while doing so.
+const CLIP_RATE: Record<Speed, number> = { normal: 1, slow: 0.75 };
+const CLIP_BASE = `${import.meta.env.BASE_URL}voice/`;
+
+let learnerVoiceId = 'am_puck';
+
+/** Which recorded voice the learner's own lines use (follows the chosen character). */
+export function setLearnerVoice(voice: string): void {
+  learnerVoiceId = voice;
+}
+
+function clipUrl(text: string, who: Speaker): string | null {
+  const key = voiceKey(who === 'learner' ? learnerVoiceId : VENDOR_VOICE, text);
+  return RECORDED.has(key) ? `${CLIP_BASE}${key}.mp3` : null;
+}
+
+export function hasRecordings(): boolean {
+  return RECORDED.size > 0;
+}
+
+// ── Recorded clips ──────────────────────────────────────────────────────
+
+// One element for every clip: iOS lets an element play without a tap only after it has
+// been played from one, so it is unlocked once (unlockSpeech) and then reused.
+let player: HTMLAudioElement | null = null;
+let finishCurrent: (() => void) | null = null;
+
+function audioElement(): HTMLAudioElement {
+  if (!player) {
+    player = new Audio();
+    player.preload = 'auto';
+  }
+  return player;
+}
+
+function playClip(url: string, speed: Speed): Promise<void> {
+  stopSpeaking();
+  const audio = audioElement();
+  return new Promise<void>((resolve) => {
+    let done = false;
+    let timer = 0;
+    const finish = () => {
+      if (done) return;
+      done = true;
+      window.clearTimeout(timer);
+      audio.removeEventListener('ended', finish);
+      audio.removeEventListener('error', finish);
+      audio.removeEventListener('loadedmetadata', armTimeout);
+      if (finishCurrent === finish) finishCurrent = null;
+      resolve();
+    };
+    // 'ended' can go missing (tab hidden, decoder hiccup); never leave a conversation stuck.
+    const armTimeout = () => {
+      window.clearTimeout(timer);
+      const seconds = Number.isFinite(audio.duration) ? audio.duration / CLIP_RATE[speed] + 1 : 8;
+      timer = window.setTimeout(finish, seconds * 1000);
+    };
+    finishCurrent = finish;
+    audio.addEventListener('ended', finish);
+    audio.addEventListener('error', finish);
+    audio.addEventListener('loadedmetadata', armTimeout);
+    timer = window.setTimeout(finish, 8000);
+    audio.src = url;
+    // A new source resets playbackRate to the default, so set both.
+    audio.defaultPlaybackRate = CLIP_RATE[speed];
+    audio.playbackRate = CLIP_RATE[speed];
+    audio.play().catch(finish);
+  });
+}
+
+/** Warm the HTTP cache for lines that are about to be spoken (a conversation run). */
+export function prefetch(lines: { text: string; who: Speaker }[]): void {
+  for (const { text, who } of lines) {
+    const url = clipUrl(text, who);
+    if (url) void fetch(url, { priority: 'low' } as RequestInit).catch(() => undefined);
+  }
+}
+
+// ── Browser voices (fallback) ───────────────────────────────────────────
 
 const RATE: Record<Speed, number> = { normal: 0.92, slow: 0.62 };
 
@@ -63,43 +150,63 @@ export function hasEnglishVoice(): boolean {
   return vendorVoice !== null;
 }
 
-export function stopSpeaking(): void {
-  if (speechSupported()) speechSynthesis.cancel();
-}
-
-/**
- * Speak a line; resolves when it ends (or is interrupted). Resolution never waits forever:
- * onend is unreliable on some engines, so a length-based timeout backs it up.
- */
-export function speak(text: string, options: { speed?: Speed; who?: 'vendor' | 'learner' } = {}): Promise<void> {
+function speakWithBrowser(text: string, speed: Speed, who: Speaker): Promise<void> {
   if (!speechSupported()) return Promise.resolve();
-  const speed = options.speed ?? 'normal';
-  speechSynthesis.cancel();
   const utterance = new SpeechSynthesisUtterance(text);
-  const voice = options.who === 'learner' ? learnerVoice : vendorVoice;
+  const voice = who === 'learner' ? learnerVoice : vendorVoice;
   if (voice) utterance.voice = voice;
   utterance.lang = voice?.lang ?? 'en-US';
   utterance.rate = RATE[speed];
-  utterance.pitch = options.who === 'learner' ? 0.95 : 1.05;
+  utterance.pitch = who === 'learner' ? 0.95 : 1.05;
 
   return new Promise<void>((resolve) => {
     let done = false;
     const finish = () => {
       if (done) return;
       done = true;
+      if (finishCurrent === finish) finishCurrent = null;
       resolve();
     };
+    finishCurrent = finish;
     utterance.onend = finish;
     utterance.onerror = finish;
-    // ~ 13 characters per second at normal speed, plus slack for engine start-up.
+    // onend is unreliable on some engines: ~13 characters per second at normal speed, plus
+    // slack for engine start-up.
     const estimateMs = (text.length / 13) * 1000 * (1 / RATE[speed]) + 1500;
     setTimeout(finish, estimateMs);
     speechSynthesis.speak(utterance);
   });
 }
 
-/** iOS only lets speech start from inside a user gesture; call this from the first tap. */
+// ── Public API ──────────────────────────────────────────────────────────
+
+export function stopSpeaking(): void {
+  const finish = finishCurrent;
+  finishCurrent = null;
+  if (player && !player.paused) player.pause();
+  if (speechSupported()) speechSynthesis.cancel();
+  // Resolve the interrupted line's promise so whoever awaited it (mouth, dialogue) moves on.
+  finish?.();
+}
+
+/** Speak a line; resolves when it ends or is interrupted, never later than a timeout. */
+export function speak(text: string, options: { speed?: Speed; who?: Speaker } = {}): Promise<void> {
+  const speed = options.speed ?? 'normal';
+  const who = options.who ?? 'vendor';
+  const url = clipUrl(text, who);
+  if (url) return playClip(url, speed);
+  stopSpeaking();
+  return speakWithBrowser(text, speed, who);
+}
+
+// 0.05 s of 8-bit silence, played from inside the first tap.
+const SILENCE = 'data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA';
+
+/** iOS only lets audio start from inside a user gesture; call this from the first tap. */
 export function unlockSpeech(): void {
+  const audio = audioElement();
+  audio.src = SILENCE;
+  audio.play().catch(() => undefined);
   if (!speechSupported()) return;
   const silent = new SpeechSynthesisUtterance(' ');
   silent.volume = 0;

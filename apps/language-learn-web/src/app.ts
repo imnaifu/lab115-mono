@@ -3,10 +3,11 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { Conversation } from './conversation';
+import { AVATARS, getAvatar, type AvatarId } from './data/avatars';
 import { VENDOR_NAME } from './data/dialogue';
 import { getWord, WORDS, type Word } from './data/words';
-import { hasEnglishVoice, loadVoices, speak, speechSupported, unlockSpeech } from './speech';
-import { dueCards, markSeen, onStoreChange, seenCount } from './store';
+import { hasEnglishVoice, hasRecordings, loadVoices, setLearnerVoice, speak, speechSupported, unlockSpeech } from './speech';
+import { dueCards, markSeen, onStoreChange, saveAvatar, savedAvatar, seenCount } from './store';
 import { DialoguePanel } from './ui/dialoguePanel';
 import { h, icon } from './ui/dom';
 import { LabelLayer } from './ui/labels';
@@ -19,7 +20,7 @@ import { Player, type BoxCollider, type CircleCollider } from './world/player';
 import { detectQuality, ToonRenderer } from './world/renderer';
 import { buildStall } from './world/stall';
 import { isWalkable, terrainHeight, terrainWordAt } from './world/terrain';
-import { renderFruitIcons } from './world/thumbs';
+import { renderAvatarPortraits, renderFruitIcons } from './world/thumbs';
 import { buildForest } from './world/trees';
 import { buildVendor } from './world/vendor';
 import { buildVillage } from './world/village';
@@ -37,10 +38,9 @@ const ROSIE_POSITION = new THREE.Vector3(0, 0, -0.95);
 const TALK_SPOT = new THREE.Vector3(-0.95, 0, 1.4);
 const PLAYER_START = { x: 1.6, z: 7.4, facing: Math.PI + 0.2 };
 // Camera relative to the point it orbits (the player's chest), behind and a bit above.
-const FOLLOW_HEIGHT = 1.35;
-const FOLLOW_BACK = 5.6;
-const FOLLOW_UP = 1.7;
-const FOLLOW_SIDE = 1.1;
+const FOLLOW_BACK = 5.2;
+const FOLLOW_UP = 1.6;
+const FOLLOW_SIDE = 1.0;
 
 interface Hit {
   object: THREE.Object3D;
@@ -71,6 +71,11 @@ export class App {
   private readonly progressPill: HTMLElement;
   private readonly cardsBadge: HTMLElement;
   private readonly talkBubble: HTMLElement;
+  private readonly portraits: Map<AvatarId, string>;
+  private readonly avatarButton: HTMLButtonElement;
+  private readonly avatarMenu: HTMLElement;
+  /** Null until the learner picks a character (first visit). */
+  private avatarId: AvatarId | null = getAvatar(savedAvatar())?.id ?? null;
   private readonly keys = new Set<string>();
   private removeWordLabel: (() => void) | null = null;
   private wordLabelTimer = 0;
@@ -103,7 +108,9 @@ export class App {
     const circles: CircleCollider[] = [...village.colliders, { x: -2.25, z: 0.65, radius: 0.6 }];
     // The counter, with Rosie's space behind it.
     const boxes: BoxCollider[] = [{ minX: -1.78, maxX: 1.78, minZ: -1.35, maxZ: 0.6 }];
-    this.player = new Player(circles, boxes);
+    // Before a first pick the fox stands in, unseen from the start camera's height.
+    this.player = new Player(circles, boxes, this.avatarId ?? 'fox');
+    setLearnerVoice(getAvatar(this.avatarId ?? 'fox')!.voice);
     this.player.place(PLAYER_START.x, PLAYER_START.z, PLAYER_START.facing);
     this.player.frozen = true;
     this.scene.add(this.player.group);
@@ -111,7 +118,7 @@ export class App {
     const playerHead = new THREE.Vector3();
     const vendor = buildVendor(() => {
       // Rosie looks at the player when they are close or talking to her, else at the camera.
-      playerHead.copy(this.player.position).setY(this.player.position.y + 1.55);
+      playerHead.copy(this.player.position).setY(this.player.position.y + this.player.eyeHeight);
       return this.conversation?.isActive || playerHead.distanceTo(ROSIE_POSITION) < 6 ? playerHead : this.camera.position;
     });
     vendor.group.position.copy(ROSIE_POSITION);
@@ -169,11 +176,37 @@ export class App {
 
     this.progressPill = h('span', { class: 'pill', title: '在村子里发现的英文单词' });
     this.cardsBadge = h('span', { class: 'badge' });
+    this.portraits = renderAvatarPortraits();
+    this.avatarButton = h('button', { class: 'avatar-btn', 'aria-label': '换角色', 'aria-haspopup': 'true', onclick: () => this.toggleAvatarMenu() });
+    this.avatarMenu = h(
+      'div',
+      { class: 'avatar-menu', role: 'menu', hidden: true },
+      ...AVATARS.map((avatar) =>
+        h(
+          'button',
+          { class: 'avatar-menu__item', role: 'menuitemradio', 'data-avatar': avatar.id, onclick: () => this.chooseFromMenu(avatar.id) },
+          h('img', { src: this.portraits.get(avatar.id), alt: '' }),
+          avatar.name,
+        ),
+      ),
+    );
+    document.addEventListener('pointerdown', (event) => {
+      if (this.avatarMenu.hidden) return;
+      const target = event.target as HTMLElement;
+      if (!target.closest('.avatar-menu, .avatar-btn')) this.avatarMenu.hidden = true;
+    });
+    this.refreshAvatarButton();
     root.append(
       h(
         'header',
         { class: 'topbar' },
-        h('div', { class: 'logo' }, h('span', { class: 'logo__mark', 'aria-hidden': 'true' }, 'E'), h('span', { class: 'logo__text' }, 'English Village')),
+        h(
+          'div',
+          { class: 'topbar__left' },
+          h('div', { class: 'logo' }, h('span', { class: 'logo__mark', 'aria-hidden': 'true' }, 'E'), h('span', { class: 'logo__text' }, 'English Village')),
+          this.avatarButton,
+          this.avatarMenu,
+        ),
         h(
           'div',
           { class: 'topbar__right' },
@@ -242,7 +275,7 @@ export class App {
   // ── Camera placement ────────────────────────────────────────────────
 
   private followTarget(): THREE.Vector3 {
-    return this.player.position.clone().add(new THREE.Vector3(0, FOLLOW_HEIGHT, 0));
+    return this.player.position.clone().add(new THREE.Vector3(0, this.player.chestHeight, 0));
   }
 
   /** Behind the player's back and a little to their right, looking past their shoulder. */
@@ -254,11 +287,12 @@ export class App {
   }
 
   private talkCamera(): { position: THREE.Vector3; target: THREE.Vector3 } {
-    // Portrait screens are narrow: come round further behind the player so both people fit.
+    // Portrait screens are narrow: come round further behind the player so both fit. Kept
+    // low: the player is a small animal, and the dialogue panel covers the bottom of the view.
     const portrait = this.root.clientWidth < this.root.clientHeight;
     return portrait
-      ? { position: new THREE.Vector3(0.15, 3.1, 6.9), target: new THREE.Vector3(-0.1, 0.5, -0.2) }
-      : { position: new THREE.Vector3(1.7, 2.45, 5.6), target: new THREE.Vector3(-0.2, 1.1, -0.35) };
+      ? { position: new THREE.Vector3(0.1, 2.6, 6.4), target: new THREE.Vector3(-0.15, 0.3, -0.2) }
+      : { position: new THREE.Vector3(1.45, 1.95, 4.9), target: new THREE.Vector3(-0.3, 0.85, -0.35) };
   }
 
   // ── Start screen ────────────────────────────────────────────────────
@@ -267,6 +301,26 @@ export class App {
     // Begin high above the village; the camera flies down behind the player on entering.
     this.camera.position.set(16, 13, 26);
     this.controls.enabled = false;
+    const enterButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => this.enter(start) });
+    const items = AVATARS.map((avatar) =>
+      h(
+        'button',
+        { class: 'picker__item', role: 'radio', 'data-avatar': avatar.id, onclick: () => pick(avatar.id) },
+        h('img', { src: this.portraits.get(avatar.id), alt: '' }),
+        h('span', {}, avatar.name),
+      ),
+    );
+    // The first visit asks for a pick before entering; later visits keep the last one.
+    const refresh = () => {
+      for (const item of items) item.setAttribute('aria-checked', String(item.dataset.avatar === this.avatarId));
+      enterButton.disabled = this.avatarId === null;
+      enterButton.textContent = this.avatarId === null ? '先选一个角色' : '进入村子';
+    };
+    const pick = (id: AvatarId) => {
+      this.setAvatar(id);
+      refresh();
+    };
+    refresh();
     const start = h(
       'div',
       { class: 'start' },
@@ -275,6 +329,8 @@ export class App {
         { class: 'start__card' },
         h('h1', { class: 'start__title' }, h('mark', {}, 'English'), ' Village'),
         h('p', { class: 'start__sub' }, '在一个小村子里学英语。没有课，看到什么就点什么。'),
+        h('p', { class: 'start__label' }, '你是谁？'),
+        h('div', { class: 'picker', role: 'radiogroup', 'aria-label': '选一个角色' }, ...items),
         h(
           'ol',
           { class: 'start__steps' },
@@ -282,25 +338,64 @@ export class App {
           h('li', {}, h('span', { class: 'num' }, '2'), '点任何东西：听它的英文，看中文意思，存成词卡'),
           h('li', {}, h('span', { class: 'num' }, '3'), `点摊主 ${VENDOR_NAME}，用英语买一次水果`),
         ),
-        h('button', { class: 'btn btn--primary btn--block', onclick: () => this.enter(start) }, '进入村子'),
-        h('p', { class: 'start__note' }, '进度和词卡只存在这个浏览器里。建议打开声音。'),
+        enterButton,
+        h('p', { class: 'start__note' }, '进度、词卡和角色只存在这个浏览器里，左上角能换角色。建议打开声音。'),
       ),
     );
     this.root.append(start);
   }
 
   private enter(start: HTMLElement): void {
+    if (this.avatarId === null) return;
     // Speech has to be unlocked inside this tap on iOS.
     unlockSpeech();
     start.hidden = true;
     void loadVoices().then(() => {
-      if (!speechSupported() || !hasEnglishVoice()) this.toast('这个浏览器没有英文朗读声音，只能看文字', 4000);
+      // Recordings cover every line; the browser's own voices are only the fallback.
+      if (!hasRecordings() && (!speechSupported() || !hasEnglishVoice())) this.toast('这个浏览器没有英文朗读声音，只能看文字', 4000);
     });
     this.flyCamera(this.followCameraPosition(), this.followTarget(), () => {
       this.entered = true;
       this.following = true;
       this.player.frozen = false;
+      this.refreshAvatarButton();
     }, 2.4);
+  }
+
+  // ── Character ───────────────────────────────────────────────────────
+
+  private setAvatar(id: AvatarId): void {
+    const avatar = getAvatar(id)!;
+    this.avatarId = id;
+    saveAvatar(id);
+    this.player.setAvatar(id);
+    setLearnerVoice(avatar.voice);
+    this.refreshAvatarButton();
+  }
+
+  private refreshAvatarButton(): void {
+    const id = this.avatarId ?? 'fox';
+    this.avatarButton.replaceChildren(h('img', { src: this.portraits.get(id), alt: '' }));
+    this.avatarButton.hidden = !this.entered;
+    this.avatarMenu.querySelectorAll<HTMLElement>('.avatar-menu__item').forEach((item) => {
+      item.setAttribute('aria-checked', String(item.dataset.avatar === this.avatarId));
+    });
+  }
+
+  private toggleAvatarMenu(): void {
+    // Mid-conversation the character stays put (the camera is framed on them).
+    if (this.conversation.isActive) {
+      this.toast('买完东西再换角色');
+      return;
+    }
+    this.avatarMenu.hidden = !this.avatarMenu.hidden;
+  }
+
+  private chooseFromMenu(id: AvatarId): void {
+    this.avatarMenu.hidden = true;
+    if (id === this.avatarId) return;
+    this.setAvatar(id);
+    this.toast(`现在是${getAvatar(id)!.name}了`);
   }
 
   // ── Input ───────────────────────────────────────────────────────────

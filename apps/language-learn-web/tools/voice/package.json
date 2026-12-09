@@ -1,0 +1,9 @@
+{
+  "name": "language-learn-web-voice",
+  "private": true,
+  "description": "Records the site's lines with Kokoro TTS. Kept out of the app's own dependencies so the site build never installs the model runtime.",
+  "type": "module",
+  "dependencies": {
+    "kokoro-js": "1.2.1"
+  }
+}

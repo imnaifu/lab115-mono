@@ -1,2 +1,4 @@
-node_modules
+**/node_modules
 dist
+# The voice generator only runs on a dev machine; its output (public/voice) is committed.
+tools

@@ -75,8 +75,6 @@ export function namingLine(wordId: string): Line {
 
 export function createRun(random: () => number = Math.random): Run {
   const fruitId = COUNTABLE_FRUIT[Math.floor(random() * COUNTABLE_FRUIT.length)];
-  const fruit = getWord(fruitId);
-  const plural = fruit.plural ?? fruit.en;
   const count = 2 + Math.floor(random() * 4); // 2–5
   // The stall's price tags say "$1 each", so the total is the count. Keeping it in 2–5
   // means the "-teen" / "-ty" distractors (three / thirteen / thirty) always exist.
@@ -88,10 +86,20 @@ export function createRun(random: () => number = Math.random): Run {
   ).slice(0, 2);
 
   const otherCounts = shuffle(
-    [1, 2, 3, 4, 5, 6].filter((n) => n !== count),
+    OTHER_COUNTS.filter((n) => n !== count),
     random,
   ).slice(0, 2);
 
+  return { fruitId, count, price, steps: buildSteps(fruitId, count, otherFruit, otherCounts, random) };
+}
+
+// Wrong answers for "how many" come from here.
+const OTHER_COUNTS = [1, 2, 3, 4, 5, 6];
+
+function buildSteps(fruitId: string, count: number, otherFruit: string[], otherCounts: number[], random: () => number): Step[] {
+  const fruit = getWord(fruitId);
+  const plural = fruit.plural ?? fruit.en;
+  const price = count;
   const countTo = (n: number) => ONES.slice(1, n + 1).join(', ');
 
   const steps: Step[] = [
@@ -225,8 +233,50 @@ export function createRun(random: () => number = Math.random): Run {
       ),
     },
   ];
+  return steps;
+}
 
-  return { fruitId, count, price, steps };
+/**
+ * Every line the conversation can ever say, split by speaker, so tools/voice can record
+ * all of them ahead of time. Builds each fruit × count run with every possible wrong
+ * answer, using the same templates as createRun.
+ */
+export function allConversationLines(): { vendor: string[]; learner: string[] } {
+  const vendor = new Set<string>();
+  const learner = new Set<string>();
+  for (const fruitId of COUNTABLE_FRUIT) {
+    for (let count = 2; count <= 5; count++) {
+      const steps = buildSteps(
+        fruitId,
+        count,
+        COUNTABLE_FRUIT.filter((id) => id !== fruitId),
+        OTHER_COUNTS.filter((n) => n !== count),
+        () => 0,
+      );
+      for (const step of steps) {
+        vendor.add(step.line.en);
+        if (step.kind === 'pick') {
+          vendor.add(step.after.en);
+          continue;
+        }
+        for (const choice of step.choices) {
+          learner.add(choice.en);
+          if (choice.reply) vendor.add(choice.reply.en);
+        }
+      }
+    }
+  }
+  // Rosie naming a wrong thing handed to her (conversation.ts handlePick): any word, and
+  // the paper bag is the only thing she ever asks for.
+  for (const word of WORDS) vendor.add(wrongPickReply(word.id, 'paper-bag').en);
+  return { vendor: [...vendor], learner: [...learner] };
+}
+
+/** "That's an apple. I need a paper bag." */
+export function wrongPickReply(wordId: string, targetId: string): Line {
+  const naming = namingLine(wordId);
+  const target = getWord(targetId);
+  return { en: `${naming.en} I need a ${target.en}.`, zh: `${naming.zh}我要的是${target.zh}。` };
 }
 
 // ── Tap-a-word glossary for subtitles ──────────────────────────────────

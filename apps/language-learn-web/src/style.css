@@ -80,7 +80,30 @@ button { font: inherit; color: inherit; }
   font: 800 17px/1 var(--font-display); color: var(--ink);
 }
 .logo__mark { width: 22px; height: 22px; border-radius: var(--radius-pill); background: var(--brand); display: grid; place-items: center; font-size: 13px; }
+.topbar__left { position: relative; display: flex; gap: var(--space-2); align-items: center; }
 .topbar__right { display: flex; gap: var(--space-2); align-items: center; }
+/* The current character, top left; opens a small menu to switch. */
+.avatar-btn {
+  width: 44px; height: 44px; padding: 0; border: 0; border-radius: var(--radius-pill); cursor: pointer;
+  background: var(--paper); box-shadow: var(--shadow-hover); overflow: hidden; display: grid; place-items: center;
+}
+.avatar-btn[hidden] { display: none; }
+.avatar-btn img { width: 44px; height: 44px; display: block; }
+.avatar-btn:hover { background: var(--paper-soft); }
+.avatar-menu {
+  position: absolute; top: calc(100% + var(--space-2)); left: 0; z-index: 30;
+  display: flex; gap: var(--space-1); padding: var(--space-2); background: var(--paper);
+  border-radius: var(--radius-lg); box-shadow: var(--shadow-pop); animation: pop-in 160ms var(--ease);
+}
+.avatar-menu[hidden] { display: none; }
+.avatar-menu__item {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; width: 76px; padding: var(--space-1) 0 var(--space-2);
+  border: 2px solid transparent; border-radius: var(--radius-md); background: transparent; cursor: pointer;
+  font: 700 13px/18px var(--font-sans);
+}
+.avatar-menu__item img { width: 60px; height: 60px; }
+.avatar-menu__item:hover { background: var(--paper-soft); }
+.avatar-menu__item[aria-checked="true"] { border-color: var(--brand); background: var(--brand-soft); }
 .pill {
   display: inline-flex; align-items: center; gap: var(--space-2); min-height: 40px;
   padding: var(--space-1) var(--space-4); background: var(--paper); border-radius: var(--radius-pill);
@@ -289,11 +312,14 @@ button.pill:hover { background: var(--paper-soft); }
 
 /* ── Start screen ── */
 .start {
-  position: absolute; inset: 0; z-index: 60; display: grid; place-items: center; padding: var(--space-4);
+  position: absolute; inset: 0; z-index: 60; display: flex; padding: var(--space-4); overflow-y: auto;
   background: linear-gradient(180deg, rgba(63, 143, 216, 0.25), rgba(28, 31, 38, 0.35));
 }
 .start[hidden] { display: none; }
+/* margin: auto centres the card, yet lets it scroll from its top on short phones (grid
+   centring would push the top out of reach). */
 .start__card {
+  margin: auto;
   width: min(440px, 100%); background: var(--paper); border-radius: var(--radius-lg); box-shadow: var(--shadow-pop);
   padding: var(--space-6) var(--space-5) var(--space-5); text-align: center;
 }
@@ -304,6 +330,18 @@ button.pill:hover { background: var(--paper-soft); }
 .start__steps li { display: flex; gap: var(--space-3); align-items: center; padding: var(--space-2) var(--space-3); background: var(--paper-soft); border-radius: var(--radius-md); font-size: 14px; line-height: 20px; }
 .start__steps .num { width: 26px; height: 26px; border-radius: var(--radius-pill); background: var(--brand); display: grid; place-items: center; font: 800 13px/1 var(--font-display); flex: none; }
 .start__note { font-size: 12px; line-height: 18px; color: var(--ink-muted); margin: var(--space-3) 0 0; }
+.start__label { font: 800 15px/20px var(--font-sans); margin: 0 0 var(--space-2); }
+/* Character picker: three portraits, the chosen one ringed in the brand yellow. */
+.picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: 0 0 var(--space-5); }
+.picker__item {
+  display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0 var(--space-3);
+  border: 2px solid var(--line); border-radius: var(--radius-md); background: var(--paper-soft); cursor: pointer;
+  font: 700 14px/20px var(--font-sans); transition: border-color 120ms var(--ease), transform 120ms var(--ease);
+}
+.picker__item img { width: 84px; height: 84px; }
+.picker__item:hover { border-color: var(--line-strong); }
+.picker__item:active { transform: translateY(1px); }
+.picker__item[aria-checked="true"] { border-color: var(--brand); background: var(--brand-soft); }
 
 /* ── Toast ── */
 .toast {
