@@ -53,9 +53,11 @@ function TipPill({ L, lang }) {
   );
 }
 
-// "…" menu: language, feedback, store rating and the privacy policy. (Up to
-// 1.4.3 it also held an anonymous-stats switch; since 1.5.0 stats are always
-// on, see background.ts. Up to 1.5.0 the tip link sat here too.)
+// "…" menu: language, the website and the welcome page (since 1.6.0, so the
+// how-to can be found again after install), feedback, store rating, the privacy
+// policy, and the version at the foot. (Up to 1.4.3 it also held an
+// anonymous-stats switch; since 1.5.0 stats are always on, see background.ts.
+// Up to 1.5.0 the tip link sat here too.)
 function MoreMenu({ L, lang, setLang }) {
   const [open, setOpen] = useState(false);
   const installId = useInstallId();
@@ -96,6 +98,27 @@ function MoreMenu({ L, lang, setLang }) {
           <LangRow L={L} lang={lang} setLang={setLang} />
           <div className="h-px bg-line" />
           <a
+            href={siteUrl(lang, '', 'menu')}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
+          >
+            <Icon name="link" size={12} className="text-ink-muted" />
+            {L.website}
+          </a>
+          <div className="h-px bg-line" />
+          {/* from=menu keeps these openings apart from the one after install */}
+          <a
+            href={chrome.runtime.getURL('welcome.html?from=menu')}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-1 px-3.5 py-2.5 text-[12px] font-bold text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
+          >
+            <Icon name="help" size={12} className="text-ink-muted" />
+            {L.howTo}
+          </a>
+          <div className="h-px bg-line" />
+          <a
             href={feedbackUrl(lang, 'menu', installId)}
             target="_blank"
             rel="noreferrer"
@@ -126,6 +149,10 @@ function MoreMenu({ L, lang, setLang }) {
             <Icon name="file" size={12} className="text-ink-muted" />
             {L.privacy}
           </a>
+          <div className="h-px bg-line" />
+          <div className="px-3.5 py-2 text-[11px] leading-[16px] text-ink-muted">
+            {L.version} {chrome.runtime.getManifest().version}
+          </div>
         </div>
       )}
     </div>

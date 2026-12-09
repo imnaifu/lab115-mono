@@ -72,7 +72,7 @@ S["en"] = {
     "faqs": [
         ("Is it free?", "Yes. There are no paid features and no account to create."),
         ("Are the videos always watermark-free?", "The extension downloads the original upload whenever it is available. When it isn't, it falls back to the video stream the site's web player uses. We haven't seen a watermark on that stream, but its resolution can be lower than the original's, for example 720p."),
-        ("Why are some CSV columns empty?", "Only search results return the full collect, comment and share counts and the publish time; the home feed and profile pages return the like count only. Columns RedNote didn't return are left empty rather than filled with 0, so a blank cell means “not provided”, not a count of zero."),
+        ("Why are some CSV columns empty?", "Every note gets its publish time, but only search results return the full collect, comment and share counts; the home feed and profile pages return the like count only. Columns RedNote didn't return are left empty rather than filled with 0, so a blank cell means “not provided”, not a count of zero."),
         ("Where are the captured notes kept?", "Only in the current tab. Closing the tab or clicking Clear discards them. Exported CSVs and downloaded files go to your own Downloads folder and are never uploaded anywhere."),
         ("Which sites and browsers are supported?", "Both xiaohongshu.com and rednote.com. It is built for Chrome; Chromium-based browsers such as Edge and Brave can usually install it from the Chrome Web Store too."),
     ],
@@ -86,7 +86,7 @@ S["en"] = {
     "privacy_title": "Privacy Policy - RedNote Exporter",
     "privacy_description": "RedNote Exporter keeps your notes, images and videos in your browser. It only sends anonymous usage counts.",
     "privacy": """<h1>Privacy Policy</h1>
-      <p class="updated">For the Chrome extension “RedNote Exporter” · Last updated: December 2, 2026</p>
+      <p class="updated">For the Chrome extension “RedNote Exporter” · Last updated: December 9, 2026</p>
 
       <div class="summary">
         <p><strong>In short:</strong> the notes, images and videos you capture or download never leave your browser. The extension sends anonymous usage counts (which features are used, and how often) to our own statistics server so we know what to improve. They never include note content, links or your account.</p>
@@ -103,8 +103,8 @@ S["en"] = {
       <h2>Anonymous usage statistics</h2>
       <p>To learn which features people actually use, the extension reports a few anonymous events to our self-hosted statistics server (Umami, at stats.lab115.com):</p>
       <ul>
-        <li><strong>When:</strong> the extension is installed or updated, and when you open its side panel, switch tabs, export a note list, download a post, clear the list, open the original post, change the interface language, click a “Send feedback”, “Buy me a coffee” or “Rate” link, and when it asks you to rate it.</li>
-        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com; counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Send feedback” or “Buy me a coffee” link was clicked (the top of the side panel, the menu, or the screen after a download or export); when it asks you for a rating, which time it is asking and whether you chose “Rate it” or “Later”; the interface and browser language; the extension version; and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
+        <li><strong>When:</strong> the extension is installed or updated, when its welcome page opens (after installation, or from the menu) and you press one of its buttons, and when you open its side panel, switch tabs, export a note list, download a post, clear the list, open the original post, change the interface language, click a “Send feedback”, “Buy me a coffee” or “Rate” link, and when it asks you to rate it.</li>
+        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com (on the welcome page: which of the two you chose to open, and whether you opened the page from the menu); counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Send feedback” or “Buy me a coffee” link was clicked (the top of the side panel, the rating request, the menu, or the screen after a download or export); when it asks you for a rating, which time it is asking, whether a download or an export came just before, and whether you chose “Rate it” or “Later”; the interface and browser language; the extension version; and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
         <li><strong>What it never contains:</strong> note IDs, links, titles or text, author names, search words, file names, your RedNote account, cookies, or anything about other websites you visit.</li>
         <li><strong>Network details:</strong> like any web request, a report reaches the server with your IP address and browser user agent. The server uses them to work out the approximate country and the browser and operating system, and does not store the IP address.</li>
         <li><strong>No off switch:</strong> since version 1.5.0 the statistics are sent whenever the extension is installed and cannot be turned off; switching them off in an earlier version no longer applies. Removing the extension stops them.</li>
@@ -211,7 +211,7 @@ S["zh"] = {
     "faqs": [
         ("免费吗？", "免费，没有付费功能，也不需要注册账号。"),
         ("下载的视频都没有水印吗？", "扩展会优先下载原片；拿不到原片时，会改下网页播放器用的视频流。目前没见过这种视频流带水印，但清晰度可能比原片低，比如 720p。"),
-        ("CSV 里为什么有些列是空的？", "只有搜索结果页会返回完整的收藏、评论、分享数和发布时间；首页推荐和用户主页只返回点赞数。没有返回的列会留空，而不是填 0，所以空格表示「没有数据」，不是数量为零。"),
+        ("CSV 里为什么有些列是空的？", "发布时间每条都有；收藏、评论、分享数只有搜索结果页会完整返回，首页推荐和用户主页只返回点赞数。没有返回的列会留空，而不是填 0，所以空格表示「没有数据」，不是数量为零。"),
         ("采集到的笔记存在哪里？", "只存在当前标签页里，关闭标签页或点「清空」就没有了。导出的 CSV 和下载的图片视频保存在你电脑的下载文件夹，不会上传到任何服务器。"),
         ("支持哪些网站和浏览器？", "支持 xiaohongshu.com 和 rednote.com 两个域名。浏览器方面支持 Chrome，Edge、Brave 等 Chromium 内核浏览器一般也能从 Chrome 应用商店安装。"),
     ],
@@ -225,7 +225,7 @@ S["zh"] = {
     "privacy_title": "隐私政策 - 小红书导出工具 RedNote Exporter",
     "privacy_description": "小红书导出工具（RedNote Exporter）采集和下载的笔记、图片、视频只在你的浏览器里，只发送匿名的使用次数。",
     "privacy": """<h1>隐私政策</h1>
-      <p class="updated">适用于 Chrome 扩展「小红书导出工具（RedNote Exporter）」 · 最后更新：2026 年 12 月 2 日</p>
+      <p class="updated">适用于 Chrome 扩展「小红书导出工具（RedNote Exporter）」 · 最后更新：2026 年 12 月 9 日</p>
 
       <div class="summary">
         <p><strong>简单说：</strong>你采集和下载的笔记、图片、视频都只在你的浏览器里，不会离开你的电脑。扩展会把匿名的使用次数（用了哪些功能、用了多少次）发到我们自建的统计服务器，用来决定先改进什么。这些数据不含笔记内容、链接和账号信息。</p>
@@ -242,8 +242,8 @@ S["zh"] = {
       <h2>匿名使用统计</h2>
       <p>为了了解大家实际在用哪些功能，扩展会向我们自建的统计服务器（Umami，地址 stats.lab115.com）发送少量匿名事件：</p>
       <ul>
-        <li><strong>什么时候发：</strong>安装或更新扩展时；打开扩展侧边栏、切换标签页、导出笔记列表、下载单帖、清空列表、打开原帖、切换界面语言、点击「意见反馈」「请作者喝杯咖啡」或「去评价」时，以及扩展请你去商店评价时。</li>
-        <li><strong>包含什么：</strong>当前页面的类型（首页推荐、搜索、用户主页、单篇笔记或其他）以及是 xiaohongshu.com 还是 rednote.com；数量，例如导出了几条笔记，下载了几张图片、几个视频、几张实况图、几个文本文件，有几个没能开始下载；视频是原片还是网页播放用的视频流；「意见反馈」「请作者喝杯咖啡」链接是在哪里点的（侧边栏顶部、菜单，或下载、导出完成后的页面）；请你评价时是第几次问、你选了「去评价」还是「以后再说」；界面语言和浏览器语言；扩展版本；以及安装时随机生成的安装 ID，用来统计有多少人在用、有没有人回来继续用。</li>
+        <li><strong>什么时候发：</strong>安装或更新扩展时；打开欢迎页（安装后自动打开，或从菜单打开）、在欢迎页上点按钮时；打开扩展侧边栏、切换标签页、导出笔记列表、下载单帖、清空列表、打开原帖、切换界面语言、点击「意见反馈」「请作者喝杯咖啡」或「去评价」时，以及扩展请你去商店评价时。</li>
+        <li><strong>包含什么：</strong>当前页面的类型（首页推荐、搜索、用户主页、单篇笔记或其他）以及是 xiaohongshu.com 还是 rednote.com（在欢迎页上则是你选了打开哪一个，以及这个页面是不是从菜单打开的）；数量，例如导出了几条笔记，下载了几张图片、几个视频、几张实况图、几个文本文件，有几个没能开始下载；视频是原片还是网页播放用的视频流；「意见反馈」「请作者喝杯咖啡」链接是在哪里点的（侧边栏顶部、评价请求、菜单，或下载、导出完成后的页面）；请你评价时是第几次问、之前刚完成的是下载还是导出、你选了「去评价」还是「以后再说」；界面语言和浏览器语言；扩展版本；以及安装时随机生成的安装 ID，用来统计有多少人在用、有没有人回来继续用。</li>
         <li><strong>绝不包含：</strong>笔记 ID、链接、标题和正文，作者名，搜索词，文件名，你的小红书账号，Cookie，以及你访问其他网站的任何信息。</li>
         <li><strong>网络信息：</strong>和所有网络请求一样，统计服务器会收到你的 IP 地址和浏览器标识。服务器只用它们推断大致的国家和浏览器、操作系统类型，不保存 IP 地址。</li>
         <li><strong>不能关闭：</strong>从 1.5.0 版起，只要装着扩展就会发送这些统计，不能关闭；在旧版本里关掉的设置也不再生效。卸载扩展后就不再发送。</li>
@@ -350,7 +350,7 @@ S["zh-tw"] = {
     "faqs": [
         ("免費嗎？", "免費，沒有付費功能，也不需要註冊帳號。"),
         ("下載的影片都沒有浮水印嗎？", "擴充功能會優先下載原檔；拿不到原檔時，會改下網頁播放器用的影片串流。目前沒見過這種串流帶浮水印，但畫質可能比原檔低，例如 720p。"),
-        ("CSV 裡為什麼有些欄位是空的？", "只有搜尋結果頁會回傳完整的收藏、留言、分享數和發布時間；首頁推薦和使用者主頁只回傳按讚數。沒有回傳的欄位會留空，而不是填 0，所以空格表示「沒有資料」，不是數量為零。"),
+        ("CSV 裡為什麼有些欄位是空的？", "發布時間每則都有；收藏、留言、分享數只有搜尋結果頁會完整回傳，首頁推薦和使用者主頁只回傳按讚數。沒有回傳的欄位會留空，而不是填 0，所以空格表示「沒有資料」，不是數量為零。"),
         ("收集到的筆記存在哪裡？", "只存在目前的分頁裡，關閉分頁或點「清空」就沒有了。匯出的 CSV 和下載的圖片影片儲存在你電腦的下載資料夾，不會上傳到任何伺服器。"),
         ("支援哪些網站和瀏覽器？", "支援 xiaohongshu.com 和 rednote.com 兩個網域。瀏覽器方面支援 Chrome，Edge、Brave 等 Chromium 核心瀏覽器一般也能從 Chrome 線上應用程式商店安裝。"),
     ],
@@ -364,7 +364,7 @@ S["zh-tw"] = {
     "privacy_title": "隱私權政策 - 小紅書匯出工具 RedNote Exporter",
     "privacy_description": "小紅書匯出工具（RedNote Exporter）收集和下載的筆記、圖片、影片只在你的瀏覽器裡，只傳送匿名的使用次數。",
     "privacy": """<h1>隱私權政策</h1>
-      <p class="updated">適用於 Chrome 擴充功能「小紅書匯出工具（RedNote Exporter）」 · 最後更新：2026 年 12 月 2 日</p>
+      <p class="updated">適用於 Chrome 擴充功能「小紅書匯出工具（RedNote Exporter）」 · 最後更新：2026 年 12 月 9 日</p>
       <p class="updated">本頁為翻譯版本，內容如有出入，以<a href="/privacy/" hreflang="en" lang="en">英文版</a>為準。</p>
 
       <div class="summary">
@@ -382,8 +382,8 @@ S["zh-tw"] = {
       <h2>匿名使用統計</h2>
       <p>為了了解大家實際在用哪些功能，擴充功能會向我們自建的統計伺服器（Umami，位址 stats.lab115.com）傳送少量匿名事件：</p>
       <ul>
-        <li><strong>什麼時候傳：</strong>安裝或更新擴充功能時；開啟擴充功能側邊欄、切換分頁、匯出筆記列表、下載單篇筆記、清空列表、開啟原文、切換介面語言、點擊「意見回饋」「請作者喝杯咖啡」或「去評價」時，以及擴充功能請你去商店評價時。</li>
-        <li><strong>包含什麼：</strong>目前頁面的類型（首頁推薦、搜尋、使用者主頁、單篇筆記或其他）以及是 xiaohongshu.com 還是 rednote.com；數量，例如匯出了幾則筆記，下載了幾張圖片、幾部影片、幾張實況照片、幾個文字檔，有幾個沒能開始下載；影片是原檔還是網頁播放用的影片串流；「意見回饋」「請作者喝杯咖啡」連結是在哪裡點的（側邊欄頂部、選單，或下載、匯出完成後的畫面）；請你評價時是第幾次問、你選了「去評價」還是「以後再說」；介面語言和瀏覽器語言；擴充功能版本；以及安裝時隨機產生的安裝 ID，用來統計有多少人在用、有沒有人回來繼續用。</li>
+        <li><strong>什麼時候傳：</strong>安裝或更新擴充功能時；開啟歡迎頁（安裝後自動開啟，或從選單開啟）、在歡迎頁上點按鈕時；開啟擴充功能側邊欄、切換分頁、匯出筆記列表、下載單篇筆記、清空列表、開啟原文、切換介面語言、點擊「意見回饋」「請作者喝杯咖啡」或「去評價」時，以及擴充功能請你去商店評價時。</li>
+        <li><strong>包含什麼：</strong>目前頁面的類型（首頁推薦、搜尋、使用者主頁、單篇筆記或其他）以及是 xiaohongshu.com 還是 rednote.com（在歡迎頁上則是你選了開啟哪一個，以及這個頁面是不是從選單開啟的）；數量，例如匯出了幾則筆記，下載了幾張圖片、幾部影片、幾張實況照片、幾個文字檔，有幾個沒能開始下載；影片是原檔還是網頁播放用的影片串流；「意見回饋」「請作者喝杯咖啡」連結是在哪裡點的（側邊欄頂部、評價請求、選單，或下載、匯出完成後的畫面）；請你評價時是第幾次問、之前剛完成的是下載還是匯出、你選了「去評價」還是「以後再說」；介面語言和瀏覽器語言；擴充功能版本；以及安裝時隨機產生的安裝 ID，用來統計有多少人在用、有沒有人回來繼續用。</li>
         <li><strong>絕不包含：</strong>筆記 ID、連結、標題和內文，作者名稱，搜尋關鍵字，檔名，你的小紅書帳號，Cookie，以及你造訪其他網站的任何資訊。</li>
         <li><strong>網路資訊：</strong>和所有網路請求一樣，統計伺服器會收到你的 IP 位址和瀏覽器識別資訊。伺服器只用它們推斷大致的國家和瀏覽器、作業系統類型，不儲存 IP 位址。</li>
         <li><strong>無法關閉：</strong>從 1.5.0 版起，只要裝著擴充功能就會傳送這些統計，無法關閉；在舊版本裡關掉的設定也不再生效。移除擴充功能後就不再傳送。</li>
@@ -490,7 +490,7 @@ S["ko"] = {
     "faqs": [
         ("무료인가요?", "네. 유료 기능도 없고 계정을 만들 필요도 없습니다."),
         ("동영상은 항상 워터마크가 없나요?", "원본을 받을 수 있으면 항상 원본을 우선 받습니다. 원본을 받을 수 없으면 웹 플레이어가 쓰는 동영상 스트림으로 전환합니다. 지금까지 이 스트림에서 워터마크를 본 적은 없지만, 해상도가 원본보다 낮을 수 있습니다(예: 720p)."),
-        ("CSV에 비어 있는 열이 있는 이유는?", "저장·댓글·공유 수와 게시 시간은 검색 결과에서만 전체가 제공되고, 홈 피드와 프로필은 좋아요 수만 제공합니다. 샤오홍슈가 주지 않은 값은 0으로 채우지 않고 비워 두므로, 빈칸은 0이 아니라 '제공되지 않음'을 뜻합니다."),
+        ("CSV에 비어 있는 열이 있는 이유는?", "게시 시간은 모든 노트에 들어가지만, 저장·댓글·공유 수는 검색 결과에서만 전체가 제공되고 홈 피드와 프로필은 좋아요 수만 제공합니다. 샤오홍슈가 주지 않은 값은 0으로 채우지 않고 비워 두므로, 빈칸은 0이 아니라 '제공되지 않음'을 뜻합니다."),
         ("수집한 노트는 어디에 저장되나요?", "현재 탭에만 있습니다. 탭을 닫거나 「지우기」를 누르면 사라집니다. 내보낸 CSV와 다운로드한 파일은 내 컴퓨터의 다운로드 폴더에 저장되며 어디에도 업로드되지 않습니다."),
         ("어떤 사이트와 브라우저를 지원하나요?", "xiaohongshu.com과 rednote.com을 모두 지원합니다. Chrome용으로 만들었으며, Edge나 Brave 같은 Chromium 기반 브라우저도 대개 Chrome 웹 스토어에서 설치할 수 있습니다."),
     ],
@@ -504,7 +504,7 @@ S["ko"] = {
     "privacy_title": "개인정보처리방침 - RedNote Exporter",
     "privacy_description": "RedNote Exporter는 노트, 이미지, 동영상을 브라우저 안에만 두며, 익명 사용 횟수만 보냅니다.",
     "privacy": """<h1>개인정보처리방침</h1>
-      <p class="updated">Chrome 확장 프로그램 「RedNote Exporter」 · 최종 업데이트: 2026년 12월 2일</p>
+      <p class="updated">Chrome 확장 프로그램 「RedNote Exporter」 · 최종 업데이트: 2026년 12월 9일</p>
       <p class="updated">이 페이지는 번역본입니다. 내용이 다를 경우 <a href="/privacy/" hreflang="en" lang="en">영어 원문</a>이 우선합니다.</p>
 
       <div class="summary">
@@ -522,8 +522,8 @@ S["ko"] = {
       <h2>익명 사용 통계</h2>
       <p>사용자들이 실제로 어떤 기능을 쓰는지 알기 위해, 확장 프로그램은 저희가 직접 운영하는 통계 서버(Umami, stats.lab115.com)로 몇 가지 익명 이벤트를 보냅니다.</p>
       <ul>
-        <li><strong>보내는 시점:</strong> 확장 프로그램을 설치하거나 업데이트할 때, 그리고 측면 패널을 열거나, 탭을 바꾸거나, 노트 목록을 내보내거나, 게시물을 다운로드하거나, 목록을 비우거나, 원본 게시물을 열거나, 인터페이스 언어를 바꾸거나, 「의견 보내기」, 「커피 한 잔 사주기」, 「평가하기」를 누를 때, 그리고 확장 프로그램이 스토어 평가를 요청할 때.</li>
-        <li><strong>포함되는 정보:</strong> 현재 페이지의 종류(홈 피드, 검색, 프로필, 게시물, 기타)와 xiaohongshu.com인지 rednote.com인지; 내보낸 노트 수, 다운로드한 이미지·동영상·라이브 포토·텍스트 파일 수와 다운로드를 시작하지 못한 수 같은 개수; 동영상이 원본이었는지, 웹 플레이어용 스트림이었는지; 「의견 보내기」·「커피 한 잔 사주기」 링크를 어디서 눌렀는지(측면 패널 상단, 메뉴, 또는 다운로드·내보내기 완료 화면); 평가를 몇 번째로 요청했는지와 「평가하기」·「나중에」 중 무엇을 골랐는지; 인터페이스 언어와 브라우저 언어; 확장 프로그램 버전; 그리고 설치할 때 무작위로 만들어지는 설치 ID(사용자 수와 재방문 여부를 세는 데 사용).</li>
+        <li><strong>보내는 시점:</strong> 확장 프로그램을 설치하거나 업데이트할 때, 환영 페이지가 열리고(설치 직후 자동으로, 또는 메뉴에서) 그 페이지의 버튼을 누를 때, 그리고 측면 패널을 열거나, 탭을 바꾸거나, 노트 목록을 내보내거나, 게시물을 다운로드하거나, 목록을 비우거나, 원본 게시물을 열거나, 인터페이스 언어를 바꾸거나, 「의견 보내기」, 「커피 한 잔 사주기」, 「평가하기」를 누를 때, 그리고 확장 프로그램이 스토어 평가를 요청할 때.</li>
+        <li><strong>포함되는 정보:</strong> 현재 페이지의 종류(홈 피드, 검색, 프로필, 게시물, 기타)와 xiaohongshu.com인지 rednote.com인지(환영 페이지에서는 둘 중 어느 쪽을 열기로 했는지, 그리고 그 페이지를 메뉴에서 열었는지); 내보낸 노트 수, 다운로드한 이미지·동영상·라이브 포토·텍스트 파일 수와 다운로드를 시작하지 못한 수 같은 개수; 동영상이 원본이었는지, 웹 플레이어용 스트림이었는지; 「의견 보내기」·「커피 한 잔 사주기」 링크를 어디서 눌렀는지(측면 패널 상단, 평가 요청, 메뉴, 또는 다운로드·내보내기 완료 화면); 평가를 몇 번째로 요청했는지, 바로 전에 다운로드와 내보내기 중 무엇을 했는지, 「평가하기」·「나중에」 중 무엇을 골랐는지; 인터페이스 언어와 브라우저 언어; 확장 프로그램 버전; 그리고 설치할 때 무작위로 만들어지는 설치 ID(사용자 수와 재방문 여부를 세는 데 사용).</li>
         <li><strong>절대 포함하지 않는 정보:</strong> 노트 ID, 링크, 제목, 본문, 작성자 이름, 검색어, 파일 이름, 샤오홍슈 계정, 쿠키, 그리고 다른 웹사이트 방문에 관한 어떤 정보도.</li>
         <li><strong>네트워크 정보:</strong> 모든 웹 요청과 마찬가지로 통계 서버는 IP 주소와 브라우저 정보(User-Agent)를 받습니다. 서버는 이를 대략적인 국가와 브라우저·운영체제 종류를 파악하는 데만 쓰고, IP 주소는 저장하지 않습니다.</li>
         <li><strong>끌 수 없음:</strong> 1.5.0 버전부터는 확장 프로그램이 설치되어 있는 동안 항상 통계를 보내며 끌 수 없습니다. 이전 버전에서 끈 설정도 더 이상 적용되지 않습니다. 확장 프로그램을 제거하면 더 이상 보내지 않습니다.</li>
@@ -630,7 +630,7 @@ S["ja"] = {
     "faqs": [
         ("無料ですか？", "はい。有料機能はなく、アカウント登録も不要です。"),
         ("動画はいつも透かしなしですか？", "元ファイルが取得できる場合は必ずそれを優先します。取得できない場合は、サイトの Web プレーヤーが使う動画ストリームに切り替えます。これまでこのストリームに透かしは見当たりませんが、解像度は元ファイルより低いことがあります（例：720p）。"),
-        ("CSV に空の列があるのはなぜ？", "保存・コメント・シェア数と投稿日時がすべてそろうのは検索結果だけで、ホームフィードとプロフィールはいいね数のみです。小紅書から返されなかった値は 0 で埋めずに空欄にしているので、空欄は「データなし」を意味し、0 件ではありません。"),
+        ("CSV に空の列があるのはなぜ？", "投稿日時はすべてのノートに入りますが、保存・コメント・シェア数がすべてそろうのは検索結果だけで、ホームフィードとプロフィールはいいね数のみです。小紅書から返されなかった値は 0 で埋めずに空欄にしているので、空欄は「データなし」を意味し、0 件ではありません。"),
         ("収集したノートはどこに保存されますか？", "現在のタブの中だけです。タブを閉じるか「クリア」を押すと消えます。出力した CSV やダウンロードしたファイルはパソコンのダウンロードフォルダに保存され、どこにもアップロードされません。"),
         ("対応サイトとブラウザは？", "xiaohongshu.com と rednote.com の両方に対応しています。Chrome 向けですが、Edge や Brave などの Chromium 系ブラウザでも、たいてい Chrome ウェブストアからインストールできます。"),
     ],
@@ -644,7 +644,7 @@ S["ja"] = {
     "privacy_title": "プライバシーポリシー - RedNote Exporter",
     "privacy_description": "RedNote Exporter はノート、画像、動画をブラウザ内にとどめ、匿名の利用回数だけを送信します。",
     "privacy": """<h1>プライバシーポリシー</h1>
-      <p class="updated">Chrome 拡張機能「RedNote Exporter」 · 最終更新：2026 年 12 月 2 日</p>
+      <p class="updated">Chrome 拡張機能「RedNote Exporter」 · 最終更新：2026 年 12 月 9 日</p>
       <p class="updated">このページは翻訳版です。内容に相違がある場合は<a href="/privacy/" hreflang="en" lang="en">英語版</a>が優先します。</p>
 
       <div class="summary">
@@ -662,8 +662,8 @@ S["ja"] = {
       <h2>匿名の利用統計</h2>
       <p>実際にどの機能が使われているかを知るため、拡張機能は私たちが自前で運用する統計サーバー（Umami、stats.lab115.com）にいくつかの匿名イベントを送ります。</p>
       <ul>
-        <li><strong>送るタイミング：</strong>拡張機能のインストール時と更新時、そしてサイドパネルを開いたとき、タブを切り替えたとき、ノート一覧を出力したとき、投稿をダウンロードしたとき、一覧をクリアしたとき、元の投稿を開いたとき、表示言語を変えたとき、「フィードバック」「コーヒーをおごる」「評価する」を押したとき、そして拡張機能がストアでの評価をお願いしたとき。</li>
-        <li><strong>含まれるもの：</strong>今いるページの種類（ホームフィード、検索、プロフィール、投稿、その他）と、xiaohongshu.com か rednote.com か。出力したノートの件数、ダウンロードした画像・動画・Live Photos・テキストファイルの数と開始できなかった数などの件数。動画が元ファイルだったか、Web プレーヤー用のストリームだったか。「フィードバック」「コーヒーをおごる」リンクをどこで押したか（サイドパネル上部、メニュー、またはダウンロード・出力の完了画面）。評価のお願いが何回目か、「評価する」と「あとで」のどちらを選んだか。表示言語とブラウザの言語。拡張機能のバージョン。インストール時にランダムに作られるインストール ID（利用者数と再利用の有無を数えるため）。</li>
+        <li><strong>送るタイミング：</strong>拡張機能のインストール時と更新時、ようこそページが開いたとき（インストール直後、またはメニューから）とそのボタンを押したとき、そしてサイドパネルを開いたとき、タブを切り替えたとき、ノート一覧を出力したとき、投稿をダウンロードしたとき、一覧をクリアしたとき、元の投稿を開いたとき、表示言語を変えたとき、「フィードバック」「コーヒーをおごる」「評価する」を押したとき、そして拡張機能がストアでの評価をお願いしたとき。</li>
+        <li><strong>含まれるもの：</strong>今いるページの種類（ホームフィード、検索、プロフィール、投稿、その他）と、xiaohongshu.com か rednote.com か（ようこそページでは、どちらを開くことにしたかと、そのページをメニューから開いたかどうか）。出力したノートの件数、ダウンロードした画像・動画・Live Photos・テキストファイルの数と開始できなかった数などの件数。動画が元ファイルだったか、Web プレーヤー用のストリームだったか。「フィードバック」「コーヒーをおごる」リンクをどこで押したか（サイドパネル上部、評価のお願い、メニュー、またはダウンロード・出力の完了画面）。評価のお願いが何回目か、直前にしたのがダウンロードか出力か、「評価する」と「あとで」のどちらを選んだか。表示言語とブラウザの言語。拡張機能のバージョン。インストール時にランダムに作られるインストール ID（利用者数と再利用の有無を数えるため）。</li>
         <li><strong>決して含まないもの：</strong>ノートの ID、リンク、タイトルや本文、投稿者名、検索語、ファイル名、小紅書のアカウント、Cookie、ほかのウェブサイトの閲覧に関する情報。</li>
         <li><strong>通信に伴う情報：</strong>あらゆるウェブリクエストと同じく、統計サーバーには IP アドレスとブラウザの識別情報（User-Agent）が届きます。サーバーはこれらをおおよその国、ブラウザと OS の種類の判定にだけ使い、IP アドレスは保存しません。</li>
         <li><strong>オフにはできません：</strong>バージョン 1.5.0 以降、拡張機能がインストールされている間は常に統計を送信し、オフにすることはできません。以前のバージョンでオフにした設定も適用されなくなります。拡張機能を削除すると送信は止まります。</li>
@@ -770,7 +770,7 @@ S["vi"] = {
     "faqs": [
         ("Có miễn phí không?", "Có. Không có tính năng trả phí và không cần tạo tài khoản."),
         ("Video lúc nào cũng không có logo?", "Tiện ích luôn ưu tiên tải bản gốc khi có thể. Khi không lấy được bản gốc, tiện ích chuyển sang luồng video mà trình phát trên web dùng. Đến nay chúng tôi chưa thấy luồng này có logo, nhưng độ phân giải có thể thấp hơn bản gốc (ví dụ 720p)."),
-        ("Vì sao một số cột trong CSV bị trống?", "Chỉ kết quả tìm kiếm trả về đầy đủ số lưu, bình luận, chia sẻ và thời gian đăng; trang chủ và trang cá nhân chỉ trả về số thích. Những cột Xiaohongshu không trả về được để trống chứ không điền 0, nên ô trống nghĩa là “không có dữ liệu”, không phải bằng không."),
+        ("Vì sao một số cột trong CSV bị trống?", "Ghi chú nào cũng có thời gian đăng, nhưng chỉ kết quả tìm kiếm trả về đầy đủ số lưu, bình luận và chia sẻ; trang chủ và trang cá nhân chỉ trả về số thích. Những cột Xiaohongshu không trả về được để trống chứ không điền 0, nên ô trống nghĩa là “không có dữ liệu”, không phải bằng không."),
         ("Ghi chú thu thập được lưu ở đâu?", "Chỉ trong thẻ hiện tại. Đóng thẻ hoặc nhấp Xóa là chúng mất. Tệp CSV đã xuất và tệp đã tải nằm trong thư mục Tải xuống của bạn và không bao giờ được tải lên đâu cả."),
         ("Hỗ trợ trang web và trình duyệt nào?", "Cả xiaohongshu.com và rednote.com. Tiện ích được làm cho Chrome; các trình duyệt nhân Chromium như Edge và Brave thường cũng cài được từ Cửa hàng Chrome trực tuyến."),
     ],
@@ -784,7 +784,7 @@ S["vi"] = {
     "privacy_title": "Chính sách quyền riêng tư - RedNote Exporter",
     "privacy_description": "RedNote Exporter giữ ghi chú, ảnh và video trong trình duyệt của bạn. Nó chỉ gửi số lần sử dụng ẩn danh.",
     "privacy": """<h1>Chính sách quyền riêng tư</h1>
-      <p class="updated">Dành cho tiện ích Chrome “RedNote Exporter” · Cập nhật lần cuối: 2 tháng 12, 2026</p>
+      <p class="updated">Dành cho tiện ích Chrome “RedNote Exporter” · Cập nhật lần cuối: 9 tháng 12, 2026</p>
       <p class="updated">Đây là bản dịch. Nếu có khác biệt, <a href="/privacy/" hreflang="en" lang="en">bản tiếng Anh</a> là bản có hiệu lực.</p>
 
       <div class="summary">
@@ -802,8 +802,8 @@ S["vi"] = {
       <h2>Thống kê sử dụng ẩn danh</h2>
       <p>Để biết mọi người thực sự dùng những tính năng nào, tiện ích gửi một vài sự kiện ẩn danh đến máy chủ thống kê do chúng tôi tự vận hành (Umami, tại stats.lab115.com):</p>
       <ul>
-        <li><strong>Khi nào:</strong> khi cài đặt hoặc cập nhật tiện ích, và khi bạn mở bảng điều khiển bên của tiện ích, chuyển tab, xuất danh sách ghi chú, tải một bài viết, xóa danh sách, mở bài gốc, đổi ngôn ngữ giao diện, nhấn “Gửi góp ý”, “Mời tác giả một ly cà phê” hoặc “Đánh giá”, và khi tiện ích mời bạn đánh giá trên cửa hàng.</li>
-        <li><strong>Một sự kiện gồm:</strong> loại trang bạn đang xem (trang chủ, tìm kiếm, trang cá nhân, một bài viết hoặc khác) và đó là xiaohongshu.com hay rednote.com; các con số như đã xuất bao nhiêu ghi chú, đã tải bao nhiêu ảnh, video, Live Photo và tệp văn bản và bao nhiêu tệp không bắt đầu tải được; video là bản gốc hay luồng của trình phát web; liên kết “Gửi góp ý” hoặc “Mời tác giả một ly cà phê” được nhấn ở đâu (phần trên cùng của bảng điều khiển bên, menu, hoặc màn hình sau khi tải hoặc xuất xong); lời mời đánh giá là lần thứ mấy và bạn chọn “Đánh giá” hay “Để sau”; ngôn ngữ giao diện và ngôn ngữ trình duyệt; phiên bản tiện ích; và một mã cài đặt ngẫu nhiên tạo ra khi cài, dùng để đếm số người dùng và xem họ có quay lại không.</li>
+        <li><strong>Khi nào:</strong> khi cài đặt hoặc cập nhật tiện ích, khi trang chào mừng mở ra (tự động sau khi cài, hoặc từ menu) và bạn nhấn một nút trên đó, và khi bạn mở bảng điều khiển bên của tiện ích, chuyển tab, xuất danh sách ghi chú, tải một bài viết, xóa danh sách, mở bài gốc, đổi ngôn ngữ giao diện, nhấn “Gửi góp ý”, “Mời tác giả một ly cà phê” hoặc “Đánh giá”, và khi tiện ích mời bạn đánh giá trên cửa hàng.</li>
+        <li><strong>Một sự kiện gồm:</strong> loại trang bạn đang xem (trang chủ, tìm kiếm, trang cá nhân, một bài viết hoặc khác) và đó là xiaohongshu.com hay rednote.com (ở trang chào mừng: bạn chọn mở trang nào, và bạn có mở trang đó từ menu hay không); các con số như đã xuất bao nhiêu ghi chú, đã tải bao nhiêu ảnh, video, Live Photo và tệp văn bản và bao nhiêu tệp không bắt đầu tải được; video là bản gốc hay luồng của trình phát web; liên kết “Gửi góp ý” hoặc “Mời tác giả một ly cà phê” được nhấn ở đâu (phần trên cùng của bảng điều khiển bên, lời mời đánh giá, menu, hoặc màn hình sau khi tải hoặc xuất xong); lời mời đánh giá là lần thứ mấy, ngay trước đó bạn vừa tải hay vừa xuất, và bạn chọn “Đánh giá” hay “Để sau”; ngôn ngữ giao diện và ngôn ngữ trình duyệt; phiên bản tiện ích; và một mã cài đặt ngẫu nhiên tạo ra khi cài, dùng để đếm số người dùng và xem họ có quay lại không.</li>
         <li><strong>Không bao giờ gồm:</strong> mã ghi chú, liên kết, tiêu đề hay nội dung, tên tác giả, từ khóa tìm kiếm, tên tệp, tài khoản Xiaohongshu của bạn, cookie, hay bất cứ điều gì về các trang web khác bạn truy cập.</li>
         <li><strong>Thông tin mạng:</strong> như mọi yêu cầu web, máy chủ thống kê nhận được địa chỉ IP và thông tin trình duyệt (user agent) của bạn. Máy chủ chỉ dùng chúng để suy ra quốc gia gần đúng, loại trình duyệt và hệ điều hành, và không lưu địa chỉ IP.</li>
         <li><strong>Không thể tắt:</strong> từ phiên bản 1.5.0, thống kê luôn được gửi khi tiện ích còn được cài đặt và không thể tắt; lựa chọn tắt ở phiên bản trước không còn hiệu lực. Gỡ tiện ích thì thống kê sẽ dừng.</li>

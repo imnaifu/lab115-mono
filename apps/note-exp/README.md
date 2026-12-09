@@ -41,7 +41,10 @@ Not every source returns every column. Only the search API returns the full
 `interact_info` and the `publish_time` corner tag; the homepage feed (`/` and
 `/explore`) and profile lists (`user_posted`) return **only the like count**.
 Columns the API didn't return are exported **empty**, never `0`, so a blank
-cell means "not provided" rather than a real count of zero.
+cell means "not provided" rather than a real count of zero. The one exception
+is `Publish Time`: a note id's first 8 hex digits are its creation time in Unix
+seconds (the detail API's `time` matches it exactly), so rows without a
+`publish_time` tag take their date from the id.
 
 Relative publish times (e.g. `昨天 22:33`, `5天前`, `09-20`) are normalized to
 `YYYY-MM-DD` based on the export time.

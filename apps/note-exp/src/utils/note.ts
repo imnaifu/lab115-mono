@@ -43,6 +43,25 @@ function normalizeCount(text: string): string {
   return String(Math.round(Number(match[1]) * unit));
 }
 
+// Earliest plausible note: Xiaohongshu launched in 2013.
+const EARLIEST_NOTE_S = Date.UTC(2013, 0, 1) / 1000;
+const DAY_S = 24 * 60 * 60;
+
+/**
+ * The publish date hidden in a note id. Ids are 24 hex digits laid out like a
+ * MongoDB ObjectId, whose first 8 digits are the creation time in Unix seconds;
+ * the note detail's `time` field matches it to the second. Home feed, profile
+ * and featured-video cards carry no date at all, so this fills their Publish
+ * Time column without fetching each note. Anything that doesn't decode to a
+ * sane date gives "" (left blank, like any value the API didn't send).
+ */
+export function publishTimeFromId(noteId: string): string {
+  if (!/^[0-9a-f]{24}$/i.test(noteId)) return "";
+  const seconds = parseInt(noteId.slice(0, 8), 16);
+  if (seconds < EARLIEST_NOTE_S || seconds > Date.now() / 1000 + DAY_S) return "";
+  return formatDate(new Date(seconds * 1000));
+}
+
 /** A note card's image links (only search cards and note details have them). */
 function listImageUrls(note: any): string[] {
   if (!Array.isArray(note?.image_list)) return [];
@@ -83,12 +102,17 @@ export function parseNoteToPostData(
 
   const imageUrls = listImageUrls(note);
 
+  const noteId = raw.id ?? note.note_id ?? "";
+
   // Prefer the corner tag explicitly marked as publish_time; some items put a
   // location tag at index 0, so picking by type is more reliable than [0].
+  // Cards without one (home feed, profile, featured videos) take the date
+  // from the note id instead.
   const publishTimeTag = Array.isArray(note.corner_tag_info)
     ? note.corner_tag_info.find((tag: any) => tag?.type === "publish_time")
     : null;
-  const publishTime = normalizePublishTime(publishTimeTag?.text ?? "");
+  const publishTime =
+    normalizePublishTime(publishTimeTag?.text ?? "") || publishTimeFromId(noteId);
 
   const likeCount = toCountText(note.interact_info?.liked_count);
   const collectCount = toCountText(note.interact_info?.collected_count);
@@ -102,7 +126,6 @@ export function parseNoteToPostData(
   // Build a link to the note's detail page from its id. The xsec_token (when
   // present on the item) is required for the link to open without a login
   // wall, so include it as a query param when available.
-  const noteId = raw.id ?? note.note_id ?? "";
   const xsecToken = raw.xsec_token ?? note.user?.xsec_token ?? "";
   const noteUrl = noteId
     ? `${baseOrigin}/explore/${noteId}${

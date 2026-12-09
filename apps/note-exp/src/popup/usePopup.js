@@ -136,10 +136,6 @@ export default function usePopup(lang) {
   // as soon as a script answers.
   const [pageStale, setPageStale] = useState(false);
 
-  // "download" / "export" when the finished sheet should ask for a store
-  // rating instead of showing the tip line (rate.js decides); null otherwise.
-  const [rateAsk, setRateAsk] = useState(null);
-
   const bodyRef = useRef(null);
   // Kind of page the active tab shows ({ site, page }), for the stats.
   const pageRef = useRef({ site: "other", page: "other" });
@@ -217,8 +213,9 @@ export default function usePopup(lang) {
         });
         answered = true;
         setPageStale(false);
-        // Home feed and profile cards lack the images, publish time and most
-        // counts; a note the user opened has them in its detail.
+        // Home feed and profile cards lack the images and most counts (their
+        // publish time comes from the note id); a note the user opened has
+        // them in its detail.
         const detailCards = new Map(
           postItemsRef.current.map((item) => [item?.note_card?.note_id ?? item?.id, item?.note_card]),
         );
@@ -340,8 +337,8 @@ export default function usePopup(lang) {
     if (!data.length) return;
 
     track("export", { ...pageRef.current, notes: data.length });
-    setRateAsk(null);
-    recordSuccess("export").then((ask) => ask && setRateAsk("export"));
+    // May put up the rating card (RatePrompt watches rate.js's state).
+    recordSuccess("export");
     const csv = convertToCSV(data);
     // Filename: "yyyy-mm-dd hh-mm-ss rednote-notes.csv" (nowStamp(): local
     // time, filename-safe dashes). The list can mix sources
@@ -429,7 +426,6 @@ export default function usePopup(lang) {
   // `labels` are the .txt field labels in the UI language (L.txt).
   async function runDownload(labels) {
     if (!post || !selCount) return;
-    setRateAsk(null);
     setPPhase("downloading");
     setDlPct(0);
     setDlDone(0);
@@ -524,7 +520,7 @@ export default function usePopup(lang) {
     });
     // At least one file started: that counts as the extension having worked.
     if (failed < jobs.length) {
-      recordSuccess("download").then((ask) => ask && setRateAsk("download"));
+      recordSuccess("download");
     }
     after(300, () => setPPhase("done"));
   }
@@ -547,7 +543,6 @@ export default function usePopup(lang) {
     bodyRef,
     pageStale,
     reloadPage,
-    rateAsk,
     // post
     pPhase,
     setPPhase,

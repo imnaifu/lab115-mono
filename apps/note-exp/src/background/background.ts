@@ -206,6 +206,9 @@ async function attachToOpenTabs(): Promise<void> {
 chrome.runtime.onInstalled.addListener((details) => {
   if (details.reason === "install") {
     track("install");
+    // Show where the icon is and how to start (welcome.jsx); a third of new
+    // installs never found the side panel on their own.
+    chrome.tabs.create({ url: chrome.runtime.getURL("welcome.html") }).catch(() => {});
   } else if (details.reason === "update") {
     const version = chrome.runtime.getManifest().version;
     // Chrome also fires "update" on a reload with the same version (development).

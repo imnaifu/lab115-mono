@@ -6,13 +6,23 @@ import { track } from "./stats.js";
 // that sends only the happy ones to the store (store policy forbids both
 // incentives and steering ratings).
 //
+// Since 1.6.0 the request is a card at the top of the side panel that stays
+// until it is answered. Up to 1.5.8 it sat on the sheet after a download or
+// export, which people closed or which went away by itself when they opened
+// the next note: 54 asks, no "Rate it" press. A request nobody saw shouldn't
+// use up an ask, so state from that scheme starts over (see readState).
+//
 // Everything lives in one chrome.storage.local entry; the privacy policy
 // (site/strings.py) lists it, so keep the two in step.
 
 const STATE_KEY = "rate";
-// First ask: from the 3rd successful download/export, and not on the day of
-// the first one, which skips people who install, bulk-download once and leave.
-const FIRST_ASK_SUCCESSES = 3;
+// Marks state kept by the card scheme; older state had its asks on the sheet.
+const SCHEME = 2;
+// First ask: right after the first successful download/export, while the
+// extension has just done its job. (Up to 1.5.8 it waited for the 3rd success
+// on a later day, which most people never reach: many install, use it once and
+// remove it within minutes.)
+const FIRST_ASK_SUCCESSES = 1;
 // Second (and last) ask: 14 days after the first, with 5 more successes since.
 const REASK_DAYS = 14;
 const REASK_SUCCESSES = 5;
@@ -28,76 +38,110 @@ export function reviewsUrl(lang) {
   return `${REVIEWS}?hl=${STORE_HL[lang] || "en"}`;
 }
 
-/** Local calendar day as "YYYY-MM-DD". */
-function today() {
-  const now = new Date();
-  const pad = (value) => String(value).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+function normalize(stored) {
+  const state = {
+    scheme: SCHEME,
+    successes: 0,
+    asks: 0,
+    lastAskAt: 0,
+    lastAskSuccesses: 0,
+    pending: false, // the card is showing, waiting for "Rate it" or "Later"
+    rated: false, // pressed a rate link: never ask again
+    ...(stored || {}),
+  };
+  if (stored && stored.scheme !== SCHEME) {
+    // Asks made on the old sheet don't count; successes and "rated" stay.
+    state.scheme = SCHEME;
+    state.asks = 0;
+    state.lastAskAt = 0;
+    state.lastAskSuccesses = 0;
+    state.pending = false;
+    delete state.firstDay; // only the old "not on the first day" rule used it
+  }
+  return state;
 }
 
 async function readState() {
   const stored = await chrome.storage.local.get(STATE_KEY);
-  return {
-    successes: 0,
-    firstDay: "", // day of the first counted success
-    asks: 0,
-    lastAskAt: 0,
-    lastAskSuccesses: 0,
-    rated: false, // pressed a rate link: never ask again
-    ...(stored[STATE_KEY] || {}),
-  };
+  return normalize(stored[STATE_KEY]);
 }
 
 function writeState(state) {
   return chrome.storage.local.set({ [STATE_KEY]: state });
 }
 
+/** Whether the card should show: asked and not yet answered. */
+function cardShowing(state) {
+  return state.pending && !state.rated;
+}
+
 /**
- * Counts one successful download or export (`where`) and resolves true when
- * this is the moment to ask for a rating; the ask is recorded right away, so a
- * sheet closed without an answer still uses it up.
+ * Calls `onChange(showing)` with whether the rating card should show now and
+ * whenever that changes (a success elsewhere in the panel, an answer from the
+ * ⋯ menu, or another window's panel). Returns the unsubscribe function.
+ */
+export function watchCard(onChange) {
+  readState()
+    .then((state) => onChange(cardShowing(state)))
+    .catch(() => {});
+  const listener = (changes, area) => {
+    if (area === "local" && changes[STATE_KEY]) onChange(cardShowing(normalize(changes[STATE_KEY].newValue)));
+  };
+  chrome.storage.onChanged.addListener(listener);
+  return () => chrome.storage.onChanged.removeListener(listener);
+}
+
+/**
+ * Counts one successful download or export (`where`) and, when it is time to
+ * ask, puts the card up (watchCard sees the change). The ask counts from the
+ * moment the card appears, answered or not.
  */
 export async function recordSuccess(where) {
   try {
     const state = await readState();
     state.successes += 1;
-    const day = today();
-    if (!state.firstDay) state.firstDay = day;
-    let ask = false;
-    if (!state.rated && state.asks < MAX_ASKS) {
-      ask =
+    if (!state.rated && !state.pending && state.asks < MAX_ASKS) {
+      const ask =
         state.asks === 0
-          ? state.successes >= FIRST_ASK_SUCCESSES && day !== state.firstDay
+          ? state.successes >= FIRST_ASK_SUCCESSES
           : Date.now() - state.lastAskAt >= REASK_DAYS * DAY_MS &&
             state.successes - state.lastAskSuccesses >= REASK_SUCCESSES;
-    }
-    if (ask) {
-      state.asks += 1;
-      state.lastAskAt = Date.now();
-      state.lastAskSuccesses = state.successes;
-      track("rate_prompt", { where, n: state.asks });
+      if (ask) {
+        state.asks += 1;
+        state.lastAskAt = Date.now();
+        state.lastAskSuccesses = state.successes;
+        state.pending = true;
+        // `where` is where the card shows; `after` is what just succeeded.
+        track("rate_prompt", { where: "panel", n: state.asks, after: where });
+      }
     }
     await writeState(state);
-    return ask;
   } catch {
     // storage unavailable: just don't ask
-    return false;
   }
 }
 
-/** Pressed a rate link (`where`: download, export or menu): stop asking. */
+/** Pressed a rate link (`where`: panel or menu): stop asking. */
 export async function markRated(where) {
   track("rate_click", { where });
   try {
     const state = await readState();
     state.rated = true;
+    state.pending = false;
     await writeState(state);
   } catch {
     // storage unavailable: at worst it asks once more
   }
 }
 
-/** Pressed "Later" on the request. */
-export function markLater(where) {
-  track("rate_later", { where });
+/** Pressed "Later" on the card: hide it until the second ask is due. */
+export async function markLater() {
+  track("rate_later", { where: "panel" });
+  try {
+    const state = await readState();
+    state.pending = false;
+    await writeState(state);
+  } catch {
+    // storage unavailable: the card comes back next time
+  }
 }

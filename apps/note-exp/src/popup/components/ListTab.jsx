@@ -1,7 +1,6 @@
 import Icon from './Icon.jsx';
 import NoteRow from './NoteRow.jsx';
 import TipLink from './TipLink.jsx';
-import RatePrompt from './RatePrompt.jsx';
 import { Spinner, Btn, Progress, Overlay, Sheet, SheetIcon, EmptyState, Notice } from './ui.jsx';
 
 export default function ListTab({ L, s }) {
@@ -81,7 +80,7 @@ export default function ListTab({ L, s }) {
                   </div>
                   <div className="text-[12px] text-ink-muted">{L.savedTo}</div>
                 </Notice>
-                {/* Why some rows' image, date and count columns are thin. */}
+                {/* Why some rows' image and count columns are thin. */}
                 {s.exportCoverOnly > 0 && (
                   <div className="text-[12px] leading-[18px] text-ink-muted text-left mt-2.5">
                     {L.coverOnly(s.exportCoverOnly)}
@@ -92,7 +91,7 @@ export default function ListTab({ L, s }) {
                     {L.done}
                   </Btn>
                 </div>
-                {s.rateAsk === 'export' ? <RatePrompt where="export" /> : <TipLink where="export" />}
+                <TipLink where="export" />
               </>
             )}
           </Sheet>

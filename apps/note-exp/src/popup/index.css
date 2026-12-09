@@ -69,6 +69,11 @@ body {
   width: 100%;
   height: 100%;
 }
+/* The welcome tab (welcome.html) is an ordinary page: it grows and scrolls. */
+body.welcome {
+  height: auto;
+  min-height: 100vh;
+}
 
 /* CJK face per UI language (<html lang> is set by LangProvider). The default
    stacks are Simplified Chinese faces, which would draw Japanese kanji in

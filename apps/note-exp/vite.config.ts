@@ -10,6 +10,8 @@ export default defineConfig({
     rollupOptions: {
       input: {
         sidepanel: resolve(__dirname, "src/popup/sidepanel.html"),
+        // Opened once after install (background.ts).
+        welcome: resolve(__dirname, "src/popup/welcome.html"),
         background: resolve(__dirname, "src/background/background.ts"),
         content: resolve(__dirname, "src/content/content.ts"),
         injected: resolve(__dirname, "src/content/injected.ts"),
@@ -25,6 +27,9 @@ export default defineConfig({
           }
           if (chunkInfo.name === "injected") {
             return "injected.js";
+          }
+          if (chunkInfo.name === "welcome") {
+            return "welcome.js";
           }
           // Side panel script goes to root (sidepanel.html is also at root)
           return "sidepanel.js";
@@ -63,17 +68,16 @@ export default defineConfig({
         if (existsSync("_locales")) {
           cpSync("_locales", "dist/_locales", { recursive: true });
         }
-        // Move sidepanel.html from nested location to root if it exists
-        const nestedHtml = "dist/src/popup/sidepanel.html";
-        const rootHtml = "dist/sidepanel.html";
-        if (existsSync(nestedHtml)) {
-          copyFileSync(nestedHtml, rootHtml);
-          // Clean up nested directory structure
-          try {
-            rmSync("dist/src", { recursive: true, force: true });
-          } catch (e) {
-            // Ignore errors if directory doesn't exist or can't be removed
-          }
+        // Move the HTML pages from their nested location to the root
+        for (const page of ["sidepanel.html", "welcome.html"]) {
+          const nestedHtml = `dist/src/popup/${page}`;
+          if (existsSync(nestedHtml)) copyFileSync(nestedHtml, `dist/${page}`);
+        }
+        // Clean up nested directory structure
+        try {
+          rmSync("dist/src", { recursive: true, force: true });
+        } catch (e) {
+          // Ignore errors if directory doesn't exist or can't be removed
         }
       },
     },

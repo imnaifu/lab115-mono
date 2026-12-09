@@ -1,66 +1,82 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useLang } from '../i18n.jsx';
-import { markLater, markRated, reviewsUrl } from '../rate.js';
+import { markLater, markRated, reviewsUrl, watchCard } from '../rate.js';
 import { feedbackUrl } from '../site.js';
 import { track } from '../stats.js';
 import useInstallId from '../useInstallId.js';
 import Icon from './Icon.jsx';
 
-// The rating request, in place of the "Buy me a coffee" line on a finished
-// download or export when rate.js says it is time (`where` is "download" or
-// "export"). The feedback link is always beside it, so nobody is steered: an
-// unhappy user sees an equal way to speak up. "Rate it" is a secondary pill,
-// since "Done" above it is the sheet's one primary button.
-export default function RatePrompt({ where }) {
+// How long "Thank you!" stays before the card goes.
+const THANKS_MS = 3000;
+
+// The rating request: a card at the top of the side panel, from the first
+// successful download or export until it is answered (rate.js decides when).
+// It stays across panel openings, since a request that vanishes with the next
+// note was never seen. The feedback link is always beside it, so nobody is
+// steered: an unhappy user sees an equal way to speak up. "Rate it" is a
+// secondary pill, since the footer already holds the view's one primary
+// button.
+export default function RatePrompt() {
   const { L, lang } = useLang();
   const installId = useInstallId();
-  const [answer, setAnswer] = useState(''); // '' | 'rated' | 'later'
+  const [showing, setShowing] = useState(false);
+  const [thanks, setThanks] = useState(false);
 
-  if (answer === 'later') return null;
+  useEffect(() => watchCard(setShowing), []);
+
+  useEffect(() => {
+    if (!thanks) return undefined;
+    const timer = setTimeout(() => setThanks(false), THANKS_MS);
+    return () => clearTimeout(timer);
+  }, [thanks]);
+
+  if (thanks) {
+    return (
+      <div className="mx-4 my-3 shrink-0 rounded-md bg-success-soft px-3.5 py-2.5 text-[13px] leading-[20px] font-bold text-success rx-fade">
+        {L.rateThanks}
+      </div>
+    );
+  }
+  if (!showing) return null;
   return (
-    <div className="mt-3 rounded-md bg-paper-soft px-3.5 py-3">
-      {answer === 'rated' ? (
-        <div className="text-[13px] leading-[20px] font-bold text-success">{L.rateThanks}</div>
-      ) : (
-        <>
-          <div className="text-[13px] leading-[20px] text-ink [text-wrap:pretty]">{L.rateAsk}</div>
-          <div className="mt-2.5 flex items-center justify-center gap-2">
-            <a
-              href={reviewsUrl(lang)}
-              target="_blank"
-              rel="noreferrer"
-              onClick={() => {
-                markRated(where);
-                setAnswer('rated');
-              }}
-              className="inline-flex items-center gap-1.5 whitespace-nowrap font-bold text-[13px] h-8 px-3.5 rounded-full border-2 border-line-strong bg-paper text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
-            >
-              <Icon name="star" size={14} />
-              {L.rateGo}
-            </a>
-            <button
-              onClick={() => {
-                markLater(where);
-                setAnswer('later');
-              }}
-              className="whitespace-nowrap font-bold text-[13px] h-8 px-3 rounded-full text-ink-muted hover:text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
-            >
-              {L.rateLater}
-            </button>
-          </div>
-        </>
-      )}
-      <div className="mt-2 text-[12px] text-ink-muted">
-        {L.rateIssue}{' '}
+    <div className="mx-4 my-3 shrink-0 rounded-md bg-brand-soft px-3.5 py-3 rx-fade">
+      <div className="flex gap-2.5 items-start">
+        <Icon name="star" size={18} className="mt-px text-brand shrink-0" />
+        <div className="text-[13px] leading-[20px] text-ink [text-wrap:pretty]">{L.rateAsk}</div>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
         <a
-          href={feedbackUrl(lang, where, installId)}
+          href={reviewsUrl(lang)}
           target="_blank"
           rel="noreferrer"
-          onClick={() => track('feedback_click', { where })}
-          className="font-bold text-link hover:underline"
+          onClick={() => {
+            // Thanks first: markRated's storage write hides the card itself.
+            setThanks(true);
+            markRated('panel');
+          }}
+          className="inline-flex items-center gap-1.5 whitespace-nowrap font-bold text-[13px] h-8 px-3.5 rounded-full border-2 border-line-strong bg-paper text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
         >
-          {L.feedback}
+          <Icon name="star" size={14} />
+          {L.rateGo}
         </a>
+        <button
+          onClick={() => markLater()}
+          className="whitespace-nowrap font-bold text-[13px] h-8 px-3 rounded-full text-ink-muted hover:text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
+        >
+          {L.rateLater}
+        </button>
+        <span className="ml-auto text-[12px] text-ink-muted whitespace-nowrap">
+          {L.rateIssue}{' '}
+          <a
+            href={feedbackUrl(lang, 'rate', installId)}
+            target="_blank"
+            rel="noreferrer"
+            onClick={() => track('feedback_click', { where: 'rate' })}
+            className="font-bold text-link hover:underline"
+          >
+            {L.feedback}
+          </a>
+        </span>
       </div>
     </div>
   );

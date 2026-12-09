@@ -281,7 +281,8 @@
    * the popup parser reads. These cards are flat (title, liked_count, user
    * {nickname, userid, images}, images_list holding just the cover, and
    * xsec_token on the item itself, no note_card) and carry nothing more: no
-   * publish time, no collect / comment / share counts.
+   * publish time (the parser takes it from the note id), no collect /
+   * comment / share counts.
    */
   function dualFeedToListItem(item: any): any | null {
     if (!item?.id) return null;

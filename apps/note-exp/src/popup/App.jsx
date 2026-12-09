@@ -2,6 +2,7 @@ import { LangProvider, useLang } from './i18n.jsx';
 import usePopup from './usePopup.js';
 import Header from './components/Header.jsx';
 import Tabs from './components/Tabs.jsx';
+import RatePrompt from './components/RatePrompt.jsx';
 import ListTab from './components/ListTab.jsx';
 import PostTab from './components/PostTab.jsx';
 import Icon from './components/Icon.jsx';
@@ -15,6 +16,8 @@ function Popup() {
     <div className="w-full h-full flex flex-col bg-paper text-ink text-[13px] font-sans overflow-hidden relative antialiased">
       <Header L={L} lang={lang} setLang={setLang} />
       <Tabs L={L} tab={s.tab} setTab={s.setTab} />
+      {/* Rating request: above the scrolling body so it stays in view on both tabs. */}
+      <RatePrompt />
 
       <div ref={s.bodyRef} className="flex-1 overflow-y-auto rx-scroll relative">
         {s.tab === 'list' ? <ListTab L={L} s={s} /> : <PostTab L={L} s={s} />}

@@ -3,7 +3,6 @@ import { track } from '../stats.js';
 import Icon from './Icon.jsx';
 import PhotoThumb from './PhotoThumb.jsx';
 import TipLink from './TipLink.jsx';
-import RatePrompt from './RatePrompt.jsx';
 import { Btn, Progress, Overlay, Sheet, SheetIcon, EmptyState, Notice, Label } from './ui.jsx';
 
 function Asset({ selected, onClick, children, thumb }) {
@@ -191,7 +190,7 @@ export default function PostTab({ L, s }) {
                   {L.done}
                 </Btn>
               </div>
-              {s.rateAsk === 'download' ? <RatePrompt where="download" /> : <TipLink where="download" />}
+              <TipLink where="download" />
             </>
           )}
         </Sheet>

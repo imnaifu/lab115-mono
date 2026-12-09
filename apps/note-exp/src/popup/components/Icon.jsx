@@ -21,6 +21,10 @@ const PATHS = {
   link: '<path d="M9 14a4 4 0 0 0 6 .5l2.5-2.5a4 4 0 0 0-5.7-5.7L10.5 7.7"/><path d="M15 10a4 4 0 0 0-6-.5L6.5 12a4 4 0 0 0 5.7 5.7L13.5 16.3"/>',
   globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/>',
   chevrondown: '<path d="M6 9l6 6 6-6"/>',
+  help: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.6.3-1 .9-1 1.6v.6"/><circle cx="12" cy="17" r="0.4" fill="currentColor"/>',
+  // Chrome's extensions (puzzle) button and the pin in its menu, for the welcome page.
+  puzzle: '<path d="M5 7h4a2 2 0 1 1 4 0h4v4a2 2 0 1 1 0 4v4H5z"/>',
+  pin: '<path d="M12 16v5"/><path d="M8 4h8"/><path d="M9.5 4v6L6 14h12l-3.5-4V4"/>',
 };
 
 export default function Icon({ name, size = 16, stroke = 2, fill = 'none', className = '' }) {
