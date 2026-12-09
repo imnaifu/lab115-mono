@@ -367,6 +367,77 @@ services:
       timeout: 5s
       retries: 5
 
+  # Sign-in for every lab115 site (auth.lab115.com): a self-hosted Logto (open source, MPL-2.0).
+  # Sites sign people in through it with standard OIDC, so one account works on all of them. It
+  # only says who someone is; each site keeps its own data. Separate from the game's Nakama, which
+  # is that game's own backend. Notes in the root README, "Sign-in (auth.lab115.com)".
+  logto:
+    # Pinned: every start applies the database changes up to the version named in the entrypoint
+    # below, so a bump changes both and is a deliberate step (back up ./data/logto-db first).
+    image: svhd/logto:1.47.0
+    restart: unless-stopped
+    depends_on:
+      logto-db:
+        condition: service_healthy
+    environment:
+      # One secret, set in Coolify (`openssl rand -hex 24`): the database password. Logto keeps its
+      # signing keys in the database (made on the first start), so there are none to manage here.
+      - LOGTO_SECRET=${LOGTO_SECRET:-}
+      - ENDPOINT=https://auth.lab115.com
+      # Behind Traefik: take the scheme and host from the X-Forwarded-* headers.
+      - TRUST_PROXY_HEADER=1
+    # The first start creates the tables and keys (`--swe` skips that once they exist); every start
+    # then applies the database changes up to this version. Without the secret it stops at `:?`
+    # instead of running against a database with no password.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        : "$${LOGTO_SECRET:?}"
+        export DB_URL="postgres://logto:$${LOGTO_SECRET}@logto-db:5432/logto"
+        npm run cli db seed -- --swe
+        npm run cli db alteration deploy 1.47.0
+        exec npm start
+    # The admin console (3002) stays on the server: its first visitor creates the admin account, so
+    # it must never be public. Reach it with `ssh -L 3002:127.0.0.1:7352 mydev`, then open
+    # http://localhost:3002 (the address Logto expects for it by default).
+    ports:
+      - "127.0.0.1:7352:3002"
+    labels:
+      - traefik.enable=true
+      - traefik.http.middlewares.gzip.compress=true
+      - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+      # HTTP → HTTPS redirect
+      - traefik.http.routers.logto-http.entryPoints=http
+      - traefik.http.routers.logto-http.rule=Host(`auth.lab115.com`)
+      - traefik.http.routers.logto-http.middlewares=redirect-to-https
+      # HTTPS router
+      - traefik.http.routers.logto-https.entryPoints=https
+      - traefik.http.routers.logto-https.rule=Host(`auth.lab115.com`)
+      - traefik.http.routers.logto-https.tls=true
+      - traefik.http.routers.logto-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.logto-https.middlewares=gzip
+      # Sign-in pages and the OIDC / management API; the container also listens on 3002 (above).
+      - traefik.http.services.logto.loadbalancer.server.port=3001
+
+  logto-db:
+    # Its own database, as nakama-db is: upgraded, backed up or dropped alone. No ports and no
+    # Traefik labels; only logto talks to it.
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      - POSTGRES_DB=logto
+      - POSTGRES_USER=logto
+      # Empty, the postgres image refuses to initialise: the loud failure wanted, as with nakama-db.
+      - POSTGRES_PASSWORD=${LOGTO_SECRET:-}
+    volumes:
+      - ./data/logto-db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U logto -d logto"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
   # Simulation Lab (apps/simulation-lab): the interactive preview of the simulation videos, a
   # static Vite build behind nginx with the published narration clips. Rendering stays local.
   video:

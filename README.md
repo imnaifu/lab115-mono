@@ -61,6 +61,34 @@ npm run dev      # http://localhost:3000
 npm run build    # production build (output: standalone)
 ```
 
+## Sign-in (auth.lab115.com)
+
+One account for every lab115 site: a self-hosted [Logto](https://github.com/logto-io/logto)
+(open source, MPL-2.0), the `logto` + `logto-db` services in `docker-compose.yml`. Sites sign
+people in through it with standard OIDC (PKCE for static sites such as lingo), so any app can
+use it. It only answers *who is this*; each site stores its own data and checks Logto's access
+token (a JWT, verified against `https://auth.lab115.com/oidc/jwks`) before reading or writing it.
+It is not the game's Nakama (`apps/survivors`), which stays that game's own backend.
+
+- **Secret**: Coolify needs `LOGTO_SECRET` (`openssl rand -hex 24`) *before* the first deploy;
+  it is the database password, and without it `logto-db` refuses to initialise and `logto` stops.
+  Logto keeps its signing keys in the database. Changing the secret later also needs
+  `ALTER USER logto PASSWORD '…'` inside `logto-db`, since Postgres keeps the first password.
+- **Admin console** is never public: its first visitor gets to create the admin account. It
+  listens only on the server (`127.0.0.1:7352`):
+  `ssh -L 3002:127.0.0.1:7352 mydev`, then open http://localhost:3002. Create the admin account
+  there right after the first deploy.
+- **Sign-in methods** are set in the console (Connectors, Sign-in experience). For now only
+  email with a one-time code, sent over SMTP through Resend (`smtp.resend.com`, port 465, user
+  `resend`, password a Resend API key; `lab115.com` is already a verified sending domain there).
+  Later options: Sign in with Apple (needs a paid Apple Developer account), Google (does not load
+  in mainland China), WeChat (needs a reviewed WeChat Open Platform website app).
+- **Adding a site**: in the console create an Application (Single page app for a static site,
+  Traditional web for a server-rendered one), list its sign-in and sign-out redirect URLs, and use
+  the matching Logto SDK (`@logto/browser` for a plain static page).
+- **Upgrading**: back up `./data/logto-db`, then change the image tag *and* the version in
+  `db alteration deploy` together; the next start applies that version's database changes.
+
 ---
 
 ## apps/home
