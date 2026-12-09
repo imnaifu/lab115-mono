@@ -13,6 +13,8 @@ next-env.d.ts
 # Anchored so it can't swallow source dirs like apps/converter/src/data/.
 /data/
 /apps/*/data/
+# Built verification-code emails and their previews (auth/email/build.py).
+/auth/email/out/
 
 
 # Secrets

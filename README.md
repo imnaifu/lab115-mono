@@ -66,9 +66,12 @@ npm run build    # production build (output: standalone)
 One account for every lab115 site: a self-hosted [Logto](https://github.com/logto-io/logto)
 (open source, MPL-2.0), the `logto` + `logto-db` services in `docker-compose.yml`. Sites sign
 people in through it with standard OIDC (PKCE for static sites such as lingo), so any app can
-use it. It only answers *who is this*; each site stores its own data and checks Logto's access
-token (a JWT, verified against `https://auth.lab115.com/oidc/jwks`) before reading or writing it.
-It is not the game's Nakama (`apps/survivors`), which stays that game's own backend.
+use it. Small per-person data can live in the account itself: each site keeps one section of
+the account's custom data (lingo's progress is `customData.lingo`), read and written from the
+browser through Logto's Account API (`/api/my-account`; a write replaces the whole object, so
+read it, change your section, send it all). Anything bigger gets its own API that checks Logto's
+access token (a JWT, verified against `https://auth.lab115.com/oidc/jwks`). It is not the game's
+Nakama (`apps/survivors`), which stays that game's own backend.
 
 - **Secret**: Coolify needs `LOGTO_SECRET` (`openssl rand -hex 24`) *before* the first deploy;
   it is the database password, and without it `logto-db` refuses to initialise and `logto` stops.
@@ -78,14 +81,42 @@ It is not the game's Nakama (`apps/survivors`), which stays that game's own back
   listens only on the server (`127.0.0.1:7352`):
   `ssh -L 3002:127.0.0.1:7352 mydev`, then open http://localhost:3002. Create the admin account
   there right after the first deploy.
-- **Sign-in methods** are set in the console (Connectors, Sign-in experience). For now only
-  email with a one-time code, sent over SMTP through Resend (`smtp.resend.com`, port 465, user
-  `resend`, password a Resend API key; `lab115.com` is already a verified sending domain there).
-  Later options: Sign in with Apple (needs a paid Apple Developer account), Google (does not load
-  in mainland China), WeChat (needs a reviewed WeChat Open Platform website app).
+- **Data**: accounts, sessions and the sites' custom data are all in `logto-db` on this server
+  (`./data/logto-db`). Nothing backs it up yet.
+- **Sign-in methods** are set in the console (Connectors, Sign-in experience):
+  - **Email + one-time code**, the only way to sign up and the only email sign-in (no username,
+    no password). The code goes out over SMTP through Resend (`smtp.resend.com`, port 465 with the
+    connector's **Secure** switch on, user `resend`, password a Resend API key; `lab115.com` is
+    already a verified sending domain there). Port 465 is TLS from the first byte: with Secure off
+    both sides wait for the other and the test mail times out. Port 587 with Secure off also works.
+  - **Google** (does not load in mainland China, so email stays). A *Web application* OAuth client
+    in Google Cloud: JavaScript origin `https://auth.lab115.com`, redirect URI the **Callback URI**
+    shown on the Google connector's page in the console; the consent screen is published, or only
+    listed test users get in. The client secret lives only in the connector. The connector's target
+    is `google`: a site can skip Logto's page and go straight to Google with the SDK's
+    `directSignIn: { method: 'social', target: 'google' }`.
+  - **Automatically link accounts with the same identifier** is on (Sign-up and sign-in, under
+    Social sign-in), so Google sign-in with an email that already signed up by code lands in the
+    same account.
+  - Later options: Sign in with Apple (needs a paid Apple Developer account), WeChat (needs a
+    reviewed WeChat Open Platform website app).
+- **Code emails**: one template per language and email type, built by `auth/email/build.py`
+  (zh-CN, zh-TW, zh-HK, en, ja, ko; Sokosoko look, sender `lab115 <auth@lab115.com>`; previews in
+  `auth/email/out/`) and sent to Logto with `auth/email/upload.py`. Logto picks the sign-in
+  page's language (from the browser), then the fallback language `en`, then the SMTP connector's
+  own templates. Uploading needs a machine-to-machine app with the *Logto Management API access*
+  role, its id and secret in `~/.config/secrets/logto.env` as `LOGTO_M2M_APP_ID` /
+  `LOGTO_M2M_APP_SECRET` (it can change anything in Logto, so it lives only there):
+  `python3 -I auth/email/build.py`, then
+  `set -a; . ~/.config/secrets/logto.env; set +a; python3 -I auth/email/upload.py`.
+- **Look** (Sign-in experience → Branding): logo and favicon `https://lab115.com/favicon.svg`,
+  brand colour ink `#2F3542`. Logto always puts white text on the brand colour, so lab115's yellow
+  would be unreadable there.
 - **Adding a site**: in the console create an Application (Single page app for a static site,
   Traditional web for a server-rendered one), list its sign-in and sign-out redirect URLs, and use
-  the matching Logto SDK (`@logto/browser` for a plain static page).
+  the matching Logto SDK (`@logto/browser` for a plain static page). To keep data in the account,
+  ask for the `custom_data` scope, and make sure **Account center → Enable Account API** is on
+  with Custom data set to Edit.
 - **Upgrading**: back up `./data/logto-db`, then change the image tag *and* the version in
   `db alteration deploy` together; the next start applies that version's database changes.
 
