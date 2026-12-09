@@ -8,8 +8,10 @@
 
 @font-face {
 	font-family: "Survivors Nunito";
-	/* Nunito.ttf is the game's subset, variable in weight (tools/subset_fonts.py). */
-	src: url("loading/Nunito.ttf") format("truetype");
+	/* Nunito.ttf is the game's subset, variable in weight (tools/subset_fonts.py). Relative to
+	   this stylesheet, which sits in loading/ beside it: "loading/Nunito.ttf" until 0.6.2 asked for
+	   loading/loading/Nunito.ttf, a 404, so the page fell back to the system's wider bold. */
+	src: url("Nunito.ttf") format("truetype");
 	font-weight: 200 1000;
 	font-display: swap;
 }
@@ -118,8 +120,10 @@ body {
 }
 
 .ld-en .ld-title {
-	/* 9.5vw until 0.5.8; a notch smaller for the badge beside it on a narrow phone. */
-	font-size: clamp(28px, 8.5vw, 56px);
+	/* 9.5vw until 0.5.8, 8.5vw until 0.6.2 (the user's screenshot from Safari in English: the name
+	   cut off at both sides). The badge's 1.13em, the name's about 11.5em in Nunito and the 12px
+	   padding have to fit .ld's 88vw: at most about 6.8vw, so 6.6vw (26px on a 393px phone). */
+	font-size: clamp(20px, 6.6vw, 56px);
 	letter-spacing: 0;
 }
 
@@ -420,6 +424,12 @@ body {
 	.ld-en .ld-title {
 		margin-bottom: 56px;
 		font-size: 76px;
+	}
+
+	/* The English name at 76px is about 960px wide: on a window not much wider than this
+	   breakpoint it ran off the sides too (0.6.2). */
+	.ld-en .ld-title {
+		font-size: min(76px, 6.6vw);
 	}
 
 	.ld-lane {

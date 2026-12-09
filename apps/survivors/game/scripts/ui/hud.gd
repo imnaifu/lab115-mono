@@ -36,8 +36,8 @@ const LOW_HP_RATIO := 0.35
 ## How red the screen's edges flash for a hit just taken (of the low-health vignette's full red).
 const HURT_FLASH := 0.6
 const XP_BAR_SIZE := Vector2(96, 18)
-## The boss bar sits under the clock; on an upright phone it must clear the buttons and the
-## district on the right (the minimap was there too until .44).
+## The boss bar sits under the clock; on an upright phone it must clear the buttons on the right
+## (the district's name was there too until 0.6.2, the minimap until .44).
 const BOSS_BAR_WIDTH := 110.0
 const BOSS_BAR_WIDTH_PORTRAIT := 80.0
 ## Level-up cards side by side when there are more than three of them (luck's extra card).
@@ -52,7 +52,7 @@ const NAME_CHECK_DELAY := 0.4
 ## 40 since 0.1.0 (the user: 大招改小一点); 48 until then.
 const ULTIMATE_SIZE := 40.0
 ## Room between the district over it and the 技能 button (0.1.1, the user: 大招位置稍微往下一点，和地图
-## 名字靠太近了): on top of the column's own 6.
+## 名字靠太近了): on top of the column's own 6. Since 0.6.2 it's under the kills and pause row.
 const ULTIMATE_GAP := 12.0
 ## How long the first-boss hint saying what the 大招 does stays up: longer than a toast, it's a
 ## sentence to read.
@@ -132,7 +132,8 @@ var _ultimate_sparks_at := -INF
 var _spark_rng := RandomNumberGenerator.new()
 ## The cut-in playing while a 技能 is set off (0.1.1), freed when it is over.
 var _cut_in: SkillCutIn
-## The top bar's right-hand column (kills and pause, the district), where the 大招 button sits.
+## The top bar's right-hand column (kills and pause; the district too until 0.6.2), where the 大招
+## button sits.
 var _top_right: VBoxContainer
 ## The result screen's line about the clear-time board (.78): its rank, or a button to pick a 昵称.
 var _board_row: VBoxContainer
@@ -151,10 +152,6 @@ var _boss_name: Label
 var _boss_more: Label
 var _boss_progress: ProgressBar
 var _kills_label: Label
-var _district_label: Label
-## The district's own icon beside its name (the map's DISTRICTS `icon`, .37).
-var _district_icon: TextureRect
-var _district := ""
 var _pause_button: Button
 var _recalibrate_button: Button
 var _weapon_slots: Array[Panel] = []
@@ -356,11 +353,6 @@ func _process(delta: float) -> void:
 	var column := _top_right.get_global_rect()
 	if _badge.get_global_rect().end.x > column.position.x - 4.0:
 		_badge.offset_top = maxf(_badge.offset_top, column.end.y + 6.0)
-	var district: String = Maps.current.district_of(Vector2i((game.player.position / City.BLOCK).floor()))
-	if district != _district:
-		_district = district
-		_district_label.text = Maps.current.DISTRICTS[district]["name"]
-		_district_icon.texture = Art.texture(Maps.current.DISTRICTS[district]["icon"])
 
 	var hp_ratio := game.player.hp / game.player.max_hp
 	var danger := clampf((LOW_HP_RATIO - hp_ratio) / LOW_HP_RATIO, 0.0, 1.0)
@@ -698,7 +690,8 @@ func _build_top_bar() -> void:
 	boss_row.add_child(_boss_more)
 	_center_column.add_child(_boss_bar)
 
-	# Kills and the buttons, the district under them. (A minimap sat between them until .44: the
+	# Kills and the buttons. (The district's name sat under them until 0.6.2, the user: 地图里右上角
+	# 硅谷去掉 — one open map since .77, it always read 硅谷; a minimap between them until .44, the
 	# user found it too busy.)
 	var right := VBoxContainer.new()
 	right.anchor_left = 1.0
@@ -730,18 +723,6 @@ func _build_top_bar() -> void:
 	buttons.add_child(_recalibrate_button)
 	_pause_button = UiKit.round_button("pause", game.set_paused.bind(true))
 	buttons.add_child(_pause_button)
-	var district := UiKit.panel(UiKit.box(Art.PAPER, Color.TRANSPARENT, 0, UiKit.PILL, Vector4(6, 1, 8, 1)))
-	district.size_flags_horizontal = Control.SIZE_SHRINK_END
-	var district_row := HBoxContainer.new()
-	district_row.add_theme_constant_override("separation", 3)
-	district_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	district.add_child(district_row)
-	# The texture is set with the name, as the player walks from district to district.
-	_district_icon = UiKit.icon("ui_info", 14)
-	district_row.add_child(_district_icon)
-	_district_label = UiKit.label("", 10, "strong")
-	district_row.add_child(_district_label)
-	right.add_child(district)
 	_top_right = right
 
 
@@ -3841,6 +3822,10 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 	var name_text := tr("我的昵称：%s") % Cloud.shared().display_name if Leaderboard.has_name() else tr("还没有昵称，起一个才能上榜")
 	var name_label := UiKit.label(name_text, 13, "strong", Art.INK)
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	# Wraps (0.6.2, the user's screenshot from Safari in English): on one line the English with its
+	# 起昵称 button came to about 450px on an upright phone, and the whole page grew past the screen's
+	# right edge, the tabs and the times with it.
+	name_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	name_row.add_child(name_label)
 	# Picked once (.97): 起昵称 while there's none, nothing after.
 	if not Leaderboard.has_name():
