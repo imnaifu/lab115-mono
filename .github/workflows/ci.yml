@@ -36,8 +36,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      # Apps pick their own package manager (daily and word-match-nextjs are on
-      # yarn, the rest on npm), so detect it from the lockfile instead of
+      # Apps pick their own package manager (all on npm today, but a yarn-only
+      # app still installs), so detect it from the lockfile instead of
       # hardcoding one. Both forms are the strict, lockfile-respecting variant —
       # a build must never resolve a dependency the lockfile didn't pin.
       # setup-node's built-in cache is skipped on purpose: it needs the package
