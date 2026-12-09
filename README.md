@@ -77,10 +77,16 @@ Nakama (`apps/survivors`), which stays that game's own backend.
   it is the database password, and without it `logto-db` refuses to initialise and `logto` stops.
   Logto keeps its signing keys in the database. Changing the secret later also needs
   `ALTER USER logto PASSWORD '…'` inside `logto-db`, since Postgres keeps the first password.
-- **Admin console** is never public: its first visitor gets to create the admin account. It
-  listens only on the server (`127.0.0.1:7352`):
-  `ssh -L 3002:127.0.0.1:7352 mydev`, then open http://localhost:3002. Create the admin account
-  there right after the first deploy.
+- **Admin console** is at https://auth-admin.lab115.com behind Cloudflare Access, the same gate
+  as nakama-admin: Zero Trust app "Logto admin (auth)" lets one email through with a one-time PIN
+  (24 h per sign-in), then comes Logto's own admin login. Access only guards the way through
+  Cloudflare, so that router also takes Cloudflare's addresses only (`cloudflare-only` in the
+  compose file, from cloudflare.com/ips): the server's IP with that Host is refused. A second
+  Zero Trust app, "Logto admin (auth): ACME challenge", lets `/.well-known/acme-challenge` through
+  without a login so Let's Encrypt can issue the certificate (without it Cloudflare answers 526);
+  don't delete it. If Access ever fails, the tunnel still works:
+  `ssh -L 3002:127.0.0.1:7352 mydev`, then http://localhost:3002. On a fresh install, create the
+  admin account through the tunnel before adding the public address: the first visitor gets to.
 - **Data**: accounts, sessions and the sites' custom data are all in `logto-db` on this server
   (`./data/logto-db`). Nothing backs it up yet.
 - **Sign-in methods** are set in the console (Connectors, Sign-in experience):
