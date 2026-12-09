@@ -961,6 +961,37 @@ function build(context: BuildContext): BuiltScene {
         action: { label: '从头再来', onClick: restart },
       };
     },
+    // Other learners see her carrying her baby (then the car seat) and wearing the bracelet.
+    carrying: () => ({
+      held: player.holding === baby.group ? 'baby' : player.holding === seat.group ? 'car-seat' : undefined,
+      wrist: player.wornItem === wornBracelet ? 'bracelet' : undefined,
+    }),
+    prop: (kind: string): THREE.Object3D | null => {
+      // Turned and sized as putBaby and applyStage do for her own.
+      if (kind === 'baby') {
+        const held = props.buildBaby('#f2b8c6').group;
+        held.rotation.y = Math.PI / 2;
+        held.scale.setScalar(0.8);
+        return held;
+      }
+      if (kind === 'car-seat') {
+        const carried = props.carSeat();
+        const inside = props.buildBaby('#f2b8c6').group;
+        inside.position.copy(carried.spot);
+        inside.rotation.set(-0.35, 0, 0);
+        inside.scale.setScalar(0.9);
+        carried.group.add(inside);
+        carried.group.rotation.set(0, Math.PI / 2, 0);
+        carried.group.scale.setScalar(0.62);
+        return carried.group;
+      }
+      if (kind === 'bracelet') {
+        const worn = props.idBracelet();
+        worn.scale.setScalar(0.75);
+        return worn;
+      }
+      return null;
+    },
   };
 }
 

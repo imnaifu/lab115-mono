@@ -103,6 +103,14 @@ async function accessToken(): Promise<string> {
   }
 }
 
+/**
+ * A token for the game server (Nakama, multiplayer): it hands it to Logto to check who this is
+ * (apps/survivors/nakama/modules/lingo.lua). The same token as for the account.
+ */
+export function serverToken(): Promise<string> {
+  return accessToken();
+}
+
 // ── The learner's custom data (Logto's Account API) ──
 // One object per account, shared by every lab115 site, so each site keeps to its own section.
 // A write replaces the whole object, so a write is "read it, change our section, send it all".

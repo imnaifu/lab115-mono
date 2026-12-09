@@ -25,6 +25,8 @@ import { updateCutaways } from '../world/indoor';
 import { Conversation } from './conversation';
 import { addGlossary, addWordsToGlossary } from './glossary';
 import { NavGrid } from './nav';
+import { Room, type Look } from '../multiplayer/connection';
+import { Crowd } from '../multiplayer/crowd';
 import type { BuiltScene, Npc, Objective, SceneDefinition } from './scene';
 
 interface Hit {
@@ -90,6 +92,12 @@ export class Game {
   private shownObjective = '';
   /** Bumped by each camera flight, so a newer one (or a snap) takes over. */
   private flight = 0;
+  /** The other learners in this scene, and our place in its room (once in the scene). */
+  private readonly crowd: Crowd;
+  private room: Room | null = null;
+  /** What was last told the room: our look (as JSON) and where we stood, and when. */
+  private sentLook = '';
+  private sentMove = { x: NaN, y: 0, z: 0, f: 0, time: 0 };
 
   constructor(
     private readonly root: HTMLElement,
@@ -283,6 +291,13 @@ export class Game {
     this.nameTag.hidden = true;
     this.labels.pin(this.nameTag, this.nameAnchor, 0.06);
     this.refreshName();
+    this.crowd = new Crowd({
+      scene: this.scene,
+      labels: this.labels,
+      ground: built.ground,
+      prop: (kind) => built.prop?.(kind) ?? null,
+      maxShown: quality === 'low' ? 10 : 20,
+    });
 
     onStoreChange(() => {
       this.refreshHud();
@@ -450,6 +465,8 @@ export class Game {
       // Recordings cover every line; the browser's own voices are only the fallback.
       if (!hasRecordings() && (!speechSupported() || !hasEnglishVoice())) this.toast('这个浏览器没有英文朗读声音，只能看文字', 4000);
     });
+    // Into the scene's room as the camera flies down: others see this learner from now on.
+    this.room ??= new Room(this.identity.id, `${this.entry.lang}/${this.entry.id}`, this.crowd);
     this.flyCamera(this.followCameraPosition(), this.followTarget(), () => {
       this.entered = true;
       this.following = true;
@@ -803,6 +820,35 @@ export class Game {
     this.toonRenderer.setSize(width, height);
   }
 
+  /** Tell the room how this learner looks (when it changes) and where they are (as they move). */
+  private shareSelf(now: number): void {
+    const { room, player } = this;
+    if (!room) return;
+    const look: Look = {
+      ...(this.learnerName ? { name: this.learnerName } : {}),
+      avatar: this.avatarId ?? 'fox',
+      outfit: player.wearing,
+      ...this.built.carrying?.(),
+      perched: player.isPerched,
+      curled: player.isCurled,
+      talking: this.conversation.isActive,
+    };
+    const lookJson = JSON.stringify(look);
+    if (lookJson !== this.sentLook) {
+      this.sentLook = lookJson;
+      room.sendLook(look);
+    }
+    // Ten times a second while moving or turning; nothing while standing still.
+    const sent = this.sentMove;
+    if (now - sent.time < 0.1) return;
+    const { x, y, z } = player.position;
+    const turned = Math.abs(Math.atan2(Math.sin(player.facing - sent.f), Math.cos(player.facing - sent.f)));
+    if (Math.hypot(x - sent.x, z - sent.z) < 0.01 && Math.abs(y - sent.y) < 0.01 && turned < 0.02) return;
+    this.sentMove = { x, y, z, f: player.facing, time: now };
+    const round = (value: number) => Math.round(value * 1000) / 1000;
+    room.sendMove({ x: round(x), y: round(y), z: round(z), f: round(player.facing), m: player.isMoving ? 1 : 0 });
+  }
+
   private loop = (): void => {
     requestAnimationFrame(this.loop);
     const now = performance.now() / 1000;
@@ -820,6 +866,8 @@ export class Game {
     // Hidden in conversations: the camera is close in on the two faces then.
     this.nameTag.hidden = !this.entered || this.conversation.isActive || !this.learnerName;
     this.nameAnchor.position.y = this.player.headTop;
+    this.shareSelf(now);
+    this.crowd.update(this.player.position, !this.entered || this.conversation.isActive);
 
     if (this.following) {
       // Move the orbit centre (and the camera with it) toward the player, smoothly.

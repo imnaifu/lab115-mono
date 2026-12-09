@@ -106,6 +106,13 @@ export interface BuiltScene {
   objective?(): Objective | null;
   /** Called every frame, after the player has moved. */
   update?(delta: number): void;
+  /**
+   * For other learners in the scene (multiplayer): what this learner has in their arms and on
+   * their wrist, as kinds of thing ("baby", "bracelet"); `prop` makes one for showing on someone
+   * else. Scenes where nothing is carried leave both out.
+   */
+  carrying?(): { held?: string; wrist?: string };
+  prop?(kind: string): THREE.Object3D | null;
 }
 
 export interface SceneDefinition {

@@ -67,6 +67,7 @@ export function showHome(root: HTMLElement, notice?: string): void {
     });
     if (session.state === 'signed-in') {
       showAccount(account, session.identity);
+      void showOnline(session.identity);
       const due = dueCards().length;
       if (!notice && due > 0) status.textContent = `有 ${due} 张词卡该复习了，进任何一个场景点右上角「词卡」。`;
       return;
@@ -83,8 +84,29 @@ function showAccount(account: HTMLElement, identity: Identity): void {
   );
 }
 
+/** Each card's "N 人在线", filled in once signed in (the game server only answers learners). */
+const onlineBadges = new Map<string, HTMLElement>();
+
+async function showOnline(identity: Identity): Promise<void> {
+  try {
+    // Fetched only now: the list itself stays light.
+    const { onlineCounts } = await import('../multiplayer/connection');
+    const counts = await onlineCounts(identity.id);
+    for (const [scene, badge] of onlineBadges) {
+      const count = counts[scene] ?? 0;
+      badge.textContent = `${count} 人在线`;
+      badge.hidden = count === 0;
+    }
+  } catch {
+    // The server can't be reached: the cards just don't say.
+  }
+}
+
 function sceneCard(entry: SceneEntry): HTMLElement {
   const [from, to] = entry.cover;
+  const online = h('span', { class: 'scene-card__online' });
+  online.hidden = true;
+  onlineBadges.set(`${entry.lang}/${entry.id}`, online);
   return h(
     'a',
     { class: 'scene-card', href: scenePath(entry) },
@@ -92,7 +114,7 @@ function sceneCard(entry: SceneEntry): HTMLElement {
     h(
       'div',
       { class: 'scene-card__body' },
-      h('h3', { class: 'scene-card__title' }, entry.titleZh),
+      h('h3', { class: 'scene-card__title' }, entry.titleZh, online),
       h('p', { class: 'scene-card__blurb' }, entry.blurb),
       h('span', { class: 'scene-card__go' }, '进去看看', icon('arrow')),
     ),

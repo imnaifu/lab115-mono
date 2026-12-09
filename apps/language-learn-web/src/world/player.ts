@@ -105,7 +105,7 @@ function dressGown(rig: CritterRig): THREE.Object3D {
   return new THREE.Object3D();
 }
 
-function angleLerp(from: number, to: number, amount: number): number {
+export function angleLerp(from: number, to: number, amount: number): number {
   let difference = to - from;
   while (difference > Math.PI) difference -= Math.PI * 2;
   while (difference < -Math.PI) difference += Math.PI * 2;
@@ -146,16 +146,26 @@ export class Player {
   private wristItem: THREE.Object3D | null = null;
   /** Bent forward (rounding the back for an epidural, or pushing). */
   private curled = false;
+  /** Moved by someone else's messages (another learner), not by input: where to stand now. */
+  private puppet: { position: THREE.Vector3; facing: number; perched: boolean } | null = null;
+  private puppetSpeed = 0;
+  private readonly stopFrames: () => void;
 
   constructor(avatar: AvatarId) {
     this.group = new THREE.Group();
     this.group.userData.noPick = true;
     this.setAvatar(avatar);
-    onFrame((time, delta) => {
+    this.stopFrames = onFrame((time, delta) => {
       this.time = time;
       this.blink(time);
       this.update(delta);
     });
+  }
+
+  /** Gone for good (another learner who left): off the scene, and no longer animated. */
+  dispose(): void {
+    this.stopFrames();
+    this.group.removeFromParent();
   }
 
   /** The scene the player is in: its floor and what can't be walked through. */
@@ -249,6 +259,27 @@ export class Player {
       this.perchY = this.position.y;
     });
     this.perchY = null;
+  }
+
+  /**
+   * For another learner's character: stand here now, facing this way (perched: sitting up on
+   * something). It walks (legs, arms, lean) as fast as it is moved.
+   */
+  drive(position: THREE.Vector3, facing: number, perched: boolean): void {
+    this.puppet = { position: position.clone(), facing, perched };
+  }
+
+  get isCurled(): boolean {
+    return this.curled;
+  }
+
+  /** What is on the right paw (a hospital bracelet), if anything. */
+  get wornItem(): THREE.Object3D | null {
+    return this.wristItem;
+  }
+
+  get wearing(): 'traveller' | 'gown' {
+    return this.outfit;
   }
 
   get isPerched(): boolean {
@@ -354,6 +385,18 @@ export class Player {
 
   private update(delta: number): void {
     if (delta <= 0) return;
+    if (this.puppet) {
+      const { position, facing, perched } = this.puppet;
+      const moved = Math.hypot(position.x - this.position.x, position.z - this.position.z);
+      // Smoothed, so a message arriving late doesn't make the legs stutter.
+      this.puppetSpeed += (moved / delta - this.puppetSpeed) * (1 - Math.exp(-10 * delta));
+      this.position.copy(position);
+      this.facing = facing;
+      this.perchY = perched ? position.y : null;
+      this.animate(moved, this.puppetSpeed, delta);
+      this.syncTransform();
+      return;
+    }
     if (this.perchY !== null) {
       // Sitting up on something: no walking, just breathing and looking about.
       this.position.y = this.perchY;

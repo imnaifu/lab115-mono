@@ -1,0 +1,34 @@
+# A local Nakama for trying lingo's multiplayer (see README.md, 「多人」): the same version
+# and modules as the server (apps/survivors/nakama), its own throwaway database, and bots allowed
+# to sign in without Logto (LINGO_DEV_BOTS, never set on the server). Only on 127.0.0.1.
+#   docker compose -f tools/multiplayer/docker-compose.yml up -d
+name: lingo-multiplayer-dev
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      - POSTGRES_DB=nakama
+      - POSTGRES_USER=nakama
+      - POSTGRES_PASSWORD=localdev
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nakama -d nakama"]
+      interval: 3s
+      retries: 20
+  nakama:
+    image: heroiclabs/nakama:3.41.0
+    depends_on:
+      db:
+        condition: service_healthy
+    volumes:
+      - ../../../survivors/nakama/modules:/nakama/data/modules:ro
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        /nakama/nakama migrate up --database.address nakama:localdev@db:5432/nakama
+        exec /nakama/nakama --name lingo-dev --database.address nakama:localdev@db:5432/nakama \
+          --logger.level DEBUG --socket.server_key survivors-lab115 --session.token_expiry_sec 7200 \
+          --runtime.path /nakama/data/modules --runtime.env LINGO_DEV_BOTS=1
+    ports:
+      - "127.0.0.1:7350:7350"
+      - "127.0.0.1:7351:7351"

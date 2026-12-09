@@ -55,6 +55,9 @@ npm run voice    # 新增或改了要读的句子后，重新录音（见下面�
 | `src/world/critter.ts` | 主角的三种动物造型（和 person.ts 同样的关节，外加尾巴、耳朵） |
 | `src/world/player.ts` | 主角：围巾背包、走路、碰撞（地面由场景给）、动作、换造型 |
 | `src/ui/*.ts` | 词卡底栏、对话面板、复习弹窗、3D 标签 |
+| `src/multiplayer/connection.ts` | 多人：连游戏服务器（Nakama）、进场景的房间、断线重连、收发位置和外观 |
+| `src/multiplayer/crowd.ts` | 多人：别的玩家的角色（晚 0.15 秒平滑跟随）、头顶名字、只画最近的几个 |
+| `tools/multiplayer/` | 本地多人测试：一个本地 Nakama（`docker-compose.yml`）和走来走去的机器人（`bots.mjs`） |
 
 ### 加一个场景
 
@@ -65,6 +68,26 @@ npm run voice    # 新增或改了要读的句子后，重新录音（见下面�
 开发时（只在 `npm run dev`）控制台里有 `lingoGame`（正在跑的页面）；医院另有 `lingoHospital.goto(n)` 直接跳到第 n 段（0 登记 … 5 产后病房，6 出院后）。
 
 画风是开阔、有绘画感的卡通渲染：两阶柔和明暗（阳光偏暖、阴影偏蓝）、边缘光、手绘笔触、细描边、越远越淡的空气透视、风吹草浪。模型全部用代码拼，没有外部素材；不用任何现成游戏的角色、地名、界面或音乐。手机等低画质设备关掉泛光、草和阴影贴图减量。
+
+## 多人
+
+同一个场景里的人能看到彼此走动：角色、英文名（头顶）、病号服、抱着的宝宝 / 安全座椅、腕带、坐在床上、正在和场景里的人说话（名字旁一个对话图标）。对话、剧情、NPC 都只在自己的浏览器里跑，各走各的。
+
+- 登录还是 Logto。游戏服务器是 survivors 的那个 Nakama（https://nakama.lab115.com），lingo 的服务端在 `apps/survivors/nakama/modules/lingo.lua`（登录钩子、找房间、在线人数）和 `lingo_room.lua`（房间）。
+- 进 Nakama 用 custom id `logto_<Logto 用户 id>`，同时把 Logto 的 access token 交过去；Nakama 拿它问 Logto 的 `/api/my-account` 这是谁，对得上才放行，token 不留。lingo 的 Nakama 账号不写 display name（survivors 改名查重会查所有账号的 display name）。
+- 每个场景（`en/village`）按需开房间，每间最多 20 人，新来的进人最多、还没满的那间；空了 30 秒自动关。服务端校验外观（名字规则同输入框，加屏蔽词）和走路速度（瞬移每秒最多一次，场景切段用得上）。
+- 首页卡片上的「N 人在线」登录后才有（Nakama 只回答登录了的人）。
+- 连不上服务器不影响玩，过一会儿自动重试；页面切到后台 20 秒退出房间，回来再进；离开页面立刻退出。
+- 改了 lingo 的 Lua，推上去会重建 Nakama，survivors 在线的人会断一下（存档和排行榜不受影响）。
+
+本地开发时，`npm run dev` 的页面连本机的 Nakama，不连线上：
+
+```bash
+docker compose -f tools/multiplayer/docker-compose.yml up -d   # 本地 Nakama，模块直接挂 apps/survivors/nakama/modules（改了 Lua 要 restart nakama）
+node tools/multiplayer/bots.mjs en/village 3                     # 3 个机器人在村子里转圈；en/hospital 也行
+```
+
+本地 Nakama 允许 `logto_bot-<n>` 不带 token 登录（`LINGO_DEV_BOTS=1`，线上没有这个环境变量）；真人登录照样去 Logto 核对。
 
 ## 录音
 

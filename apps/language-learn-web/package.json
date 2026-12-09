@@ -12,6 +12,7 @@
   "type": "module",
   "dependencies": {
     "@fontsource/nunito": "^5.3.1",
+    "@heroiclabs/nakama-js": "^2.8.0",
     "@logto/browser": "^3.1.2",
     "three": "^0.187.0"
   },
