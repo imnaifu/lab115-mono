@@ -3,6 +3,10 @@
     "message": "小紅書下載器 - 圖片和無浮水印影片一鍵下載、筆記列表匯出 CSV (RedNote Exporter)",
     "description": "Extension name shown in the browser and the Chrome Web Store."
   },
+  "appShortName": {
+    "message": "小紅書匯出工具",
+    "description": "Short extension name, shown where space is tight such as the side panel header."
+  },
   "appDesc": {
     "message": "一鍵下載小紅書筆記的圖片、實況照片、影片（優先無浮水印原檔）與內文，並將首頁、搜尋、主頁、收藏頁的筆記列表匯出為 CSV",
     "description": "Short description shown in the browser and the Chrome Web Store."

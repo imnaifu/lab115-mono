@@ -3,6 +3,10 @@
     "message": "小紅書ダウンローダー - RED の画像・動画を一括保存、ノート一覧を CSV 出力",
     "description": "Extension name shown in the browser and the Chrome Web Store."
   },
+  "appShortName": {
+    "message": "RedNote Exporter",
+    "description": "Short extension name, shown where space is tight such as the side panel header."
+  },
   "appDesc": {
     "message": "小紅書（RedNote）の投稿の画像・ライブフォト・動画（透かしなし優先）・本文をワンクリックで保存。フィード・検索・プロフィール・コレクションのノート一覧を CSV に出力",
     "description": "Short description shown in the browser and the Chrome Web Store."

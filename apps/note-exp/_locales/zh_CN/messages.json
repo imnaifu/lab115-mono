@@ -3,6 +3,10 @@
     "message": "小红书下载器 - 图片和无水印视频一键下载、笔记列表导出 CSV (RedNote Exporter)",
     "description": "Extension name shown in the browser and the Chrome Web Store."
   },
+  "appShortName": {
+    "message": "小红书导出工具",
+    "description": "Short extension name, shown where space is tight such as the side panel header."
+  },
   "appDesc": {
     "message": "一键下载小红书笔记的图片、实况图、视频（优先无水印原片）和正文，并将首页、搜索、主页、收藏页的笔记列表导出为 CSV",
     "description": "Short description shown in the browser and the Chrome Web Store."

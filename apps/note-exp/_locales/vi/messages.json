@@ -3,6 +3,10 @@
     "message": "Tải ảnh & video Xiaohongshu (Tiểu Hồng Thư, RedNote), xuất CSV",
     "description": "Extension name shown in the browser and the Chrome Web Store."
   },
+  "appShortName": {
+    "message": "RedNote Exporter",
+    "description": "Short extension name, shown where space is tight such as the side panel header."
+  },
   "appDesc": {
     "message": "Tải ảnh, ảnh Live, video (ưu tiên bản gốc không logo) và nội dung bài Xiaohongshu (RedNote); xuất danh sách ghi chú ra CSV",
     "description": "Short description shown in the browser and the Chrome Web Store."
