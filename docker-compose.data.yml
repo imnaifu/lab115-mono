@@ -1,0 +1,30 @@
+# The data layer: the one Postgres holding every lab115 database (logto, nakama, umami), each owned
+# by its own role that is not a superuser, so one service's credentials reach only its own data.
+# Its own Coolify app, deployed only when this file changes: pushing site or platform code never
+# restarts it. The data sits outside Coolify's app directories, in /srv/lab115/data/postgres, so no
+# app rebuild or removal takes it along; infra/backup backs it up hourly to R2 and restores the
+# newest copy weekly to prove it works. Services reach it as `postgres` on the external Docker
+# network lab115-data (made once on the server: `docker network create lab115-data`); it publishes
+# no port.
+services:
+  postgres:
+    # A major-version bump needs a dump and restore, never just a new tag.
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      # The superuser's password, for maintenance only: each service signs in as its own role with
+      # its own secret (docker-compose.platform.yml). Empty, the image refuses to initialise.
+      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-}
+    volumes:
+      - /srv/lab115/data/postgres:/var/lib/postgresql/data
+    networks:
+      - lab115-data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+networks:
+  lab115-data:
+    external: true

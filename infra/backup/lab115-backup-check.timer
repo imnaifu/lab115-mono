@@ -1,0 +1,10 @@
+[Unit]
+Description=Weekly lab115 backup restore check
+
+[Timer]
+# Sundays 12:00 UTC, so a result mail lands at a predictable time each week.
+OnCalendar=Sun *-*-* 12:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

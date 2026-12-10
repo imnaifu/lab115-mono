@@ -64,7 +64,8 @@ npm run build    # production build (output: standalone)
 ## Sign-in (auth.lab115.com)
 
 One account for every lab115 site: a self-hosted [Logto](https://github.com/logto-io/logto)
-(open source, MPL-2.0), the `logto` + `logto-db` services in `docker-compose.yml`. Sites sign
+(open source, MPL-2.0), the `logto` service in `docker-compose.platform.yml` with its database in
+the shared Postgres of `docker-compose.data.yml` (see "Three Coolify apps" in `docker-compose.yml`). Sites sign
 people in through it with standard OIDC (PKCE for static sites such as lingo), so any app can
 use it. Small per-person data can live in the account itself: each site keeps one section of
 the account's custom data (lingo's progress is `customData.lingo`), read and written from the
@@ -73,10 +74,11 @@ read it, change your section, send it all). Anything bigger gets its own API tha
 access token (a JWT, verified against `https://auth.lab115.com/oidc/jwks`). It is not the game's
 Nakama (`apps/survivors`), which stays that game's own backend.
 
-- **Secret**: Coolify needs `LOGTO_SECRET` (`openssl rand -hex 24`) *before* the first deploy;
-  it is the database password, and without it `logto-db` refuses to initialise and `logto` stops.
+- **Secret**: the Coolify app `lab115-platform` needs `LOGTO_SECRET` (`openssl rand -hex 24`);
+  it is the password of the `logto` role in the shared Postgres, and without it `logto` stops.
   Logto keeps its signing keys in the database. Changing the secret later also needs
-  `ALTER USER logto PASSWORD '…'` inside `logto-db`, since Postgres keeps the first password.
+  `ALTER ROLE logto PASSWORD '…'` in that Postgres (as `postgres`). The `logto` role is no
+  superuser: it can create roles, has ADMIN on its `logto_tenant_logto*` roles and bypasses RLS.
 - **Admin console** is at https://auth-admin.lab115.com behind Cloudflare Access, the same gate
   as nakama-admin: Zero Trust app "Logto admin (auth)" lets one email through with a one-time PIN
   (24 h per sign-in), then comes Logto's own admin login. Access only guards the way through
@@ -87,8 +89,9 @@ Nakama (`apps/survivors`), which stays that game's own backend.
   don't delete it. If Access ever fails, the tunnel still works:
   `ssh -L 3002:127.0.0.1:7352 mydev`, then http://localhost:3002. On a fresh install, create the
   admin account through the tunnel before adding the public address: the first visitor gets to.
-- **Data**: accounts, sessions and the sites' custom data are all in `logto-db` on this server
-  (`./data/logto-db`). Nothing backs it up yet.
+- **Data**: accounts, sessions and the sites' custom data are all in the `logto` database of the
+  shared Postgres (`/srv/lab115/data/postgres` on the server), backed up hourly to R2 by
+  `infra/backup`.
 - **Sign-in methods** are set in the console (Connectors, Sign-in experience):
   - **Email + one-time code**, the only way to sign up and the only email sign-in (no username,
     no password). The code goes out over SMTP through Resend (`smtp.resend.com`, port 465 with the
@@ -123,7 +126,7 @@ Nakama (`apps/survivors`), which stays that game's own backend.
   the matching Logto SDK (`@logto/browser` for a plain static page). To keep data in the account,
   ask for the `custom_data` scope, and make sure **Account center → Enable Account API** is on
   with Custom data set to Edit.
-- **Upgrading**: back up `./data/logto-db`, then change the image tag *and* the version in
+- **Upgrading**: run a backup first (`infra/backup`), then change the image tag *and* the version in
   `db alteration deploy` together; the next start applies that version's database changes.
 
 ---

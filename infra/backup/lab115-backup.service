@@ -1,0 +1,13 @@
+[Unit]
+Description=Back up lab115's Postgres databases to Cloudflare R2
+Requires=docker.service
+After=docker.service network-online.target
+
+[Service]
+Type=oneshot
+EnvironmentFile=/etc/lab115-backup/env
+ExecStart=/usr/bin/python3 /opt/lab115-backup/lab115_backup.py backup
+TimeoutStartSec=30min
+# Gentle on the sites it shares the machine with.
+Nice=10
+IOSchedulingClass=idle

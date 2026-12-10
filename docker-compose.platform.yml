@@ -1,0 +1,233 @@
+# The platform layer: services every site leans on — the game server (Nakama, nakama.lab115.com),
+# sign-in (Logto, auth.lab115.com) and analytics (Umami, stats.lab115.com). Its own Coolify app,
+# deployed only when this file or apps/survivors/nakama changes, so pushing site code
+# (docker-compose.yml) never restarts them. Their data is in the one Postgres of
+# docker-compose.data.yml, reached as `postgres` over the external Docker network lab115-data
+# (made once on the server: `docker network create lab115-data`). Nothing here waits for the
+# database: across apps there is no depends_on, so a service that starts first exits and
+# `restart: unless-stopped` brings it back until the database answers.
+# Each service is on two networks, so each names the one Traefik reaches it on: Coolify's network
+# for this app, named after the app (3jfumgy9jdnzunsj6x8q5xjl). Without that label Traefik picks one
+# at random and lab115-data, which the proxy is not on, gives a 504.
+services:
+  # The game's backend at nakama.lab115.com: Nakama (open-source game server, Heroic Labs) keeps
+  # each player's 云存档 — an anonymous account per device, a 存档码 to bring it to another — and
+  # is where the App's sign-ins and purchases will go (apps/survivors/game/scripts/cloud.gd,
+  # apps/survivors/README.md). The game talks to it straight from the browser: Nakama answers
+  # any origin (CORS) and the session is a bearer token, not a cookie.
+  nakama:
+    # Pinned (in the Dockerfile), like umami: starting a newer version migrates the database,
+    # which should come with a version bump there rather than by surprise. Built so the game's
+    # server module (apps/survivors/nakama/modules: the clear-time leaderboards, .78) ships with it.
+    build:
+      context: ./apps/survivors/nakama
+    restart: unless-stopped
+    environment:
+      # The secret (`openssl rand -hex 24`: hex, so it fits a database address as is).
+      - NAKAMA_SECRET=${NAKAMA_SECRET:-}
+      # The admin console's password, typed into a web page (nakama-admin.lab115.com), so of its
+      # own: whoever learns it still holds none of the keys above.
+      - NAKAMA_CONSOLE_PASSWORD=${NAKAMA_CONSOLE_PASSWORD:-}
+    # Nakama takes its settings as flags. `$$` leaves each `$` to the container's shell, so they
+    # are worked out from the secret when it starts: it is the database's password, and each
+    # signing key (players' sessions and refresh tokens, server-to-server calls, console logins) is
+    # a hash of it with what the key is for, so they all differ and nobody has to keep them. `:?`
+    # stops it there, loudly, when the secret or the console's password is missing, instead of
+    # running with Nakama's documented defaults, with which anyone could sign in as any player.
+    # The server key ships in the game (Cloud.SERVER_KEY) and is no secret. A session lasts two
+    # hours; a device signs in again with its id whenever it needs a new one.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        : "$${NAKAMA_SECRET:?}" "$${NAKAMA_CONSOLE_PASSWORD:?}"
+        key() { printf '%s' "$${NAKAMA_SECRET}:$$1" | sha256sum | cut -d ' ' -f 1; }
+        database="nakama:$${NAKAMA_SECRET}@postgres:5432/nakama"
+        /nakama/nakama migrate up --database.address "$$database"
+        exec /nakama/nakama --name nakama1 \
+          --database.address "$$database" \
+          --logger.level INFO \
+          --socket.server_key survivors-lab115 \
+          --session.token_expiry_sec 7200 \
+          --session.encryption_key "$$(key session)" \
+          --session.refresh_encryption_key "$$(key refresh)" \
+          --runtime.http_key "$$(key http)" \
+          --console.username chopper \
+          --console.password "$${NAKAMA_CONSOLE_PASSWORD}" \
+          --console.signing_key "$$(key console)" \
+          --runtime.path /nakama/data/modules
+    healthcheck:
+      test: ["CMD", "/nakama/nakama", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    # The admin console (7351) is at nakama-admin.lab115.com behind Cloudflare Access: the edge
+    # lets only xnaifu@gmail.com through, with a one-time PIN mailed to it (Zero Trust app
+    # "Nakama admin (survivors)"), and Nakama's own login comes after that. Access only guards the
+    # way through Cloudflare, so this router also refuses anything not coming from Cloudflare's
+    # addresses (cloudflare.com/ips): a request sent straight to the server with that Host can't
+    # skip it. The server itself still reaches the console without either, through
+    # `ssh -L 7351:127.0.0.1:7351 mydev` and then http://127.0.0.1:7351.
+    ports:
+      - "127.0.0.1:7351:7351"
+    networks:
+      - lab115-data
+    labels:
+      - traefik.enable=true
+      # Two networks here (this app's and lab115-data): Traefik must reach it over this app's.
+      - traefik.docker.network=3jfumgy9jdnzunsj6x8q5xjl
+      - traefik.http.middlewares.gzip.compress=true
+      - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+      # HTTP → HTTPS redirect
+      - traefik.http.routers.nakama-http.entryPoints=http
+      - traefik.http.routers.nakama-http.rule=Host(`nakama.lab115.com`)
+      - traefik.http.routers.nakama-http.middlewares=redirect-to-https
+      - traefik.http.routers.nakama-http.service=nakama
+      # HTTPS router
+      - traefik.http.routers.nakama-https.entryPoints=https
+      - traefik.http.routers.nakama-https.rule=Host(`nakama.lab115.com`)
+      - traefik.http.routers.nakama-https.tls=true
+      - traefik.http.routers.nakama-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.nakama-https.middlewares=gzip
+      # Two services on one container: every router names its own.
+      - traefik.http.routers.nakama-https.service=nakama
+      # The game's API (HTTP and WebSocket)
+      - traefik.http.services.nakama.loadbalancer.server.port=7350
+      # The admin console, see above
+      - traefik.http.middlewares.cloudflare-only.ipallowlist.sourcerange=173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
+      - traefik.http.routers.nakama-admin-http.entryPoints=http
+      - traefik.http.routers.nakama-admin-http.rule=Host(`nakama-admin.lab115.com`)
+      - traefik.http.routers.nakama-admin-http.middlewares=redirect-to-https
+      - traefik.http.routers.nakama-admin-http.service=nakama-admin
+      - traefik.http.routers.nakama-admin-https.entryPoints=https
+      # Let's Encrypt's HTTP-01 check has to get past Access, so Access lets
+      # /.well-known/acme-challenge through without a login (a second Zero Trust app, "...: ACME
+      # challenge"); over HTTPS that path is kept off the console.
+      - traefik.http.routers.nakama-admin-https.rule=Host(`nakama-admin.lab115.com`) && !PathPrefix(`/.well-known/acme-challenge`)
+      - traefik.http.routers.nakama-admin-https.tls=true
+      - traefik.http.routers.nakama-admin-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.nakama-admin-https.middlewares=cloudflare-only,gzip
+      - traefik.http.routers.nakama-admin-https.service=nakama-admin
+      - traefik.http.services.nakama-admin.loadbalancer.server.port=7351
+
+  # Sign-in for every lab115 site (auth.lab115.com): a self-hosted Logto (open source, MPL-2.0).
+  # Sites sign people in through it with standard OIDC, so one account works on all of them. It
+  # only says who someone is; each site keeps its own data. Separate from the game's Nakama, which
+  # is that game's own backend. Notes in the root README, "Sign-in (auth.lab115.com)".
+  logto:
+    # Pinned: every start applies the database changes up to the version named in the entrypoint
+    # below, so a bump changes both and is a deliberate step (run the backup first: infra/backup).
+    image: svhd/logto:1.47.0
+    restart: unless-stopped
+    environment:
+      # One secret, set in Coolify (`openssl rand -hex 24`): the database password. Logto keeps its
+      # signing keys in the database (made on the first start), so there are none to manage here.
+      - LOGTO_SECRET=${LOGTO_SECRET:-}
+      - ENDPOINT=https://auth.lab115.com
+      # The admin console's public address (see below). http://localhost:3002 keeps working too,
+      # unless ADMIN_DISABLE_LOCALHOST is set: that is the way in if Cloudflare Access ever fails.
+      - ADMIN_ENDPOINT=https://auth-admin.lab115.com
+      # Behind Traefik: take the scheme and host from the X-Forwarded-* headers.
+      - TRUST_PROXY_HEADER=1
+    # The first start creates the tables and keys (`--swe` skips that once they exist); every start
+    # then applies the database changes up to this version. Without the secret it stops at `:?`
+    # instead of running against a database with no password.
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        : "$${LOGTO_SECRET:?}"
+        export DB_URL="postgres://logto:$${LOGTO_SECRET}@postgres:5432/logto"
+        npm run cli db seed -- --swe
+        npm run cli db alteration deploy 1.47.0
+        exec npm start
+    # The admin console (3002) is at auth-admin.lab115.com behind Cloudflare Access, the same gate
+    # as nakama-admin: the edge lets only one email through, with a one-time PIN mailed to it (Zero
+    # Trust app "Logto admin (auth)"), and Logto's own admin login comes after that. Access only
+    # guards the way through Cloudflare, so the router also refuses anything not from Cloudflare's
+    # addresses. The server still reaches it without either: `ssh -L 3002:127.0.0.1:7352 mydev`,
+    # then http://localhost:3002.
+    ports:
+      - "127.0.0.1:7352:3002"
+    networks:
+      - lab115-data
+    labels:
+      - traefik.enable=true
+      # Two networks here (this app's and lab115-data): Traefik must reach it over this app's.
+      - traefik.docker.network=3jfumgy9jdnzunsj6x8q5xjl
+      - traefik.http.middlewares.gzip.compress=true
+      - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+      # Cloudflare's addresses (cloudflare.com/ips), as on nakama-admin; change both together.
+      - traefik.http.middlewares.cloudflare-only.ipallowlist.sourcerange=173.245.48.0/20,103.21.244.0/22,103.22.200.0/22,103.31.4.0/22,141.101.64.0/18,108.162.192.0/18,190.93.240.0/20,188.114.96.0/20,197.234.240.0/22,198.41.128.0/17,162.158.0.0/15,104.16.0.0/13,104.24.0.0/14,172.64.0.0/13,131.0.72.0/22,2400:cb00::/32,2606:4700::/32,2803:f800::/32,2405:b500::/32,2405:8100::/32,2a06:98c0::/29,2c0f:f248::/32
+      # HTTP → HTTPS redirect
+      - traefik.http.routers.logto-http.entryPoints=http
+      - traefik.http.routers.logto-http.rule=Host(`auth.lab115.com`)
+      - traefik.http.routers.logto-http.middlewares=redirect-to-https
+      - traefik.http.routers.logto-http.service=logto
+      # HTTPS router
+      - traefik.http.routers.logto-https.entryPoints=https
+      - traefik.http.routers.logto-https.rule=Host(`auth.lab115.com`)
+      - traefik.http.routers.logto-https.tls=true
+      - traefik.http.routers.logto-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.logto-https.middlewares=gzip
+      # Two services on this container from here on, so each router names its own.
+      - traefik.http.routers.logto-https.service=logto
+      # Sign-in pages and the OIDC / management API.
+      - traefik.http.services.logto.loadbalancer.server.port=3001
+      # The admin console, see above
+      - traefik.http.routers.logto-admin-http.entryPoints=http
+      - traefik.http.routers.logto-admin-http.rule=Host(`auth-admin.lab115.com`)
+      - traefik.http.routers.logto-admin-http.middlewares=redirect-to-https
+      - traefik.http.routers.logto-admin-http.service=logto-admin
+      - traefik.http.routers.logto-admin-https.entryPoints=https
+      # Let's Encrypt's HTTP-01 check has to get past Access, so Access lets
+      # /.well-known/acme-challenge through without a login (a second Zero Trust app, "...: ACME
+      # challenge"); over HTTPS that path is kept off the console.
+      - traefik.http.routers.logto-admin-https.rule=Host(`auth-admin.lab115.com`) && !PathPrefix(`/.well-known/acme-challenge`)
+      - traefik.http.routers.logto-admin-https.tls=true
+      - traefik.http.routers.logto-admin-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.logto-admin-https.middlewares=cloudflare-only,gzip
+      - traefik.http.routers.logto-admin-https.service=logto-admin
+      - traefik.http.services.logto-admin.loadbalancer.server.port=3002
+
+  # Self-hosted analytics at stats.lab115.com, running ALONGSIDE GA rather than
+  # instead of it. GA's script barely loads from mainland China, so a reader
+  # there was invisible; this one is served from our own domain through the same
+  # Cloudflare edge as daily itself — a reader who can open the site can load it.
+  umami:
+    # A pinned release, not `latest`: a redeploy runs Prisma migrations against
+    # the database, and that should happen on a version bump, not by surprise.
+    image: ghcr.io/umami-software/umami:3.4.0
+    restart: unless-stopped
+    init: true
+    environment:
+      - DATABASE_URL=postgresql://umami:${UMAMI_DB_PASSWORD:-}@postgres:5432/umami
+      - APP_SECRET=${UMAMI_APP_SECRET:-}
+      # Not `script.js` / `/api/send`: blocker lists match Umami's defaults, and
+      # a blocked tracker undercounts in exactly the way GA already does.
+      - TRACKER_SCRIPT_NAME=s.js
+      - COLLECT_API_ENDPOINT=/api/c
+      - DISABLE_TELEMETRY=1
+    networks:
+      - lab115-data
+    labels:
+      - traefik.enable=true
+      # Two networks here (this app's and lab115-data): Traefik must reach it over this app's.
+      - traefik.docker.network=3jfumgy9jdnzunsj6x8q5xjl
+      - traefik.http.middlewares.gzip.compress=true
+      - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
+      # HTTP → HTTPS redirect
+      - traefik.http.routers.umami-http.entryPoints=http
+      - traefik.http.routers.umami-http.rule=Host(`stats.lab115.com`)
+      - traefik.http.routers.umami-http.middlewares=redirect-to-https
+      # HTTPS router
+      - traefik.http.routers.umami-https.entryPoints=https
+      - traefik.http.routers.umami-https.rule=Host(`stats.lab115.com`)
+      - traefik.http.routers.umami-https.tls=true
+      - traefik.http.routers.umami-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.umami-https.middlewares=gzip
+      - traefik.http.services.umami.loadbalancer.server.port=3000
+
+networks:
+  lab115-data:
+    external: true

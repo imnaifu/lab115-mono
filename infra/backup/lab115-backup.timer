@@ -1,0 +1,11 @@
+[Unit]
+Description=Hourly lab115 database backup
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=5min
+# A run missed while the machine was down happens once it is back.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
