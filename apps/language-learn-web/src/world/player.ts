@@ -1,14 +1,15 @@
-// The learner's own character: a small animal traveller (fox, rabbit or bear, picked on
-// the start card) with a scarf and a backpack. Walks to a tapped point or with the
-// keyboard, slides around obstacles, and has a procedural walk cycle, idle breathing,
-// blinking, a wagging tail, a talking mouth and a few gestures for the dialogue.
+// The learner's own character: a small animal (fox, rabbit or bear, picked on the start
+// card), wearing nothing but a hospital gown when a scene calls for one. Walks to a tapped
+// point or with the keyboard, slides around obstacles, and has a procedural walk cycle,
+// idle breathing, blinking, a wagging tail, a head that bobs while talking and a few
+// gestures for the dialogue.
 
 import * as THREE from 'three';
 import type { AvatarId } from '../data/avatars';
 import { ease, onFrame, tween } from './anim';
 import { buildCritter, type CritterRig } from './critter';
 import { blinker } from './person';
-import { at, box, cylinder, mesh, sphere, toon } from './toon';
+import { at, mesh, sphere, toon } from './toon';
 
 export interface CircleCollider {
   x: number;
@@ -39,50 +40,8 @@ const FLAT: Ground = { heightAt: () => 0, isWalkable: () => true, confine: () =>
 const WALK_SPEED = 2.5; // m/s
 const BODY_RADIUS = 0.28;
 
-/** The traveller's kit, fitted to the animal's body: a scarf and a backpack. */
-function dressTraveller(rig: CritterRig): THREE.Object3D {
-  const { neckY, bodyRadius, bodyHeight } = rig.fit;
-  const kit: THREE.Object3D[] = [];
-
-  // Scarf: a roll where the head meets the chest, and a tail that streams behind.
-  const scarfMaterial = toon('#bf6140');
-  const roll = mesh(new THREE.TorusGeometry(bodyRadius * 0.62, 0.042, 8, 20), scarfMaterial);
-  roll.rotation.x = Math.PI / 2;
-  rig.torso.add(at(roll, 0, neckY - 0.01, 0.01));
-  const tailPivot = at(new THREE.Group(), 0.05, neckY - 0.01, -bodyRadius * 0.58);
-  const tail = mesh(new THREE.BoxGeometry(0.07, 0.24, 0.022), scarfMaterial);
-  tailPivot.add(at(tail, 0, -0.12, 0));
-  rig.torso.add(tailPivot);
-  kit.push(roll, tail);
-
-  // Backpack with a rolled blanket on top, straps over the shoulders; sized to the back.
-  const width = bodyRadius * 1.45;
-  const height = bodyHeight * 0.72;
-  const pack = new THREE.Group();
-  pack.add(at(box(width, height, 0.12, '#a58d63'), 0, 0, 0));
-  pack.add(at(box(width + 0.01, height * 0.3, 0.135, '#8b744d'), 0, height * 0.36, 0.003));
-  pack.add(at(box(width * 0.65, height * 0.3, 0.05, '#8b744d'), 0, -height * 0.2, -0.075));
-  const blanket = cylinder(0.052, 0.052, width + 0.06, '#6d7f8c', 12);
-  blanket.rotation.z = Math.PI / 2;
-  pack.add(at(blanket, 0, height / 2 + 0.05, 0));
-  rig.torso.add(at(pack, 0, bodyHeight * 0.55, -(bodyRadius * 0.86 + 0.06)));
-  kit.push(pack);
-  for (const side of [-1, 1]) {
-    const strap = box(0.03, bodyHeight * 0.62, 0.012, '#5c4531');
-    strap.rotation.x = -0.18;
-    rig.torso.add(at(strap, side * bodyRadius * 0.48, bodyHeight * 0.6, bodyRadius * 0.82));
-    kit.push(strap);
-  }
-  for (const object of kit) {
-    object.traverse((child) => {
-      if (child instanceof THREE.Mesh) child.receiveShadow = false;
-    });
-  }
-  return tailPivot;
-}
-
 /** A hospital gown: pale blue with small dots, over the body down to the legs. */
-function dressGown(rig: CritterRig): THREE.Object3D {
+function dressGown(rig: CritterRig): void {
   const { neckY, bodyRadius, bodyHeight } = rig.fit;
   const fabric = toon('#a9cbe3');
   const gown = mesh(new THREE.CylinderGeometry(bodyRadius * 0.82, bodyRadius * 1.16, bodyHeight * 1.08, 20, 1, true), fabric);
@@ -101,8 +60,6 @@ function dressGown(rig: CritterRig): THREE.Object3D {
     rig.torso.add(at(dot, Math.sin(angle) * radius, height, Math.cos(angle) * radius));
   }
   gown.receiveShadow = false;
-  // Nothing streams behind: the walk animation still has a "scarf tail" to move.
-  return new THREE.Object3D();
 }
 
 export function angleLerp(from: number, to: number, amount: number): number {
@@ -120,7 +77,6 @@ export class Player {
   frozen = false;
 
   private rig!: CritterRig;
-  private scarfTail!: THREE.Object3D;
   private blink: (time: number) => void = () => undefined;
   private readonly velocity = new THREE.Vector3();
   private readonly input = new THREE.Vector2();
@@ -180,7 +136,8 @@ export class Player {
     if (this.rig) this.group.remove(this.rig.root);
     this.avatar = avatar;
     this.rig = buildCritter(avatar);
-    this.scarfTail = this.outfit === 'gown' ? dressGown(this.rig) : dressTraveller(this.rig);
+    // 'traveller' is just the animal itself now (the name stays: other players send it).
+    if (this.outfit === 'gown') dressGown(this.rig);
     this.blink = blinker(this.rig.eyes);
     this.group.add(this.rig.root);
     // Measured before anything is put in the paws, so a held baby doesn't lift the name tag.
@@ -205,7 +162,7 @@ export class Player {
   private avatar: AvatarId = 'fox';
   private top = 1;
 
-  /** The traveller's scarf and backpack, or a hospital gown. */
+  /** Just the animal ('traveller'), or in a hospital gown. */
   setOutfit(outfit: 'traveller' | 'gown'): void {
     if (outfit === this.outfit) return;
     this.outfit = outfit;
@@ -556,10 +513,6 @@ export class Player {
     rig.torso.rotation.y = swing * 0.05 * amount;
     rig.torso.rotation.z = swing * 0.12 * amount;
 
-    // Scarf tail streams back with speed and flutters in the wind.
-    this.scarfTail.rotation.x = 0.12 + 0.75 * amount + Math.sin(time * 6.5) * 0.06 * (0.3 + amount);
-    this.scarfTail.rotation.z = Math.sin(time * 3.1) * 0.08;
-
     // Tail: a lazy sway standing, a quicker wag in step with the walk. Ears twitch now
     // and then (a short flick every few seconds, each ear at its own time).
     rig.tail.rotation.y = Math.sin(time * 1.6) * 0.25 * (1 - amount) + swing * 0.3 * amount;
@@ -585,7 +538,8 @@ export class Player {
     const follow = 1 - Math.exp(-8 * delta);
     rig.head.rotation.y += (yaw - rig.head.rotation.y) * follow;
     rig.head.rotation.x += (pitch - rig.head.rotation.x) * follow;
-    rig.mouth.scale.y = this.talking ? 0.4 + Math.abs(Math.sin(time * 12)) * 1.0 : 0.4;
+    // No mouth to move: the head bobs a little in time with the words instead.
+    rig.head.position.y = rig.fit.neckY + (this.talking ? Math.abs(Math.sin(time * 11)) * 0.012 : 0);
   }
 
   private syncTransform(): void {
