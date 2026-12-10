@@ -11,13 +11,19 @@ import { Btn } from './components/ui.jsx';
 function Popup() {
   const { L, lang, setLang } = useLang();
   const s = usePopup(lang);
+  // A finished export/download sheet is up on the current tab; the rating
+  // card waits until it closes (see RatePrompt).
+  const sheetOpen =
+    s.tab === 'list'
+      ? s.sPhase === 'exporting' || s.sPhase === 'exported'
+      : s.pPhase === 'downloading' || s.pPhase === 'done';
 
   return (
     <div className="w-full h-full flex flex-col bg-paper text-ink text-[13px] font-sans overflow-hidden relative antialiased">
       <Header L={L} lang={lang} setLang={setLang} />
       <Tabs L={L} tab={s.tab} setTab={s.setTab} />
       {/* Rating request: above the scrolling body so it stays in view on both tabs. */}
-      <RatePrompt />
+      <RatePrompt deferred={sheetOpen} />
 
       <div ref={s.bodyRef} className="flex-1 overflow-y-auto rx-scroll relative">
         {s.tab === 'list' ? <ListTab L={L} s={s} /> : <PostTab L={L} s={s} />}

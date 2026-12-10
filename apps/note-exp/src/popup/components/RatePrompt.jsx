@@ -15,8 +15,10 @@ const THANKS_MS = 3000;
 // note was never seen. The feedback link is always beside it, so nobody is
 // steered: an unhappy user sees an equal way to speak up. "Rate it" is a
 // secondary pill, since the footer already holds the view's one primary
-// button.
-export default function RatePrompt() {
+// button. `deferred` holds the card back while a finished export/download
+// sheet is up: the sheet's scrim dims only the body, so a card appearing at
+// that moment would sit undimmed above it.
+export default function RatePrompt({ deferred = false }) {
   const { L, lang } = useLang();
   const installId = useInstallId();
   const [showing, setShowing] = useState(false);
@@ -37,46 +39,49 @@ export default function RatePrompt() {
       </div>
     );
   }
-  if (!showing) return null;
+  if (!showing || deferred) return null;
   return (
     <div className="mx-4 my-3 shrink-0 rounded-md bg-brand-soft px-3.5 py-3 rx-fade">
+      {/* Hanging indent: the actions and the feedback line align with the
+          text, not with the star. */}
       <div className="flex gap-2.5 items-start">
         <Icon name="star" size={18} className="mt-px text-brand shrink-0" />
-        <div className="text-[13px] leading-[20px] text-ink [text-wrap:pretty]">{L.rateAsk}</div>
-      </div>
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-2 gap-y-1.5">
-        <a
-          href={reviewsUrl(lang)}
-          target="_blank"
-          rel="noreferrer"
-          onClick={() => {
-            // Thanks first: markRated's storage write hides the card itself.
-            setThanks(true);
-            markRated('panel');
-          }}
-          className="inline-flex items-center gap-1.5 whitespace-nowrap font-bold text-[13px] h-8 px-3.5 rounded-full border-2 border-line-strong bg-paper text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
-        >
-          <Icon name="star" size={14} />
-          {L.rateGo}
-        </a>
-        <button
-          onClick={() => markLater()}
-          className="whitespace-nowrap font-bold text-[13px] h-8 px-3 rounded-full text-ink-muted hover:text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
-        >
-          {L.rateLater}
-        </button>
-        <span className="ml-auto text-[12px] text-ink-muted whitespace-nowrap">
-          {L.rateIssue}{' '}
-          <a
-            href={feedbackUrl(lang, 'rate', installId)}
-            target="_blank"
-            rel="noreferrer"
-            onClick={() => track('feedback_click', { where: 'rate' })}
-            className="font-bold text-link hover:underline"
-          >
-            {L.feedback}
-          </a>
-        </span>
+        <div className="min-w-0 flex-1">
+          <div className="text-[13px] leading-[20px] text-ink [text-wrap:pretty]">{L.rateAsk}</div>
+          <div className="mt-2.5 flex flex-wrap items-center gap-x-1 gap-y-1.5">
+            <a
+              href={reviewsUrl(lang)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => {
+                // Thanks first: markRated's storage write hides the card itself.
+                setThanks(true);
+                markRated('panel');
+              }}
+              className="inline-flex items-center whitespace-nowrap font-bold text-[13px] h-8 px-4 rounded-full border border-line bg-paper text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
+            >
+              {L.rateGo}
+            </a>
+            <button
+              onClick={() => markLater()}
+              className="whitespace-nowrap font-bold text-[13px] h-8 px-3 rounded-full text-ink-muted hover:text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
+            >
+              {L.rateLater}
+            </button>
+          </div>
+          <div className="mt-2 text-[12px] leading-[18px] text-ink-muted">
+            {L.rateIssue}{' '}
+            <a
+              href={feedbackUrl(lang, 'rate', installId)}
+              target="_blank"
+              rel="noreferrer"
+              onClick={() => track('feedback_click', { where: 'rate' })}
+              className="font-bold text-link hover:underline"
+            >
+              {L.feedback}
+            </a>
+          </div>
+        </div>
       </div>
     </div>
   );
