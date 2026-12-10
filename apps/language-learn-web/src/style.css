@@ -508,6 +508,154 @@ html.is-page #app { position: static; }
 .home__email { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .home__main { max-width: 1080px; margin: 0 auto; padding: var(--space-6) var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom)); }
 .home__hero { max-width: 640px; margin: 0 0 var(--space-6); }
+/* Home: the station (src/lobby) fills the screen behind everything; the scenes and setup are on a
+   departures board hung on the right, the learner's ticket sits under their character on the left.
+   Phones: the character near the top, the ticket and board scrolling up over the lower part. */
+.station3d {
+  position: fixed; inset: 0; z-index: 0; overflow: hidden;
+  /* The sky the station fades in over (and what stays without WebGL). */
+  background: linear-gradient(180deg, #a8c6e4 0%, #cfe0e8 58%, #d9e3c9 100%);
+}
+.station3d__canvas { position: absolute; inset: 0; display: block; width: 100%; height: 100%; opacity: 0; transition: opacity 700ms var(--ease); }
+.station3d.is-ready .station3d__canvas { opacity: 1; }
+.home--station .home__bar { position: relative; z-index: 2; max-width: none; padding-left: var(--space-5); padding-right: var(--space-5); }
+.home--station .home__bar .logo { border-color: transparent; box-shadow: var(--shadow-hover); }
+.home--station .home__account:not(:empty) { padding: var(--space-1) var(--space-1) var(--space-1) var(--space-3); border-radius: var(--radius-pill); background: rgb(255 255 255 / 0.88); box-shadow: var(--shadow-hover); }
+.home--station .home__main { position: relative; z-index: 1; max-width: none; padding: 0; }
+/* The departures board, hung on the right: an iron-green frame round a dark face, held by two rods
+   from the platform canopy (off screen, above). The scenes are its rows; signing in and setting up
+   happen on a paper notice pinned to it. Same colours as the station in src/lobby/station.ts. */
+.lobby__board {
+  --board-iron: #3d6b5a; --board-face: #22303d; --board-amber: #f5c84c; --board-cream: #fbf6ea; --board-dim: #a9bccb;
+  position: fixed; z-index: 1; top: calc(76px + env(safe-area-inset-top)); right: var(--space-5); width: min(420px, 40vw);
+  border: 7px solid var(--board-iron); border-radius: 10px; background: var(--board-face);
+  box-shadow: 0 14px 30px rgba(31, 42, 38, 0.28), inset 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+/* The two rods, up to the top of the screen. */
+.lobby__board::before, .lobby__board::after {
+  content: ''; position: absolute; z-index: -1; bottom: 100%; width: 6px;
+  height: calc(76px + 7px + env(safe-area-inset-top));
+  background: linear-gradient(90deg, #2f5546, var(--board-iron) 45%, #4f8270);
+}
+.lobby__board::before { left: 18%; }
+.lobby__board::after { right: 18%; }
+.lobby__panel {
+  max-height: calc(100vh - 76px - var(--space-5) - 14px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-4) var(--space-5) var(--space-5);
+  color: var(--board-cream); scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / 0.25) transparent;
+}
+.board__waiting { margin: 0; font-size: 14px; line-height: 22px; color: var(--board-dim); }
+.board__title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin: 0;
+  padding-bottom: var(--space-2); border-bottom: 2px solid rgb(245 200 76 / 0.35);
+  font: 800 24px/30px var(--font-en); color: var(--board-amber);
+}
+.board__clock { font: 800 18px/24px var(--font-en); font-variant-numeric: tabular-nums; letter-spacing: 0.04em; }
+.board__status { margin: var(--space-2) 0 0; color: var(--board-dim); }
+.board__rows { display: flex; flex-direction: column; }
+/* A scene as a train to take: platform number, where it goes, how far the learner has got. The
+   rows flip in one by one, like a split-flap board. */
+.departure {
+  display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; align-items: start; gap: var(--space-3);
+  margin: 0 calc(-1 * var(--space-2)); padding: var(--space-3) var(--space-2);
+  border-bottom: 1px dashed rgb(245 200 76 / 0.22); border-radius: 6px; color: inherit; text-decoration: none;
+  transform-origin: 50% 0; animation: departure-flip 460ms var(--ease) both; animation-delay: calc(120ms + var(--row, 0) * 110ms);
+  transition: background 120ms var(--ease);
+}
+.departure:last-child { border-bottom: 0; }
+.departure:hover, .departure:focus-visible { background: rgb(245 200 76 / 0.1); }
+@keyframes departure-flip { from { opacity: 0; transform: perspective(500px) rotateX(-75deg); } }
+.departure__platform {
+  position: relative; display: grid; place-items: center; height: 38px; border-radius: 4px; background: #172129;
+  font: 800 22px/1 var(--font-en); color: var(--board-amber); box-shadow: inset 0 0 0 1px rgb(255 255 255 / 0.06);
+}
+/* The split-flap's hinge across the number. */
+.departure__platform::after { content: ''; position: absolute; left: 0; right: 0; top: 50%; height: 1px; background: rgb(0 0 0 / 0.55); }
+.departure__main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.departure__to { font: 800 22px/28px var(--font-en); color: var(--board-cream); }
+.departure__detail { font: 700 14px/20px var(--font-sans); color: var(--board-amber); }
+.departure__online { margin-left: var(--space-2); font: 700 12px/18px var(--font-sans); color: #8fdca8; white-space: nowrap; }
+.departure__online::before { content: ''; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: currentColor; vertical-align: 1px; }
+.departure__online[hidden] { display: none; }
+.departure__blurb { font-size: 13px; line-height: 19px; color: var(--board-dim); display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.departure__progress { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-1); font-size: 12px; line-height: 18px; color: var(--board-dim); }
+.departure__progress[hidden] { display: none; }
+.departure__bar { flex: 1; height: 5px; border-radius: var(--radius-pill); background: rgb(255 255 255 / 0.12); overflow: hidden; }
+.departure__bar-fill { display: block; width: 0; height: 100%; border-radius: inherit; background: var(--board-amber); }
+.departure__go {
+  display: inline-flex; align-items: center; gap: 2px; align-self: center; font: 800 13px/18px var(--font-en); color: var(--board-amber);
+  opacity: 0.6; transition: opacity 120ms var(--ease), transform 120ms var(--ease);
+}
+.departure__go .sk-ico { width: 16px; height: 16px; }
+.departure:hover .departure__go, .departure:focus-visible .departure__go { opacity: 1; transform: translateX(2px); }
+/* A paper notice pinned to the board: signing in, setting up. */
+.board__notice {
+  position: relative; display: flex; flex-direction: column; gap: var(--space-4); padding: var(--space-5);
+  border-radius: 4px; background: var(--board-cream); color: var(--ink); box-shadow: 0 3px 0 rgb(0 0 0 / 0.28);
+}
+/* Its two drawing pins. */
+.board__notice::before, .board__notice::after {
+  content: ''; position: absolute; top: 9px; width: 10px; height: 10px; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #ffe7a3, var(--board-amber) 45%, #b7871d); box-shadow: 0 1px 1px rgb(0 0 0 / 0.35);
+}
+.board__notice::before { left: 9px; }
+.board__notice::after { right: 9px; }
+.board__notice .home__title { font-size: 28px; line-height: 34px; margin: 0; }
+.board__notice .home__signin { margin-top: 0; padding: 0; border: 0; background: transparent; }
+.board__notice .picker { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.board__notice .picker__item img { width: 68px; height: 68px; }
+.board__notice .start__label { margin: 0; }
+.lobby__muted { margin: 0; font-size: 14px; line-height: 22px; color: var(--ink-muted); }
+.lobby__title { font: 800 24px/30px var(--font-display); margin: 0; }
+/* A character's picture before three.js has drawn it: keeps its room, shows nothing. */
+img[data-avatar-pic]:not([src]) { visibility: hidden; }
+/* The learner's ticket under their character: a stub that tears off at two notches, then their
+   name and numbers. */
+.lobby__me {
+  position: fixed; z-index: 1; left: var(--space-5); bottom: calc(var(--space-5) + env(safe-area-inset-bottom)); width: 320px;
+  filter: drop-shadow(0 10px 18px rgba(31, 42, 38, 0.22));
+}
+.lobby__me[hidden] { display: none; }
+.ticket {
+  --ticket-cut: 36px;
+  display: grid; grid-template-columns: var(--ticket-cut) minmax(0, 1fr); overflow: hidden;
+  border-radius: 10px; background: #fbf6ea; color: var(--ink);
+  -webkit-mask:
+    radial-gradient(circle at var(--ticket-cut) 0, transparent 8px, #000 8.5px) top / 100% 51% no-repeat,
+    radial-gradient(circle at var(--ticket-cut) 100%, transparent 8px, #000 8.5px) bottom / 100% 51% no-repeat;
+  mask:
+    radial-gradient(circle at var(--ticket-cut) 0, transparent 8px, #000 8.5px) top / 100% 51% no-repeat,
+    radial-gradient(circle at var(--ticket-cut) 100%, transparent 8px, #000 8.5px) bottom / 100% 51% no-repeat;
+}
+.ticket__stub {
+  display: grid; place-items: center; writing-mode: vertical-rl; transform: rotate(180deg);
+  font: 800 11px/1 var(--font-en); letter-spacing: 0.24em; text-transform: uppercase; color: #3d6b5a;
+}
+.ticket__body {
+  display: flex; flex-direction: column; gap: var(--space-2); min-width: 0;
+  padding: var(--space-3) var(--space-4) var(--space-4); border-left: 2px dashed rgb(61 107 90 / 0.35);
+}
+.ticket__head { display: flex; align-items: center; justify-content: space-between; margin-bottom: -6px; }
+.ticket__label { margin: 0; font: 800 11px/16px var(--font-en); letter-spacing: 0.12em; text-transform: uppercase; color: #5f7d72; }
+.lobby__who { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-2); }
+.lobby__name { font: 800 24px/30px var(--font-display); margin: 0; }
+.lobby__species { font-size: 14px; color: var(--ink-muted); }
+.lobby__change { margin-right: calc(-1 * var(--space-2)); }
+.lobby__stats {
+  display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin: 0 0 var(--space-1);
+  padding-top: var(--space-2); border-top: 1px dotted rgb(61 107 90 / 0.4);
+}
+.lobby__stat dd { margin: 0; font: 800 22px/28px var(--font-en); }
+@media (max-width: 760px) {
+  .home--station .home__main {
+    display: flex; flex-direction: column; gap: var(--space-3);
+    padding: 52vh var(--space-3) calc(var(--space-5) + env(safe-area-inset-bottom));
+  }
+  .lobby__board, .lobby__me { position: static; width: auto; }
+  .lobby__board::before, .lobby__board::after { display: none; }
+  .lobby__panel { max-height: none; overflow: visible; }
+  .lobby__me { order: -1; }
+}
 .home__title { font: 800 36px/44px var(--font-display); margin: 0 0 var(--space-3); }
 .home__title mark { background: linear-gradient(transparent 62%, var(--highlight) 62%); color: inherit; padding: 0 2px; }
 .home__sub { color: var(--ink-muted); font-size: 16px; line-height: 26px; margin: 0; }
@@ -521,23 +669,3 @@ html.is-page #app { position: static; }
 .home__signin-buttons .start__google { margin-top: 0; }
 .home__status { margin: var(--space-3) 0 0; font-size: 14px; line-height: 22px; color: var(--ink-muted); }
 .home__status:empty { display: none; }
-.home__heading { display: flex; align-items: baseline; gap: var(--space-2); font: 800 20px/28px var(--font-sans); margin: 0 0 var(--space-4); }
-.home__count { font: 500 13px/20px var(--font-sans); color: var(--ink-muted); }
-.scene-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: var(--space-4); }
-.scene-card {
-  display: flex; flex-direction: column; overflow: hidden; background: var(--paper);
-  border: 2px solid var(--line); border-radius: var(--radius-lg); color: inherit; text-decoration: none;
-  transition: transform 120ms var(--ease), box-shadow 120ms var(--ease), border-color 120ms var(--ease);
-}
-.scene-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-hover); border-color: var(--line-strong); }
-.scene-card__cover { aspect-ratio: 16 / 9; display: grid; place-items: center; }
-.scene-card__en { font: 800 30px/1 var(--font-display); color: var(--paper); text-shadow: 0 2px 10px rgba(47, 53, 66, 0.25); }
-.scene-card__body { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-3) var(--space-4) var(--space-4); flex: 1; }
-.scene-card__title { font: 800 17px/24px var(--font-sans); margin: 0; }
-.scene-card__online {
-  margin-left: var(--space-2); padding: 1px 8px; border-radius: var(--radius-pill); vertical-align: 2px;
-  background: var(--brand); font: 700 12px/18px var(--font-sans); color: var(--ink);
-}
-.scene-card__blurb { margin: 0; font-size: 14px; line-height: 22px; color: var(--ink-muted); flex: 1; }
-.scene-card__go { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-2); font: 700 14px/20px var(--font-sans); color: var(--link); }
-.scene-card__go .sk-ico { width: 16px; height: 16px; }

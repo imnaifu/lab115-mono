@@ -171,6 +171,12 @@ export class ToonRenderer {
     this.quadScene.add(this.quad);
   }
 
+  /** How much glow bright things get (0.3 by default; none on phones). A scene that is bright
+   *  all over, like the home page's sunny platform, wants less or the glow washes everything. */
+  setBloomStrength(strength: number): void {
+    this.compositeMaterial.uniforms.bloomStrength.value = this.bloom ? strength : 0;
+  }
+
   setSize(width: number, height: number): void {
     this.pixelRatio = Math.min(window.devicePixelRatio || 1, this.quality === 'high' ? 2 : 1.5);
     this.renderer.setPixelRatio(this.pixelRatio);

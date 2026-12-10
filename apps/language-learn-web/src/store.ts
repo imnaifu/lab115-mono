@@ -1,4 +1,5 @@
 import type { Op } from './api';
+import { getAvatar } from './data/avatars';
 import { isNativeLang, translationOf, type NativeLang } from './data/native';
 import { cardWord, type CardWord, type Word } from './data/words';
 
@@ -183,6 +184,11 @@ export function saveNative(lang: NativeLang): void {
   if (lang === savedNative()) return;
   store(NATIVE_KEY, lang);
   changed(profileOp());
+}
+
+/** Language, animal and English name all picked: the home page's first-visit setup is done. */
+export function hasSetUp(): boolean {
+  return savedNative() !== null && getAvatar(savedAvatar()) !== undefined && savedName() !== null;
 }
 
 export const EMPTY_PROGRESS: Progress = { found: {}, cards: {}, tasks: {}, avatar: null, name: null, native: null };

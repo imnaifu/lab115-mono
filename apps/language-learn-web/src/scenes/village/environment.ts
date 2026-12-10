@@ -123,7 +123,8 @@ void main() {
   #include <colorspace_fragment>
 }`;
 
-function buildSky(): THREE.Mesh {
+// Also the sky over the home page's station (src/lobby).
+export function buildSky(): THREE.Mesh {
   const material = new THREE.ShaderMaterial({
     vertexShader: skyVertex,
     fragmentShader: skyFragment,
@@ -204,7 +205,7 @@ function buildPath(): THREE.Object3D {
  * Puffy clouds: smooth spheres whose normals point away from the cloud's centre, so the
  * whole cluster shades as one soft volume (lit top, blue-grey belly) instead of as balls.
  */
-function buildClouds(): THREE.Object3D {
+export function buildClouds(): THREE.Object3D {
   const group = new THREE.Group();
   const random = seededRandom(9);
   const material = paint(new THREE.MeshToonMaterial({ color: '#ffffff', fog: false }), { rim: true, brushScale: 0.08, brushStrength: 0.08 });

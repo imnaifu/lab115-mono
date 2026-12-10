@@ -383,6 +383,28 @@ export class Player {
     }, 700);
   }
 
+  /** Raise the right paw and wave it (hello, on the home page). Skipped mid-gesture or carrying. */
+  async wave(): Promise<void> {
+    if (this.gesturing || this.held) return;
+    // shoulders[0] is on the character's right (−x when facing the camera); swinging it round z
+    // past the head lifts the paw up and out to that side.
+    const shoulder = this.rig.shoulders[0];
+    const restZ = (shoulder.userData.restZ as number | undefined) ?? shoulder.rotation.z;
+    const raisedZ = -2.45;
+    this.gesturing = true;
+    shoulder.rotation.x = -0.15;
+    await tween(0.3, (t) => {
+      shoulder.rotation.z = THREE.MathUtils.lerp(restZ, raisedZ, ease.outCubic(t));
+    });
+    await tween(1.1, (t) => {
+      shoulder.rotation.z = raisedZ + Math.sin(t * Math.PI * 4) * 0.28;
+    });
+    await tween(0.35, (t) => {
+      shoulder.rotation.z = THREE.MathUtils.lerp(raisedZ, restZ, ease.inOutCubic(t));
+    });
+    this.gesturing = false;
+  }
+
   private update(delta: number): void {
     if (delta <= 0) return;
     if (this.puppet) {

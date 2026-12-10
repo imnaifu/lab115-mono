@@ -11,7 +11,7 @@ import { getWord, registerWords, type Word } from '../data/words';
 import type { SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
 import { hasEnglishVoice, hasRecordings, loadVoices, setLearnerVoice, speak, speechSupported, unlockSpeech } from '../speech';
-import { allCards, markSeen, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong } from '../store';
+import { allCards, hasSetUp, markSeen, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong } from '../store';
 import { DialoguePanel } from '../ui/dialoguePanel';
 import { h, icon } from '../ui/dom';
 import { LabelLayer } from '../ui/labels';
@@ -353,9 +353,9 @@ export class Game {
     this.camera.position.copy(this.built.startCamera);
     this.controls.enabled = false;
     const { intro } = this.definition;
-    const startName = createNameField('name-start', 'English name (optional)');
-    // A name that can't be used keeps the card up, with the hint showing.
-    const enterButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => startName.commit() && this.enter(start) });
+    const startName = createNameField('name-start', 'Your English name');
+    // A missing name, or one that can't be used, keeps the card up with the hint showing.
+    const enterButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => startName.commit(true) && this.enter(start) });
     const signInButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => void signIn() }, 'Sign in / sign up with email');
     // Secondary: Google doesn't open in mainland China, so email stays the main way in.
     const googleButton = h(
@@ -427,10 +427,11 @@ export class Game {
     );
     this.root.append(start);
 
-    // Signed out: only the sign-in button. Signed in: the characters and the way in, once the
-    // account's progress is here (it may bring a character).
+    // Signed out: only the sign-in button. Signed in: the way in, once the account's progress is
+    // here; the pickers too if language, animal or name are still missing (set up on the home
+    // page, but this page can be opened straight from a link).
     const showSignedIn = (signedIn: boolean) => {
-      pickGroup.hidden = !signedIn;
+      pickGroup.hidden = !signedIn || loading || hasSetUp();
       enterButton.hidden = !signedIn;
       account.hidden = !signedIn;
       signInButton.hidden = signedIn;
@@ -471,6 +472,7 @@ export class Game {
       this.menuLang.show(savedNative());
       void this.loadTranslations();
       loading = false;
+      pickGroup.hidden = hasSetUp();
       refresh();
     })();
   }
