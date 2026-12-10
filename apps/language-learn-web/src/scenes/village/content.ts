@@ -11,6 +11,10 @@ export const content: SceneContent = {
   id: 'village',
   words: WORDS,
   glossary: GLOSSARY,
+  translations: {
+    'zh-CN': async () => (await import('./translations/zh-CN')).default,
+    'zh-TW': async () => (await import('./translations/zh-TW')).default,
+  },
   npcs: [{ id: VENDOR_ID, name: VENDOR_NAME, voice: VENDOR_VOICE }],
   lines: () => allConversationLines(WORDS.map((word) => word.id)),
 };

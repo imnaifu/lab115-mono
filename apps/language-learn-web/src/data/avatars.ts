@@ -12,9 +12,9 @@ export interface Avatar {
 }
 
 export const AVATARS: Avatar[] = [
-  { id: 'fox', name: '狐狸', voice: 'am_puck' },
-  { id: 'rabbit', name: '兔子', voice: 'af_bella' },
-  { id: 'bear', name: '小熊', voice: 'bm_george' },
+  { id: 'fox', name: 'Fox', voice: 'am_puck' },
+  { id: 'rabbit', name: 'Rabbit', voice: 'af_bella' },
+  { id: 'bear', name: 'Bear', voice: 'bm_george' },
 ];
 
 /** Word cards and words tapped in subtitles: everything not said by someone in a scene. */

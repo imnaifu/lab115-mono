@@ -1,0 +1,50 @@
+// Traditional Chinese (Taiwan usage) for the village's words: what each means, and its
+// example sentence. Keyed by word id (words.ts); every word needs an entry.
+
+import type { Translations } from '../../../data/native';
+
+const translations: Translations = {
+  apple: { meaning: '蘋果', example: '我每天早上吃一顆蘋果。' },
+  banana: { meaning: '香蕉', example: '這根香蕉又黃又甜。' },
+  orange: { meaning: '柳橙', example: '她正在剝柳橙。' },
+  lemon: { meaning: '檸檬', example: '檸檬吃起來是酸的。' },
+  pear: { meaning: '梨子', example: '這顆梨子水分很多。' },
+  grapes: { meaning: '葡萄', example: '我們買了一串葡萄。' },
+  watermelon: { meaning: '西瓜', example: '西瓜又大又重。' },
+  strawberry: { meaning: '草莓', example: '我喜歡草莓配鮮奶油。' },
+  stall: { meaning: '攤子；攤位', example: '水果攤八點開門。' },
+  scale: { meaning: '秤', example: '把蘋果放到秤上。' },
+  basket: { meaning: '籃子', example: '籃子裡裝滿了檸檬。' },
+  crate: { meaning: '木箱；板條箱', example: '蘋果裝在一個木箱裡。' },
+  sign: { meaning: '招牌；牌子', example: '招牌上寫著「新鮮水果」。' },
+  'price-tag': { meaning: '價格標籤', example: '標籤上寫著一美元。' },
+  coin: { meaning: '硬幣；銅板', example: '我口袋裡有三個銅板。' },
+  'paper-bag': { meaning: '紙袋', example: '可以給我一個紙袋嗎？' },
+  lantern: { meaning: '提燈；燈籠', example: '提燈發出溫暖的光。' },
+  tree: { meaning: '樹', example: '一隻鳥在樹上唱歌。' },
+  flower: { meaning: '花', example: '她摘了一朵紅花。' },
+  bench: { meaning: '長椅', example: '我們坐到長椅上吧。' },
+  well: { meaning: '井', example: '他們從井裡打水。' },
+  bucket: { meaning: '水桶', example: '水桶裡裝滿了水。' },
+  barrel: { meaning: '（大）木桶', example: '攤位旁邊有一個舊木桶。' },
+  fence: { meaning: '柵欄；籬笆', example: '花園周圍有一道籬笆。' },
+  cart: { meaning: '手推車', example: '他把手推車推到市場。' },
+  bicycle: { meaning: '腳踏車', example: '她騎腳踏車上班。' },
+  bird: { meaning: '鳥', example: '這隻鳥停在籬笆上。' },
+  cat: { meaning: '貓', example: '貓在長椅上睡覺。' },
+  butterfly: { meaning: '蝴蝶', example: '一隻蝴蝶停在花上。' },
+  house: { meaning: '房子', example: '他們住在一棟小房子裡。' },
+  door: { meaning: '門', example: '請把門關上。' },
+  window: { meaning: '窗戶', example: '請把窗戶打開。' },
+  roof: { meaning: '屋頂', example: '屋頂是紅色的。' },
+  chimney: { meaning: '煙囪', example: '煙正從煙囪裡冒出來。' },
+  rock: { meaning: '石頭；岩石', example: '他坐在一塊大石頭上。' },
+  path: { meaning: '小路', example: '沿著小路走就到村子了。' },
+  grass: { meaning: '草；草地', example: '草地又軟又綠。' },
+  cloud: { meaning: '雲', example: '那朵雲看起來像一隻羊。' },
+  mountain: { meaning: '山', example: '那座山離這裡很遠。' },
+  hill: { meaning: '小山；山丘', example: '我們走上了那座小山。' },
+  cliff: { meaning: '懸崖；峭壁', example: '別站得離懸崖太近。' },
+};
+
+export default translations;

@@ -4,11 +4,12 @@
 import type { Identity } from '../auth';
 import { SCENES, scenePath, type SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
-import { dueCards } from '../store';
+import { dueCards, savedNative, saveNative } from '../store';
 import { h, icon } from '../ui/dom';
+import { createNativePicker } from '../ui/nativePicker';
 
 export function showHome(root: HTMLElement, notice?: string): void {
-  document.title = 'lingo · 在 3D 场景里学英语';
+  document.title = 'lingo · Learn English in little 3D scenes';
   // The list scrolls; scene pages keep the page fixed under the canvas.
   document.documentElement.classList.add('is-page');
 
@@ -16,18 +17,31 @@ export function showHome(root: HTMLElement, notice?: string): void {
   const signInBox = h(
     'div',
     { class: 'home__signin', hidden: true },
-    h('p', { class: 'home__signin-text' }, '先登录：进度、词卡和角色都存在账号里，换设备也能接着玩。'),
+    h('p', { class: 'home__signin-text' }, 'Sign in first: your progress, cards and character are saved to your account, so you can carry on from any device.'),
     h('div', { class: 'home__signin-buttons' },
-      h('button', { class: 'btn btn--primary', onclick: () => void signIn() }, '用邮箱登录 / 注册'),
+      h('button', { class: 'btn btn--primary', onclick: () => void signIn() }, 'Sign in / sign up with email'),
       h(
         'button',
         { class: 'btn btn--secondary start__google', onclick: () => void signIn('google') },
         h('img', { src: GOOGLE_MARK, alt: '', width: '18', height: '18' }),
-        '用 Google 登录',
+        'Continue with Google',
       ),
     ),
   );
   const status = h('p', { class: 'home__status', role: 'status' });
+  // Right after signing in, the first thing asked: word cards give meanings in it. Changed
+  // later from the character menu in any scene.
+  const langPicker = createNativePicker("What's your native language?", (lang) => {
+    saveNative(lang);
+    langPicker.show(lang);
+    langBox.hidden = true;
+  });
+  const langBox = h(
+    'div',
+    { class: 'home__lang', hidden: true },
+    langPicker.element,
+    h('p', { class: 'home__lang-note' }, 'Word cards show meanings in your language. You can change it later from the menu at the top left of any scene.'),
+  );
 
   root.append(
     h(
@@ -45,15 +59,16 @@ export function showHome(root: HTMLElement, notice?: string): void {
         h(
           'section',
           { class: 'home__hero' },
-          h('h1', { class: 'home__title' }, '在 3D 场景里', h('mark', {}, '学英语')),
-          h('p', { class: 'home__sub' }, '走进一个个小场景：点任何东西听它的英文，跟场景里的人用英语办事，喜欢的词存成词卡。'),
+          h('h1', { class: 'home__title' }, 'Learn English in ', h('mark', {}, 'little 3D scenes')),
+          h('p', { class: 'home__sub' }, 'Walk into small scenes. Tap anything to hear its English name, get things done by talking to people in English, and save the words you like as cards.'),
           signInBox,
+          langBox,
           status,
         ),
         h(
           'section',
-          { class: 'home__scenes', 'aria-label': '场景' },
-          h('h2', { class: 'home__heading' }, '场景', h('span', { class: 'home__count' }, `${SCENES.length} 个`)),
+          { class: 'home__scenes', 'aria-label': 'Scenes' },
+          h('h2', { class: 'home__heading' }, 'Scenes', h('span', { class: 'home__count' }, String(SCENES.length))),
           h('div', { class: 'scene-grid' }, ...SCENES.map(sceneCard)),
         ),
       ),
@@ -67,24 +82,26 @@ export function showHome(root: HTMLElement, notice?: string): void {
     });
     if (session.state === 'signed-in') {
       showAccount(account, session.identity);
+      // The account may have brought a language from another device.
+      langBox.hidden = savedNative() !== null;
       void showOnline(session.identity);
       const due = dueCards().length;
-      if (!notice && due > 0) status.textContent = `有 ${due} 张词卡该复习了，进任何一个场景点右上角「词卡」。`;
+      if (!notice && due > 0) status.textContent = `${due === 1 ? '1 word card is' : `${due} word cards are`} ready to review: open any scene and tap “Cards” at the top right.`;
       return;
     }
     signInBox.hidden = false;
-    if (session.state === 'expired') status.textContent = '登录过期了，请重新登录。这台设备上的进度登录后会合并进账号。';
+    if (session.state === 'expired') status.textContent = 'Your sign-in expired. Please sign in again; progress on this device will be added to your account.';
   })();
 }
 
 function showAccount(account: HTMLElement, identity: Identity): void {
   account.replaceChildren(
-    h('span', { class: 'home__email' }, identity.email ?? '已登录'),
-    h('button', { class: 'btn btn--ghost btn--sm', onclick: () => void signOutNow() }, '退出'),
+    h('span', { class: 'home__email' }, identity.email ?? 'Signed in'),
+    h('button', { class: 'btn btn--ghost btn--sm', onclick: () => void signOutNow() }, 'Sign out'),
   );
 }
 
-/** Each card's "N 人在线", filled in once signed in (the game server only answers learners). */
+/** Each card's "N online", filled in once signed in (the game server only answers learners). */
 const onlineBadges = new Map<string, HTMLElement>();
 
 async function showOnline(identity: Identity): Promise<void> {
@@ -94,7 +111,7 @@ async function showOnline(identity: Identity): Promise<void> {
     const counts = await onlineCounts(identity.id);
     for (const [scene, badge] of onlineBadges) {
       const count = counts[scene] ?? 0;
-      badge.textContent = `${count} 人在线`;
+      badge.textContent = `${count} online`;
       badge.hidden = count === 0;
     }
   } catch {
@@ -114,9 +131,9 @@ function sceneCard(entry: SceneEntry): HTMLElement {
     h(
       'div',
       { class: 'scene-card__body' },
-      h('h3', { class: 'scene-card__title' }, entry.titleZh, online),
+      h('h3', { class: 'scene-card__title' }, entry.subtitle, online),
       h('p', { class: 'scene-card__blurb' }, entry.blurb),
-      h('span', { class: 'scene-card__go' }, '进去看看', icon('arrow')),
+      h('span', { class: 'scene-card__go' }, 'Go in', icon('arrow')),
     ),
   );
 }

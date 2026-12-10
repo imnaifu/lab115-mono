@@ -2,6 +2,7 @@
 // 3D side (scenes/<id>/index.ts) builds on. Kept free of three.js so Node can load it.
 
 import { tokenize } from '../ui/dom';
+import type { NativeLang, Translations } from '../data/native';
 import { registerWords, type Word } from '../data/words';
 
 export interface NpcInfo {
@@ -18,6 +19,8 @@ export interface SceneContent {
   words: Word[];
   /** Subtitle glosses for words the scene's lines use beyond the common ones. */
   glossary: [string, string][];
+  /** Its words in each learner language, loaded only for the learner's own. */
+  translations: Record<NativeLang, () => Promise<Translations>>;
   npcs: NpcInfo[];
   /** The learner's voice in this scene, whatever their character (the mother in the
    *  hospital is always a woman's voice). Missing: each character's own voice. */

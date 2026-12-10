@@ -10,6 +10,7 @@
 // the next sign-in here merges them in instead of letting the account's copy win.
 
 import { readSection, SessionExpiredError, writeSection, writeSectionNow, type Identity } from './auth';
+import type { NativeLang } from './data/native';
 import { exportProgress, importProgress, onStoreChange, type Card, type Progress } from './store';
 
 const SECTION = 'lingo';
@@ -37,11 +38,16 @@ function withName(name: string | undefined): { name?: string } {
   return name ? { name } : {};
 }
 
+/** Likewise the learner's language, only once they have picked one. */
+function withNative(native: NativeLang | undefined): { native?: NativeLang } {
+  return native ? { native } : {};
+}
+
 function cardTime(card: Card): number {
   return card.updatedAt ?? card.addedAt;
 }
 
-/** Both sides' words; for a card on both, the copy changed last; the account's character and name first. */
+/** Both sides' words; for a card on both, the copy changed last; the account's character, name and language first. */
 export function mergeProgress(local: Progress, remote: Progress): Progress {
   const cards: Record<string, Card> = { ...local.cards };
   for (const [wordId, card] of Object.entries(remote.cards)) {
@@ -53,6 +59,7 @@ export function mergeProgress(local: Progress, remote: Progress): Progress {
     cards,
     avatar: remote.avatar ?? local.avatar,
     ...withName(remote.name ?? local.name),
+    ...withNative(remote.native ?? local.native),
   };
 }
 
@@ -142,7 +149,7 @@ export async function startSync(identity: Identity, whenExpired: () => void): Pr
     // pick. The name is taken as it is here even when empty: clearing it is a change too.
     if (isProgress(remote)) {
       const { name: _remoteName, ...merged } = mergeProgress(local, remote);
-      progress = { ...merged, avatar: local.avatar ?? remote.avatar, ...withName(local.name) };
+      progress = { ...merged, avatar: local.avatar ?? remote.avatar, ...withName(local.name), ...withNative(local.native ?? remote.native) };
     } else {
       progress = local;
     }

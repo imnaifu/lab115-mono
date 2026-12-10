@@ -22,9 +22,6 @@ const COUNTABLE_FRUIT = ['apple', 'banana', 'orange', 'lemon', 'pear'];
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six'];
 const TEENS: Record<number, string> = { 2: 'twelve', 3: 'thirteen', 4: 'fourteen', 5: 'fifteen' };
 const TENS: Record<number, string> = { 2: 'twenty', 3: 'thirty', 4: 'forty', 5: 'fifty' };
-const ZH_COUNT = ['零', '一', '两', '三', '四', '五', '六'];
-const ZH_TEENS: Record<number, string> = { 2: '十二', 3: '十三', 4: '十四', 5: '十五' };
-const ZH_TENS: Record<number, string> = { 2: '二十', 3: '三十', 4: '四十', 5: '五十' };
 
 export function createRun(random: () => number = Math.random): Run {
   const fruitId = COUNTABLE_FRUIT[Math.floor(random() * COUNTABLE_FRUIT.length)];
@@ -58,21 +55,19 @@ function buildSteps(fruitId: string, count: number, otherFruit: string[], otherC
   const steps: Step[] = [
     {
       kind: 'talk',
-      line: { en: `Good morning! Welcome to my fruit stall.`, zh: '早上好！欢迎来到我的水果摊。' },
+      line: { en: `Good morning! Welcome to my fruit stall.` },
       choices: shuffle(
         [
-          { en: 'Good morning!', zh: '早上好！', correct: true },
+          { en: 'Good morning!', correct: true },
           {
             en: 'Good night!',
-            zh: '晚安！',
             correct: false,
-            reply: { en: "Good night? It's only morning! Ha ha.", zh: '晚安？现在才早上呢！哈哈。' },
+            reply: { en: "Good night? It's only morning! Ha ha." },
           },
           {
             en: 'See you later!',
-            zh: '回头见！',
             correct: false,
-            reply: { en: 'Wait, you just got here!', zh: '等等，你才刚到呀！' },
+            reply: { en: 'Wait, you just got here!' },
           },
         ],
         random,
@@ -80,14 +75,13 @@ function buildSteps(fruitId: string, count: number, otherFruit: string[], otherC
     },
     {
       kind: 'talk',
-      line: { en: 'What would you like today?', zh: '你今天想要点什么？' },
+      line: { en: 'What would you like today?' },
       choices: shuffle(
         [fruitId, ...otherFruit].map((id): Choice => {
           const word = getWord(id);
           const name = word.plural ?? word.en;
           return {
             en: `I'd like some ${name}, please.`,
-            zh: `我想要一些${word.zh}。`,
             correct: id === fruitId,
             bounceWordId: id,
             reply:
@@ -95,7 +89,6 @@ function buildSteps(fruitId: string, count: number, otherFruit: string[], otherC
                 ? undefined
                 : {
                     en: `${cap(name)}? Sure, they're right here. Are they on your list?`,
-                    zh: `${word.zh}？好呀，就在这儿。你的清单上有吗？`,
                   },
           };
         }),
@@ -104,19 +97,17 @@ function buildSteps(fruitId: string, count: number, otherFruit: string[], otherC
     },
     {
       kind: 'talk',
-      line: { en: `How many ${plural} would you like?`, zh: `你要几个${fruit.zh}？` },
+      line: { en: `How many ${plural} would you like?` },
       choices: shuffle(
         [count, ...otherCounts].map(
           (n): Choice => ({
             en: `${cap(ONES[n])}, please.`,
-            zh: `${ZH_COUNT[n]}个。`,
             correct: n === count,
             reply:
               n === count
                 ? undefined
                 : {
                     en: `${cap(ONES[n])}? Let me count... ${countTo(n)}. Is that what you need?`,
-                    zh: `${ZH_COUNT[n]}个？我数一下……这是你要的数量吗？`,
                   },
           }),
         ),
@@ -127,35 +118,30 @@ function buildSteps(fruitId: string, count: number, otherFruit: string[], otherC
       kind: 'pick',
       line: {
         en: "Oh! Could you pass me a paper bag? They're next to the scale.",
-        zh: '哦！能帮我递一个纸袋吗？就在秤旁边。',
       },
       targetId: 'paper-bag',
-      hint: '在摊上点出 Rosie 要的东西',
-      after: { en: `Thank you! ${cap(ONES[count])} ${plural}, here you go.`, zh: `谢谢！${ZH_COUNT[count]}个${fruit.zh}，给你。` },
+      hint: 'Tap the thing Rosie asks for on the stall',
+      after: { en: `Thank you! ${cap(ONES[count])} ${plural}, here you go.` },
       effect: 'fill-bag',
     },
     {
       kind: 'talk',
-      line: { en: `That's ${ONES[price]} dollars, please.`, zh: `一共${ZH_COUNT[price]}美元。` },
+      line: { en: `That's ${ONES[price]} dollars, please.` },
       choices: shuffle(
         [
-          { en: `Here's ${ONES[price]} dollars.`, zh: `给你${ZH_COUNT[price]}美元。`, correct: true },
+          { en: `Here's ${ONES[price]} dollars.`, correct: true },
           {
             en: `Here's ${TEENS[price]} dollars.`,
-            zh: `给你${ZH_TEENS[price]}美元。`,
             correct: false,
             reply: {
               en: `${cap(TEENS[price])} dollars? That's too much! I said ${ONES[price]}.`,
-              zh: `${ZH_TEENS[price]}美元？太多啦！我说的是${ZH_COUNT[price]}。`,
             },
           },
           {
             en: `Here's ${TENS[price]} dollars.`,
-            zh: `给你${ZH_TENS[price]}美元。`,
             correct: false,
             reply: {
               en: `${cap(TENS[price])} dollars? Oh no, just ${ONES[price]}!`,
-              zh: `${ZH_TENS[price]}美元？不不，只要${ZH_COUNT[price]}美元！`,
             },
           },
         ],
@@ -165,21 +151,19 @@ function buildSteps(fruitId: string, count: number, otherFruit: string[], otherC
     },
     {
       kind: 'talk',
-      line: { en: 'Thank you! Have a nice day!', zh: '谢谢！祝你今天愉快！' },
+      line: { en: 'Thank you! Have a nice day!' },
       choices: shuffle(
         [
-          { en: 'You too. Bye!', zh: '你也是。再见！', correct: true },
+          { en: 'You too. Bye!', correct: true },
           {
             en: 'Good morning!',
-            zh: '早上好！',
             correct: false,
-            reply: { en: "Ha ha, good morning again! It's time to say goodbye.", zh: '哈哈，又说早上好！现在该说再见啦。' },
+            reply: { en: "Ha ha, good morning again! It's time to say goodbye." },
           },
           {
             en: 'How much is it?',
-            zh: '多少钱？',
             correct: false,
-            reply: { en: 'You already paid. Thank you!', zh: '你已经付过钱啦，谢谢！' },
+            reply: { en: 'You already paid. Thank you!' },
           },
         ],
         random,
@@ -215,25 +199,16 @@ export function allConversationLines(wordIds: string[]): Map<string, Set<string>
 }
 
 // ── Tap-a-word glossary for subtitles ──────────────────────────────────
-// Lower-case surface form → short Chinese gloss, for words in the lines above that aren't
-// common (engine/glossary.ts) or scene words (which gloss themselves).
+// Lower-case surface form → short meaning in simple English, for words in the lines above
+// that aren't common (engine/glossary.ts) or scene words (which gloss themselves).
 export const GLOSSARY: [string, string][] = [
-  ['good', '好的'], ['morning', '早上'], ['night', '夜晚'], ['welcome', '欢迎'], ['to', '到；向'],
-  ['my', '我的'], ['fruit', '水果'], ["it's", '它是（it is）'], ['only', '只；才'], ['ha', '哈'],
-  ['wait', '等等'], ['you', '你'], ['just', '刚刚；只'], ['got', '到达（get 的过去式）'], ['here', '这里'],
-  ['what', '什么'], ['would', '会；想（委婉）'], ['like', '想要；喜欢'], ['today', '今天'], ['sure', '当然'],
-  ["they're", '它们是（they are）'], ['right', '正好；就'], ['are', '是'], ['they', '它们；他们'],
-  ['on', '在……上'], ['your', '你的'], ['list', '清单'], ['how', '怎样；多么'], ['many', '许多'],
-  ['let', '让'], ['me', '我'], ['count', '数数'], ['is', '是'], ['that', '那；那个'], ['need', '需要'],
-  ['oh', '哦'], ['could', '能（委婉请求）'], ['pass', '递给'], ['a', '一个'], ['an', '一个'],
-  ['paper', '纸'], ['bag', '袋子'], ['next', '旁边（next to）'], ['the', '这个；那个'],
-  ["that's", '那是（that is）'], ['those', '那些'], ['thank', '感谢'], ['too', '太；也'], ['much', '多'],
-  ['i', '我'], ['said', '说过（say 的过去式）'], ['no', '不'], ['dollars', '美元'], ['please', '请'],
-  ['have', '有；度过'], ['nice', '美好的'], ['day', '一天'], ['again', '再；又'], ['time', '时间'],
-  ['say', '说'], ['goodbye', '再见'], ['already', '已经'], ['paid', '付过钱（pay 的过去式）'],
-  ['bye', '再见'], ['see', '看见'], ['later', '以后；回头'], ["i'd", '我想（I would）'], ['some', '一些'],
-  ["here's", '这是（here is）'], ['go', '去'], ['price', '价格'], ['tag', '标签'],
-  ['one', '一'], ['two', '二'], ['three', '三'], ['four', '四'], ['five', '五'], ['six', '六'],
-  ['twelve', '十二'], ['thirteen', '十三'], ['fourteen', '十四'], ['fifteen', '十五'],
-  ['twenty', '二十'], ['thirty', '三十'], ['forty', '四十'], ['fifty', '五十'],
+  ['morning', 'the early part of the day'], ['night', 'the dark time between evening and morning'],
+  ['welcome', 'glad you came'], ['fruit', 'food like apples and bananas'], ['ha', 'the sound of a laugh'],
+  ['got', 'past of get; got here: arrived'], ['list', 'things written one under another'], ['many', 'a lot of'],
+  ['count', 'to say numbers in order, to find how many'], ['pass', 'to hand something to someone'],
+  ['paper', 'thin material for writing on'], ['bag', 'a container for carrying things'], ['next', 'next to: beside'],
+  ['much', 'a lot'], ['said', 'past of say'], ['say', 'to speak words'], ['dollars', 'money used in the U.S.'],
+  ['later', 'after now'], ['paid', 'past of pay: gave money'], ['price', 'how much something costs'], ['tag', 'a small label'],
+  ['twelve', '12'], ['thirteen', '13'], ['fourteen', '14'], ['fifteen', '15'],
+  ['twenty', '20'], ['thirty', '30'], ['forty', '40'], ['fifty', '50'],
 ];

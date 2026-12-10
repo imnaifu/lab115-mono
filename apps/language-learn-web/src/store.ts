@@ -1,3 +1,4 @@
+import { isNativeLang, translationOf, type NativeLang } from './data/native';
 import { cardWord, type CardWord, type Word } from './data/words';
 
 // Progress kept in localStorage: which words the learner has discovered, their review deck
@@ -8,6 +9,7 @@ const SEEN_KEY = 'english-village.seen.v1';
 const CARDS_KEY = 'english-village.cards.v1';
 const AVATAR_KEY = 'english-village.avatar.v1';
 const NAME_KEY = 'english-village.name.v1';
+const NATIVE_KEY = 'english-village.native.v1';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 // Days until the next review after each successful recall in a row.
@@ -34,6 +36,8 @@ export interface Progress {
   /** The learner's English name, shown above their character. Left out until they set one
    *  (and on progress saved before names existed), so older accounts compare unchanged. */
   name?: string;
+  /** The learner's own language, for meanings on word cards. Left out until they pick one. */
+  native?: NativeLang;
 }
 
 type Listener = () => void;
@@ -83,7 +87,12 @@ export function hasCard(wordId: string): boolean {
 export function addCard(word: Word): void {
   if (hasCard(word.id)) return;
   // New cards are due right away so they show up in the next review session.
-  cards[word.id] = { wordId: word.id, addedAt: Date.now(), due: Date.now(), streak: 0, updatedAt: Date.now(), word: cardWord(word) };
+  // The card keeps the word's meaning in the learner's language as it is now, so the deck shows
+  // it on any scene's page (each page loads only its own scene's translations).
+  const lang = savedNative();
+  const translation = translationOf(word.id, lang);
+  const native = lang && translation ? { native: { lang, ...translation } } : {};
+  cards[word.id] = { wordId: word.id, addedAt: Date.now(), due: Date.now(), streak: 0, updatedAt: Date.now(), word: { ...cardWord(word), ...native } };
   write(CARDS_KEY, cards);
 }
 
@@ -155,9 +164,20 @@ export function saveName(name: string | null): void {
   listeners.forEach((listener) => listener());
 }
 
+/** The learner's own language; null until they pick one. */
+export function savedNative(): NativeLang | null {
+  const lang = read<unknown>(NATIVE_KEY, null);
+  return isNativeLang(lang) ? lang : null;
+}
+
+export function saveNative(lang: NativeLang): void {
+  if (lang !== savedNative()) write(NATIVE_KEY, lang);
+}
+
 export function exportProgress(): Progress {
   const name = savedName();
-  return { seen: [...seen], cards: structuredClone(cards), avatar: savedAvatar(), ...(name ? { name } : {}) };
+  const native = savedNative();
+  return { seen: [...seen], cards: structuredClone(cards), avatar: savedAvatar(), ...(name ? { name } : {}), ...(native ? { native } : {}) };
 }
 
 /** Replace everything (a learner's progress from their account, or nothing at all). */
@@ -171,6 +191,8 @@ export function importProgress(progress: Progress): void {
     else localStorage.removeItem(AVATAR_KEY);
     if (progress.name) localStorage.setItem(NAME_KEY, JSON.stringify(progress.name));
     else localStorage.removeItem(NAME_KEY);
+    if (isNativeLang(progress.native)) localStorage.setItem(NATIVE_KEY, JSON.stringify(progress.native));
+    else localStorage.removeItem(NATIVE_KEY);
   } catch {
     // Private mode / quota: the account still has it.
   }

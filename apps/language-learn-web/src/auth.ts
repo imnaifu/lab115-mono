@@ -63,6 +63,9 @@ export function signIn(provider?: 'google'): Promise<void> {
   }
   return client.signIn({
     redirectUri: `${location.origin}${CALLBACK_PATH}`,
+    // The sign-in page and its emails in English, like the rest of the site, whatever
+    // language the browser prefers.
+    extraParams: { ui_locales: 'en' },
     ...(provider ? { directSignIn: { method: 'social' as const, target: provider } } : {}),
   });
 }

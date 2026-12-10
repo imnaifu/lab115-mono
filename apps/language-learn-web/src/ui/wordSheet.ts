@@ -1,8 +1,10 @@
-// Bottom sheet with a word's card: spelling, IPA, meaning, example, and "add to my cards".
+// Bottom sheet with a word's card: spelling, IPA, meaning (in the learner's language, and in
+// simple English), example, and "add to my cards".
 
+import { translationOf } from '../data/native';
 import type { Word } from '../data/words';
 import { speak } from '../speech';
-import { addCard, hasCard, removeCard } from '../store';
+import { addCard, hasCard, removeCard, savedNative } from '../store';
 import { append, h, icon } from './dom';
 
 export class WordSheet {
@@ -27,10 +29,17 @@ export class WordSheet {
     this.element.hidden = true;
   }
 
+  /** Draw the open word again (its translation has just loaded, or another language was picked). */
+  refresh(): void {
+    if (!this.element.hidden) this.render();
+  }
+
   private render(): void {
     const word = this.word;
     if (!word) return;
     const inDeck = hasCard(word.id);
+    const lang = savedNative();
+    const translation = translationOf(word.id, lang);
     this.element.replaceChildren();
     append(
       this.element,
@@ -39,11 +48,12 @@ export class WordSheet {
         'div',
         { class: 'word__head' },
         h('h2', { class: 'word__en', lang: 'en' }, word.en),
-        h('button', { class: 'iconbtn iconbtn--soft', 'aria-label': '朗读单词', onclick: () => void speak(word.en) }, icon('speaker')),
-        h('button', { class: 'iconbtn', 'aria-label': '关闭', onclick: () => this.hide() }, icon('close')),
+        h('button', { class: 'iconbtn iconbtn--soft', 'aria-label': 'Hear the word', onclick: () => void speak(word.en) }, icon('speaker')),
+        h('button', { class: 'iconbtn', 'aria-label': 'Close', onclick: () => this.hide() }, icon('close')),
       ),
       h('div', { class: 'word__meta' }, h('span', {}, word.pos), word.ipa ? h('span', { class: 'word__ipa' }, word.ipa) : null),
-      h('p', { class: 'word__zh' }, word.zh),
+      translation ? h('p', { class: 'word__native', lang: lang ?? undefined }, translation.meaning) : null,
+      h('p', { class: 'word__def' }, word.def),
       word.note ? h('p', { class: 'word__note' }, word.note) : null,
       h(
         'div',
@@ -52,15 +62,15 @@ export class WordSheet {
           'div',
           { class: 'example__text' },
           h('p', { class: 'example__en', lang: 'en' }, word.example),
-          h('p', { class: 'example__zh' }, word.exampleZh),
+          translation ? h('p', { class: 'example__native', lang: lang ?? undefined }, translation.example) : null,
         ),
-        h('button', { class: 'iconbtn iconbtn--soft', 'aria-label': '朗读例句', onclick: () => void speak(word.example) }, icon('speaker')),
+        h('button', { class: 'iconbtn iconbtn--soft', 'aria-label': 'Hear the example', onclick: () => void speak(word.example) }, icon('speaker')),
       ),
       h(
         'div',
         { class: 'word__actions' },
         inDeck
-          ? h('button', { class: 'btn btn--secondary', disabled: true }, icon('check'), '已在词卡里')
+          ? h('button', { class: 'btn btn--secondary', disabled: true }, icon('check'), 'In your cards')
           : h(
               'button',
               {
@@ -72,10 +82,10 @@ export class WordSheet {
                 },
               },
               icon('plus'),
-              '加入词卡',
+              'Add to cards',
             ),
         inDeck
-          ? h('button', { class: 'btn btn--ghost btn--sm', onclick: () => { removeCard(word.id); this.render(); } }, '移出')
+          ? h('button', { class: 'btn btn--ghost btn--sm', onclick: () => { removeCard(word.id); this.render(); } }, 'Remove')
           : null,
       ),
     );

@@ -1,7 +1,7 @@
 // The conversation panel: the NPC's current line (every word tappable for a gloss), replay /
-// slower / Chinese toggles, and either answer choices or a "tap it in the scene" prompt.
+// slower, and either answer choices or a "tap it in the scene" prompt.
 
-import { shortZh, type Word } from '../data/words';
+import type { Word } from '../data/words';
 import type { Choice, Line } from '../engine/dialogue';
 import { findTerms, gloss } from '../engine/glossary';
 import { speak } from '../speech';
@@ -21,28 +21,16 @@ export type ChoiceState = 'wrong' | 'right' | 'asked';
 export class DialoguePanel {
   readonly element: HTMLElement;
   private readonly lineElement: HTMLElement;
-  private readonly zhElement: HTMLElement;
   private readonly body: HTMLElement;
-  private readonly zhToggle: HTMLButtonElement;
   private readonly nameElement: HTMLElement;
   private readonly initialElement: HTMLElement;
-  private showZh = false;
-  private line: Line | null = null;
   private popover: HTMLElement | null = null;
-  private rerenderBody: (() => void) | null = null;
 
   constructor(private readonly callbacks: DialoguePanelCallbacks) {
     this.lineElement = h('p', { class: 'dialogue__line', lang: 'en' });
-    this.zhElement = h('p', { class: 'dialogue__zh', hidden: true });
     this.body = h('div');
     this.nameElement = h('span', { class: 'dialogue__name' });
     this.initialElement = h('span', { class: 'avatar', 'aria-hidden': 'true' });
-    this.zhToggle = h(
-      'button',
-      { class: 'tool', 'aria-pressed': 'false', title: '显示中文', 'aria-label': '显示中文', onclick: () => this.toggleZh() },
-      icon('translate'),
-      h('span', { class: 'tool__label' }, '中文'),
-    );
     this.element = h(
       'section',
       { class: 'sheet dialogue', hidden: true },
@@ -55,14 +43,12 @@ export class DialoguePanel {
         h(
           'div',
           { class: 'dialogue__tools' },
-          h('button', { class: 'tool', title: '再说一遍', 'aria-label': '再说一遍', onclick: () => callbacks.onReplay() }, icon('replay'), h('span', { class: 'tool__label' }, '再说一遍')),
-          h('button', { class: 'tool', title: '说慢一点', 'aria-label': '说慢一点', onclick: () => callbacks.onSlow() }, icon('slow'), h('span', { class: 'tool__label' }, '慢一点')),
-          this.zhToggle,
-          h('button', { class: 'iconbtn', 'aria-label': '离开对话', onclick: () => callbacks.onLeave() }, icon('close')),
+          h('button', { class: 'tool', title: 'Say it again', 'aria-label': 'Say it again', onclick: () => callbacks.onReplay() }, icon('replay'), h('span', { class: 'tool__label' }, 'Again')),
+          h('button', { class: 'tool', title: 'Say it slowly', 'aria-label': 'Say it slowly', onclick: () => callbacks.onSlow() }, icon('slow'), h('span', { class: 'tool__label' }, 'Slower')),
+          h('button', { class: 'iconbtn', 'aria-label': 'Leave the conversation', onclick: () => callbacks.onLeave() }, icon('close')),
         ),
       ),
       this.lineElement,
-      this.zhElement,
       this.body,
     );
     // Tapping anywhere else closes an open word popover.
@@ -84,7 +70,7 @@ export class DialoguePanel {
   setSpeaker(name: string): void {
     this.nameElement.textContent = name;
     this.initialElement.textContent = name[0];
-    this.element.setAttribute('aria-label', `和 ${name} 对话`);
+    this.element.setAttribute('aria-label', `Talking with ${name}`);
   }
 
   get isOpen(): boolean {
@@ -92,7 +78,6 @@ export class DialoguePanel {
   }
 
   setLine(line: Line, isReply = false): void {
-    this.line = line;
     this.closePopover();
     this.lineElement.classList.toggle('is-reply', isReply);
     // The scene's own words and phrases are one tap each (and can become cards); every
@@ -118,8 +103,6 @@ export class DialoguePanel {
     }
     parts.push(...plain(line.en.slice(at)));
     this.lineElement.replaceChildren(...parts);
-    this.zhElement.textContent = line.zh;
-    this.zhElement.hidden = !this.showZh;
   }
 
   setChoices(choices: Choice[], states: Map<number, ChoiceState>, onPick: (index: number) => void, busy: boolean): void {
@@ -151,13 +134,12 @@ export class DialoguePanel {
                 'span',
                 { class: 'choice__text' },
                 h('span', { class: 'choice__en', lang: 'en' }, choice.en),
-                this.showZh ? h('span', { class: 'choice__zh' }, choice.zh) : null,
               ),
               h(
                 'button',
                 {
                   class: 'iconbtn',
-                  'aria-label': '先听一下这句',
+                  'aria-label': 'Hear it first',
                   onclick: (event: Event) => {
                     // Preview only: don't pick the answer.
                     event.stopPropagation();
@@ -170,13 +152,11 @@ export class DialoguePanel {
           }),
         ),
       );
-    this.rerenderBody = render;
     render();
   }
 
   setPickHint(text: string): void {
     const render = () => this.body.replaceChildren(h('div', { class: 'pick-hint' }, icon('hand'), text));
-    this.rerenderBody = render;
     render();
   }
 
@@ -184,7 +164,6 @@ export class DialoguePanel {
   setDone(title: string, text: string, leave: { label: string; onClick: () => void; main?: boolean }, again?: { label: string; onClick: () => void }): void {
     this.closePopover();
     this.lineElement.hidden = true;
-    this.zhElement.hidden = true;
     const render = () =>
       this.body.replaceChildren(
         h(
@@ -208,24 +187,15 @@ export class DialoguePanel {
               ),
         ),
       );
-    this.rerenderBody = render;
     render();
   }
 
   clearBody(): void {
-    this.rerenderBody = null;
     this.body.replaceChildren();
   }
 
   resetLine(): void {
     this.lineElement.hidden = false;
-  }
-
-  private toggleZh(): void {
-    this.showZh = !this.showZh;
-    this.zhToggle.setAttribute('aria-pressed', String(this.showZh));
-    if (this.line && !this.lineElement.hidden) this.zhElement.hidden = !this.showZh;
-    this.rerenderBody?.();
   }
 
   private openPopover(anchor: HTMLElement, token: string): void {
@@ -242,9 +212,9 @@ export class DialoguePanel {
         'div',
         { class: 'popover__text' },
         h('span', { class: 'popover__en', lang: 'en' }, token),
-        h('span', { class: 'popover__zh' }, meaning ?? '（暂无释义）'),
+        meaning ? h('span', { class: 'popover__def' }, meaning) : null,
       ),
-      h('button', { class: 'iconbtn', 'aria-label': '朗读', onclick: () => void speak(token) }, icon('speaker')),
+      h('button', { class: 'iconbtn', 'aria-label': 'Listen', onclick: () => void speak(token) }, icon('speaker')),
     );
     // Fixed-positioned on the page (the panel scrolls and would clip it), clamped so it
     // never runs off the panel's sides.
@@ -264,7 +234,7 @@ export class DialoguePanel {
     const keep = h('button', { class: 'popover__keep' });
     const refreshKeep = () => {
       const kept = hasCard(word.id);
-      keep.textContent = kept ? '已在词卡' : '+ 词卡';
+      keep.textContent = kept ? 'In your cards' : '+ Cards';
       keep.toggleAttribute('disabled', kept);
     };
     keep.addEventListener('click', () => {
@@ -279,9 +249,9 @@ export class DialoguePanel {
         'div',
         { class: 'popover__text' },
         h('span', { class: 'popover__en', lang: 'en' }, word.en),
-        h('span', { class: 'popover__zh' }, shortZh(word)),
+        h('span', { class: 'popover__def' }, word.def),
       ),
-      h('button', { class: 'iconbtn', 'aria-label': '朗读', onclick: () => void speak(word.en) }, icon('speaker')),
+      h('button', { class: 'iconbtn', 'aria-label': 'Listen', onclick: () => void speak(word.en) }, icon('speaker')),
       keep,
     );
     this.placePopover(popover, anchor);

@@ -11,8 +11,8 @@ export interface SceneEntry {
   lang: 'en';
   /** English name, big on the card. */
   title: string;
-  /** Chinese name, for the card and the browser tab. */
-  titleZh: string;
+  /** What happens there, in a few words, under the title on the card. */
+  subtitle: string;
   blurb: string;
   /** The card's colours (a gradient), in the scene's own mood. */
   cover: [string, string];
@@ -25,8 +25,8 @@ export const SCENES: SceneEntry[] = [
     id: 'village',
     lang: 'en',
     title: 'Village',
-    titleZh: '村口水果摊',
-    blurb: '在小村子里逛一逛，跟摊主 Rosie 用英语买水果。',
+    subtitle: 'The fruit stall',
+    blurb: 'Walk around a little village and buy fruit from Rosie, in English.',
     cover: ['#bfe0a6', '#7fb6d9'],
     content: async () => (await import('./village/content')).content,
     load: async () => (await import('./village')).default,
@@ -35,8 +35,8 @@ export const SCENES: SceneEntry[] = [
     id: 'hospital',
     lang: 'en',
     title: 'Hospital',
-    titleZh: '医院：迎接新生命',
-    blurb: '你是准妈妈：前台登记、待产、打无痛、分娩、新生儿检查，一直到抱宝宝出院。',
+    subtitle: 'A baby is born',
+    blurb: "You're the mom-to-be: check in, go through labor, get an epidural, give birth, have your newborn checked, and take your baby home.",
     cover: ['#f6c9d4', '#9fcfe0'],
     content: async () => (await import('./hospital/content')).content,
     load: async () => (await import('./hospital')).default,

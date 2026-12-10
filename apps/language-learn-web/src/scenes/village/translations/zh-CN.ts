@@ -1,0 +1,50 @@
+// Simplified Chinese for the village's words: what each means, and its example sentence.
+// Keyed by word id (words.ts); every word needs an entry.
+
+import type { Translations } from '../../../data/native';
+
+const translations: Translations = {
+  apple: { meaning: '苹果', example: '我每天早上吃一个苹果。' },
+  banana: { meaning: '香蕉', example: '这根香蕉又黄又甜。' },
+  orange: { meaning: '橙子', example: '她正在剥橙子。' },
+  lemon: { meaning: '柠檬', example: '柠檬尝起来是酸的。' },
+  pear: { meaning: '梨', example: '这个梨水分很多。' },
+  grapes: { meaning: '葡萄', example: '我们买了一串葡萄。' },
+  watermelon: { meaning: '西瓜', example: '西瓜又大又重。' },
+  strawberry: { meaning: '草莓', example: '我喜欢草莓配奶油。' },
+  stall: { meaning: '货摊；摊位', example: '水果摊八点开门。' },
+  scale: { meaning: '秤', example: '把苹果放到秤上。' },
+  basket: { meaning: '篮子', example: '篮子里装满了柠檬。' },
+  crate: { meaning: '木箱；板条箱', example: '苹果装在一个木箱里。' },
+  sign: { meaning: '招牌；牌子', example: '招牌上写着"新鲜水果"。' },
+  'price-tag': { meaning: '价签', example: '价签上写着一美元。' },
+  coin: { meaning: '硬币', example: '我口袋里有三枚硬币。' },
+  'paper-bag': { meaning: '纸袋', example: '可以给我一个纸袋吗？' },
+  lantern: { meaning: '提灯；灯笼', example: '提灯发出温暖的光。' },
+  tree: { meaning: '树', example: '一只鸟在树上唱歌。' },
+  flower: { meaning: '花', example: '她摘了一朵红花。' },
+  bench: { meaning: '长椅', example: '我们坐到长椅上吧。' },
+  well: { meaning: '井', example: '他们从井里打水。' },
+  bucket: { meaning: '水桶', example: '水桶里装满了水。' },
+  barrel: { meaning: '（大）木桶', example: '摊位旁边有一个旧木桶。' },
+  fence: { meaning: '栅栏；篱笆', example: '花园周围有一道篱笆。' },
+  cart: { meaning: '手推车', example: '他把手推车推到集市。' },
+  bicycle: { meaning: '自行车', example: '她骑自行车上班。' },
+  bird: { meaning: '鸟', example: '这只鸟停在篱笆上。' },
+  cat: { meaning: '猫', example: '猫在长椅上睡觉。' },
+  butterfly: { meaning: '蝴蝶', example: '一只蝴蝶落在了花上。' },
+  house: { meaning: '房子', example: '他们住在一栋小房子里。' },
+  door: { meaning: '门', example: '请把门关上。' },
+  window: { meaning: '窗户', example: '请把窗户打开。' },
+  roof: { meaning: '屋顶', example: '屋顶是红色的。' },
+  chimney: { meaning: '烟囱', example: '烟正从烟囱里冒出来。' },
+  rock: { meaning: '石头；岩石', example: '他坐在一块大石头上。' },
+  path: { meaning: '小路', example: '沿着小路走就到村子了。' },
+  grass: { meaning: '草；草地', example: '草地又软又绿。' },
+  cloud: { meaning: '云', example: '那朵云看起来像一只羊。' },
+  mountain: { meaning: '山', example: '那座山离这里很远。' },
+  hill: { meaning: '小山；山丘', example: '我们走上了那座小山。' },
+  cliff: { meaning: '悬崖；峭壁', example: '别站得离悬崖太近。' },
+};
+
+export default translations;

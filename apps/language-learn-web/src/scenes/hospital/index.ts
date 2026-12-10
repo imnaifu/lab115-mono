@@ -119,12 +119,12 @@ const WALLS: WallSpec[] = [
 ];
 
 const OBJECTIVES: string[] = [
-  '去前台找 Linda 登记入院',
-  '穿过走廊，去待产室找护士 Maya',
-  '麻醉医生 Dr. Lee 来了，在床边跟他说话',
-  '宝宝要出生了！跟助产士 Grace 说话',
-  '抱着宝宝去新生儿室找 Dr. Brown',
-  '去走廊对面的产后病房找护士 Maya',
+  'Check in with Linda at the front desk',
+  'Cross the hallway to the labor room and find Nurse Maya',
+  'Dr. Lee, the anesthesiologist, is here: talk to him by the bed',
+  'The baby is coming! Talk to Grace, the midwife',
+  'Carry the baby to the nursery and find Dr. Brown',
+  'Go across the hallway to the recovery room and find Nurse Maya',
 ];
 
 function build(context: BuildContext): BuiltScene {
@@ -651,12 +651,12 @@ function build(context: BuildContext): BuiltScene {
   const finishStage = (finished: string) => {
     stage++;
     if (finished === 'epidural') {
-      void cut('几个小时后，宫口全开了……', () => {
+      void cut('A few hours later, you are fully dilated…', () => {
         applyStage(stage);
         player.place(DELIVERY_START.x, DELIVERY_START.z, DELIVERY_START.facing);
       });
     } else if (finished === 'recovery') {
-      void cut('两天后，出院回家啦！', () => {
+      void cut('Two days later, it is time to go home!', () => {
         applyStage(stage);
         player.place(GOING_HOME.x, GOING_HOME.z, GOING_HOME.facing);
       });
@@ -667,7 +667,7 @@ function build(context: BuildContext): BuiltScene {
   };
 
   const restart = () =>
-    void cut('重新开始', () => {
+    void cut('Starting over', () => {
       run = createRun();
       stage = 0;
       chosenName = null;
@@ -894,7 +894,7 @@ function build(context: BuildContext): BuiltScene {
     position: positions[id],
     talkSpot: talkSpot.clone(),
     talkCamera,
-    bubble: `和 ${PEOPLE[id].name} 说话`,
+    bubble: `Talk to ${PEOPLE[id].name}`,
     available: available(PEOPLE[id].id),
     wordId,
     conversation: script,
@@ -957,8 +957,8 @@ function build(context: BuildContext): BuiltScene {
       if (stage < STAGES.length) return { text: OBJECTIVES[stage] };
       const words = babyWords(run.sex);
       return {
-        text: `恭喜！${chosenName ?? '宝宝'}平安出生，跟你一起回家了（${words.its}）`,
-        action: { label: '从头再来', onClick: restart },
+        text: `Congratulations! ${chosenName ?? 'Your baby'} is here, healthy, and going home with you (${words.its})`,
+        action: { label: 'Start over', onClick: restart },
       };
     },
     // Other learners see her carrying her baby (then the car seat) and wearing the bracelet.
@@ -1010,28 +1010,28 @@ function drawStrip(canvas: HTMLCanvasElement, texture: THREE.CanvasTexture, inch
   texture.needsUpdate = true;
 }
 
-/** The notes card in the corner: the facts the conversations ask about, in Chinese. */
+/** The notes card in the corner: the facts the conversations ask about. */
 class NotesCard {
   private readonly element: HTMLElement;
   private readonly rows: HTMLElement;
 
   constructor(ui: HTMLElement) {
     this.rows = h('dl', { class: 'notes__rows' });
-    this.element = h('aside', { class: 'notes', hidden: true, 'aria-label': '待产卡' }, h('p', { class: 'notes__title' }, '待产卡'), this.rows);
+    this.element = h('aside', { class: 'notes', hidden: true, 'aria-label': 'My notes' }, h('p', { class: 'notes__title' }, 'My notes'), this.rows);
     ui.append(this.element);
   }
 
   update(stage: number, run: Run, revealed: { weight: boolean; length: boolean }): void {
     const row = (label: string, value: string) => [h('dt', {}, label), h('dd', {}, value)];
     const rows = [
-      ...row('怀孕', `${run.weeks} 周`),
-      ...row('宫缩', `每 ${run.interval} 分钟一次`),
-      ...row('疼痛', `${run.pain} 分（满分 10）`),
+      ...row('Pregnant', `${run.weeks} weeks`),
+      ...row('Contractions', `every ${run.interval} min`),
+      ...row('Pain', `${run.pain} out of 10`),
     ];
     if (stage >= 4) {
-      rows.push(...row('宝宝', run.sex === 'girl' ? '女孩' : '男孩'));
-      rows.push(...row('体重', revealed.weight ? WEIGHTS[run.weight].display : '还没称'));
-      rows.push(...row('身长', revealed.length ? `${run.length} 英寸` : '还没量'));
+      rows.push(...row('Baby', run.sex === 'girl' ? 'girl' : 'boy'));
+      rows.push(...row('Weight', revealed.weight ? WEIGHTS[run.weight].display : 'not yet'));
+      rows.push(...row('Length', revealed.length ? `${run.length} in` : 'not yet'));
     }
     this.rows.replaceChildren(...rows);
   }
@@ -1049,15 +1049,15 @@ const hospital: SceneDefinition = {
   content,
   intro: {
     title: ['Baby', ' Day'],
-    sub: '在医院里迎接一个新生命。你是准妈妈，从前台登记一直到抱宝宝回家。',
+    sub: "Welcome a new baby at the hospital. You're the mom-to-be, from checking in to taking your baby home.",
     steps: [
-      '点地面走过去（电脑也能用 WASD），拖动转视角',
-      '点房间里的东西和人，听英文、存词卡；对话里带下划线的词也能点',
-      '按顶上的提示找人说话：登记、待产、无痛、分娩、新生儿检查、出院',
+      'Tap the ground to walk there (or use WASD on a computer); drag to look around',
+      'Tap things and people to hear their English names and save cards; underlined words in conversations can be tapped too',
+      'Follow the hint at the top to find who to talk to: check-in, labor, epidural, birth, newborn checkup, going home',
     ],
-    enter: '走进医院',
+    enter: 'Walk into the hospital',
   },
-  canvasLabel: '3D 医院：点地面走过去，点任何东西听它的英文',
+  canvasLabel: '3D hospital: tap the ground to walk, tap anything to hear its English name',
   build,
 };
 

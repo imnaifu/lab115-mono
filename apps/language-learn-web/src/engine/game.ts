@@ -6,15 +6,17 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Identity } from '../auth';
 import { AVATARS, getAvatar, type AvatarId } from '../data/avatars';
-import { getWord, registerWords, shortZh, type Word } from '../data/words';
+import { setTranslations, type NativeLang } from '../data/native';
+import { getWord, registerWords, type Word } from '../data/words';
 import type { SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
 import { hasEnglishVoice, hasRecordings, loadVoices, setLearnerVoice, speak, speechSupported, unlockSpeech } from '../speech';
-import { dueCards, markSeen, onStoreChange, saveAvatar, savedAvatar, savedName, seenAmong } from '../store';
+import { dueCards, markSeen, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong } from '../store';
 import { DialoguePanel } from '../ui/dialoguePanel';
 import { h, icon } from '../ui/dom';
 import { LabelLayer } from '../ui/labels';
 import { createNameField, type NameField } from '../ui/nameField';
+import { createNativePicker, type NativePicker } from '../ui/nativePicker';
 import { ReviewModal } from '../ui/review';
 import { WordSheet } from '../ui/wordSheet';
 import { bounce, ease, onFrame, tick, tween } from '../world/anim';
@@ -66,6 +68,7 @@ export class Game {
   private readonly accountLine: HTMLElement;
   /** The learner's name in the character menu, to change it mid-visit. */
   private readonly menuName: NameField;
+  private readonly menuLang: NativePicker;
   /** Rides on the player at the top of their head; the name tag is pinned to it. */
   private readonly nameAnchor = new THREE.Object3D();
   private readonly nameTag: HTMLElement;
@@ -189,10 +192,10 @@ export class Game {
     root.append(labelRoot);
     this.labels = new LabelLayer(labelRoot);
 
-    this.progressPill = h('span', { class: 'pill', title: '在这个场景里发现的英文单词' });
+    this.progressPill = h('span', { class: 'pill', title: 'English words you have found in this scene' });
     this.cardsBadge = h('span', { class: 'badge' });
     this.portraits = renderAvatarPortraits();
-    this.avatarButton = h('button', { class: 'avatar-btn', 'aria-label': '换角色', 'aria-haspopup': 'true', onclick: () => this.toggleAvatarMenu() });
+    this.avatarButton = h('button', { class: 'avatar-btn', 'aria-label': 'Change character', 'aria-haspopup': 'true', onclick: () => this.toggleAvatarMenu() });
     this.avatarMenu = h(
       'div',
       { class: 'avatar-menu', role: 'menu', hidden: true },
@@ -205,10 +208,16 @@ export class Game {
         ),
       ),
     );
-    this.menuName = createNameField('name-menu', '英文名');
+    this.menuName = createNameField('name-menu', 'English name');
     // Who is signed in, under the characters; filled in once known.
     this.accountLine = h('div', { class: 'avatar-menu__account', hidden: true });
-    this.avatarMenu.append(h('div', { class: 'avatar-menu__name' }, this.menuName.element), this.accountLine);
+    this.menuLang = createNativePicker('Your language', (lang) => this.chooseNative(lang));
+    this.menuLang.show(savedNative());
+    this.avatarMenu.append(
+      h('div', { class: 'avatar-menu__name' }, this.menuName.element),
+      h('div', { class: 'avatar-menu__name' }, this.menuLang.element),
+      this.accountLine,
+    );
     document.addEventListener('pointerdown', (event) => {
       if (this.avatarMenu.hidden) return;
       const target = event.target as HTMLElement;
@@ -223,7 +232,7 @@ export class Game {
           'div',
           { class: 'topbar__left' },
           // Back to the list of scenes.
-          h('a', { class: 'logo', href: '/', title: '全部场景' }, icon('back'), h('span', { class: 'logo__text' }, entry.titleZh)),
+          h('a', { class: 'logo', href: '/', title: 'All scenes' }, icon('back'), h('span', { class: 'logo__text' }, entry.title)),
           this.avatarButton,
           this.avatarMenu,
         ),
@@ -231,12 +240,12 @@ export class Game {
           'div',
           { class: 'topbar__right' },
           this.progressPill,
-          h('button', { class: 'pill', onclick: () => this.openReview() }, icon('cards'), '词卡', this.cardsBadge),
+          h('button', { class: 'pill', onclick: () => this.openReview() }, icon('cards'), 'Cards', this.cardsBadge),
         ),
       ),
     );
 
-    this.sheet = new WordSheet((word) => this.toast(`「${word.en}」加入词卡了`));
+    this.sheet = new WordSheet((word) => this.toast(`“${word.en}” is in your cards`));
     root.append(this.sheet.element);
     // What to do next (scenes with a story), under the top bar.
     this.objectiveElement = h('div', { class: 'objective', hidden: true, role: 'status' });
@@ -249,7 +258,7 @@ export class Game {
       onLeave: () => this.conversation.stop(),
       // A word tapped in a line counts as found, like tapping the thing itself.
       onWord: (word) => {
-        if (markSeen(word.id) && this.sceneWordIds.includes(word.id)) this.toast(`新发现第 ${seenAmong(this.sceneWordIds)} 个词：${word.en}`);
+        if (markSeen(word.id) && this.sceneWordIds.includes(word.id)) this.toast(`New word #${seenAmong(this.sceneWordIds)}: ${word.en}`);
       },
     });
     root.append(this.panel.element);
@@ -341,18 +350,23 @@ export class Game {
     this.camera.position.copy(this.built.startCamera);
     this.controls.enabled = false;
     const { intro } = this.definition;
-    const startName = createNameField('name-start', '英文名（可不填）');
+    const startName = createNameField('name-start', 'English name (optional)');
     // A name that can't be used keeps the card up, with the hint showing.
     const enterButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => startName.commit() && this.enter(start) });
-    const signInButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => void signIn() }, '用邮箱登录 / 注册');
+    const signInButton = h('button', { class: 'btn btn--primary btn--block', onclick: () => void signIn() }, 'Sign in / sign up with email');
     // Secondary: Google doesn't open in mainland China, so email stays the main way in.
     const googleButton = h(
       'button',
       { class: 'btn btn--secondary btn--block start__google', onclick: () => void signIn('google') },
       h('img', { src: GOOGLE_MARK, alt: '', width: '18', height: '18' }),
-      '用 Google 登录',
+      'Continue with Google',
     );
     const account = h('p', { class: 'start__account' });
+    // Asked first: word cards give meanings in it.
+    const startLang = createNativePicker('Your language', (lang) => {
+      this.chooseNative(lang);
+      refresh();
+    });
     const items = AVATARS.map((avatar) =>
       h(
         'button',
@@ -364,9 +378,17 @@ export class Game {
     // The first visit asks for a pick before entering; later visits keep the last one.
     let loading = true;
     const refresh = () => {
+      const lang = savedNative();
+      startLang.show(lang);
       for (const item of items) item.setAttribute('aria-checked', String(item.dataset.avatar === this.avatarId));
-      enterButton.disabled = loading || this.avatarId === null;
-      enterButton.textContent = loading ? '正在读取进度…' : this.avatarId === null ? '先选一个角色' : intro.enter;
+      enterButton.disabled = loading || lang === null || this.avatarId === null;
+      enterButton.textContent = loading
+        ? 'Loading your progress…'
+        : lang === null
+          ? 'Pick your language first'
+          : this.avatarId === null
+            ? 'Pick a character first'
+            : intro.enter;
     };
     const pick = (id: AvatarId) => {
       this.setAvatar(id);
@@ -376,8 +398,9 @@ export class Game {
     const pickGroup = h(
       'div',
       {},
-      h('p', { class: 'start__label' }, '你是谁？'),
-      h('div', { class: 'picker', role: 'radiogroup', 'aria-label': '选一个角色' }, ...items),
+      startLang.element,
+      h('p', { class: 'start__label' }, 'Who are you?'),
+      h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Pick a character' }, ...items),
       startName.element,
     );
     const note = h('p', { class: 'start__note' });
@@ -396,7 +419,7 @@ export class Game {
         enterButton,
         account,
         note,
-        h('a', { class: 'start__back', href: '/' }, icon('back'), '看看别的场景'),
+        h('a', { class: 'start__back', href: '/' }, icon('back'), 'Other scenes'),
       ),
     );
     this.root.append(start);
@@ -409,12 +432,12 @@ export class Game {
       account.hidden = !signedIn;
       signInButton.hidden = signedIn;
       googleButton.hidden = signedIn;
-      note.textContent = signedIn ? '左上角能换角色。建议打开声音。' : '登录后，进度、词卡和角色都存在账号里，换设备也能接着玩。';
+      note.textContent = signedIn ? 'You can change character at the top left. Turn your sound on.' : 'Sign in to keep your progress, cards and character in your account, on any device.';
     };
     showSignedIn(false);
     signInButton.disabled = true;
     googleButton.disabled = true;
-    signInButton.textContent = '正在确认登录…';
+    signInButton.textContent = 'Checking your sign-in…';
     if (notice) this.toast(notice, 4000);
     void (async () => {
       const session = await openSession({
@@ -424,46 +447,66 @@ export class Game {
           refresh();
         },
         // Mid-visit expiry: keep playing on this device; the next sign-in merges it in.
-        onExpiredLater: () => this.toast('登录过期了，进度先存在这台设备上，重新登录后会合并进账号', 5000),
+        onExpiredLater: () => this.toast('Your sign-in expired. Progress is kept on this device and added to your account when you sign in again.', 5000),
       });
       signInButton.disabled = false;
       googleButton.disabled = false;
-      signInButton.textContent = '用邮箱登录 / 注册';
+      signInButton.textContent = 'Sign in / sign up with email';
       if (session.state === 'signed-out') return;
       if (session.state === 'expired') {
         // Back to the sign-in buttons; what this browser holds merges in after signing in again.
         this.identity = null;
         this.accountLine.hidden = true;
         showSignedIn(false);
-        note.textContent = '登录过期了，请重新登录。这台设备上的进度登录后会合并进账号。';
+        note.textContent = 'Your sign-in expired. Please sign in again; progress on this device will be added to your account.';
         return;
       }
-      if (!session.synced) this.toast('没能读取账号里的进度，这次先存在这台设备上', 4000);
+      if (!session.synced) this.toast("Couldn't load your progress from your account. This time it's kept on this device.", 4000);
       this.useAvatar(getAvatar(savedAvatar())?.id ?? null);
-      // The account may have brought a name.
+      // The account may have brought a name and a language.
       startName.reset();
+      this.menuLang.show(savedNative());
+      void this.loadTranslations();
       loading = false;
       refresh();
     })();
   }
 
+  /** The learner's own language, from the start card or the character menu. */
+  private chooseNative(lang: NativeLang): void {
+    saveNative(lang);
+    this.menuLang.show(lang);
+    void this.loadTranslations();
+  }
+
+  /** The scene's words in the learner's language, for word cards (once they have picked one). */
+  private async loadTranslations(): Promise<void> {
+    const lang = savedNative();
+    if (!lang) return;
+    const table = await this.definition.content.translations[lang]();
+    // Another pick may have come in while this one loaded.
+    if (savedNative() !== lang) return;
+    setTranslations(lang, table);
+    this.sheet.refresh();
+  }
+
   private showIdentity(identity: Identity, startLine: HTMLElement): void {
     this.identity = identity;
-    const who = identity.email ?? '已登录';
-    const signOutButton = () => h('button', { class: 'btn btn--ghost btn--sm', onclick: () => void signOutNow() }, '退出');
+    const who = identity.email ?? 'Signed in';
+    const signOutButton = () => h('button', { class: 'btn btn--ghost btn--sm', onclick: () => void signOutNow() }, 'Sign out');
     startLine.replaceChildren(h('span', {}, who), signOutButton());
     this.accountLine.replaceChildren(h('span', { class: 'avatar-menu__email' }, who), signOutButton());
     this.accountLine.hidden = false;
   }
 
   private enter(start: HTMLElement): void {
-    if (this.avatarId === null || !this.identity) return;
+    if (this.avatarId === null || !this.identity || savedNative() === null) return;
     // Speech has to be unlocked inside this tap on iOS.
     unlockSpeech();
     start.hidden = true;
     void loadVoices().then(() => {
       // Recordings cover every line; the browser's own voices are only the fallback.
-      if (!hasRecordings() && (!speechSupported() || !hasEnglishVoice())) this.toast('这个浏览器没有英文朗读声音，只能看文字', 4000);
+      if (!hasRecordings() && (!speechSupported() || !hasEnglishVoice())) this.toast('This browser has no English voice, so lines are text only', 4000);
     });
     // Into the scene's room as the camera flies down: others see this learner from now on.
     this.room ??= new Room(this.identity.id, `${this.entry.lang}/${this.entry.id}`, this.crowd);
@@ -509,7 +552,7 @@ export class Game {
   private toggleAvatarMenu(): void {
     // Mid-conversation the character stays put (the camera is framed on them).
     if (this.conversation.isActive) {
-      this.toast('说完话再换角色');
+      this.toast('Finish talking first, then change character');
       return;
     }
     this.avatarMenu.hidden = !this.avatarMenu.hidden;
@@ -526,7 +569,7 @@ export class Game {
     this.avatarMenu.hidden = true;
     if (id === this.avatarId) return;
     this.setAvatar(id);
-    this.toast(`现在是${getAvatar(id)!.name}了`);
+    this.toast(`You're the ${getAvatar(id)!.name.toLowerCase()} now`);
   }
 
   // ── Input ───────────────────────────────────────────────────────────
@@ -658,7 +701,7 @@ export class Game {
     if (hit) this.showWordLabel(word, hit, isNew);
     void speak(word.en);
     this.sheet.show(word);
-    if (isNew) this.toast(`新发现第 ${seenAmong(this.sceneWordIds)} 个词：${word.en}`);
+    if (isNew) this.toast(`New word #${seenAmong(this.sceneWordIds)}: ${word.en}`);
   }
 
   /** Waypoints to a point: round walls and furniture where the scene has rooms. */
@@ -705,7 +748,7 @@ export class Game {
     const label = h(
       'div',
       { class: `label${isNew ? ' label--new' : ''}${onClick ? ' label--ground' : ''}` },
-      h('div', { class: 'label__box' }, h('span', { class: 'label__word', lang: 'en' }, word.en), h('span', { class: 'label__zh' }, shortZh(word))),
+      h('div', { class: 'label__box' }, h('span', { class: 'label__word', lang: 'en' }, word.en), h('span', { class: 'label__def' }, word.def)),
     );
     if (onClick) {
       label.setAttribute('role', 'button');
@@ -791,7 +834,7 @@ export class Game {
   }
 
   private refreshHud(): void {
-    this.progressPill.replaceChildren('已发现 ', h('b', {}, String(seenAmong(this.sceneWordIds))), ` / ${this.sceneWordIds.length}`);
+    this.progressPill.replaceChildren('Found ', h('b', {}, String(seenAmong(this.sceneWordIds))), ` / ${this.sceneWordIds.length}`);
     const due = dueCards().length;
     this.cardsBadge.textContent = String(due);
     this.cardsBadge.classList.toggle('badge--zero', due === 0);

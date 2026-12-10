@@ -34,7 +34,9 @@ export class LabelLayer {
       element.style.visibility = visible ? 'visible' : 'hidden';
       if (!visible) continue;
       const x = (this.world.x * 0.5 + 0.5) * width;
-      const y = (-this.world.y * 0.5 + 0.5) * height;
+      // A word with its meaning is a few lines tall: keep the whole box on screen when the
+      // thing is near the top of the view, instead of cutting the word off.
+      const y = Math.max((-this.world.y * 0.5 + 0.5) * height, element.offsetHeight + 4);
       element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px) translate(-50%, -100%)`;
     }
   }

@@ -18,14 +18,14 @@ function supportsWebGL2(): boolean {
 }
 
 async function openScene(root: HTMLElement, entry: SceneEntry, notice?: string): Promise<void> {
-  document.title = `${entry.titleZh} · lingo`;
+  document.title = `${entry.title} · lingo`;
   if (!supportsWebGL2()) {
     root.append(
-      h('div', { class: 'fatal' }, h('p', {}, '这个浏览器打不开 3D 画面。请换用新版的 Chrome、Safari 或 Edge，或者在浏览器设置里打开"硬件加速"。')),
+      h('div', { class: 'fatal' }, h('p', {}, "This browser can't show 3D. Please use a recent Chrome, Safari or Edge, or turn on hardware acceleration in your browser settings.")),
     );
     return;
   }
-  const loading = h('div', { class: 'loading', role: 'status' }, `正在打开${entry.titleZh}…`);
+  const loading = h('div', { class: 'loading', role: 'status' }, `Opening ${entry.title}…`);
   root.append(loading);
   // The engine (with three.js) and the scene are fetched only now, in parallel with the font.
   // Signs and price tags are drawn on canvases with Nunito, so wait for it (briefly — a slow
@@ -50,7 +50,7 @@ async function boot(): Promise<void> {
     // Puts the page back at where sign-in started (a scene, or the list).
     await completeSignIn();
   } catch {
-    notice = '登录没有完成，请再试一次';
+    notice = "Sign-in didn't finish. Please try again.";
   }
   const match = SCENE_PATH.exec(location.pathname);
   const entry = match ? findScene(match[1], match[2]) : undefined;
@@ -61,7 +61,7 @@ async function boot(): Promise<void> {
   if (location.pathname !== '/') {
     // Unknown address: show the list there, but with its own address.
     history.replaceState(null, '', '/');
-    notice ??= '没有找到这个场景，看看下面这些吧。';
+    notice ??= "We couldn't find that scene. Try one of these.";
   }
   const { showHome } = await import('./home/home');
   showHome(root, notice);

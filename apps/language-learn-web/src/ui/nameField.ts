@@ -27,14 +27,14 @@ export interface NameField {
 }
 
 export function createNameField(id: string, label: string): NameField {
-  const hint = h('p', { class: 'name-field__hint', role: 'alert', hidden: true }, '只能用英文字母');
+  const hint = h('p', { class: 'name-field__hint', role: 'alert', hidden: true }, 'Letters A–Z only');
   const input = h('input', {
     id,
     class: 'name-field__input',
     type: 'text',
     lang: 'en',
     maxlength: String(NAME_MAX_LENGTH),
-    placeholder: '比如 Amy',
+    placeholder: 'e.g. Amy',
     autocomplete: 'off',
     autocapitalize: 'words',
     spellcheck: 'false',

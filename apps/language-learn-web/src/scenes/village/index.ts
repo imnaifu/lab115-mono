@@ -113,7 +113,7 @@ function build(context: BuildContext): BuiltScene {
           portrait
             ? { position: new THREE.Vector3(0.1, 2.6, 6.4), target: new THREE.Vector3(-0.15, 0.3, -0.2) }
             : { position: new THREE.Vector3(1.45, 1.95, 4.9), target: new THREE.Vector3(-0.3, 0.85, -0.35) },
-        bubble: `和 ${VENDOR_NAME} 说话`,
+        bubble: `Talk to ${VENDOR_NAME}`,
         conversation: () => shoppingTrip(createRun(), stall, shopping),
       },
     ],
@@ -134,10 +134,10 @@ class ShoppingList {
     this.items = h('div', { class: 'shopping__items' });
     this.element = h(
       'aside',
-      { class: 'shopping', hidden: true, 'aria-label': '购物清单' },
-      h('p', { class: 'shopping__title' }, '购物清单'),
+      { class: 'shopping', hidden: true, 'aria-label': 'Shopping list' },
+      h('p', { class: 'shopping__title' }, 'Shopping list'),
       this.items,
-      h('div', { class: 'shopping__check' }, '✓ 买齐了'),
+      h('div', { class: 'shopping__check' }, '✓ Got it all'),
     );
     ui.append(this.element);
   }
@@ -165,10 +165,10 @@ function shoppingTrip(run: Run, stall: Stall, shopping: ShoppingList): Conversat
       pay: (effect) => payCoins(effect, run, stall),
     },
     done: {
-      title: '买到了！',
-      text: `你用英语买了 ${run.count} 个${fruit.zh}（${run.count} ${fruit.plural}），付了 ${run.price} 美元。再买一次会换一种水果、数量和价钱。`,
-      leave: '回到村子',
-      again: '再买一次',
+      title: 'You got it!',
+      text: `You bought ${run.count} ${fruit.plural} in English and paid ${run.price} dollars. Next time it's a different fruit, number and price.`,
+      leave: 'Back to the village',
+      again: 'Buy again',
     },
     onStart: () => shopping.show(run, false),
     onFinish: () => shopping.show(run, true),
@@ -219,15 +219,15 @@ const village: SceneDefinition = {
   content,
   intro: {
     title: ['English', ' Village'],
-    sub: '在一个小村子里学英语。没有课，看到什么就点什么。',
+    sub: 'Learn English in a little village. No lessons: just tap whatever you see.',
     steps: [
-      '点地面走过去（电脑也能用 WASD），拖动转视角',
-      '点任何东西：听它的英文，看中文意思，存成词卡',
-      `点摊主 ${VENDOR_NAME}，用英语买一次水果`,
+      'Tap the ground to walk there (or use WASD on a computer); drag to look around',
+      'Tap anything to hear its English name, see what it means, and save it as a card',
+      `Tap ${VENDOR_NAME} at the stall and buy some fruit in English`,
     ],
-    enter: '进入村子',
+    enter: 'Enter the village',
   },
-  canvasLabel: '3D 村子：点地面走过去，点任何东西听它的英文',
+  canvasLabel: '3D village: tap the ground to walk, tap anything to hear its English name',
   build,
 };
 

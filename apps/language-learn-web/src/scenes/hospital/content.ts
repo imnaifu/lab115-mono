@@ -8,6 +8,10 @@ export const content: SceneContent = {
   id: 'hospital',
   words: WORDS,
   glossary: GLOSSARY,
+  translations: {
+    'zh-CN': async () => (await import('./translations/zh-CN')).default,
+    'zh-TW': async () => (await import('./translations/zh-TW')).default,
+  },
   npcs: Object.values(PEOPLE),
   learnerVoice: LEARNER_VOICE,
   lines: allConversationLines,

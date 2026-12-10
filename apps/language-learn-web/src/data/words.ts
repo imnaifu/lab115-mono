@@ -3,6 +3,8 @@
 // everywhere, because the review deck and the discovered list key on it. Ids must never be
 // renamed once people have saved cards.
 
+import type { NativeLang, Translation } from './native';
+
 export type PartOfSpeech = 'n.' | 'v.' | 'adj.' | 'adv.' | 'phr.';
 
 export interface Word {
@@ -11,23 +13,24 @@ export interface Word {
   /** Missing for multi-word phrases. */
   ipa?: string;
   pos: PartOfSpeech;
-  zh: string;
+  /** What it means, in simple English (easier words than the word itself). */
+  def: string;
   example: string;
-  exampleZh: string;
   /** Plural used in dialogue ("some apples"). */
   plural?: string;
   /** How to say "That's …" about it: "a"/"an" by default, "the" for one-of-a-kind things,
    *  "none" for mass nouns ("That's grass."), "plural" for "Those are grapes." */
   article?: 'the' | 'none' | 'plural' | 'a' | 'an';
-  /** Short Chinese note shown under the meaning, e.g. a usage hint. */
+  /** Short note shown under the meaning, e.g. a usage hint. */
   note?: string;
   /** Other spellings in subtitles that mean this word ("contractions", "pushing", or
    *  "umbilical" for "umbilical cord"): tapping one there offers this word's card. */
   forms?: string[];
 }
 
-/** What a saved card keeps of its word, so the deck works on any page, whatever scene is open. */
-export type CardWord = Pick<Word, 'en' | 'ipa' | 'pos' | 'zh' | 'example' | 'exampleZh'>;
+/** What a saved card keeps of its word, so the deck works on any page, whatever scene is open:
+ *  the word, and its translation in the learner's language when it was saved. */
+export type CardWord = Pick<Word, 'en' | 'ipa' | 'pos' | 'def' | 'example'> & { native?: { lang: NativeLang } & Translation };
 
 /** "a" or "an" before a word, by its sound where spelling misleads ("an IV"). */
 export function indefinite(word: Pick<Word, 'en' | 'article'>): 'a' | 'an' {
@@ -52,11 +55,6 @@ export function getWord(id: string): Word {
 }
 
 export function cardWord(word: Word): CardWord {
-  const { en, ipa, pos, zh, example, exampleZh } = word;
-  return { en, ipa, pos, zh, example, exampleZh };
-}
-
-/** The first of the Chinese meanings ("门；大门" → "门"), for labels and lists. */
-export function shortZh(word: Pick<Word, 'zh'>): string {
-  return word.zh.split('；')[0];
+  const { en, ipa, pos, def, example } = word;
+  return { en, ipa, pos, def, example };
 }

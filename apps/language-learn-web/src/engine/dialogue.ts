@@ -2,11 +2,10 @@
 // either picks what to answer or taps the thing asked for in the scene. Scenes write the
 // lines (scenes/<id>/dialogue.ts); engine/conversation.ts plays them.
 
-import { getWord, indefinite, shortZh } from '../data/words';
+import { getWord, indefinite } from '../data/words';
 
 export interface Line {
   en: string;
-  zh: string;
 }
 
 export interface Choice extends Line {
@@ -41,7 +40,7 @@ export type Step =
       line: Line;
       /** The word id of the thing to tap. */
       targetId: string;
-      /** Shown in the panel, in Chinese: what to do. */
+      /** Shown in the panel: what to do. */
       hint: string;
       /** Said once the right thing is tapped. */
       after: Line;
@@ -64,16 +63,15 @@ export const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1
 /** "That's an apple." — what an NPC says when handed the wrong thing. */
 export function namingLine(wordId: string): Line {
   const word = getWord(wordId);
-  const zh = `那是${shortZh(word)}。`;
   switch (word.article) {
     case 'none':
-      return { en: `That's ${word.en}.`, zh };
+      return { en: `That's ${word.en}.` };
     case 'plural':
-      return { en: `Those are ${word.en}.`, zh };
+      return { en: `Those are ${word.en}.` };
     case 'the':
-      return { en: `That's the ${word.en}.`, zh };
+      return { en: `That's the ${word.en}.` };
     default:
-      return { en: `That's ${indefinite(word)} ${word.en}.`, zh };
+      return { en: `That's ${indefinite(word)} ${word.en}.` };
   }
 }
 
@@ -82,7 +80,7 @@ export function wrongPickReply(wordId: string, targetId: string): Line {
   const naming = namingLine(wordId);
   const target = getWord(targetId);
   const article = target.article === 'the' ? 'the' : target.article === 'none' || target.article === 'plural' ? 'some' : indefinite(target);
-  return { en: `${naming.en} I need ${article} ${target.en}.`, zh: `${naming.zh}我要的是${shortZh(target)}。` };
+  return { en: `${naming.en} I need ${article} ${target.en}.` };
 }
 
 /** Every line a set of steps can say, by speaker (NPC id, or "learner"), for recording. */
