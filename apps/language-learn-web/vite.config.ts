@@ -8,6 +8,8 @@ export default defineConfig({
     host: true,
     port: 5190,
     strictPort: true,
+    // lingo's API (server/, `npm run dev` there): on the live site Traefik sends /api to it.
+    proxy: { '/api': 'http://127.0.0.1:8787' },
   },
   // three.js alone is ~600 kB minified; it is its own chunk, fetched only by scene pages.
   build: { target: 'es2022', outDir: 'dist', chunkSizeWarningLimit: 900 },

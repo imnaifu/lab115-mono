@@ -1,6 +1,6 @@
 # lab115 数据库备份
 
-服务器（`mydev`）上那一个 Postgres（`docker-compose.data.yml`，Coolify 应用 `lab115-data`）里的三个库——`logto`（所有 lab115 账号，含 lingo 进度）、`nakama`（survivors 存档和排行榜、lingo 多人）、`umami`（访问统计）——每小时加密备份到 Cloudflare R2 的 `lab115-backup` 桶，每周自动恢复一次验证。不依赖 Coolify：跑在宿主机的 systemd 定时器里，Coolify 重建应用也不影响它。
+服务器（`mydev`）上那一个 Postgres（`docker-compose.data.yml`，Coolify 应用 `lab115-data`）里的四个库——`logto`（所有 lab115 账号）、`nakama`（survivors 存档和排行榜、lingo 多人）、`umami`（访问统计）、`lingo`（lingo 的学习进度）——每小时加密备份到 Cloudflare R2 的 `lab115-backup` 桶，每周自动恢复一次验证。不依赖 Coolify：跑在宿主机的 systemd 定时器里，Coolify 重建应用也不影响它。
 
 ## 怎么跑
 

@@ -1,4 +1,4 @@
-# The data layer: the one Postgres holding every lab115 database (logto, nakama, umami), each owned
+# The data layer: the one Postgres holding every lab115 database (logto, nakama, umami, lingo), each owned
 # by its own role that is not a superuser, so one service's credentials reach only its own data.
 # Its own Coolify app, deployed only when this file changes: pushing site or platform code never
 # restarts it. The data sits outside Coolify's app directories, in /srv/lab115/data/postgres, so no

@@ -389,10 +389,16 @@ button.pill:hover { background: var(--paper-soft); }
 .review__grade .btn { flex: 1; }
 .review__empty { text-align: center; padding: var(--space-4) 0; }
 .review__empty p { color: var(--ink-muted); font-size: 14px; line-height: 22px; margin: var(--space-2) 0 var(--space-4); }
-.deck { list-style: none; margin: var(--space-3) 0 0; padding: 0; display: grid; gap: var(--space-1); text-align: left; }
-.deck li { display: flex; justify-content: space-between; gap: var(--space-3); padding: var(--space-2) var(--space-3); border-radius: var(--radius-sm); background: var(--paper-soft); font-size: 14px; }
+.deck { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: var(--space-1); text-align: left; max-height: 220px; overflow-y: auto; }
+.deck__item { display: flex; justify-content: space-between; gap: var(--space-3); width: 100%; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-sm); background: var(--paper-soft); color: var(--ink); font: 400 14px/20px var(--font-sans); text-align: left; cursor: pointer; }
+.deck__item:hover { background: var(--paper-sunk); }
+.deck__item--current { box-shadow: inset 0 0 0 2px var(--ink); }
 .deck .en { font-weight: 800; }
-.deck small { color: var(--ink-muted); }
+.deck__meaning { color: var(--ink-muted); }
+/* Previous / next are just arrows; Listen takes the room between them. */
+.review__grade .wordbook__step { flex: 0 0 auto; }
+.wordbook__remove { display: block; margin: var(--space-2) auto 0; }
+.wordbook__remove--room { height: var(--control-h-sm); }
 
 /* ── Start screen ── */
 .start {

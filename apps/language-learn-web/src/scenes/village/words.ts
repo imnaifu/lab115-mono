@@ -1,5 +1,5 @@
 // Every object in the village that can be tapped. The id is what the 3D props carry in
-// userData.wordId, and what the review deck stores, so ids must never be renamed once
+// userData.wordId, and what the word cards store, so ids must never be renamed once
 // people have saved cards (localStorage keys on them).
 
 import type { Word } from '../../data/words';

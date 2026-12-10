@@ -1,6 +1,6 @@
 // The page of one scene: wires the scene's 3D world (scenes/<id>/index.ts) to everything
 // every scene shares — the learner's character, the follow camera, tapping things, word
-// labels and cards, review, conversations, the start card, sign-in and sync.
+// labels and cards, the word book, conversations, the start card, sign-in and sync.
 
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
@@ -11,13 +11,13 @@ import { getWord, registerWords, type Word } from '../data/words';
 import type { SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
 import { hasEnglishVoice, hasRecordings, loadVoices, setLearnerVoice, speak, speechSupported, unlockSpeech } from '../speech';
-import { dueCards, markSeen, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong } from '../store';
+import { allCards, markSeen, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong } from '../store';
 import { DialoguePanel } from '../ui/dialoguePanel';
 import { h, icon } from '../ui/dom';
 import { LabelLayer } from '../ui/labels';
 import { createNameField, type NameField } from '../ui/nameField';
 import { createNativePicker, type NativePicker } from '../ui/nativePicker';
-import { ReviewModal } from '../ui/review';
+import { WordBook } from '../ui/wordBook';
 import { WordSheet } from '../ui/wordSheet';
 import { bounce, ease, onFrame, tick, tween } from '../world/anim';
 import { Player } from '../world/player';
@@ -54,11 +54,13 @@ export class Game {
   private readonly bubbles = new Map<string, HTMLElement>();
   /** This scene's words: the progress pill counts these. */
   private readonly sceneWordIds: string[];
+  /** The scene as the server and the rooms know it ('en/village'): each scene counts its own finds. */
+  private readonly sceneKey: string;
   private readonly player: Player;
   private readonly marker: THREE.Mesh;
   private readonly sheet: WordSheet;
   private readonly panel: DialoguePanel;
-  private readonly review: ReviewModal;
+  private readonly wordBook: WordBook;
   private readonly conversation: Conversation;
   private readonly progressPill: HTMLElement;
   private readonly cardsBadge: HTMLElement;
@@ -114,6 +116,7 @@ export class Game {
     addGlossary(content.glossary);
     addWordsToGlossary(content.words);
     this.sceneWordIds = content.words.map((word) => word.id);
+    this.sceneKey = `${entry.lang}/${entry.id}`;
 
     const quality = detectQuality();
     this.canvas = h('canvas', { class: 'scene', 'aria-label': definition.canvasLabel });
@@ -124,7 +127,7 @@ export class Game {
     // Before a first pick the fox stands in, unseen from the start camera's height.
     this.player = new Player(this.avatarId ?? 'fox');
     setLearnerVoice(this.learnerVoice(this.avatarId));
-    // The scene's own panels (a shopping list) sit under the dialogue and review layers.
+    // The scene's own panels (a shopping list) sit under the dialogue and word-book layers.
     const sceneUi = h('div', { class: 'scene-ui' });
     this.built = definition.build({
       quality,
@@ -240,7 +243,7 @@ export class Game {
           'div',
           { class: 'topbar__right' },
           this.progressPill,
-          h('button', { class: 'pill', onclick: () => this.openReview() }, icon('cards'), 'Cards', this.cardsBadge),
+          h('button', { class: 'pill', onclick: () => this.openWordBook() }, icon('cards'), 'Cards', this.cardsBadge),
         ),
       ),
     );
@@ -258,7 +261,7 @@ export class Game {
       onLeave: () => this.conversation.stop(),
       // A word tapped in a line counts as found, like tapping the thing itself.
       onWord: (word) => {
-        if (markSeen(word.id) && this.sceneWordIds.includes(word.id)) this.toast(`New word #${seenAmong(this.sceneWordIds)}: ${word.en}`);
+        if (markSeen(this.sceneKey, word.id) && this.sceneWordIds.includes(word.id)) this.toast(`New word #${seenAmong(this.sceneKey, this.sceneWordIds)}: ${word.en}`);
       },
     });
     root.append(this.panel.element);
@@ -280,8 +283,8 @@ export class Game {
       },
     });
 
-    this.review = new ReviewModal(() => this.refreshHud());
-    root.append(this.review.element);
+    this.wordBook = new WordBook(() => this.refreshHud());
+    root.append(this.wordBook.element);
 
     for (const npc of built.npcs) {
       const bubble = h(
@@ -509,7 +512,7 @@ export class Game {
       if (!hasRecordings() && (!speechSupported() || !hasEnglishVoice())) this.toast('This browser has no English voice, so lines are text only', 4000);
     });
     // Into the scene's room as the camera flies down: others see this learner from now on.
-    this.room ??= new Room(this.identity.id, `${this.entry.lang}/${this.entry.id}`, this.crowd);
+    this.room ??= new Room(this.identity.id, this.sceneKey, this.crowd);
     this.flyCamera(this.followCameraPosition(), this.followTarget(), () => {
       this.entered = true;
       this.following = true;
@@ -631,7 +634,7 @@ export class Game {
       if (!movementKeys.has(event.code) || event.metaKey || event.ctrlKey || event.altKey) return;
       const target = event.target as HTMLElement | null;
       if (target && /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName)) return;
-      if (!this.review.element.hidden) return;
+      if (!this.wordBook.element.hidden) return;
       event.preventDefault();
       this.keys.add(event.code);
     });
@@ -694,7 +697,7 @@ export class Game {
       const roleHit = role ? { object: npc.rig.headTop, point: hit.point, wordId: role.id } : null;
       if (npc.available?.() ?? true) {
         // Off to talk to them; their role ("nurse") shows over their head on the way.
-        if (role && roleHit) this.showWordLabel(role, roleHit, markSeen(role.id));
+        if (role && roleHit) this.showWordLabel(role, roleHit, markSeen(this.sceneKey, role.id));
         this.walkToTalk(npc);
       } else if (role && roleHit) {
         this.player.lookAt(npc.position.clone().setY(1.5));
@@ -710,7 +713,7 @@ export class Game {
       if (isGround) return;
       // During the conversation a tap names the thing (or answers what was asked for).
       if (!this.built.noBounce.has(word.id)) bounce(hit.object);
-      this.showWordLabel(word, hit, markSeen(word.id));
+      this.showWordLabel(word, hit, markSeen(this.sceneKey, word.id));
       if (this.conversation.isWaitingForPick) this.conversation.handlePick(word.id);
       else void speak(word.en);
       return;
@@ -726,11 +729,11 @@ export class Game {
 
   /** Say the word, open its card and count it as discovered. */
   private learn(word: Word, hit: Hit | null): void {
-    const isNew = markSeen(word.id);
+    const isNew = markSeen(this.sceneKey, word.id);
     if (hit) this.showWordLabel(word, hit, isNew);
     void speak(word.en);
     this.sheet.show(word);
-    if (isNew) this.toast(`New word #${seenAmong(this.sceneWordIds)}: ${word.en}`);
+    if (isNew) this.toast(`New word #${seenAmong(this.sceneKey, this.sceneWordIds)}: ${word.en}`);
   }
 
   /** Waypoints to a point: round walls and furniture where the scene has rooms. */
@@ -805,7 +808,7 @@ export class Game {
     }, onClick ? 3200 : 2600);
   }
 
-  // ── Conversation / review ───────────────────────────────────────────
+  // ── Conversation / word book ───────────────────────────────────────────
 
   private startConversation(npc: Npc): void {
     this.sheet.hide();
@@ -857,16 +860,17 @@ export class Game {
     );
   }
 
-  private openReview(): void {
+  private openWordBook(): void {
     this.sheet.hide();
-    this.review.open();
+    this.wordBook.open();
   }
 
   private refreshHud(): void {
-    this.progressPill.replaceChildren('Found ', h('b', {}, String(seenAmong(this.sceneWordIds))), ` / ${this.sceneWordIds.length}`);
-    const due = dueCards().length;
-    this.cardsBadge.textContent = String(due);
-    this.cardsBadge.classList.toggle('badge--zero', due === 0);
+    this.progressPill.replaceChildren('Found ', h('b', {}, String(seenAmong(this.sceneKey, this.sceneWordIds))), ` / ${this.sceneWordIds.length}`);
+    // How many words are in the word book.
+    const saved = allCards().length;
+    this.cardsBadge.textContent = String(saved);
+    this.cardsBadge.classList.toggle('badge--zero', saved === 0);
   }
 
   private toast(message: string, duration = 2200): void {

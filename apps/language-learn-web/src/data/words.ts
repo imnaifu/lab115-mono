@@ -1,6 +1,6 @@
 // What a word is, and the words known on this page. Each scene brings its own list
 // (scenes/<id>/words.ts) and registers it when it opens; a word in several scenes has one id
-// everywhere, because the review deck and the discovered list key on it. Ids must never be
+// everywhere, because the word cards and the found-word lists key on it. Ids must never be
 // renamed once people have saved cards.
 
 import type { NativeLang, Translation } from './native';

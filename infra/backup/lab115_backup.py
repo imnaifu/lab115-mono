@@ -50,7 +50,7 @@ from pathlib import Path
 CONTAINER_PREFIX = "postgres-qkxmd6sqshhk0pm3j6xhpqg8"
 # Each database is owned by the role of the same name. Everything here runs as the superuser
 # `postgres`, which the image lets in over the container's own socket without a password.
-DATABASES = ["logto", "nakama", "umami"]
+DATABASES = ["logto", "nakama", "umami", "lingo"]
 STATE_FILE = Path("/var/lib/lab115-backup/state.json")
 MAIL_FROM = "lab115 backup <backup@lab115.com>"
 # The newest hourly copy may be this old before the weekly check calls the backups stale.

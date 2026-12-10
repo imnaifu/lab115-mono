@@ -1,6 +1,7 @@
 // Sign-in through the shared lab115 account service (Logto at auth.lab115.com; see the root
-// README, "Sign-in"). The village asks for an account before entering, and keeps the learner's
-// progress in it (sync.ts). Logto's browser SDK keeps the tokens in this browser.
+// README, "Sign-in"). The village asks for an account before entering. The learner's progress is
+// kept by lingo's own API (api.ts, sync.ts), which checks this sign-in's token with Logto. Logto's
+// browser SDK keeps the tokens in this browser.
 
 import LogtoClient, { LogtoClientError, LogtoRequestError, UserScope } from '@logto/browser';
 
@@ -13,7 +14,8 @@ const CALLBACK_PATH = '/callback';
 const client = new LogtoClient({
   endpoint: ENDPOINT,
   appId: APP_ID,
-  // Email to show who is signed in; custom data is where the progress is kept.
+  // Email to show who is signed in; custom data is where the progress was kept before lingo had
+  // its own API, read once to copy it over (sync.ts).
   scopes: [UserScope.Email, UserScope.CustomData],
 });
 
@@ -87,9 +89,13 @@ export class SessionExpiredError extends Error {
 
 async function expire(): Promise<never> {
   // The SDK keeps refused tokens and would go on calling this browser signed in, so drop them.
-  lastToken = null;
   await client.clearAllTokens();
   throw new SessionExpiredError();
+}
+
+/** A server turned this sign-in's token away: forget the sign-in (throws SessionExpiredError). */
+export function forgetSignIn(): Promise<never> {
+  return expire();
 }
 
 async function accessToken(): Promise<string> {
@@ -107,58 +113,24 @@ async function accessToken(): Promise<string> {
 }
 
 /**
- * A token for the game server (Nakama, multiplayer): it hands it to Logto to check who this is
- * (apps/survivors/nakama/modules/lingo.lua). The same token as for the account.
+ * A token for lingo's servers (its API, and Nakama for multiplayer): they hand it to Logto to check
+ * who this is (server/src/auth.ts, apps/survivors/nakama/modules/lingo.lua).
  */
 export function serverToken(): Promise<string> {
   return accessToken();
 }
 
 // ── The learner's custom data (Logto's Account API) ──
-// One object per account, shared by every lab115 site, so each site keeps to its own section.
-// A write replaces the whole object, so a write is "read it, change our section, send it all".
+// Where lingo kept progress before it had its own API: the "lingo" section of the account's
+// custom data (an object shared by every lab115 site). Only read now, once, to copy it over.
 
-type CustomData = Record<string, unknown>;
-
-// The last token and custom data seen, for the final write as the page goes away, when there
-// is no time to ask the server first.
-let lastToken: string | null = null;
-let lastCustomData: CustomData = {};
-
-async function myAccount(method: 'GET' | 'PATCH', body?: unknown, keepalive = false): Promise<CustomData> {
-  lastToken = await accessToken();
-  return send(lastToken, method, body, keepalive);
-}
-
-async function send(token: string, method: 'GET' | 'PATCH', body: unknown, keepalive: boolean): Promise<CustomData> {
+export async function readSection(section: string): Promise<unknown> {
   const response = await fetch(`${ENDPOINT}/api/my-account`, {
-    method,
-    headers: { authorization: `Bearer ${token}`, 'content-type': 'application/json' },
-    body: body === undefined ? undefined : JSON.stringify(body),
-    keepalive,
+    headers: { authorization: `Bearer ${await accessToken()}` },
   });
   // 401: the access token itself was refused (e.g. the account was signed out everywhere).
   if (response.status === 401) await expire();
-  if (!response.ok) throw new Error(`Account API ${method} ${response.status}`);
-  const account = (await response.json()) as { customData?: CustomData };
-  lastCustomData = account.customData ?? {};
-  return lastCustomData;
-}
-
-export async function readSection(section: string): Promise<unknown> {
-  return (await myAccount('GET'))[section];
-}
-
-export async function writeSection(section: string, value: unknown): Promise<void> {
-  const customData = await myAccount('GET');
-  await myAccount('PATCH', { customData: { ...customData, [section]: value } });
-}
-
-/**
- * Last-moment write while the page is being hidden or closed: no round trip first, so it uses
- * the custom data and token from the last call, and `keepalive` lets it finish after the page.
- */
-export function writeSectionNow(section: string, value: unknown): void {
-  if (!lastToken) return;
-  void send(lastToken, 'PATCH', { customData: { ...lastCustomData, [section]: value } }, true).catch(() => undefined);
+  if (!response.ok) throw new Error(`Account API ${response.status}`);
+  const account = (await response.json()) as { customData?: Record<string, unknown> };
+  return account.customData?.[section];
 }

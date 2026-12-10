@@ -15,7 +15,7 @@
 #   3. Point the subdomain's DNS at the server, then `git push`.
 #
 # ── Three Coolify apps ──────────────────────────────────────────────────────
-#   This file: the sites, redeployed on every push to main.
+#   This file: the sites (and lingo's API, lingo-api), redeployed on every push to main.
 #   docker-compose.platform.yml: Logto, Nakama and Umami, deployed only when it or
 #     apps/survivors/nakama changes.
 #   docker-compose.data.yml: the one Postgres with every database, deployed only when it
@@ -234,6 +234,34 @@ services:
       # nginx listens on 80 inside the container
       - traefik.http.services.lingo.loadbalancer.server.port=80
 
+  # lingo's API (apps/language-learn-web/server): each learner's progress — words found per scene,
+  # word cards, finished tasks — in the `lingo` database of the shared Postgres
+  # (docker-compose.data.yml), owned by the role `lingo`. Served at lingo.lab115.com/api, the same
+  # domain as the site, so the page needs no CORS; Traefik picks this router for /api because its
+  # rule is longer than the site's. It checks each learner's Logto token with Logto.
+  lingo-api:
+    build:
+      context: ./apps/language-learn-web/server
+    restart: unless-stopped
+    environment:
+      # The `lingo` role's password (`openssl rand -hex 24`: hex, so it fits the address as is).
+      # Missing, the API can't reach its database and keeps restarting; the site itself still works.
+      - DATABASE_URL=postgres://lingo:${LINGO_DB_PASSWORD:-}@postgres:5432/lingo
+    # The database is only on lab115-data; Coolify adds this app's own network, which Traefik uses.
+    networks:
+      - lab115-data
+    labels:
+      - traefik.enable=true
+      # Two networks here (this app's and lab115-data): Traefik must reach it over this app's.
+      - traefik.docker.network=n10qjwn3449b1ru14it6nyw0
+      # HTTPS only: over HTTP, the site's lingo-http router sends every path to HTTPS first.
+      - traefik.http.routers.lingo-api-https.entryPoints=https
+      - traefik.http.routers.lingo-api-https.rule=Host(`lingo.lab115.com`) && PathPrefix(`/api`)
+      - traefik.http.routers.lingo-api-https.tls=true
+      - traefik.http.routers.lingo-api-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.lingo-api-https.middlewares=gzip
+      - traefik.http.services.lingo-api.loadbalancer.server.port=8787
+
   # 硅谷幸存者 (Silicon Valley Survivors), a Godot game (apps/survivors/game/). The image exports it to a web build and
   # serves that with nginx, so building it downloads Godot (apps/survivors/README.md).
   survivors:
@@ -279,3 +307,9 @@ services:
       - traefik.http.routers.video-https.middlewares=gzip
       # nginx listens on 80 inside the container
       - traefik.http.services.video.loadbalancer.server.port=80
+
+# Made once on the server (`docker network create lab115-data`): where the shared Postgres is
+# (docker-compose.data.yml). Only lingo-api joins it here; the other sites have no database.
+networks:
+  lab115-data:
+    external: true

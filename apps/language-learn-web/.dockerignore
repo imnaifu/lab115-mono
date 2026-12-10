@@ -2,3 +2,5 @@
 dist
 # The voice generator only runs on a dev machine; its output (public/voice) is committed.
 tools
+# The API (server/) is an image of its own (lingo-api in the root docker-compose.yml).
+server

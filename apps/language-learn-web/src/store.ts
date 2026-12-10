@@ -1,47 +1,47 @@
+import type { Op } from './api';
 import { isNativeLang, translationOf, type NativeLang } from './data/native';
 import { cardWord, type CardWord, type Word } from './data/words';
 
-// Progress kept in localStorage: which words the learner has discovered, their review deck
-// and their character. This is the working copy; sync.ts keeps it in step with the learner's
-// account, so it follows them from device to device.
+// The learner's progress as this browser holds it: which words they found in each scene, their
+// word cards (a word book: no review schedule), the tasks they finished, and their character. The server (api.ts) has the truth;
+// sync.ts loads it at the start of a visit and sends each change up as it happens. Every change
+// here is announced as an op for that (onOp).
 
-const SEEN_KEY = 'english-village.seen.v1';
+const FOUND_KEY = 'english-village.found.v2';
 const CARDS_KEY = 'english-village.cards.v1';
+const TASKS_KEY = 'english-village.tasks.v1';
 const AVATAR_KEY = 'english-village.avatar.v1';
 const NAME_KEY = 'english-village.name.v1';
 const NATIVE_KEY = 'english-village.native.v1';
-
-const DAY_MS = 24 * 60 * 60 * 1000;
-// Days until the next review after each successful recall in a row.
-const INTERVAL_DAYS = [1, 3, 7, 14, 30, 60];
+/** Before the API: found words were one list for every scene (sync.ts moves them over). */
+const LEGACY_SEEN_KEY = 'english-village.seen.v1';
 
 export interface Card {
   wordId: string;
   addedAt: number;
-  due: number;
-  /** Consecutive successful recalls; indexes INTERVAL_DAYS. */
-  streak: number;
-  /** Last added or reviewed. Missing on cards saved before syncing existed (use addedAt). */
-  updatedAt?: number;
-  /** The word as it was when saved, so the deck shows it on any scene's page. Missing on
-   *  cards saved before there were several scenes (all of them village words). */
+  /** Last saved: of two copies of a card, the later one wins. */
+  updatedAt: number;
+  /** The word as it was when saved, so the word book shows it on any scene's page. */
   word?: CardWord;
 }
 
-/** Everything the village remembers about a learner, as one value to sync. */
+/** Everything this browser holds about a learner. */
 export interface Progress {
-  seen: string[];
+  /** Scene ('en/village') → the words found there. Each scene counts only its own. */
+  found: Record<string, string[]>;
   cards: Record<string, Card>;
+  /** Scene → task → times finished. */
+  tasks: Record<string, Record<string, number>>;
   avatar: string | null;
-  /** The learner's English name, shown above their character. Left out until they set one
-   *  (and on progress saved before names existed), so older accounts compare unchanged. */
-  name?: string;
-  /** The learner's own language, for meanings on word cards. Left out until they pick one. */
-  native?: NativeLang;
+  /** The learner's English name, shown above their character. */
+  name: string | null;
+  /** The learner's own language, for meanings on word cards. */
+  native: NativeLang | null;
 }
 
 type Listener = () => void;
 const listeners = new Set<Listener>();
+let opSink: ((op: Op) => void) | null = null;
 
 function read<T>(key: string, fallback: T): T {
   try {
@@ -52,32 +52,54 @@ function read<T>(key: string, fallback: T): T {
   }
 }
 
-function write(key: string, value: unknown): void {
+function store(key: string, value: unknown): void {
   try {
-    localStorage.setItem(key, JSON.stringify(value));
+    if (value === null) localStorage.removeItem(key);
+    else localStorage.setItem(key, JSON.stringify(value));
   } catch {
-    // Private mode / quota: progress just won't persist across visits.
+    // Private mode / quota: the server still has it.
   }
+}
+
+function changed(op?: Op): void {
+  if (op) opSink?.(op);
   listeners.forEach((listener) => listener());
 }
 
-let seen = new Set<string>(read<string[]>(SEEN_KEY, []));
+const found = new Map<string, Set<string>>(
+  Object.entries(read<Record<string, string[]>>(FOUND_KEY, {})).map(([scene, words]) => [scene, new Set(words)]),
+);
 let cards: Record<string, Card> = read<Record<string, Card>>(CARDS_KEY, {});
+let tasks: Record<string, Record<string, number>> = read<Record<string, Record<string, number>>>(TASKS_KEY, {});
+
+function foundRecord(): Record<string, string[]> {
+  return Object.fromEntries([...found].map(([scene, words]) => [scene, [...words]]));
+}
 
 export function onStoreChange(listener: Listener): void {
   listeners.add(listener);
 }
 
-export function markSeen(wordId: string): boolean {
-  if (seen.has(wordId)) return false;
-  seen.add(wordId);
-  write(SEEN_KEY, [...seen]);
+/** Where each change goes as an op (sync.ts, which queues it for the server). */
+export function onOp(sink: (op: Op) => void): void {
+  opSink = sink;
+}
+
+/** The learner found a word in a scene; false if they already had it there. */
+export function markSeen(scene: string, wordId: string): boolean {
+  const words = found.get(scene) ?? new Set<string>();
+  if (words.has(wordId)) return false;
+  words.add(wordId);
+  found.set(scene, words);
+  store(FOUND_KEY, foundRecord());
+  changed({ kind: 'found', scene, word: wordId, at: Date.now() });
   return true;
 }
 
-/** How many of these words (one scene's) the learner has discovered. */
-export function seenAmong(wordIds: readonly string[]): number {
-  return wordIds.filter((id) => seen.has(id)).length;
+/** How many of a scene's words the learner has found there. */
+export function seenAmong(scene: string, wordIds: readonly string[]): number {
+  const words = found.get(scene);
+  return words ? wordIds.filter((id) => words.has(id)).length : 0;
 }
 
 export function hasCard(wordId: string): boolean {
@@ -86,53 +108,46 @@ export function hasCard(wordId: string): boolean {
 
 export function addCard(word: Word): void {
   if (hasCard(word.id)) return;
-  // New cards are due right away so they show up in the next review session.
-  // The card keeps the word's meaning in the learner's language as it is now, so the deck shows
-  // it on any scene's page (each page loads only its own scene's translations).
+  // The card keeps the word's meaning in the learner's language as it is now, so the word book
+  // shows it on any scene's page (each page loads only its own scene's translations).
   const lang = savedNative();
   const translation = translationOf(word.id, lang);
   const native = lang && translation ? { native: { lang, ...translation } } : {};
-  cards[word.id] = { wordId: word.id, addedAt: Date.now(), due: Date.now(), streak: 0, updatedAt: Date.now(), word: { ...cardWord(word), ...native } };
-  write(CARDS_KEY, cards);
+  const now = Date.now();
+  const card: Card = { wordId: word.id, addedAt: now, updatedAt: now, word: { ...cardWord(word), ...native } };
+  cards[word.id] = card;
+  store(CARDS_KEY, cards);
+  changed({ kind: 'card', card: structuredClone(card) });
 }
 
 export function removeCard(wordId: string): void {
+  if (!hasCard(wordId)) return;
   delete cards[wordId];
-  write(CARDS_KEY, cards);
+  store(CARDS_KEY, cards);
+  changed({ kind: 'uncard', word: wordId, at: Date.now() });
 }
 
+/** The word book, newest first. */
 export function allCards(): Card[] {
-  return Object.values(cards).sort((a, b) => a.addedAt - b.addedAt);
+  return Object.values(cards).sort((a, b) => b.addedAt - a.addedAt);
 }
 
-export function dueCards(now = Date.now()): Card[] {
-  return allCards()
-    .filter((card) => card.due <= now)
-    .sort((a, b) => a.due - b.due);
+/** How many times the learner has finished a scene's task. */
+export function taskCount(scene: string, taskId: string): number {
+  return tasks[scene]?.[taskId] ?? 0;
 }
 
-/** Record a review answer and schedule the card's next appearance. */
-export function gradeCard(wordId: string, remembered: boolean): void {
-  const card = cards[wordId];
-  if (!card) return;
-  if (remembered) {
-    const days = INTERVAL_DAYS[Math.min(card.streak, INTERVAL_DAYS.length - 1)];
-    card.streak += 1;
-    card.due = Date.now() + days * DAY_MS;
-  } else {
-    // Forgotten cards come back in ten minutes, and the streak starts over.
-    card.streak = 0;
-    card.due = Date.now() + 10 * 60 * 1000;
-  }
-  card.updatedAt = Date.now();
-  write(CARDS_KEY, cards);
+/** A task done from start to finish (one given up halfway is never recorded). */
+export function completeTask(scene: string, taskId: string, detail?: unknown): void {
+  const sceneTasks = (tasks[scene] ??= {});
+  sceneTasks[taskId] = (sceneTasks[taskId] ?? 0) + 1;
+  store(TASKS_KEY, tasks);
+  changed({ kind: 'task', id: crypto.randomUUID(), scene, task: taskId, at: Date.now(), ...(detail === undefined ? {} : { detail }) });
 }
 
-export function resetProgress(): void {
-  seen = new Set();
-  cards = {};
-  write(SEEN_KEY, []);
-  write(CARDS_KEY, {});
+/** The whole start-card pick as it is now: the server keeps the newest one. */
+function profileOp(): Op {
+  return { kind: 'profile', at: Date.now(), avatar: savedAvatar(), name: savedName(), native: savedNative() };
 }
 
 /** The character picked on the start card; null until the learner has chosen one. */
@@ -141,7 +156,9 @@ export function savedAvatar(): string | null {
 }
 
 export function saveAvatar(id: string): void {
-  write(AVATAR_KEY, id);
+  if (id === savedAvatar()) return;
+  store(AVATAR_KEY, id);
+  changed(profileOp());
 }
 
 /** The learner's English name; null until they type one. */
@@ -152,16 +169,8 @@ export function savedName(): string | null {
 /** Save a cleaned name, or null to have none. */
 export function saveName(name: string | null): void {
   if (name === savedName()) return;
-  if (name) {
-    write(NAME_KEY, name);
-    return;
-  }
-  try {
-    localStorage.removeItem(NAME_KEY);
-  } catch {
-    // Private mode: nothing was stored anyway.
-  }
-  listeners.forEach((listener) => listener());
+  store(NAME_KEY, name);
+  changed(profileOp());
 }
 
 /** The learner's own language; null until they pick one. */
@@ -171,30 +180,93 @@ export function savedNative(): NativeLang | null {
 }
 
 export function saveNative(lang: NativeLang): void {
-  if (lang !== savedNative()) write(NATIVE_KEY, lang);
+  if (lang === savedNative()) return;
+  store(NATIVE_KEY, lang);
+  changed(profileOp());
 }
 
-export function exportProgress(): Progress {
+export const EMPTY_PROGRESS: Progress = { found: {}, cards: {}, tasks: {}, avatar: null, name: null, native: null };
+
+/** Replace everything (the learner's progress from the server, or nothing at all). Sends no ops. */
+export function importProgress(progress: Progress): void {
+  found.clear();
+  for (const [scene, words] of Object.entries(progress.found)) found.set(scene, new Set(words));
+  cards = structuredClone(progress.cards);
+  tasks = structuredClone(progress.tasks);
+  store(FOUND_KEY, foundRecord());
+  store(CARDS_KEY, cards);
+  store(TASKS_KEY, tasks);
+  store(AVATAR_KEY, progress.avatar);
+  store(NAME_KEY, progress.name);
+  store(NATIVE_KEY, isNativeLang(progress.native) ? progress.native : null);
+  changed();
+}
+
+/**
+ * Apply changes the server hasn't confirmed yet on top of what it sent, so a change made while
+ * the page was loading (or offline) isn't lost from view. Sends no ops: they are queued already.
+ */
+export function replayOps(ops: readonly Op[]): void {
+  for (const op of ops) {
+    switch (op.kind) {
+      case 'found':
+        found.set(op.scene, (found.get(op.scene) ?? new Set<string>()).add(op.word));
+        break;
+      case 'card': {
+        const mine = cards[op.card.wordId];
+        if (!mine || mine.updatedAt <= op.card.updatedAt) cards[op.card.wordId] = structuredClone(op.card);
+        break;
+      }
+      case 'uncard':
+        if (cards[op.word] && cards[op.word].updatedAt <= op.at) delete cards[op.word];
+        break;
+      case 'task':
+        (tasks[op.scene] ??= {})[op.task] = (tasks[op.scene]?.[op.task] ?? 0) + 1;
+        break;
+      case 'profile':
+        store(AVATAR_KEY, op.avatar);
+        store(NAME_KEY, op.name);
+        store(NATIVE_KEY, op.native);
+        break;
+      case 'imported':
+        break;
+    }
+  }
+  store(FOUND_KEY, foundRecord());
+  store(CARDS_KEY, cards);
+  store(TASKS_KEY, tasks);
+  changed();
+}
+
+// ── Progress from before the API (sync.ts copies it to the server, once) ──
+
+/** A card as lingo kept it before the API (with a review schedule, dropped when moved over). */
+export interface LegacyCard {
+  wordId: string;
+  addedAt: number;
+  updatedAt?: number;
+  word?: CardWord;
+}
+
+/** What lingo kept before the API: one list of found words for every scene. */
+export interface LegacyProgress {
+  seen: string[];
+  cards: Record<string, LegacyCard>;
+  avatar: string | null;
+  name?: string;
+  native?: NativeLang;
+}
+
+/** This browser's progress from before the API, or null if it has none (or it was moved over). */
+export function legacyProgress(): LegacyProgress | null {
+  const seen = read<unknown>(LEGACY_SEEN_KEY, null);
+  if (!Array.isArray(seen)) return null;
   const name = savedName();
   const native = savedNative();
-  return { seen: [...seen], cards: structuredClone(cards), avatar: savedAvatar(), ...(name ? { name } : {}), ...(native ? { native } : {}) };
+  return { seen: seen.filter((id): id is string => typeof id === 'string'), cards: structuredClone(cards), avatar: savedAvatar(), ...(name ? { name } : {}), ...(native ? { native } : {}) };
 }
 
-/** Replace everything (a learner's progress from their account, or nothing at all). */
-export function importProgress(progress: Progress): void {
-  seen = new Set(progress.seen);
-  cards = structuredClone(progress.cards);
-  try {
-    localStorage.setItem(SEEN_KEY, JSON.stringify([...seen]));
-    localStorage.setItem(CARDS_KEY, JSON.stringify(cards));
-    if (progress.avatar) localStorage.setItem(AVATAR_KEY, JSON.stringify(progress.avatar));
-    else localStorage.removeItem(AVATAR_KEY);
-    if (progress.name) localStorage.setItem(NAME_KEY, JSON.stringify(progress.name));
-    else localStorage.removeItem(NAME_KEY);
-    if (isNativeLang(progress.native)) localStorage.setItem(NATIVE_KEY, JSON.stringify(progress.native));
-    else localStorage.removeItem(NATIVE_KEY);
-  } catch {
-    // Private mode / quota: the account still has it.
-  }
-  listeners.forEach((listener) => listener());
+/** Once it's on the server, this browser's old list goes. */
+export function dropLegacyProgress(): void {
+  store(LEGACY_SEEN_KEY, null);
 }

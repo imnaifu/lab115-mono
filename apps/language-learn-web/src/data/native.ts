@@ -1,5 +1,5 @@
 // The learner's own language. The site is in English; only word cards (the word sheet and
-// the review deck) give a word's meaning and its example sentence in the learner's language
+// the word book) give a word's meaning and its example sentence in the learner's language
 // too. Each scene keeps one file per language (scenes/<id>/translations/<lang>.ts) and the
 // page loads only the learner's.
 

@@ -9,16 +9,24 @@ npm run build    # 类型检查 + 打包到 dist/
 npm run voice    # 新增或改了要读的句子后，重新录音（见下面「朗读」）
 ```
 
+进度存在 lingo 自己的 API 里（见下面「进度和 API」）。本地开发要同时起它：
+
+```bash
+cd server && npm install && npm run dev:db   # 本地 Postgres 17（docker，127.0.0.1:55432）
+cd server && npm run dev                     # API 在 127.0.0.1:8787，vite 把 /api 转给它
+cd server && npm test                        # API 的端到端测试（用本地库里单独的 lingo_test 库）
+```
+
 ## 玩法
 
 - **登录**：进场景前要先登录（首页和场景的开始卡片都能登），登录完回到原来那一页。用的是 lab115 各站共用的账号（auth.lab115.com，自建 Logto，见根目录 README 的「Sign-in」）。开始卡片上「Sign in / sign up with email」去 Logto 的登录页收验证码；「Continue with Google」直接跳到 Google（大陆打不开，所以邮箱是主按钮）。
-- **进度存在账号里**：发现的词、词卡、角色都放在账号的 `customData.lingo` 里，浏览器 localStorage 只是工作副本。每次进来先从账号读，改动 2 秒后写回去，切走或关掉页面时再写一次。这个浏览器第一次登录时，会把之前存在本地的进度合并进账号；换成别的账号登录则从那个账号的进度开始，不混在一起。退出登录会清掉本地这份。
+- **进度存在服务器上**：每个场景找到的词、词卡、做完的任务、角色名字母语都在 lingo 的 API 里（见下面「进度和 API」），浏览器 localStorage 只是副本和没发出去的改动。每次进来先把没发的改动发掉、再从服务器读；之后每个改动约 1.5 秒后发出，切走或关掉页面时再发一次，断网时留着下次补发。换成别的账号登录则从那个账号的进度开始，不混在一起。退出登录会清掉本地这份。
 - **角色**：第一次进场景先在开始卡片上选一个：狐狸、兔子、小熊（都背着背包、系着围巾，直立走路）。选择跟着账号走，之后直接进；左上角的头像可以随时换（对话中不能换）。
 - **走路**：点地面走过去（地上出一个小标签，比如 grass 草，点它才打开词卡），电脑上也能用 WASD / 方向键，方向跟着镜头。镜头跟在主角身后，拖动绕着主角转。
 - **点物品**：村子里 41 个可点的东西（水果、摊上的物件、村子里的树 / 房子 / 猫、远处的 hill / cliff / mountain……），不用先走过去。点了会弹一下、读出英文，底部出词卡（音标、简单英文解释、例句），主角会转头看过去。
 - **买水果**：点 Rosie，主角先走到摊前再开始对话，镜头换到主角肩后。每次随机一种水果、数量（2–5）和价钱（= 数量，价签写着 $1 each）。购物清单只画图、不写英文。选错了 Rosie 会按情理回应；中间要在摊上点出她要的纸袋；付钱那步的干扰项是 three / thirteen / thirty 这类易混的数，选对后主角伸手、硬币从手里飞到柜台上。
-- **词卡复习**：存在账号里，记得的按 1、3、7、14、30、60 天往后排，不记得的 10 分钟后再来。每张卡存着这个词本身（拼写、音标、英文解释、例句），在哪个场景都能复习；多场景之前存的卡没有这份，按村子的词表补；改英文之前存的卡只有中文意思，复习时换成当前页面词表里的英文解释，查不到就不显示解释。右上角「已发现」只数当前场景的词。
-- **母语**：现在只有简体中文和繁體中文（台湾用词）。首页登录后没选过就先问，开始卡片上也要选了才能进，之后在左上角菜单里改；存在本机和账号的 `customData.lingo.native`，跟角色一样同步。每个场景每种语言一个文件（`scenes/<id>/translations/<lang>.ts`，按词 id 给意思和例句翻译，每个词都要有），打开场景只下载用户那一种。单词面板和词卡翻面后：母语意思大字高亮，下面是英文解释和例句，例句下面是翻译；点字幕里的词、物体头顶的标签仍只有英文。存卡时把当时的母语意思一起存进卡里，换场景也能复习；卡里没有当前语言的，用当前场景的翻译补；改英文之前存的卡在选简体时用卡里原来的中文。加一种语言：`data/native.ts` 加进 `NATIVE_LANGS`，每个场景加一个翻译文件并在它的 `content.ts` 里登记。
+- **词卡 = 生词本**：没有复习排期、不打分。右上角「Cards」显示收藏了几张，点开一张一张翻（正面英文，点一下看母语意思、英文解释、例句，左右切换），下面是全部卡片的列表，新收藏的在前；翻面后可以移除。一个词只有一张卡，不分场景。每张卡存着这个词本身（拼写、音标、英文解释、例句、当时的母语意思），在哪个场景都能看；多场景之前存的卡没有这份，按村子的词表补；改英文之前存的卡只有中文意思，换成当前页面词表里的英文解释，查不到就不显示解释。右上角「Found」只数在当前场景里点到的词。
+- **母语**：现在只有简体中文和繁體中文（台湾用词）。首页登录后没选过就先问，开始卡片上也要选了才能进，之后在左上角菜单里改；存在本机和服务器上，跟角色一样同步。每个场景每种语言一个文件（`scenes/<id>/translations/<lang>.ts`，按词 id 给意思和例句翻译，每个词都要有），打开场景只下载用户那一种。单词面板和词卡翻面后：母语意思大字高亮，下面是英文解释和例句，例句下面是翻译；点字幕里的词、物体头顶的标签仍只有英文。存卡时把当时的母语意思一起存进卡里，换场景也能看；卡里没有当前语言的，用当前场景的翻译补；改英文之前存的卡在选简体时用卡里原来的中文。加一种语言：`data/native.ts` 加进 `NATIVE_LANGS`，每个场景加一个翻译文件并在它的 `content.ts` 里登记。
 - **朗读**：所有会读出来的句子都提前用 [Kokoro](https://huggingface.co/hexgrad/Kokoro-82M)（开源 TTS，Apache-2.0）录成 mp3，放在 `public/voice/`，每个人听到的声音一样。词卡、字幕里点的单词用旁白声音 `af_heart`（`NARRATOR_VOICE`），场景里每个人用自己的声音（Rosie 也是 `af_heart`，在各场景的 `content.ts` 改）；主角说的话按角色换声音（狐狸 `am_puck`、兔子 `af_bella`、小熊 `bm_george`，在 `src/data/avatars.ts` 改）；场景可以用 `content.ts` 的 `learnerVoice` 统一主角的声音（医院里主角是准妈妈，不管选哪个动物都用 `af_bella`）。「慢一点」是 0.75 倍速播放（音调不变）。查不到录音的句子才退回浏览器自带的朗读。
 
 ## 代码结构
@@ -32,7 +40,7 @@ npm run voice    # 新增或改了要读的句子后，重新录音（见下面�
 | `src/scenes/<id>/index.ts` | 场景的 3D：搭场景、地面和碰撞、镜头参数、每个人的对话和场景反馈 |
 | `src/scenes/village/` | 村子：词表（id 存进了用户的词卡，别改名）、买水果的对话、地形、天空、草、树、水果摊、Rosie |
 | `src/scenes/hospital/` | 医院：词表、六段对话（`dialogue.ts`）、医院专用道具（`props.ts`）、医护人员的衣着（`people.ts`）、房间布局和剧情推进（`index.ts`） |
-| `src/engine/game.ts` | 所有场景共用的页面：主角、跟随镜头、点东西、标签、词卡、复习、开始卡片 |
+| `src/engine/game.ts` | 所有场景共用的页面：主角、跟随镜头、点东西、标签、词卡、生词本、开始卡片 |
 | `src/engine/scene.ts` | 场景要交给引擎的东西（接口） |
 | `src/engine/nav.ts` | 室内寻路（网格 A*）：点人或地面时绕开墙和家具走过去 |
 | `src/engine/conversation.ts` | 对话流程：说台词、选回答、在场景里点东西、跑场景给的反馈动画 |
@@ -42,9 +50,11 @@ npm run voice    # 新增或改了要读的句子后，重新录音（见下面�
 | `src/data/words.ts` | 词的结构、当前页面的词表登记 |
 | `src/data/avatars.ts` | 可选角色和各自的配音声音、旁白声音 |
 | `src/session.ts` | 登录状态（首页和场景共用）：找到用户、同步进度、退出 |
-| `src/auth.ts` | 登录 / 退出（`@logto/browser`），读写账号的 custom data |
-| `src/sync.ts` | 进度和账号同步：第一次登录合并，之后以账号为准，改动写回 |
-| `src/store.ts` | 进度的本地工作副本（localStorage） |
+| `src/auth.ts` | 登录 / 退出（`@logto/browser`），给 API 和 Nakama 的令牌；读账号 custom data 里的旧进度（只读，搬家用） |
+| `src/api.ts` | 调 lingo API：读全部进度、发改动 |
+| `src/sync.ts` | 进度同步：每次进来先发完没发的改动、再以服务器为准；之后每个改动排队发；第一次进来把旧进度搬到服务器 |
+| `src/store.ts` | 进度的本地副本（localStorage）：每个场景各自找到的词、词卡、做完的任务、角色名字母语；每个改动发一条 op |
+| `server/` | lingo API（`lingo-api` 服务）：Node + Postgres，见下面「进度和 API」 |
 | `src/speech.ts` | 播放录音；没有录音时用浏览器朗读 |
 | `src/voiceKey.ts` | 录音文件名 = 声音 + 句子的哈希（浏览器和录音脚本共用） |
 | `tools/voice/` | 录音脚本（`npm run voice`），依赖单独安装，不进网站构建 |
@@ -55,7 +65,7 @@ npm run voice    # 新增或改了要读的句子后，重新录音（见下面�
 | `src/world/indoor.ts` | 室内通用件：地板、带门窗的墙（镜头被挡时降成矮墙）、桌椅柜子水槽钟画等家具 |
 | `src/world/critter.ts` | 主角的三种动物造型（和 person.ts 同样的关节，外加尾巴、耳朵） |
 | `src/world/player.ts` | 主角：围巾背包、走路、碰撞（地面由场景给）、动作、换造型 |
-| `src/ui/*.ts` | 词卡底栏、对话面板、复习弹窗、3D 标签 |
+| `src/ui/*.ts` | 单词面板、对话面板、生词本（`wordBook.ts`）、3D 标签 |
 | `src/multiplayer/connection.ts` | 多人：连游戏服务器（Nakama）、进场景的房间、断线重连、收发位置和外观 |
 | `src/multiplayer/crowd.ts` | 多人：别的玩家的角色（晚 0.15 秒平滑跟随）、头顶名字、只画最近的几个 |
 | `tools/multiplayer/` | 本地多人测试：一个本地 Nakama（`docker-compose.yml`）和走来走去的机器人（`bots.mjs`） |
@@ -101,8 +111,18 @@ npm run voice                      # 只录新句子，删掉没用的录音，�
 
 要装 ffmpeg（`brew install ffmpeg`）。全部重录（比如换了生成参数）就把 `src/voiceKey.ts` 里的 `VOICE_VERSION` 加一；文件名跟着变，不会被 CDN 缓存成旧录音。录好的 mp3 直接提交，线上构建不需要模型。
 
+## 进度和 API
+
+进度以服务器为准：根目录 `docker-compose.yml` 里的 `lingo-api` 服务（代码在 `server/`），挂在 `lingo.lab115.com/api`（和网页同域名，Traefik 按路径分），数据在共用 Postgres（`docker-compose.data.yml`）的 `lingo` 库，归 `lingo` 角色（不是超级用户），每小时随其他库一起备份（`infra/backup`）。
+
+- **认人**：页面带上用户的 Logto 访问令牌（和给 Nakama 的是同一个），API 拿它问 Logto 的 Account API 是谁，答案记 5 分钟。Logto 拒绝 → 401，页面重新登录；Logto 连不上 → 503，页面保留改动稍后再发。
+- **两个接口**：`GET /api/progress` 读全部进度；`POST /api/ops` 发一批改动（op）。op 有：`profile`（角色 / 名字 / 母语，新的覆盖旧的）、`found`（在某个场景找到一个词）、`card` / `uncard`（收藏、移除，按 `updatedAt` 新的赢，移除的卡留一行标记，旧副本不会把它带回来）、`task`（一个从头做到尾的任务；做一半的不发）、`imported`（旧进度搬完了）。每条 op 重发都不会改变结果，所以页面只在服务器确认后才把它从队列里删掉。
+- **表**：`learners`（Logto 用户 id、角色、名字、母语）、`found_words`（谁在哪个场景找到哪个词）、`cards`（生词本，没有复习排期）、`task_completions`。表结构在 `server/src/db.ts` 的 `MIGRATIONS`，API 启动时自动升级；已经上线的迁移别改，加新的一条。
+- **词和词卡不分场景，只有计数分**：同一个词在两个场景都有（door、window……），各自要在那个场景里点到才算那个场景找到；词卡只有一张。
+- **旧进度**：API 之前进度存在 Logto 账号 custom data 的 `lingo` 段和浏览器里。每个账号第一次用新版时，页面把这两份合起来发给 API（旧的「找到的词」是一个总列表，按词属于哪个场景分过去，两个场景都有的词两边都算；旧词卡只搬词和收藏时间，复习排期不要了），再发 `imported`。账号里那份旧数据没删。
+
 ## 部署
 
-线上是 https://lingo.lab115.com（根目录 `docker-compose.yml` 里的 `lingo` 服务），推到 `main` 后 Coolify 自动部署。`Dockerfile` 先用 Node 构建，再用 nginx 提供 `dist/`。
+线上是 https://lingo.lab115.com（根目录 `docker-compose.yml` 里的 `lingo` 服务），推到 `main` 后 Coolify 自动部署。`Dockerfile` 先用 Node 构建，再用 nginx 提供 `dist/`。API 是同一个 Coolify 应用里的 `lingo-api` 服务（`server/Dockerfile`，Node 直接跑 TypeScript），数据库密码在 Coolify 的环境变量 `LINGO_DB_PASSWORD`。
 
 域名不绑定英语，也不绑定村子：语言和场景都在路径里（`/en/village`，以后 `/ja/market` 这样加），根路径是场景列表。nginx 把不存在的路径都交给 `index.html`，由 `src/main.ts` 分路。

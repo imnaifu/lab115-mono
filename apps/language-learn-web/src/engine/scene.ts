@@ -1,7 +1,7 @@
 // What a scene gives the engine (engine/game.ts). A scene is a folder in src/scenes/ with a
 // content.ts (words and lines, no 3D) and an index.ts whose default export is a
 // SceneDefinition; scenes/catalog.ts lists them. The engine supplies everything shared:
-// the learner's character, camera, tapping, labels, word cards, review, conversations,
+// the learner's character, camera, tapping, labels, word cards (the word book), conversations,
 // sign-in and sync.
 
 import type * as THREE from 'three';

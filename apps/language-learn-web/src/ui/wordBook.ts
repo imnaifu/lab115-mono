@@ -1,10 +1,11 @@
-// Review session for saved cards: the word first, tap to flip, then "I knew it" / "Not yet".
+// The word book: every saved card, newest first. One card at a time (the word, tap to flip for
+// its meaning and example) plus the list of all of them. No review schedule, no right or wrong.
 
 import { translationOf, type Translation } from '../data/native';
 import { cardWord, findWord, type CardWord } from '../data/words';
 import { WORDS as VILLAGE_WORDS } from '../scenes/village/words';
 import { speak } from '../speech';
-import { allCards, dueCards, gradeCard, savedNative, type Card } from '../store';
+import { allCards, removeCard, savedNative, type Card } from '../store';
 import { h, icon } from './dom';
 import { foldedTranslation } from './foldedTranslation';
 
@@ -39,39 +40,37 @@ function shortMeaning(translation: Translation | undefined): string {
   return translation ? translation.meaning.split('；')[0] : '';
 }
 
-function formatDue(due: number): string {
-  const minutes = Math.round((due - Date.now()) / 60000);
-  if (minutes <= 0) return 'now';
-  if (minutes < 60) return `in ${minutes} min`;
-  const hours = Math.round(minutes / 60);
-  if (hours < 24) return `in ${hours} h`;
-  const days = Math.round(hours / 24);
-  return days === 1 ? 'in 1 day' : `in ${days} days`;
-}
-
-export class ReviewModal {
+export class WordBook {
   readonly element: HTMLElement;
   private readonly modal: HTMLElement;
-  private queue: Card[] = [];
-  private total = 0;
+  private cards: Card[] = [];
+  private index = 0;
   private flipped = false;
 
   constructor(private readonly onClose: () => void) {
-    this.modal = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Review word cards' });
+    this.modal = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Word cards' });
     this.element = h('div', { class: 'modal-layer', hidden: true }, h('div', { class: 'scrim', onclick: () => this.close() }), this.modal);
     document.addEventListener('keydown', (event) => {
       if (this.element.hidden) return;
       if (event.key === 'Escape') this.close();
-      if (event.key === ' ' && this.queue.length && !this.flipped) {
+      if (!this.cards.length) return;
+      if (event.key === ' ') {
         event.preventDefault();
-        this.flip();
+        this.flipped = !this.flipped;
+        this.render();
+      } else if (event.key === 'ArrowLeft') {
+        event.preventDefault();
+        this.show(this.index - 1);
+      } else if (event.key === 'ArrowRight') {
+        event.preventDefault();
+        this.show(this.index + 1);
       }
     });
   }
 
   open(): void {
-    this.queue = dueCards();
-    this.total = this.queue.length;
+    this.cards = allCards();
+    this.index = 0;
     this.flipped = false;
     this.element.hidden = false;
     this.render();
@@ -83,58 +82,46 @@ export class ReviewModal {
     this.onClose();
   }
 
-  private speakCurrent(): void {
-    const card = this.queue[0];
-    if (card) void speak(wordOf(card).en);
-  }
-
-  private flip(): void {
-    this.flipped = true;
-    this.render();
-  }
-
-  private grade(remembered: boolean): void {
-    const card = this.queue.shift();
-    if (!card) return;
-    gradeCard(card.wordId, remembered);
-    // Forgotten cards go to the back of this session's queue for another try.
-    if (!remembered) this.queue.push(card);
+  /** Go to a card (wrapping around at either end), front side up. */
+  private show(index: number): void {
+    if (!this.cards.length) return;
+    this.index = (index + this.cards.length) % this.cards.length;
     this.flipped = false;
     this.render();
     this.speakCurrent();
+  }
+
+  private speakCurrent(): void {
+    const card = this.cards[this.index];
+    if (card) void speak(wordOf(card).en);
+  }
+
+  private remove(card: Card): void {
+    removeCard(card.wordId);
+    this.cards = allCards();
+    // The next card slides into the removed one's place (or the last one, at the end).
+    this.index = Math.min(this.index, Math.max(this.cards.length - 1, 0));
+    this.flipped = false;
+    this.render();
   }
 
   private render(): void {
     const head = h(
       'div',
       { class: 'modal__head' },
-      h('h2', { class: 'modal__title' }, 'Review'),
+      h('h2', { class: 'modal__title' }, 'Word cards'),
       h('button', { class: 'iconbtn', 'aria-label': 'Close', onclick: () => this.close() }, icon('close')),
     );
-    const card = this.queue[0];
+    const card = this.cards[this.index];
     if (!card) {
-      const cards = allCards();
       this.modal.replaceChildren(
         head,
         h(
           'div',
           { class: 'review__empty' },
-          h('strong', {}, this.total > 0 ? 'All done for now!' : cards.length ? 'Nothing to review right now' : 'No word cards yet'),
-          h('p', {}, cards.length ? 'Words you know come back after 1, 3, 7, 14… days.' : 'Tap anything in a scene. When you like a word, tap “Add to cards”.'),
-          cards.length
-            ? h(
-                'ul',
-                { class: 'deck' },
-                ...cards
-                  .slice()
-                  .sort((a, b) => a.due - b.due)
-                  .map((item) => {
-                    const word = wordOf(item);
-                    return h('li', {}, h('span', {}, h('span', { class: 'en' }, word.en), ' ', shortMeaning(nativeOf(item, word))), h('small', {}, formatDue(item.due)));
-                  }),
-              )
-            : null,
-          h('button', { class: 'btn btn--primary btn--block', style: 'margin-top:16px', onclick: () => this.close() }, 'Back to the scene'),
+          h('strong', {}, 'No word cards yet'),
+          h('p', {}, 'Tap anything in a scene. When you like a word, tap “Add to cards”.'),
+          h('button', { class: 'btn btn--primary btn--block', onclick: () => this.close() }, 'Back to the scene'),
         ),
       );
       return;
@@ -142,11 +129,10 @@ export class ReviewModal {
 
     const word = wordOf(card);
     const native = nativeOf(card, word);
-    const done = this.total - this.queue.length;
     const face = this.flipped
       ? h(
           'div',
-          { class: 'flashcard', role: 'button', tabindex: '0', onclick: () => void speak(word.en) },
+          { class: 'flashcard', role: 'button', tabindex: '0', 'aria-label': 'Show the word only', onclick: () => { this.flipped = false; this.render(); } },
           h('span', { class: 'flashcard__en', lang: 'en' }, word.en),
           h('span', { class: 'flashcard__hint' }, word.ipa ? `${word.pos} ${word.ipa}` : word.pos),
           native ? h('span', { class: 'flashcard__native' }, native.meaning) : null,
@@ -156,23 +142,44 @@ export class ReviewModal {
         )
       : h(
           'div',
-          { class: 'flashcard', role: 'button', tabindex: '0', onclick: () => this.flip() },
+          { class: 'flashcard', role: 'button', tabindex: '0', 'aria-label': 'Flip the card', onclick: () => { this.flipped = true; this.render(); } },
           h('span', { class: 'flashcard__en', lang: 'en' }, word.en),
-          h('span', { class: 'flashcard__hint' }, 'What does it mean? Think, then tap to flip.'),
+          h('span', { class: 'flashcard__hint' }, 'Tap to see what it means'),
         );
 
+    const several = this.cards.length > 1;
     this.modal.replaceChildren(
       head,
-      h('div', { class: 'review__progress' }, `${Math.min(done + 1, this.total)} / ${this.total}`),
+      h('div', { class: 'review__progress' }, `${this.index + 1} / ${this.cards.length}`),
       face,
       h(
         'div',
         { class: 'review__grade' },
-        h('button', { class: 'btn btn--secondary', 'aria-label': 'Listen', onclick: () => void speak(word.en) }, icon('speaker'), 'Listen'),
-        this.flipped ? h('button', { class: 'btn btn--secondary', onclick: () => this.grade(false) }, 'Not yet') : null,
-        this.flipped
-          ? h('button', { class: 'btn btn--primary', onclick: () => this.grade(true) }, 'I knew it')
-          : h('button', { class: 'btn btn--primary', onclick: () => this.flip() }, 'Flip'),
+        several ? h('button', { class: 'btn btn--secondary wordbook__step', 'aria-label': 'Previous card', onclick: () => this.show(this.index - 1) }, icon('back')) : null,
+        h('button', { class: 'btn btn--secondary', onclick: () => void speak(word.en) }, icon('speaker'), 'Listen'),
+        several ? h('button', { class: 'btn btn--secondary wordbook__step', 'aria-label': 'Next card', onclick: () => this.show(this.index + 1) }, icon('next')) : null,
+      ),
+      // Only on the back, so it isn't tapped by mistake while flipping through; on the front its
+      // room stays, so the list below doesn't jump as the card flips.
+      this.flipped
+        ? h('button', { class: 'btn btn--ghost btn--sm wordbook__remove', onclick: () => this.remove(card) }, 'Remove from my cards')
+        : h('div', { class: 'wordbook__remove wordbook__remove--room', 'aria-hidden': 'true' }),
+      h(
+        'ul',
+        { class: 'deck' },
+        ...this.cards.map((item, position) => {
+          const itemWord = wordOf(item);
+          return h(
+            'li',
+            {},
+            h(
+              'button',
+              { class: position === this.index ? 'deck__item deck__item--current' : 'deck__item', 'aria-current': position === this.index ? 'true' : null, onclick: () => this.show(position) },
+              h('span', { class: 'en', lang: 'en' }, itemWord.en),
+              h('span', { class: 'deck__meaning' }, shortMeaning(nativeOf(item, itemWord))),
+            ),
+          );
+        }),
       ),
     );
   }

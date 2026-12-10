@@ -4,7 +4,7 @@
 import type { Identity } from '../auth';
 import { SCENES, scenePath, type SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
-import { dueCards, savedNative, saveNative } from '../store';
+import { savedNative, saveNative } from '../store';
 import { h, icon } from '../ui/dom';
 import { createNativePicker } from '../ui/nativePicker';
 
@@ -85,8 +85,6 @@ export function showHome(root: HTMLElement, notice?: string): void {
       // The account may have brought a language from another device.
       langBox.hidden = savedNative() !== null;
       void showOnline(session.identity);
-      const due = dueCards().length;
-      if (!notice && due > 0) status.textContent = `${due === 1 ? '1 word card is' : `${due} word cards are`} ready to review: open any scene and tap “Cards” at the top right.`;
       return;
     }
     signInBox.hidden = false;

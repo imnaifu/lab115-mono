@@ -1,0 +1,25 @@
+{
+  "name": "lingo-api",
+  "version": "0.1.0",
+  "description": "lingo's own API (lingo.lab115.com/api): each learner's progress, kept in Postgres",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node src/main.ts",
+    "dev": "DATABASE_URL=postgres://lingo:lingo-dev@127.0.0.1:55432/lingo node --watch src/main.ts",
+    "dev:db": "docker compose -f docker-compose.dev.yml up -d",
+    "check": "tsc --noEmit -p .",
+    "test": "node --test test/*.test.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "dependencies": {
+    "pg": "^8.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/pg": "^8.15.0",
+    "typescript": "^7.0.2"
+  }
+}
