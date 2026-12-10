@@ -6,6 +6,7 @@ import { WORDS as VILLAGE_WORDS } from '../scenes/village/words';
 import { speak } from '../speech';
 import { allCards, dueCards, gradeCard, savedNative, type Card } from '../store';
 import { h, icon } from './dom';
+import { foldedTranslation } from './foldedTranslation';
 
 const VILLAGE_BY_ID = new Map(VILLAGE_WORDS.map((word) => [word.id, word]));
 
@@ -151,7 +152,7 @@ export class ReviewModal {
           native ? h('span', { class: 'flashcard__native' }, native.meaning) : null,
           word.def ? h('span', { class: 'flashcard__def' }, word.def) : null,
           word.example ? h('p', { class: 'flashcard__example', lang: 'en' }, word.example) : null,
-          native?.example ? h('p', { class: 'flashcard__extr' }, native.example) : null,
+          native?.example ? foldedTranslation(native.example, savedNative(), 'flashcard__extr') : null,
         )
       : h(
           'div',

@@ -203,26 +203,18 @@ export class DialoguePanel {
     anchor.classList.add('is-active');
     void speak(token);
     const meaning = gloss(token);
-    const panelBox = this.element.getBoundingClientRect();
-    const anchorBox = anchor.getBoundingClientRect();
     const popover = h(
       'div',
       { class: 'popover', role: 'dialog' },
       h(
         'div',
-        { class: 'popover__text' },
+        { class: 'popover__head' },
         h('span', { class: 'popover__en', lang: 'en' }, token),
-        meaning ? h('span', { class: 'popover__def' }, meaning) : null,
+        h('button', { class: 'iconbtn', 'aria-label': 'Listen', onclick: () => void speak(token) }, icon('speaker')),
       ),
-      h('button', { class: 'iconbtn', 'aria-label': 'Listen', onclick: () => void speak(token) }, icon('speaker')),
+      meaning ? h('p', { class: 'popover__def' }, meaning) : null,
     );
-    // Fixed-positioned on the page (the panel scrolls and would clip it), clamped so it
-    // never runs off the panel's sides.
-    const x = Math.min(Math.max(anchorBox.left + anchorBox.width / 2, panelBox.left + 90), panelBox.right - 90);
-    popover.style.left = `${x}px`;
-    popover.style.top = `${anchorBox.top}px`;
-    document.body.append(popover);
-    this.popover = popover;
+    this.placePopover(popover, anchor);
   }
 
   /** A scene word: its dictionary form, meaning, and a button to keep it as a card. */
@@ -247,23 +239,30 @@ export class DialoguePanel {
       { class: 'popover', role: 'dialog' },
       h(
         'div',
-        { class: 'popover__text' },
+        { class: 'popover__head' },
         h('span', { class: 'popover__en', lang: 'en' }, word.en),
-        h('span', { class: 'popover__def' }, word.def),
+        h('button', { class: 'iconbtn', 'aria-label': 'Listen', onclick: () => void speak(word.en) }, icon('speaker')),
+        keep,
       ),
-      h('button', { class: 'iconbtn', 'aria-label': 'Listen', onclick: () => void speak(word.en) }, icon('speaker')),
-      keep,
+      h('p', { class: 'popover__def' }, word.def),
     );
     this.placePopover(popover, anchor);
   }
 
+  /** Fixed on the page (the panel scrolls and would clip it), centred over the word but kept
+   *  inside the panel's sides, measured at its real width. */
   private placePopover(popover: HTMLElement, anchor: HTMLElement): void {
     const panelBox = this.element.getBoundingClientRect();
     const anchorBox = anchor.getBoundingClientRect();
-    const x = Math.min(Math.max(anchorBox.left + anchorBox.width / 2, panelBox.left + 110), panelBox.right - 110);
+    document.body.append(popover);
+    const half = popover.offsetWidth / 2;
+    const center = anchorBox.left + anchorBox.width / 2;
+    // A popover wider than the panel is centred on the panel instead.
+    const x = panelBox.width <= half * 2
+      ? panelBox.left + panelBox.width / 2
+      : Math.min(Math.max(center, panelBox.left + half), panelBox.right - half);
     popover.style.left = `${x}px`;
     popover.style.top = `${anchorBox.top}px`;
-    document.body.append(popover);
     this.popover = popover;
   }
 

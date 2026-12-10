@@ -6,10 +6,13 @@ import type { Word } from '../data/words';
 import { speak } from '../speech';
 import { addCard, hasCard, removeCard, savedNative } from '../store';
 import { append, h, icon } from './dom';
+import { foldedTranslation } from './foldedTranslation';
 
 export class WordSheet {
   readonly element: HTMLElement;
   private word: Word | null = null;
+  // Kept across re-renders of the same word (adding it to the cards redraws the sheet).
+  private translationOpen = false;
 
   constructor(private readonly onAdded: (word: Word) => void) {
     this.element = h('section', { class: 'sheet', hidden: true, 'aria-live': 'polite' });
@@ -21,6 +24,7 @@ export class WordSheet {
 
   show(word: Word): void {
     this.word = word;
+    this.translationOpen = false;
     this.render();
     this.element.hidden = false;
   }
@@ -62,7 +66,11 @@ export class WordSheet {
           'div',
           { class: 'example__text' },
           h('p', { class: 'example__en', lang: 'en' }, word.example),
-          translation ? h('p', { class: 'example__native', lang: lang ?? undefined }, translation.example) : null,
+          translation
+            ? foldedTranslation(translation.example, lang, 'example__native', this.translationOpen, (open) => {
+                this.translationOpen = open;
+              })
+            : null,
         ),
         h('button', { class: 'iconbtn iconbtn--soft', 'aria-label': 'Hear the example', onclick: () => void speak(word.example) }, icon('speaker')),
       ),

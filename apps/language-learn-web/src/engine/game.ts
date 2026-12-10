@@ -748,7 +748,7 @@ export class Game {
     const label = h(
       'div',
       { class: `label${isNew ? ' label--new' : ''}${onClick ? ' label--ground' : ''}` },
-      h('div', { class: 'label__box' }, h('span', { class: 'label__word', lang: 'en' }, word.en), h('span', { class: 'label__def' }, word.def)),
+      h('div', { class: 'label__box' }, h('span', { class: 'label__word', lang: 'en' }, word.en)),
     );
     if (onClick) {
       label.setAttribute('role', 'button');
