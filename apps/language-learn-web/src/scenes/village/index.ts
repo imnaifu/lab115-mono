@@ -9,7 +9,7 @@ import { arc, bounce, tween } from '../../world/anim';
 import type { BoxCollider, CircleCollider, Ground } from '../../world/player';
 import { h } from '../../ui/dom';
 import { content } from './content';
-import { createRun, VENDOR_ID, VENDOR_NAME, type Run } from './dialogue';
+import { createRun, taskFruit, VENDOR_ID, VENDOR_NAME, type Run } from './dialogue';
 import { buildEnvironment, PATH_HALF_WIDTH, pathZ } from './environment';
 import { buildGrass } from './grass';
 import { renderFruitIcons } from './icons';
@@ -114,7 +114,7 @@ function build(context: BuildContext): BuiltScene {
             ? { position: new THREE.Vector3(0.1, 2.6, 6.4), target: new THREE.Vector3(-0.15, 0.3, -0.2) }
             : { position: new THREE.Vector3(1.45, 1.95, 4.9), target: new THREE.Vector3(-0.3, 0.85, -0.35) },
         bubble: `Talk to ${VENDOR_NAME}`,
-        conversation: () => shoppingTrip(createRun(), stall, shopping),
+        conversation: (task) => shoppingTrip(createRun(task && taskFruit(task.id)), stall, shopping),
       },
     ],
     update: () => {
@@ -166,10 +166,12 @@ function shoppingTrip(run: Run, stall: Stall, shopping: ShoppingList): Conversat
     },
     done: {
       title: 'You got it!',
-      text: `You bought ${run.count} ${fruit.plural} in English and paid ${run.price} dollars. Next time it's a different fruit, number and price.`,
+      text: `You bought ${run.count} ${fruit.plural} in English and paid ${run.price} dollars. Do it again and the number and price change.`,
       leave: 'Back to the village',
-      again: 'Buy again',
+      again: 'Do it again',
+      onward: true,
     },
+    taskDetail: { fruit: run.fruitId, count: run.count, price: run.price },
     onStart: () => shopping.show(run, false),
     onFinish: () => shopping.show(run, true),
     onStop: () => shopping.hide(),
@@ -223,7 +225,7 @@ const village: SceneDefinition = {
     steps: [
       'Tap the ground to walk there (or use WASD on a computer); drag, or swipe with two fingers on a trackpad, to look around',
       'Tap anything to hear its English name, see what it means, and save it as a card',
-      `Tap ${VENDOR_NAME} at the stall and buy some fruit in English`,
+      `Pick a task in the list at the top left, then tap ${VENDOR_NAME} at the stall and buy that fruit in English`,
     ],
     enter: 'Enter the village',
   },

@@ -36,7 +36,7 @@ export const SCENES: SceneEntry[] = [
     lang: 'en',
     title: 'Hospital',
     subtitle: 'A baby is born',
-    blurb: "You're the mom-to-be: check in, go through labor, get an epidural, give birth, have your newborn checked, and take your baby home.",
+    blurb: "You're the mom-to-be: check in, get through labor, get an epidural, give birth, have your newborn checked, and get ready to go home.",
     cover: ['#f6c9d4', '#9fcfe0'],
     content: async () => (await import('./hospital/content')).content,
     load: async () => (await import('./hospital')).default,

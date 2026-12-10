@@ -27,6 +27,8 @@ export interface ConversationScript {
   /** The end card. `again` is the label of a button to have the conversation once more;
    *  `onward` makes leaving the main button (the story goes on) rather than `again`. */
   done: { title: string; text: string; leave: string; again?: string; onward?: boolean };
+  /** What this run asked for (which fruit, how many…), stored with the task's completion. */
+  taskDetail?: unknown;
   onStart?(): void;
   onFinish?(): void;
   /** The learner left (finished or not). */

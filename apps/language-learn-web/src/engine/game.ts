@@ -11,10 +11,11 @@ import { getWord, registerWords, type Word } from '../data/words';
 import type { SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
 import { hasEnglishVoice, hasRecordings, loadVoices, setLearnerVoice, speak, speechSupported, unlockSpeech } from '../speech';
-import { allCards, hasSetUp, markSeen, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong } from '../store';
+import { allCards, completeTask, hasSetUp, markSeen, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong, taskCount } from '../store';
 import { DialoguePanel } from '../ui/dialoguePanel';
 import { h, icon } from '../ui/dom';
 import { LabelLayer } from '../ui/labels';
+import { TaskPanel } from '../ui/taskPanel';
 import { createNameField, type NameField } from '../ui/nameField';
 import { createNativePicker, type NativePicker } from '../ui/nativePicker';
 import { WordBook } from '../ui/wordBook';
@@ -24,11 +25,12 @@ import { Player } from '../world/player';
 import { detectQuality, ToonRenderer } from '../world/renderer';
 import { renderAvatarPortraits, type AvatarPortrait } from '../world/thumbs';
 import { updateCutaways } from '../world/indoor';
-import { Conversation } from './conversation';
+import { Conversation, type ConversationScript } from './conversation';
 import { addGlossary, addWordsToGlossary } from './glossary';
 import { NavGrid } from './nav';
 import { Room, type Look } from '../multiplayer/connection';
 import { Crowd } from '../multiplayer/crowd';
+import type { TaskInfo } from './content';
 import type { BuiltScene, Npc, Objective, SceneDefinition } from './scene';
 
 interface Hit {
@@ -95,6 +97,13 @@ export class Game {
   private readonly nav: NavGrid | null;
   private readonly objectiveElement: HTMLElement;
   private shownObjective = '';
+  /** The scene's tasks (content.tasks), the list showing them, and the one picked now. */
+  private readonly tasks: TaskInfo[];
+  private readonly taskPanel: TaskPanel;
+  private selectedTask: string | null = null;
+  private taskPanelShown = false;
+  /** Scratch vector for where each NPC's bubble lands on screen. */
+  private readonly bubbleProbe = new THREE.Vector3();
   /** Bumped by each camera flight, so a newer one (or a snap) takes over. */
   private flight = 0;
   /** The other learners in this scene, and our place in its room (once in the scene). */
@@ -253,6 +262,12 @@ export class Game {
     // What to do next (scenes with a story), under the top bar.
     this.objectiveElement = h('div', { class: 'objective', hidden: true, role: 'status' });
     root.append(this.objectiveElement);
+    this.tasks = content.tasks;
+    this.taskPanel = new TaskPanel(this.tasks, (task) => this.pickTask(task.id));
+    root.append(this.taskPanel.element);
+    // Start on the first task not done yet (any can be done first, though).
+    const firstTask = this.firstUndoneTask() ?? this.tasks[0];
+    if (firstTask) this.pickTask(firstTask.id);
     root.append(sceneUi);
 
     this.panel = new DialoguePanel({
@@ -279,6 +294,9 @@ export class Game {
       findProp: (wordId) => this.propsByWord.get(wordId)?.[0],
       onEnd: () => {
         this.player.frozen = false;
+        // The task just done stays done; offer the next one not done yet (any order is fine).
+        const next = this.selectedTask && taskCount(this.sceneKey, this.selectedTask) > 0 ? this.firstUndoneTask() : undefined;
+        if (next) this.pickTask(next.id);
         this.flyCamera(this.followCameraPosition(), this.followTarget(), () => (this.following = true));
       },
     });
@@ -314,6 +332,7 @@ export class Game {
     onStoreChange(() => {
       this.refreshHud();
       this.refreshName();
+      this.renderTasks();
     });
     setInterval(() => this.refreshHud(), 60_000);
     this.refreshHud();
@@ -818,7 +837,51 @@ export class Game {
     this.following = false;
     const { position, target } = npc.talkCamera(this.isPortrait);
     this.flyCamera(position, target);
-    this.conversation.start(npc.id, () => npc.conversation());
+    const task = this.taskFor(npc);
+    if (task && task.id !== this.selectedTask) this.pickTask(task.id);
+    this.conversation.start(npc.id, () => this.recordingTask(npc.conversation(task), task));
+  }
+
+  // ── Tasks ───────────────────────────────────────────────────────────
+
+  private firstUndoneTask(): TaskInfo | undefined {
+    return this.tasks.find((task) => taskCount(this.sceneKey, task.id) === 0);
+  }
+
+  /** Make a task the current one (the scene may move whoever gives it). */
+  private pickTask(taskId: string): void {
+    this.selectedTask = taskId;
+    this.built.selectTask?.(taskId);
+    this.renderTasks();
+  }
+
+  private renderTasks(): void {
+    this.taskPanel.render(this.selectedTask, (taskId) => taskCount(this.sceneKey, taskId));
+  }
+
+  /** The task talking to `npc` starts: what they say they give now, else the current task if
+   *  it is theirs, else their first one not done yet. */
+  private taskFor(npc: Npc): TaskInfo | undefined {
+    const theirs = this.tasks.filter((task) => task.npc === npc.id);
+    if (theirs.length === 0) return undefined;
+    const preferred =
+      npc.task?.() ??
+      theirs.find((task) => task.id === this.selectedTask)?.id ??
+      theirs.find((task) => taskCount(this.sceneKey, task.id) === 0)?.id;
+    return theirs.find((task) => task.id === preferred) ?? theirs[0];
+  }
+
+  /** A task counts once its conversation is finished, never when it is left halfway. */
+  private recordingTask(script: ConversationScript, task: TaskInfo | undefined): ConversationScript {
+    if (!task) return script;
+    return {
+      ...script,
+      onFinish: () => {
+        script.onFinish?.();
+        completeTask(this.sceneKey, task.id, script.taskDetail);
+        this.renderTasks();
+      },
+    };
   }
 
   private flyCamera(position: THREE.Vector3, target: THREE.Vector3, then?: () => void, duration = 1.0): void {
@@ -937,9 +1000,20 @@ export class Game {
 
     // A walk to someone that was interrupted (keys, or blocked) no longer counts.
     if (this.goingToTalk?.phase === 'walking' && !this.player.hasPath && !this.player.isMoving) this.goingToTalk = null;
+    const taskGiver = this.tasks.find((task) => task.id === this.selectedTask)?.npc;
     for (const [id, bubble] of this.bubbles) {
       const npc = this.npcs.get(id)!;
-      bubble.hidden = !this.entered || this.conversation.isActive || this.goingToTalk !== null || !(npc.available?.() ?? true);
+      // Everyone can be talked to at any time, but only whoever gives the picked task, and
+      // anyone close by and in view, says so: bubbles off the top of the screen are pinned to
+      // its edge, where several would pile up over the top bar.
+      const head = npc.rig.headTop.getWorldPosition(this.bubbleProbe).project(this.camera);
+      // The bubble (about 46px tall) sits above the head: in view means it clears the top bar
+      // (about 64px). A fixed height, since a hidden bubble measures 0 and would flicker.
+      const headFromTop = (0.5 - head.y * 0.5) * this.root.clientHeight;
+      const inView = Math.abs(head.x) <= 0.95 && head.z < 1 && headFromTop > 46 + 64;
+      const nearby = inView && npc.position.distanceTo(this.player.position) < 7;
+      bubble.hidden =
+        !this.entered || this.conversation.isActive || this.goingToTalk !== null || !(npc.available?.() ?? true) || !(nearby || id === taskGiver);
     }
     // Hidden in conversations: the camera is close in on the two faces then.
     this.nameTag.hidden = !this.entered || this.conversation.isActive || !this.learnerName;
@@ -962,6 +1036,11 @@ export class Game {
 
     this.built.update?.(delta);
     this.refreshObjective();
+    const showTasks = this.entered && !this.conversation.isActive;
+    if (showTasks !== this.taskPanelShown) {
+      this.taskPanelShown = showTasks;
+      this.taskPanel.setVisible(showTasks);
+    }
     this.toonRenderer.render(this.scene, this.overlay, this.camera);
     this.labels.update(this.camera, this.root.clientWidth, this.root.clientHeight);
   };

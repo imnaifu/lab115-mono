@@ -13,6 +13,22 @@ export interface NpcInfo {
   voice: string;
 }
 
+/**
+ * One thing to get done in a scene, by talking to someone. Tasks don't depend on each other:
+ * any can be done first, and each counts only when finished (a task left halfway is never
+ * recorded).
+ */
+export interface TaskInfo {
+  /** Stable id, stored with each completion on the server ("buy-apples"). */
+  id: string;
+  /** Short English name for the task list ("Buy apples"). */
+  title: string;
+  /** Who to talk to (an id in npcs). */
+  npc: string;
+  /** Who and where, for the task list ("Rosie · fruit stall"). */
+  where: string;
+}
+
 export interface SceneContent {
   id: string;
   /** Everything in the scene that can be tapped and learned. */
@@ -22,6 +38,8 @@ export interface SceneContent {
   /** Its words in each learner language, loaded only for the learner's own. */
   translations: Record<NativeLang, () => Promise<Translations>>;
   npcs: NpcInfo[];
+  /** The scene's tasks, in the order the task list shows them. */
+  tasks: TaskInfo[];
   /** The learner's voice in this scene, whatever their character (the mother in the
    *  hospital is always a woman's voice). Missing: each character's own voice. */
   learnerVoice?: string;

@@ -326,6 +326,42 @@ button.pill:hover { background: var(--paper-soft); }
 }
 .objective__action:hover { background: var(--brand-deep); }
 
+/* ── Task list, top left (hidden during a conversation, when the shopping list or notes take
+   its place) ── */
+.tasks {
+  position: absolute; z-index: 15; left: var(--space-3); top: calc(68px + env(safe-area-inset-top));
+  width: min(300px, calc(100% - 2 * var(--space-3)));
+  background: var(--paper); border-radius: var(--radius-md); box-shadow: var(--shadow-pop);
+  animation: pop-in 240ms var(--ease); overflow: hidden;
+}
+.tasks[hidden] { display: none; }
+.tasks__head {
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 var(--space-2); width: 100%;
+  padding: var(--space-2) var(--space-3); border: 0; background: none; text-align: left; cursor: pointer; color: var(--ink);
+}
+.tasks__count { font: 700 12px/18px var(--font-sans); color: var(--ink-muted); letter-spacing: 0.08em; text-transform: uppercase; }
+.tasks__current { grid-column: 1; display: flex; flex-direction: column; font: 500 13px/18px var(--font-sans); }
+.tasks__current b { font: 800 15px/20px var(--font-display); }
+.tasks__where, .task__where { color: var(--ink-muted); }
+.tasks__chevron { grid-column: 2; grid-row: 1 / span 2; display: flex; color: var(--ink-muted); transition: transform 160ms var(--ease); }
+.tasks.is-open .tasks__chevron { transform: rotate(90deg); }
+.tasks__list { list-style: none; margin: 0; padding: 0 var(--space-2) var(--space-2); border-top: 1px solid var(--line); max-height: 50vh; overflow-y: auto; }
+.tasks__list[hidden] { display: none; }
+.task {
+  display: flex; align-items: center; gap: var(--space-2); width: 100%; margin-top: var(--space-1);
+  padding: var(--space-2); border: 0; border-radius: var(--radius-sm); background: none; text-align: left; cursor: pointer; color: var(--ink);
+}
+.task:hover { background: var(--paper-sunk); }
+.task.is-current { background: var(--brand-soft); box-shadow: inset 0 0 0 2px var(--brand); }
+.task__mark {
+  flex: none; width: 22px; height: 22px; display: grid; place-items: center; border-radius: var(--radius-pill);
+  border: 2px solid var(--line-strong);
+}
+.task.is-done .task__mark { background: var(--success); border-color: var(--success); color: #fff; }
+.task__mark .sk-ico { width: 14px; height: 14px; }
+.task__text { display: flex; flex-direction: column; font: 500 13px/18px var(--font-sans); }
+.task__text b { font: 700 14px/20px var(--font-sans); }
+
 /* ── Notes card (hospital: 待产卡), shown during a conversation ── */
 .notes {
   position: absolute; z-index: 20; left: var(--space-3); top: calc(68px + env(safe-area-inset-top));

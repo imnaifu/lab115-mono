@@ -7,7 +7,7 @@
 import type * as THREE from 'three';
 import type { Quality } from '../world/renderer';
 import type { BoxCollider, CircleCollider, Ground, Player } from '../world/player';
-import type { SceneContent } from './content';
+import type { SceneContent, TaskInfo } from './content';
 import type { ConversationScript } from './conversation';
 import type { NavBounds } from './nav';
 import type { Cutaway } from '../world/indoor';
@@ -42,8 +42,11 @@ export interface Npc {
   available?(): boolean;
   /** What they are ("nurse"): tapping them when they have nothing to say teaches it. */
   wordId?: string;
-  /** A fresh conversation, each time the learner talks to them. */
-  conversation(): ConversationScript;
+  /** Which of their tasks they would give now, when they have several (Maya: the room she is
+   *  in). Missing: the one picked in the task list if it is theirs, else their first not done. */
+  task?(): string;
+  /** A fresh conversation, each time the learner talks to them; `task` is the one being done. */
+  conversation(task?: TaskInfo): ConversationScript;
 }
 
 export interface CameraSettings {
@@ -102,8 +105,10 @@ export interface BuiltScene {
   nav?: NavBounds;
   /** Walls that drop to a stub when they stand between the camera and the learner. */
   cutaways?: Cutaway[];
-  /** What to do next, shown under the top bar ("去前台找 Linda 登记"); null for nothing. */
+  /** What to do next, shown under the top bar; null for nothing. */
   objective?(): Objective | null;
+  /** The learner picked a task in the task list (to move whoever gives it, say). */
+  selectTask?(taskId: string): void;
   /** Called every frame, after the player has moved. */
   update?(delta: number): void;
   /**

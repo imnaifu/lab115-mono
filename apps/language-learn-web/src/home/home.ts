@@ -12,7 +12,7 @@ import type { Lobby } from '../lobby/lobby';
 import { setTranslations } from '../data/native';
 import { SCENES, scenePath, type SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
-import { allCards, hasSetUp, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong } from '../store';
+import { allCards, hasSetUp, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong, taskCount } from '../store';
 import { h, icon } from '../ui/dom';
 import { createNameField } from '../ui/nameField';
 import { createNativePicker } from '../ui/nativePicker';
@@ -32,6 +32,8 @@ export function showHome(root: HTMLElement, notice?: string): void {
   let signedIn = false;
   /** Scene → its word ids, once loaded (for "Found 12 / 41"). */
   const sceneWords = new Map<string, string[]>();
+  /** Scene → its task ids, loaded with the words (for "Tasks 2 / 6"). */
+  const sceneTasks = new Map<string, string[]>();
   /** The characters' pictures, once three.js has drawn them. */
   let portraits: Map<AvatarId, Record<PortraitKind, string>> | null = null;
   let wordBook: WordBook | null = null;
@@ -104,7 +106,8 @@ export function showHome(root: HTMLElement, notice?: string): void {
       if (!signedIn || !ids) continue;
       const count = seenAmong(row.key, ids);
       found += count;
-      row.showProgress(count, ids.length);
+      const tasks = sceneTasks.get(row.key) ?? [];
+      row.showProgress(count, ids.length, tasks.filter((taskId) => taskCount(row.key, taskId) > 0).length, tasks.length);
     }
     if (sceneWords.size === SCENES.length) foundTotal.textContent = String(found);
     cardTotal.textContent = String(allCards().length);
@@ -282,6 +285,7 @@ export function showHome(root: HTMLElement, notice?: string): void {
       SCENES.map(async (entry) => {
         const content = await entry.content();
         sceneWords.set(sceneKey(entry), content.words.map((word) => word.id));
+        sceneTasks.set(sceneKey(entry), content.tasks.map((task) => task.id));
       }),
     )
       .then(refresh)
@@ -318,7 +322,7 @@ async function showOnline(identity: Identity): Promise<void> {
 interface SceneRow {
   key: string;
   element: HTMLElement;
-  showProgress(found: number, total: number): void;
+  showProgress(found: number, total: number, tasksDone: number, taskTotal: number): void;
 }
 
 /** A scene on the departures board: its platform number, where it goes, how far the learner has
@@ -348,10 +352,10 @@ function sceneRow(entry: SceneEntry, index: number): SceneRow {
   return {
     key,
     element,
-    showProgress(found, total) {
+    showProgress(found, total, tasksDone, taskTotal) {
       progress.hidden = false;
       fill.style.width = `${total ? Math.round((found / total) * 100) : 0}%`;
-      count.textContent = `Found ${found} / ${total} words`;
+      count.textContent = `Found ${found} / ${total} words` + (taskTotal ? ` · Tasks ${tasksDone} / ${taskTotal}` : '');
     },
   };
 }

@@ -7,7 +7,8 @@
 
 import * as THREE from 'three';
 import type { ConversationScript, EffectContext } from '../../engine/conversation';
-import type { BuildContext, BuiltScene, Npc, Objective, SceneDefinition } from '../../engine/scene';
+import type { TaskInfo } from '../../engine/content';
+import type { BuildContext, BuiltScene, Npc, SceneDefinition } from '../../engine/scene';
 import { h } from '../../ui/dom';
 import { arc, bounce, ease, tween } from '../../world/anim';
 import {
@@ -33,7 +34,7 @@ import type { NpcBody } from '../../world/npc';
 import type { BoxCollider, CircleCollider, Ground } from '../../world/player';
 import { at, box, glow, mesh, tag, toon } from '../../world/toon';
 import { content } from './content';
-import { babyWords, createRun, NAMES, PEOPLE, STAGE_PERSON, STAGES, stageDone, stageSteps, WEIGHTS, type Run } from './dialogue';
+import { createRun, isStage, NAMES, PEOPLE, STAGES, stageDone, stageSteps, WEIGHTS, type Run, type Stage } from './dialogue';
 import { buildStaff, type StaffId } from './people';
 import * as props from './props';
 
@@ -84,9 +85,6 @@ const SPOTS = {
   mayaRecovery: { at: v(6.9, 2.85), facing: -0.3, talk: v(5.85, 4.3) },
 };
 
-// The two time cuts drop the learner here.
-const DELIVERY_START = { x: -0.5, z: -3.3, facing: Math.PI };
-const GOING_HOME = { x: ENTRANCE_X, z: 9.3, facing: 0 };
 const SPAWN = { x: ENTRANCE_X, z: 10.2, facing: Math.PI };
 
 const WALLS: WallSpec[] = [
@@ -116,15 +114,6 @@ const WALLS: WallSpec[] = [
   { from: [LABOR_EAST, NORTH], to: [LABOR_EAST, HALL_NORTH] },
   { from: [DELIVERY_EAST, NORTH], to: [DELIVERY_EAST, HALL_NORTH] },
   { from: [LOBBY_EAST, HALL_SOUTH], to: [LOBBY_EAST, SOUTH] },
-];
-
-const OBJECTIVES: string[] = [
-  'Check in with Linda at the front desk',
-  'Cross the hallway to the labor room and find Nurse Maya',
-  'Dr. Lee, the anesthesiologist, is here: talk to him by the bed',
-  'The baby is coming! Talk to Grace, the midwife',
-  'Carry the baby to the nursery and find Dr. Brown',
-  'Go across the hallway to the recovery room and find Nurse Maya',
 ];
 
 function build(context: BuildContext): BuiltScene {
@@ -415,6 +404,9 @@ function build(context: BuildContext): BuiltScene {
     sleeper.group.rotation.y = Math.PI / 2 * (index % 2 ? 1 : -1);
     crib.group.add(tag(sleeper.group, 'newborn', 0.3));
   });
+  // The learner's own baby sleeps here, by the scale, whenever no task has the baby elsewhere.
+  const ownBassinet = props.bassinet('#f6c1cf');
+  place(tag(ownBassinet.group, 'bassinet', 1.1), 4.5, -6.15, Math.PI / 2, [0.38, 0.25]);
   place(tag(props.rockingChair(), 'rocking-chair', 1.2), 4.25, -2.5, 2.4, 0.4);
   const sideTable = place(table(0.5, 0.4, 0.62, '#e9dcc6', '#c9b18a'), 4.05, -4.2, 0, [0.27, 0.22]);
   sideTable.updateWorldMatrix(true, true);
@@ -431,7 +423,8 @@ function build(context: BuildContext): BuiltScene {
   tag(recoveryBed.callButton, 'call-button', 0.25);
   place(cabinet(0.6, 0.7, 0.45, '#e6d3b8', '#b9a07c'), EAST - 0.3, 3.0, -Math.PI / 2, [0.25, 0.32]);
   scene.add(at(tag(props.flowers(), 'flower', 0.6), EAST - 0.3, 0.7, 2.85));
-  scene.add(at(tag(props.waterPitcher(), 'water-pitcher', 0.35), EAST - 0.32, 0.7, 3.2));
+  const pitcher = tag(props.waterPitcher(), 'water-pitcher', 0.35);
+  scene.add(at(pitcher, EAST - 0.32, 0.7, 3.2));
 
   const sex = () => run.sex;
   const balloonProp = props.balloon('#f2a3b8');
@@ -450,9 +443,8 @@ function build(context: BuildContext): BuiltScene {
   pen2.rotation.y = 0.5;
   scene.add(at(tag(props.breastPump(), 'breast-pump', 0.25), 7.0, 0.8, 5.35));
   const pen2Home = pen2.position.clone();
-  const seat = props.carSeat();
-  place(tag(seat.group, 'car-seat', 0.7), 4.7, 5.5, Math.PI / 2 + 0.3, 0.38);
-  const seatHome = { position: seat.group.position.clone(), rotation: seat.group.rotation.y };
+  // Just a thing to learn the word for: nobody carries the baby home in it any more.
+  place(tag(props.carSeat().group, 'car-seat', 0.7), 4.7, 5.5, Math.PI / 2 + 0.3, 0.38);
   const bedside = props.bassinet('#f6c1cf');
   place(tag(bedside.group, 'bassinet', 1.1), 8.4, 6.3, Math.PI / 2, [0.38, 0.25]);
   place(tag(plant('#c98b5a'), 'plant', 1.0), LOBBY_EAST + 0.45, HALL_SOUTH + 0.5, 0, 0.3);
@@ -513,11 +505,13 @@ function build(context: BuildContext): BuiltScene {
   lengthStrip.visible = false;
   scene.add(lengthStrip);
 
-  // ── The story ──
-  let stage = 0;
+  // ── The tasks ──
+  // The task being done (null between tasks) and this run's random facts.
+  let activeTask: Stage | null = null;
   let run: Run = createRun();
   let chosenName: string | null = null;
-  let cutting = false;
+  // Maya is in the labor room, or in the recovery room when that task is picked.
+  let mayaRoom: 'labor' | 'recovery' = 'labor';
   const revealed = { weight: false, length: false };
 
   const ui = context.ui;
@@ -529,13 +523,10 @@ function build(context: BuildContext): BuiltScene {
     for (const shoulder of body.rig.shoulders) shoulder.rotation.x = 0.04;
   };
 
-  /** Where the baby is: nowhere yet, in Dr. Patel's arms, the mother's, on the scale, in the car seat. */
-  const putBaby = (where: 'none' | 'patel' | 'mother' | 'scale' | 'car-seat') => {
+  /** Where the baby is: not born yet, in Dr. Patel's arms, in the warmer, on the scale, or
+   *  (between tasks) asleep in the bassinet. Nobody carries the baby around. */
+  const putBaby = (where: 'none' | 'patel' | 'warmer' | 'scale' | 'bassinet') => {
     restShoulders(staff.patel);
-    if (player.holding === baby.group) {
-      scene.attach(baby.group);
-      player.hold(null);
-    }
     baby.group.removeFromParent();
     baby.group.visible = where !== 'none';
     baby.group.scale.setScalar(1);
@@ -545,96 +536,67 @@ function build(context: BuildContext): BuiltScene {
       baby.group.position.set(0, 0.18, 0.24);
       baby.group.rotation.y = Math.PI / 2;
       staff.patel.rig.torso.add(baby.group);
-    } else if (where === 'mother') {
+    } else if (where === 'warmer') {
+      baby.group.position.copy(world(warmer.group, warmer.spot));
       baby.group.rotation.y = Math.PI / 2;
-      baby.group.scale.setScalar(0.8);
-      player.hold(baby.group);
+      scene.add(baby.group);
     } else if (where === 'scale') {
       baby.group.position.copy(world(scale.group, scale.spot));
       baby.group.rotation.y = Math.PI / 2;
       scene.add(baby.group);
-    } else if (where === 'car-seat') {
-      baby.group.position.copy(seat.spot);
-      baby.group.rotation.set(-0.35, 0, 0);
-      baby.group.scale.setScalar(0.9);
-      seat.group.add(baby.group);
+    } else if (where === 'bassinet') {
+      baby.group.position.copy(ownBassinet.spot);
+      baby.group.rotation.y = Math.PI / 2;
+      ownBassinet.group.add(baby.group);
     }
   };
 
-  /** The world as it is when stage `index` begins (also how a left conversation is undone). */
-  const applyStage = (index: number) => {
-    const name = STAGES[index] ?? 'done';
+  /** The world as a task begins, or (null) as it is between tasks. A task's changes (the gown,
+   *  the bracelet, the baby) last only while it is being done. */
+  const applyTask = (task: Stage | null) => {
+    activeTask = task;
+    // Earlier tasks' results that this one takes for granted: checked in (bracelet, signed
+    // form) from the labor task on; the gown from the epidural on.
+    const index = task ? STAGES.indexOf(task) : -1;
     player.curl(false);
-    player.setOutfit(index >= 2 && index <= 5 ? 'gown' : 'traveller');
+    player.setOutfit(index >= 2 ? 'gown' : 'traveller');
     player.wear(index >= 1 ? wornBracelet : null);
-    deskBracelet.visible = index === 0;
+    deskBracelet.visible = index <= 0;
     card.visible = false;
     form.setSigned(index >= 1);
     penProp.position.copy(penHome);
     gown.visible = index <= 1;
     laborMonitor.setOn(index >= 2);
     iceCup.visible = index >= 2;
-    staff.lee.group.visible = name === 'epidural';
-    leeCircle.radius = name === 'epidural' ? 0.3 : 0;
-    // Maya looks after the labor room, then the recovery room.
-    const mayaSpot = index <= 2 ? SPOTS.mayaLabor : SPOTS.mayaRecovery;
-    positions.maya.copy(mayaSpot.at);
-    staff.maya.group.position.copy(mayaSpot.at);
-    staff.maya.group.rotation.y = mayaSpot.facing;
-    mayaCircle.x = mayaSpot.at.x;
-    mayaCircle.z = mayaSpot.at.z;
-    mayaNpc.talkSpot.copy(mayaSpot.talk);
-    // The baby, and what the nursery did.
-    baby.setLook(index >= 5 ? 'swaddle' : 'towel');
-    revealed.weight = revealed.length = index >= 5;
-    scale.show(index >= 5 && index <= 5 ? WEIGHTS[run.weight].display : '0.0 lb');
+    // The baby sleeps swaddled in the bassinet, except during the birth and the checkup.
+    baby.setLook(task === 'nursery' ? 'towel' : 'swaddle');
+    revealed.weight = revealed.length = false;
+    scale.show('0.0 lb');
     lengthStrip.visible = false;
     tape.position.copy(tapeHome);
     thermometerProp.position.copy(thermometerHome);
-    footprints.setPrinted(index >= 5);
-    babyBlanket.visible = hatProp.visible = index <= 4;
+    footprints.setPrinted(false);
+    babyBlanket.visible = hatProp.visible = true;
     looseDiaper.position.copy(looseDiaperHome);
-    looseDiaper.visible = index <= 4;
-    certificate.setName(index >= 6 ? chosenName : null);
+    looseDiaper.visible = true;
+    certificate.setName(null);
     pen2.position.copy(pen2Home);
-    // The car seat waits by the sofa, until she carries it home.
-    if (player.holding === seat.group) {
-      scene.attach(seat.group);
-      player.hold(null);
-    }
-    seat.group.removeFromParent();
-    scene.add(seat.group);
-    seat.group.position.copy(seatHome.position);
-    seat.group.rotation.set(0, seatHome.rotation, 0);
-    seat.group.scale.setScalar(1);
-    if (index <= 3) putBaby('none');
-    else if (index <= 5) putBaby('mother');
-    else {
-      putBaby('car-seat');
-      seat.group.rotation.set(0, Math.PI / 2, 0);
-      seat.group.scale.setScalar(0.62);
-      player.hold(seat.group);
-    }
-    notes.update(index, run, revealed);
+    putBaby(task === 'delivery' ? 'none' : 'bassinet');
+    notes.update(task, run, revealed);
   };
 
-  /** Fade to white with a line of text, change the world, and fade back. */
-  const cut = async (text: string, change: () => void) => {
-    cutting = true;
-    curtainElement.querySelector('.cut__text')!.textContent = text;
-    curtainElement.hidden = false;
-    curtainElement.classList.remove('is-on');
-    void curtainElement.offsetWidth;
-    curtainElement.classList.add('is-on');
-    await wait(700);
-    change();
-    context.snapCamera();
-    await wait(1600);
-    curtainElement.classList.remove('is-on');
-    await wait(700);
-    curtainElement.hidden = true;
-    cutting = false;
+  /** Maya stands in the labor room, or in the recovery room for the task there. */
+  const placeMaya = (room: 'labor' | 'recovery') => {
+    mayaRoom = room;
+    const spot = room === 'labor' ? SPOTS.mayaLabor : SPOTS.mayaRecovery;
+    positions.maya.copy(spot.at);
+    staff.maya.group.position.copy(spot.at);
+    staff.maya.group.rotation.y = spot.facing;
+    mayaCircle.x = spot.at.x;
+    mayaCircle.z = spot.at.z;
+    mayaNpc.talkSpot.copy(spot.talk);
   };
+
   /** A quick white blink, for things that happen too fast to show (changing, the birth). */
   const blink = async (change: () => void) => {
     curtainElement.querySelector('.cut__text')!.textContent = '';
@@ -648,62 +610,38 @@ function build(context: BuildContext): BuiltScene {
     curtainElement.hidden = true;
   };
 
-  const finishStage = (finished: string) => {
-    stage++;
-    if (finished === 'epidural') {
-      void cut('A few hours later, you are fully dilated…', () => {
-        applyStage(stage);
-        player.place(DELIVERY_START.x, DELIVERY_START.z, DELIVERY_START.facing);
-      });
-    } else if (finished === 'recovery') {
-      void cut('Two days later, it is time to go home!', () => {
-        applyStage(stage);
-        player.place(GOING_HOME.x, GOING_HOME.z, GOING_HOME.facing);
-      });
-    } else {
-      applyStage(stage);
-      if (finished === 'labor') bounce(staff.lee.group);
-    }
-  };
-
-  const restart = () =>
-    void cut('Starting over', () => {
-      run = createRun();
-      stage = 0;
-      chosenName = null;
-      applyStage(0);
-      player.place(SPAWN.x, SPAWN.z, SPAWN.facing);
-    });
-
-  // Where she gets down to when a bed conversation ends, and what she turns to: whoever or
-  // wherever is next, so the camera settles behind her looking that way.
-  const standAfter: Record<string, { at: THREE.Vector3; face: THREE.Vector3 }> = {
-    labor: { at: SPOTS.mayaLabor.talk, face: SPOTS.lee.at },
+  // Where she gets down to when a bed conversation ends, facing whom she talked to.
+  const standAfter: Partial<Record<Stage, { at: THREE.Vector3; face: THREE.Vector3 }>> = {
+    labor: { at: SPOTS.mayaLabor.talk, face: SPOTS.mayaLabor.at },
     epidural: { at: SPOTS.lee.talk, face: SPOTS.lee.at },
-    delivery: { at: SPOTS.grace.talk, face: v(0, HALL_NORTH) },
+    delivery: { at: SPOTS.grace.talk, face: SPOTS.grace.at },
   };
 
   const effects = makeEffects();
 
-  const script = (): ConversationScript => {
-    const current = STAGES[stage];
-    applyStage(stage);
-    let finished = false;
+  const script = (task?: TaskInfo): ConversationScript => {
+    const current: Stage = task && isStage(task.id) ? task.id : 'check-in';
+    // A fresh run each time: new facts to listen for.
+    run = createRun();
+    chosenName = null;
+    applyTask(current);
+    const thisRun = run;
     return {
       steps: stageSteps(current, run),
       effects,
       done: stageDone(current, run),
-      onStart: () => notes.show(),
-      onFinish: () => {
-        finished = true;
+      // Read when the task is finished, so it has the name she chose.
+      get taskDetail() {
+        return { ...thisRun, ...(current === 'recovery' && chosenName ? { name: chosenName } : {}) };
       },
+      onStart: () => notes.show(),
       onStop: () => {
         notes.hide();
         void (async () => {
           const after = standAfter[current];
           if (player.isPerched) await player.getDown(after?.at ?? player.position, after && Math.atan2(after.face.x - after.at.x, after.face.z - after.at.z));
-          if (finished) finishStage(current);
-          else applyStage(stage);
+          // Finished or left halfway, the world goes back to how it is between tasks.
+          applyTask(null);
         })();
       },
     };
@@ -799,12 +737,12 @@ function build(context: BuildContext): BuiltScene {
         });
       },
       'baby-cry': async () => baby.cry(3.5),
-      'hand-baby': async ({ current }) => {
+      'baby-to-warmer': async ({ current }) => {
         restShoulders(staff.patel);
-        await fly(baby.group, toPlayer(), 0.35, 0.8);
+        await fly(baby.group, world(warmer.group, warmer.spot), 0.35, 0.8);
         if (!current()) return;
-        putBaby('mother');
-        player.nod();
+        putBaby('warmer');
+        bounce(warmer.group);
       },
       // The nursery.
       'baby-to-scale': async ({ current }) => {
@@ -816,7 +754,7 @@ function build(context: BuildContext): BuiltScene {
         await tween(1.0, (t) => scale.show(t < 1 ? `${(ease.outCubic(t) * 7).toFixed(1)} lb` : weight.display));
         scale.show(weight.display);
         revealed.weight = true;
-        notes.update(stage, run, revealed);
+        notes.update(activeTask, run, revealed);
       },
       measure: async ({ current }) => {
         const beside = baby.group.position.clone().add(new THREE.Vector3(0, -0.02, 0.12));
@@ -827,7 +765,7 @@ function build(context: BuildContext): BuiltScene {
         lengthStrip.visible = true;
         await tween(0.6, (t) => lengthStrip.scale.set(Math.max(0.01, t), 1, 1));
         revealed.length = true;
-        notes.update(stage, run, revealed);
+        notes.update(activeTask, run, revealed);
       },
       footprints: async ({ current }) => {
         bounce(inkPad);
@@ -856,10 +794,11 @@ function build(context: BuildContext): BuiltScene {
         lengthStrip.visible = false;
         bounce(baby.group);
       },
-      'baby-to-arms': async ({ current }) => {
-        await fly(baby.group, toPlayer(), 0.35, 0.7);
+      'baby-to-bassinet': async ({ current }) => {
+        await fly(baby.group, world(ownBassinet.group, ownBassinet.spot), 0.35, 0.7);
         if (!current()) return;
-        putBaby('mother');
+        putBaby('bassinet');
+        bounce(ownBassinet.group);
       },
       // The recovery room.
       name: async ({ choice }) => {
@@ -873,12 +812,7 @@ function build(context: BuildContext): BuiltScene {
         certificate.setName(chosenName);
         await fly(pen2, pen2Home, 0.15, 0.4);
       },
-      'baby-to-car-seat': async ({ current }) => {
-        await fly(baby.group, world(seat.group, seat.spot).add(new THREE.Vector3(0, 0.1, 0)), 0.35, 0.7);
-        if (!current()) return;
-        putBaby('car-seat');
-        bounce(seat.group);
-      },
+      water: async () => bounce(pitcher),
     };
   }
 
@@ -887,7 +821,6 @@ function build(context: BuildContext): BuiltScene {
     const [position, target] = portrait ? tall : wide;
     return { position, target };
   };
-  const available = (id: string) => () => !cutting && stage < STAGES.length && PEOPLE[STAGE_PERSON[STAGES[stage]]].id === id;
   const makeNpc = (id: StaffId, wordId: string, talkSpot: THREE.Vector3, talkCamera: Npc['talkCamera']): Npc => ({
     id: PEOPLE[id].id,
     rig: staff[id],
@@ -895,15 +828,17 @@ function build(context: BuildContext): BuiltScene {
     talkSpot: talkSpot.clone(),
     talkCamera,
     bubble: `Talk to ${PEOPLE[id].name}`,
-    available: available(PEOPLE[id].id),
     wordId,
     conversation: script,
   });
-  const mayaNpc = makeNpc('maya', 'nurse', SPOTS.mayaLabor.talk, (portrait) =>
-    stage <= 2
+  const mayaNpc: Npc = {
+    ...makeNpc('maya', 'nurse', SPOTS.mayaLabor.talk, (portrait) =>
+    mayaRoom === 'labor'
       ? portraitOr(portrait, [v(-4.2, -1.9, 2.5), v(-6.1, -5.0, 0.9)], [v(-4.6, -1.6, 3.3), v(-6.2, -5.0, 0.8)])
       : portraitOr(portrait, [v(3.6, 6.3, 2.4), v(6.4, 4.0, 0.9)], [v(3.4, 6.6, 3.1), v(6.4, 4.1, 0.8)]),
-  );
+    ),
+    task: () => mayaRoom,
+  };
   const npcs: Npc[] = [
     makeNpc('linda', 'receptionist', SPOTS.linda.talk, (portrait) => portraitOr(portrait, [v(-4.1, 6.3, 2.3), v(-0.9, 4.5, 1.0)], [v(-4.6, 6.9, 3.0), v(-0.9, 4.5, 0.9)])),
     mayaNpc,
@@ -914,17 +849,24 @@ function build(context: BuildContext): BuiltScene {
   // Dr. Patel speaks in Grace's conversation; he is tapped for his word but has no bubble.
   npcs.push({ ...makeNpc('patel', 'doctor', SPOTS.grace.talk, () => ({ position: v(0, 3, 0), target: v(0, 0, 0) })), available: () => false });
 
-  applyStage(0);
+  placeMaya('labor');
+  applyTask(null);
 
-  // Dev builds only: jump to a stage from the console, e.g. lingoHospital.goto(3).
+  // Dev builds only: stand by whoever gives a task, e.g. lingoHospital.goto('nursery').
   if (import.meta.env.DEV) {
-    const starts = [SPAWN, SPOTS.mayaLabor.talk, SPOTS.lee.talk, DELIVERY_START, SPOTS.brown.talk, SPOTS.mayaRecovery.talk, GOING_HOME];
+    const talkSpots: Record<Stage, THREE.Vector3> = {
+      'check-in': SPOTS.linda.talk,
+      labor: SPOTS.mayaLabor.talk,
+      epidural: SPOTS.lee.talk,
+      delivery: SPOTS.grace.talk,
+      nursery: SPOTS.brown.talk,
+      recovery: SPOTS.mayaRecovery.talk,
+    };
     (window as unknown as { lingoHospital?: unknown }).lingoHospital = {
-      goto(index: number) {
-        stage = index;
-        applyStage(index);
-        const start = starts[index];
-        player.place(start.x, start.z, 'facing' in start ? start.facing : Math.PI);
+      goto(task: Stage) {
+        placeMaya(task === 'recovery' ? 'recovery' : 'labor');
+        const spot = talkSpots[task];
+        player.place(spot.x, spot.z + 0.6, Math.PI);
         context.snapCamera();
       },
     };
@@ -952,39 +894,12 @@ function build(context: BuildContext): BuiltScene {
     npcs,
     nav: { minX: WEST, maxX: EAST, minZ: NORTH, maxZ: PLAZA_SOUTH },
     cutaways: walls.cutaways,
-    objective: (): Objective | null => {
-      if (cutting || context.isTalking()) return null;
-      if (stage < STAGES.length) return { text: OBJECTIVES[stage] };
-      const words = babyWords(run.sex);
-      return {
-        text: `Congratulations! ${chosenName ?? 'Your baby'} is here, healthy, and going home with you (${words.its})`,
-        action: { label: 'Start over', onClick: restart },
-      };
-    },
-    // Other learners see her carrying her baby (then the car seat) and wearing the bracelet.
+    selectTask: (taskId: string) => placeMaya(taskId === 'recovery' ? 'recovery' : 'labor'),
+    // Other learners see her ID bracelet while she wears it (nobody carries the baby around).
     carrying: () => ({
-      held: player.holding === baby.group ? 'baby' : player.holding === seat.group ? 'car-seat' : undefined,
       wrist: player.wornItem === wornBracelet ? 'bracelet' : undefined,
     }),
     prop: (kind: string): THREE.Object3D | null => {
-      // Turned and sized as putBaby and applyStage do for her own.
-      if (kind === 'baby') {
-        const held = props.buildBaby('#f2b8c6').group;
-        held.rotation.y = Math.PI / 2;
-        held.scale.setScalar(0.8);
-        return held;
-      }
-      if (kind === 'car-seat') {
-        const carried = props.carSeat();
-        const inside = props.buildBaby('#f2b8c6').group;
-        inside.position.copy(carried.spot);
-        inside.rotation.set(-0.35, 0, 0);
-        inside.scale.setScalar(0.9);
-        carried.group.add(inside);
-        carried.group.rotation.set(0, Math.PI / 2, 0);
-        carried.group.scale.setScalar(0.62);
-        return carried.group;
-      }
       if (kind === 'bracelet') {
         const worn = props.idBracelet();
         worn.scale.setScalar(0.75);
@@ -1014,6 +929,7 @@ function drawStrip(canvas: HTMLCanvasElement, texture: THREE.CanvasTexture, inch
 class NotesCard {
   private readonly element: HTMLElement;
   private readonly rows: HTMLElement;
+  private hasRows = false;
 
   constructor(ui: HTMLElement) {
     this.rows = h('dl', { class: 'notes__rows' });
@@ -1021,23 +937,23 @@ class NotesCard {
     ui.append(this.element);
   }
 
-  update(stage: number, run: Run, revealed: { weight: boolean; length: boolean }): void {
+  update(task: Stage | null, run: Run, revealed: { weight: boolean; length: boolean }): void {
     const row = (label: string, value: string) => [h('dt', {}, label), h('dd', {}, value)];
-    const rows = [
-      ...row('Pregnant', `${run.weeks} weeks`),
-      ...row('Contractions', `every ${run.interval} min`),
-      ...row('Pain', `${run.pain} out of 10`),
-    ];
-    if (stage >= 4) {
-      rows.push(...row('Baby', run.sex === 'girl' ? 'girl' : 'boy'));
+    const rows: HTMLElement[] = [];
+    if (task === 'check-in') rows.push(...row('Pregnant', `${run.weeks} weeks`));
+    if (task === 'labor') rows.push(...row('Contractions', `every ${run.interval} min`), ...row('Pain', `${run.pain} out of 10`));
+    if (task === 'nursery' || task === 'recovery') rows.push(...row('Baby', run.sex === 'girl' ? 'girl' : 'boy'));
+    if (task === 'nursery') {
       rows.push(...row('Weight', revealed.weight ? WEIGHTS[run.weight].display : 'not yet'));
       rows.push(...row('Length', revealed.length ? `${run.length} in` : 'not yet'));
     }
     this.rows.replaceChildren(...rows);
+    this.hasRows = rows.length > 0;
   }
 
+  /** Only for tasks with something to note (the epidural and the birth have nothing). */
   show(): void {
-    this.element.hidden = false;
+    this.element.hidden = !this.hasRows;
   }
 
   hide(): void {
@@ -1049,11 +965,11 @@ const hospital: SceneDefinition = {
   content,
   intro: {
     title: ['Baby', ' Day'],
-    sub: "Welcome a new baby at the hospital. You're the mom-to-be, from checking in to taking your baby home.",
+    sub: "Welcome a new baby at the hospital. You're the mom-to-be.",
     steps: [
       'Tap the ground to walk there (or use WASD on a computer); drag, or swipe with two fingers on a trackpad, to look around',
       'Tap things and people to hear their English names and save cards; underlined words in conversations can be tapped too',
-      'Follow the hint at the top to find who to talk to: check-in, labor, epidural, birth, newborn checkup, going home',
+      'Pick a task in the list at the top left and talk to the person it names, in any order: check in, labor, the epidural, the birth, the newborn checkup, before going home',
     ],
     enter: 'Walk into the hospital',
   },

@@ -1,8 +1,10 @@
-// The fruit-stall conversation. Each run picks a fruit, a count and a price at random, so
-// replaying it is a fresh listening exercise rather than memorising button positions.
+// The fruit-stall conversation. Each fruit is a task of its own ("Buy apples"); each run picks
+// the count and price at random, so replaying it is a fresh listening exercise rather than
+// memorising button positions.
 // The learner's shopping list is shown as pictures only — never as English text — so
 // choosing the right line means connecting the picture to the word they hear/read.
 
+import type { TaskInfo } from '../../engine/content';
 import { getWord } from '../../data/words';
 import { cap, shuffle, stepLines, wrongPickReply, type Choice, type Step } from '../../engine/dialogue';
 
@@ -19,12 +21,25 @@ export const VENDOR_NAME = 'Rosie';
 // Only fruit that is naturally counted one by one, so "three bananas" etc. sounds right.
 const COUNTABLE_FRUIT = ['apple', 'banana', 'orange', 'lemon', 'pear'];
 
+/** One task per fruit, all from Rosie. (Every plural here is just the word plus "s".) */
+export const TASKS: TaskInfo[] = COUNTABLE_FRUIT.map((fruitId) => ({
+  id: `buy-${fruitId}s`,
+  title: `Buy ${fruitId}s`,
+  npc: VENDOR_ID,
+  where: `${VENDOR_NAME} · fruit stall`,
+}));
+
+/** The fruit a task is about ("buy-pears" → "pear"). */
+export function taskFruit(taskId: string): string | undefined {
+  return COUNTABLE_FRUIT.find((fruitId) => taskId === `buy-${fruitId}s`);
+}
+
 const ONES = ['zero', 'one', 'two', 'three', 'four', 'five', 'six'];
 const TEENS: Record<number, string> = { 2: 'twelve', 3: 'thirteen', 4: 'fourteen', 5: 'fifteen' };
 const TENS: Record<number, string> = { 2: 'twenty', 3: 'thirty', 4: 'forty', 5: 'fifty' };
 
-export function createRun(random: () => number = Math.random): Run {
-  const fruitId = COUNTABLE_FRUIT[Math.floor(random() * COUNTABLE_FRUIT.length)];
+/** A trip to the stall for `fruitId` (a random fruit if none is given). */
+export function createRun(fruitId: string = COUNTABLE_FRUIT[Math.floor(Math.random() * COUNTABLE_FRUIT.length)], random: () => number = Math.random): Run {
   const count = 2 + Math.floor(random() * 4); // 2–5
   // The stall's price tags say "$1 each", so the total is the count. Keeping it in 2–5
   // means the "-teen" / "-ty" distractors (three / thirteen / thirty) always exist.

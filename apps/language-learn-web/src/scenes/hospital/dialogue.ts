@@ -1,9 +1,12 @@
-// The hospital's story, in six conversations, one per stage: check in at the front desk,
-// the labor room, the epidural, the delivery, the nursery, the recovery room. The learner is
-// the mother. Each playthrough draws a few facts at random (weeks pregnant, how far apart the
-// contractions are, the pain, a girl or a boy, the weight and length), so answers come from
-// the notes card and from listening, not from remembering which button was right.
+// The hospital's six tasks, one conversation each: check in at the front desk, the labor room,
+// the epidural, the delivery, the newborn checkup in the nursery, questions before going home.
+// They don't depend on each other: any can be done first, and none sends the learner on to
+// another. The learner is the mother. Each run draws a few facts at random (weeks pregnant,
+// how far apart the contractions are, the pain, a girl or a boy, the weight and length), so
+// answers come from the notes card and from listening, not from remembering which button
+// was right.
 
+import type { TaskInfo } from '../../engine/content';
 import { cap, shuffle, stepLines, type Choice, type Line, type Step } from '../../engine/dialogue';
 
 export type Sex = 'girl' | 'boy';
@@ -49,6 +52,20 @@ export const STAGE_PERSON: Record<Stage, keyof typeof PEOPLE> = {
   nursery: 'brown',
   recovery: 'maya',
 };
+
+/** The task list: each stage is a task of its own, in the order the list shows them. */
+export const TASKS: TaskInfo[] = [
+  { id: 'check-in', title: 'Check in', npc: PEOPLE.linda.id, where: 'Linda · front desk' },
+  { id: 'labor', title: 'Tell the nurse about your contractions', npc: PEOPLE.maya.id, where: 'Maya · labor room' },
+  { id: 'epidural', title: 'Get an epidural', npc: PEOPLE.lee.id, where: 'Dr. Lee · labor room' },
+  { id: 'delivery', title: 'Have the baby', npc: PEOPLE.grace.id, where: 'Grace · delivery room' },
+  { id: 'nursery', title: 'The newborn checkup', npc: PEOPLE.brown.id, where: 'Dr. Brown · nursery' },
+  { id: 'recovery', title: 'Before going home', npc: PEOPLE.maya.id, where: 'Maya · recovery room' },
+];
+
+export function isStage(id: string): id is Stage {
+  return (STAGES as readonly string[]).includes(id);
+}
 
 /** The mother's voice, whichever animal she is. */
 export const LEARNER_VOICE = 'af_bella';
@@ -143,8 +160,8 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
           aside('Can I take it off at night?', { en: 'Sorry, no. Please keep it on, day and night.' }, 'id-bracelet'),
           wrong('Is it a present?', { en: "Ha ha, no! It's so we know who you are." }),
         ], random, { enter: 'bracelet-on' }),
-        talk(undefined, { en: 'Your nurse, Maya, is waiting in the labor room. Do you want a wheelchair, or can you walk?' }, [
-          right('I can walk, thanks.', { en: "Okay. The labor room is straight ahead, across the hallway." }),
+        talk(undefined, { en: 'Do you want a wheelchair, or can you walk?' }, [
+          right('I can walk, thanks.', { en: 'Okay. A nurse will come and take you to your room.' }),
           wrong('I can fly, thanks.', { en: 'Ha ha! Walking is fine, I think.' }),
           aside("What's a wheelchair?", { en: "It's a chair with wheels, like that one by the door." }, 'wheelchair'),
         ], random),
@@ -197,7 +214,7 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
           wrong('Can I go home now?', { en: 'Not yet! Your baby is coming today.' }),
         ], random, { enter: 'contraction', effect: 'ice-chips' }),
         talk(undefined, { en: 'The contractions will get stronger. Do you want an epidural?' }, [
-          right('Yes, please. Can I get an epidural?', { en: "Sure. I'll call the anesthesiologist, Dr. Lee." }),
+          right('Yes, please. Can I get an epidural?', { en: "Sure. I'll call the anesthesiologist." }),
           aside("What's an epidural?", { en: "It's medicine for the pain. It goes in your lower back." }),
           wrong('No, I want to go to sleep.', { en: 'You can rest, but the pain will get stronger. Think about it.' }),
         ], random),
@@ -208,7 +225,7 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
         talk(undefined, { en: "Hi, I'm Dr. Lee, the anesthesiologist. I'm here for your epidural." }, [
           right('Hi, Dr. Lee. Thank you for coming.'),
           wrong('Are you the pizza guy?', { en: "Ha ha, no. I'm a doctor!" }),
-          wrong("I don't need a doctor.", { en: 'Maya said you asked for an epidural. I can help with the pain.' }),
+          wrong("I don't need a doctor.", { en: 'You asked for an epidural, right? I can help with the pain.' }),
         ], random, { enter: 'sit-on-bed' }),
         talk(undefined, { en: 'Sit on the edge of the bed and curl your back, like a cat.' }, [
           right('Like this?', { en: 'Perfect. Now hold still.' }),
@@ -262,24 +279,24 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
           right('Hello, baby! Hello!', { en: `${baby.She} knows your voice already.` }),
           wrong(baby.other, { en: `No, ${baby.its.charAt(0).toLowerCase()}${baby.its.slice(1)} A beautiful baby ${baby.kid}.` }),
         ], random, { enter: 'baby-cry' }),
-        talk(undefined, { en: `Do you want to hold ${baby.her}? Skin-to-skin is good for babies.` }, [
-          right(`Yes, please! Let me hold ${baby.her}.`),
-          wrong(`Can the doctor keep ${baby.her}?`, { en: `Ha! No, love. ${baby.Shes} all yours.` }),
-          aside(`Is ${baby.she} too small to hold?`, { en: `Not at all. Just hold ${baby.her} close to your chest.` }),
-        ], random, { effect: 'hand-baby' }),
         talk(PEOPLE.patel.id, { en: "Now I'll clamp and cut the umbilical cord." }, [
           right('Okay. Thank you, doctor.', { en: 'Clamp... and cut. All done.' }),
           wrong(`Can you cut ${baby.his} hair too?`, { en: 'Ha ha! No haircuts today.' }),
           aside('Does it hurt the baby?', { en: `No, it doesn't hurt ${baby.her} at all.` }),
         ], random),
+        talk(undefined, { en: `I'll dry ${baby.her} off and keep ${baby.her} warm in the baby warmer.` }, [
+          right(`Thank you, Grace. ${baby.Shes} so tiny!`),
+          wrong(`Can ${baby.she} sleep in my bag?`, { en: 'Ha! No, love. The warmer is much better.' }),
+          aside("What's a baby warmer?", { en: "It's a little bed with a warm light above it." }, 'baby-warmer'),
+        ], random, { effect: 'baby-to-warmer' }),
         talk(undefined, { en: 'One last small push for the placenta, and then you can rest.' }, [
           right('Okay. One last push.', { en: 'Perfect. You did it!' }),
           aside("What's a placenta?", { en: 'It fed your baby inside you. It comes out after the baby.' }),
           wrong('No more pushing!', { en: 'Just a small one, love. Nearly done.' }),
         ], random),
-        talk(PEOPLE.patel.id, { en: `Everything looks good. Take ${baby.her} to the nursery. Dr. Brown will check ${baby.her}.` }, [
+        talk(PEOPLE.patel.id, { en: 'Everything looks good. You did a wonderful job.' }, [
           right('Thank you so much, Dr. Patel and Grace!'),
-          wrong('Can I go home now?', { en: 'Not yet. Dr. Brown needs to check the baby first.' }),
+          wrong('Can I go home now?', { en: 'Not yet. You need to rest first.' }),
         ], random),
       ];
 
@@ -353,11 +370,11 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
           wrong(`Can ${baby.she} wear my scarf?`, { en: 'Ha! A blanket is better for babies.' }),
           aside(`Why swaddle ${baby.her}?`, { en: `It keeps ${baby.her} warm, and ${baby.she} feels safe.` }),
         ], random, { enter: 'swaddle' }),
-        talk(undefined, { en: `All done. Here you go. Take ${baby.her} to your room and get some rest.` }, [
+        talk(undefined, { en: `All done. ${baby.She} can sleep in the bassinet now.` }, [
           right('Thank you, Dr. Brown!'),
-          aside('Where is my room?', { en: 'The recovery room is across the hallway. Maya is waiting for you there.' }),
-          wrong(`Can ${baby.she} stay here?`, { en: `${baby.She} can stay with you in your room. That's best for babies.` }),
-        ], random, { effect: 'baby-to-arms' }),
+          aside(`Can I hold ${baby.her} later?`, { en: `Of course. You can hold ${baby.her} any time.` }),
+          wrong(`Can ${baby.she} sleep on the floor?`, { en: 'Ha! No. Babies sleep on their backs, in a bassinet.' }),
+        ], random, { effect: 'baby-to-bassinet' }),
       ];
     }
 
@@ -384,18 +401,18 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
           after: { en: "Perfect. We'll send it to the city office." },
           effect: 'certificate',
         },
-        talk(undefined, { en: "You'll be discharged tomorrow. Do you have a car seat for the baby?" }, [
-          { ...right("Yes, it's right here."), bounceWordId: 'car-seat' },
-          wrong(`No, I'll just hold ${baby.her} in the car.`, { en: "Sorry, babies must ride in a car seat. It's the law." }),
-          aside("What's a car seat?", { en: "It's a special seat that keeps babies safe in the car." }, 'car-seat'),
+        talk(undefined, { en: "You'll go home tomorrow. Do you have any questions?" }, [
+          aside('How often should I feed the baby?', { en: 'Every two or three hours, day and night.' }),
+          aside("When is the baby's first checkup?", { en: 'In three to five days. Your doctor will see the baby then.' }),
+          right("No, I think I'm ready. Thank you!", { en: "Great. You're going to be a wonderful mom." }),
         ], random),
         {
           kind: 'pick',
-          line: { en: `Let's practice. Put ${baby.her} in the car seat.` },
-          targetId: 'car-seat',
-          hint: 'Tap the car seat to put the baby in',
-          after: { en: 'Buckle up... Snug and safe. Well done!' },
-          effect: 'baby-to-car-seat',
+          line: { en: 'Remember to drink lots of water. Can you find the water pitcher?' },
+          targetId: 'water-pitcher',
+          hint: 'Tap the water pitcher by the bed',
+          after: { en: "That's it. Drink up!" },
+          effect: 'water',
         },
         talk(undefined, { en: 'Congratulations, Mom. You did an amazing job.' }, [
           right('Thank you for everything, Maya!'),
@@ -406,22 +423,24 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
   }
 }
 
-/** The end card of each stage. */
-export function stageDone(stage: Stage, run: Run): { title: string; text: string; leave: string; again?: string; onward: true } {
+/** The end card of each task: what was done, and nothing about what comes "next" (any task
+ *  can be done in any order). */
+export function stageDone(stage: Stage, run: Run): { title: string; text: string; leave: string; again: string; onward: true } {
   const baby = babyWords(run.sex);
+  const buttons = { leave: 'Back to the hospital', again: 'Do it again', onward: true } as const;
   switch (stage) {
     case 'check-in':
-      return { title: "You're checked in", text: 'At the front desk you said your water broke and how many weeks pregnant you are, handed over your insurance card, signed the form and put on your ID bracelet. Next: cross the hallway to the labor room and find Nurse Maya.', leave: 'Go to the labor room', again: 'Practice again', onward: true };
+      return { title: "You're checked in", text: 'At the front desk you said your water broke and how many weeks pregnant you are, handed over your insurance card, signed the form and put on your ID bracelet.', ...buttons };
     case 'labor':
-      return { title: 'Five centimeters dilated', text: `You changed into a hospital gown, said how far apart your contractions are (${NUMBER[run.interval]} minutes apart) and how bad the pain is, and asked for an epidural. Dr. Lee, the anesthesiologist, is here by your bed.`, leave: 'Continue', again: 'Practice again', onward: true };
+      return { title: 'Five centimeters dilated', text: `You changed into a hospital gown, said how far apart your contractions are (${NUMBER[run.interval]} minutes apart) and how bad the pain is, and asked for an epidural.`, ...buttons };
     case 'epidural':
-      return { title: 'The epidural is in', text: 'You understood the anesthesiologist: sit on the edge of the bed, curl your back, hold still. Now a few hours go by…', leave: 'A few hours later', again: 'Practice again', onward: true };
+      return { title: 'The epidural is in', text: 'You understood the anesthesiologist: sit on the edge of the bed, curl your back, hold still. And you found the call button.', ...buttons };
     case 'delivery':
-      return { title: 'Your baby is here!', text: `${baby.its} You understood push and breathe, and you're holding your newborn. Carry ${baby.her} to the nursery to see Dr. Brown, the pediatrician.`, leave: 'Carry the baby there', again: 'Practice again', onward: true };
+      return { title: 'Your baby is here!', text: `${baby.its} You understood push and breathe, all the way to the end.`, ...buttons };
     case 'nursery':
-      return { title: 'A healthy baby', text: `You weighed the baby (${WEIGHTS[run.weight].en}), measured ${baby.her} (${NUMBER[run.length]} inches), made footprints, changed a diaper and swaddled ${baby.her}. Take the baby across the hallway to the recovery room and find Nurse Maya.`, leave: 'Go to the recovery room', again: 'Practice again', onward: true };
+      return { title: 'A healthy baby', text: `You weighed the baby (${WEIGHTS[run.weight].en}), measured ${baby.her} (${NUMBER[run.length]} inches), made footprints, changed a diaper and swaddled ${baby.her}.`, ...buttons };
     case 'recovery':
-      return { title: "Congratulations, you're a mom!", text: 'From checking in to going home, you had a baby in English, start to finish. Come back to review the words on your cards.', leave: 'Two days later: going home', onward: true };
+      return { title: 'Ready to go home', text: 'You named your baby, filled out the birth certificate, and asked about feeding and the first checkup.', ...buttons };
   }
 }
 
