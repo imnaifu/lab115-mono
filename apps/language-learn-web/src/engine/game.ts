@@ -597,6 +597,35 @@ export class Game {
       this.canvas.classList.toggle('is-hover', !!hit && !!(hit.npc || (hit.wordId && !this.built.labelAtHit.has(hit.wordId))));
     });
 
+    // On a trackpad a two-finger swipe turns the view, like a drag; a pinch (a wheel event with
+    // ctrlKey) and a mouse wheel still zoom. A capture listener runs before OrbitControls' own
+    // wheel handler on the canvas, so a swipe never reaches it.
+    let trackpadGestureUntil = 0;
+    this.canvas.addEventListener(
+      'wheel',
+      (event) => {
+        if (!this.controls.enabled || event.ctrlKey) return;
+        const now = performance.now();
+        // Browsers don't say what made a wheel event. Trackpads scroll sideways too, and in
+        // Chrome and Safari their legacy wheelDeltaY is exactly -3 × deltaY (a mouse notch is
+        // ±120); Firefox reports a mouse wheel in lines. Once a gesture looks like a trackpad,
+        // its following events count as one too, so a swipe can't turn into a zoom halfway.
+        const legacyDelta = (event as WheelEvent & { wheelDeltaY?: number }).wheelDeltaY;
+        const looksTrackpad =
+          event.deltaX !== 0 || (legacyDelta !== undefined ? legacyDelta === -3 * event.deltaY : event.deltaMode === WheelEvent.DOM_DELTA_PIXEL);
+        if (!looksTrackpad && now > trackpadGestureUntil) return;
+        trackpadGestureUntil = now + 200;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        // OrbitControls' own drag conversion, with the scroll deltas flipped: with natural
+        // scrolling the fingers move against deltaX/deltaY, and the view should follow them.
+        const turnPerPixel = (2 * Math.PI * this.controls.rotateSpeed) / this.canvas.clientHeight;
+        this.controls.rotateLeft(-event.deltaX * turnPerPixel);
+        this.controls.rotateUp(-event.deltaY * turnPerPixel);
+      },
+      { capture: true, passive: false },
+    );
+
     const movementKeys = new Set(['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
     window.addEventListener('keydown', (event) => {
       if (!movementKeys.has(event.code) || event.metaKey || event.ctrlKey || event.altKey) return;

@@ -1051,7 +1051,7 @@ const hospital: SceneDefinition = {
     title: ['Baby', ' Day'],
     sub: "Welcome a new baby at the hospital. You're the mom-to-be, from checking in to taking your baby home.",
     steps: [
-      'Tap the ground to walk there (or use WASD on a computer); drag to look around',
+      'Tap the ground to walk there (or use WASD on a computer); drag, or swipe with two fingers on a trackpad, to look around',
       'Tap things and people to hear their English names and save cards; underlined words in conversations can be tapped too',
       'Follow the hint at the top to find who to talk to: check-in, labor, epidural, birth, newborn checkup, going home',
     ],

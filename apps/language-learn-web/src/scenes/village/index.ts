@@ -221,7 +221,7 @@ const village: SceneDefinition = {
     title: ['English', ' Village'],
     sub: 'Learn English in a little village. No lessons: just tap whatever you see.',
     steps: [
-      'Tap the ground to walk there (or use WASD on a computer); drag to look around',
+      'Tap the ground to walk there (or use WASD on a computer); drag, or swipe with two fingers on a trackpad, to look around',
       'Tap anything to hear its English name, see what it means, and save it as a card',
       `Tap ${VENDOR_NAME} at the stall and buy some fruit in English`,
     ],
