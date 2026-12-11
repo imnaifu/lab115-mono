@@ -1,47 +1,43 @@
 class_name Maps
 extends RefCounted
-## The maps a run can be played on: 硅谷 (BayArea), from .20 北京 (Beijing), from .34 西雅图
-## (Seattle), from .37 伦敦 (London), from .38 新加坡 (Singapore). Each is a script of constants and static functions under the same names; `current`
-## is the one this run is on, and City, Traffic and the rest ask it rather than a map
-## by name. (Calling through a script held in a variable costs no more than calling it by name.)
+## The map a run is played on: 硅谷 (BayArea), the only one since 0.8.4. `current` is the one this
+## run is on, and City, Traffic and the rest ask it rather than a map by name. (Calling through a
+## script held in a variable costs no more than calling it by name.)
 ##
-## Maps get harder down ORDER (each map's DIFFICULTY, shown as STARS from .60; until then by
-## working week, 965 to 996, at the user's call): 硅谷 and 伦敦 one star, 西雅图 and 新加坡 two,
-## 北京 three; the one to come (班加罗尔) goes in before 北京. (深圳 was planned too; the user took
-## it off the route in .45.) 伦敦 is second and as hard as 硅谷, so 硅谷 stays the first map new
-## players see.
-## The title screen's map picker (ui/map_list.gd; .38–.59 an airport departures board, .34–.37 a
-## world map like Kingdom Rush's campaign) lists them in that order and opens them one by one: a
-## map opens once the one before it has been won.
-
-## Since .99 only 硅谷 is on offer (the user: 先把其他地图都藏起来，只用硅谷一张地图; 地图不用选择):
-## the other four are built and kept (ALL) but no run starts on them, and the title screen has no
-## map button. To bring one back, put it back here, in ORDER's place by difficulty
-## (.34–.98: ["sv", "ldn", "sea", "sg", "bj"]).
+## There were four more: 北京 (.20), 西雅图 (.34), 伦敦 (.37) and 新加坡 (.38), opened one by one
+## from a map picker (ui/map_list.gd; before it a world map, ui/world_map.gd). .99 hid them (the
+## user: 先把其他地图都藏起来，只用硅谷一张地图; 地图不用选择) and 0.8.4 deleted them with the picker,
+## their landmarks and street art (the user: 首次加载处理下，其他地图去掉: about 2.4 MB of the web
+## download). Their bosses and weathers stayed: since .99 硅谷 draws each slot's boss and the run's
+## weather from all five maps' (boss_line_ups, weathers).
 const ORDER := ["sv"]
-## Every map built, on offer or not: for looking things up that outlive a map being hidden (a
-## landmark's bonus checked in at on 北京 still counts, an old run on it still reads P12) and for
-## the smoke test, which still plays them all (--map=).
-const ALL := ["sv", "ldn", "sea", "sg", "bj"]
-## Open from the first run, whatever unlocked() says: all of them for now (.34), at the user's call
-## (the one-by-one rule is in, but every map stays open while they are being tested). 北京 has
-## been open from the start since .25.
-const OPEN_FROM_START := ["sv", "ldn", "sea", "sg", "bj"]
-## Cities still to come, listed in the map picker as 敬请期待 (WorldMap.CITIES has their names).
-## Empty while only 硅谷 is on offer (.99; was ["blr"]), so neither the picker nor the site
-## promises another city.
-const COMING_SOON := []
-## The whole route, easiest first (.38, for the map picker, MapList): the playable maps (ORDER)
-## with the cities still to come in their places. Just 硅谷 from .99 (was sv, ldn, sea, sg, blr, bj).
-const ROUTE := ["sv"]
-
+## Every map built: the same one.
+const ALL := ["sv"]
+## The deleted maps' boss line-ups (one boss for each of BossKits.SLOT_AT), in the order the maps
+## were listed in: 伦敦, 西雅图, 新加坡, 北京. Spawner draws from boss_line_ups() with the day's seed,
+## so the order is kept and a day draws the same bosses as it did before the maps went.
+const OLD_MAP_BOSSES := [
+	["committee", "redundancy", "gdpr", "scone_boss"],
+	["monolith", "meeting_spam", "pip", "all_hands"],
+	["forms", "apac_cut", "parachute_boss", "kaya_boss"],
+	["juanwang", "ppt", "elimination", "annual_party"],
+]
+## The deleted maps' weathers (their MAP_EVENT), in the same order and for the same reason.
+const OLD_MAP_WEATHERS := [
+	{"id": "fog", "at": 300.0, "seconds": 20.0, "text": "起大雾了！看不远，怪也走得慢",
+		"name": "大雾", "hint": "只看得清身边，怪也走得慢"},
+	{"id": "rain", "at": 300.0, "seconds": 20.0, "text": "下雨了！水坑里走不快",
+		"name": "下雨", "hint": "水坑里走不快，把怪引进去"},
+	{"id": "heat", "at": 300.0, "seconds": 20.0, "text": "热浪来了！地面烫脚，别踩红色的地方",
+		"name": "热浪", "hint": "红色的地面烫人也烫怪，别踩，把怪引上去"},
+	{"id": "sandstorm", "at": 300.0, "seconds": 20.0, "text": "狂风来了！风往东刮，站稳了",
+		"name": "狂风", "hint": "风往东刮，逆风走慢"},
+]
 static var current: GDScript = BayArea
 static var current_id := "sv"
 ## The current map's REPEAT_COLUMNS, read once per map (_repeat_columns).
 static var _repeat_of: GDScript = null
 static var _repeat := 0
-## The smoke test plays any map without earning it first.
-static var unlock_all := false
 ## The balance bot's extra multipliers on top of the map's DIFFICULTY (tests/balance_bot.gd: e.g.
 ## {"hp": 1.4} to measure what 40% more enemy health does); empty in the game.
 static var test_scale := {}
@@ -52,23 +48,24 @@ static func difficulty(key: String) -> float:
 	return float(current.DIFFICULTY[key]) * float(test_scale.get(key, 1.0))
 
 
-static func script_of(id: String) -> GDScript:
-	match id:
-		"bj":
-			return Beijing
-		"sea":
-			return Seattle
-		"ldn":
-			return London
-		"sg":
-			return Singapore
+## The map script for `id`: 硅谷's, whatever the id (an old save or board may still name a deleted
+## map).
+static func script_of(_id: String) -> GDScript:
 	return BayArea
+
+
+## Each slot's bosses to draw from: 硅谷's line-up, then the deleted maps' (OLD_MAP_BOSSES).
+static func boss_line_ups() -> Array:
+	return [BayArea.BOSSES] + OLD_MAP_BOSSES
+
+
+## The weathers a run draws from: 硅谷's, then the deleted maps' (OLD_MAP_WEATHERS).
+static func weathers() -> Array:
+	return [BayArea.MAP_EVENT] + OLD_MAP_WEATHERS
 
 
 ## Makes `id` the map the world is built from (before City is).
 static func use(id: String) -> void:
-	# ALL, not ORDER: saved() has already kept players to the maps on offer, and the smoke test
-	# plays a hidden one on purpose.
 	current_id = id if ALL.has(id) else "sv"
 	current = script_of(current_id)
 
@@ -118,46 +115,11 @@ static func railway_column_near(x: float) -> int:
 	return column + period * roundi((x / current.BLOCK_SIZE.x - column) / period)
 
 
-## The map picked last on this device, if it is still open to it; else 硅谷.
+## The map picked last on this device, if it is still there; else 硅谷 (a deleted map picked
+## before .99 comes back as 硅谷).
 static func saved() -> String:
 	var id: String = Settings.get_value("map", "sv")
-	# A hidden map (one picked before .99) falls back to 硅谷; the smoke test's --map= may pick any.
-	if unlock_all and ALL.has(id):
-		return id
-	return id if ORDER.has(id) and unlocked(id) else "sv"
-
-
-## Open: listed in OPEN_FROM_START, or the map before it in ORDER has been won (the first map is
-## always open).
-static func unlocked(id: String) -> bool:
-	var index := ORDER.find(id)
-	if index < 0:
-		return false
-	if index == 0 or OPEN_FROM_START.has(id) or unlock_all:
-		return true
-	return cleared(ORDER[index - 1])
-
-
-## Won at least once on the map `id`. Wins are counted per map from .34 (`map_wins`, merged per
-## map with the cloud save); before that only "any win" (the ipo achievement, so 硅谷, the only map
-## then open to everyone) and 北京's own win achievement were kept, so those count too.
-static func cleared(id: String) -> bool:
-	if int((Progress.stat("map_wins", {}) as Dictionary).get(id, 0)) > 0:
-		return true
-	match id:
-		"sv":
-			return Progress.has_achievement("ipo")
-		"bj":
-			return Progress.has_achievement("win_beijing")
-	return false
-
-
-## What opens a locked map, for the world map.
-static func unlock_hint(id: String) -> String:
-	var index := ORDER.find(id)
-	if index <= 0:
-		return ""
-	return TranslationServer.translate("在%s通关一次解锁") % TranslationServer.translate(script_of(ORDER[index - 1]).NAME)
+	return id if ORDER.has(id) else "sv"
 
 
 ## The job grade a run's level reads as on the current map: L1, L2… on 硅谷, P1, P2… on 北京. Since
@@ -185,10 +147,3 @@ static func title_of(level: int) -> String:
 ## The grade with its title, translated: L12 · 资深 (the level-up heading).
 static func rank_with_title(level: int) -> String:
 	return "%s · %s" % [rank_of(level), TranslationServer.translate(title_of(level))]
-
-
-## The map's name with its stars, for the title screen's map button: 北京 ★★★ (.60; until then its
-## working week, 北京 · 996).
-static func label_of(id: String) -> String:
-	var map := script_of(id)
-	return "%s %s" % [TranslationServer.translate(map.NAME), "★".repeat(map.STARS)]

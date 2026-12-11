@@ -1420,17 +1420,6 @@ func set_endless(on: bool) -> void:
 	spawner.replan()
 
 
-## The title screen's map picker: the city is built from the map, so the scene starts over on it
-## (behind the title, which stays up).
-## Switches to the map `map_id` (the scene is rebuilt for it); `start` goes straight into a run
-## there, as the world map's 出发 does, instead of back to the title screen.
-func change_map(map_id: String, start: bool = false) -> void:
-	Settings.set_value("map", map_id)
-	skip_title = start
-	get_tree().paused = false
-	get_tree().reload_current_scene()
-
-
 ## The result screen's 回主页 (换职业 until .46) and the pause screen's 下班: back to the title screen (to pick another
 ## job or map), a run still going counted as given up.
 func change_job() -> void:

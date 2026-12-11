@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Builds the game's two fonts, cut down to the characters the game actually shows.
 
-    python3 -m venv /tmp/fonttools && /tmp/fonttools/bin/pip install fonttools
+    python3 -m venv /tmp/fonttools && /tmp/fonttools/bin/pip install fonttools brotli
     /tmp/fonttools/bin/python tools/subset_fonts.py
 
 Nunito (rounded Latin, for headings and numbers) and Noto Sans SC (思源黑体, for everything
@@ -66,6 +66,10 @@ def name_chars() -> set[str]:
 
 def build(source: pathlib.Path, target: pathlib.Path, chars: set[str]) -> None:
     options = subset.Options()
+    # WOFF2 (Brotli-compressed, which Godot reads as it is) for the big Chinese font: about 1 MB
+    # less to download than the same font as TrueType (0.8.4, the user: 首次加载处理下).
+    if target.suffix == ".woff2":
+        options.flavor = "woff2"
     # Keep the kerning and the weight axis; drop hinting the game's renderer doesn't use.
     options.layout_features = ["kern", "liga", "calt", "locl"]
     options.hinting = False
@@ -92,7 +96,7 @@ def main() -> None:
         # than the font holds.
         noto_has = TTFont(sources["NotoSansSC"]).getBestCmap()
         chars |= {char for char in name_chars() if ord(char) in noto_has}
-        build(sources["NotoSansSC"], FONTS / "NotoSansSC.ttf", chars)
+        build(sources["NotoSansSC"], FONTS / "NotoSansSC.woff2", chars)
     (FONTS / "glyphs.txt").write_text("".join(sorted(chars)) + "\n", encoding="utf-8")
     print(f"{len(chars)} characters")
 

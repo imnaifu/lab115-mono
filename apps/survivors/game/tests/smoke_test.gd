@@ -28,13 +28,12 @@ extends SceneTree
 ## --only-perks (at level-ups take a passive whenever one is offered, so the run shows what the
 ## starting weapon alone does), --hold-hp=R (keep the player's health at that share of the maximum, e.g. 0.2 to look at the
 ## low-health bar; they can't die), --job=coder|pm|designer|ops|data_scientist (play as that job; not saved), --evolve (start with every weapon the job can carry evolved,
-## to look at the evolutions), --map=sv|ldn|sea|sg|bj (play that map, locked or not),
+## to look at the evolutions),
 ## --collection=0|2 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人; 1 was 打卡
 ## until 0.4.0 and is 成就 again now; 3 个人 · 战绩 and 4 个人 · 图鉴 until 0.4.4, when 个人 became one
 ## page; one 收藏 page with 打卡 / 成就 / 图鉴 / 战绩 tabs until .96),
 ## --board (with --shots, also screenshot the title's 排行榜 page, .89),
-## --map-picker[=city] (with --shots, also screenshot the title's map picker, with that
-## city's card if given), --luck=N
+## --luck=N
 ## (start with that much luck, to see rarer cards), --card=ID (take that 规则卡, Rules.CARDS, 0.4.5:
 ## it is put among the day's three; the bot takes a random one of them otherwise; none for no card
 ## at all, the run starting straight away), --rule=ID (play that 今日规则, Rules.RULES, instead of the
@@ -107,9 +106,6 @@ var _collection_tab := -1
 var _collection_frames := 0
 var _board_page := false
 var _board_frames := 0
-var _map_picker := false
-var _map_picker_city := ""
-var _map_picker_frames := 0
 var _save_page := false
 var _save_page_frames := 0
 ## Player level when each REPORT_TIMES second was reached, for comparing pacing between builds.
@@ -183,18 +179,12 @@ func _initialize() -> void:
 			_hold_hp = clampf(float(value), 0.01, 1.0)
 		elif arg == "--evolve":
 			_evolve = true
-		elif arg.begins_with("--map="):
-			Settings.overrides["map"] = value
-			Maps.unlock_all = true
 		elif arg == "--board" or arg.begins_with("--board="):
 			# --board=total for the 总榜 tab (0.4.3), the day's otherwise.
 			_board_page = true
 			_board_total = value == "total"
 		elif arg.begins_with("--collection="):
 			_collection_tab = int(value)
-		elif arg == "--map-picker" or arg.begins_with("--map-picker="):
-			_map_picker = true
-			_map_picker_city = value if arg.contains("=") else ""
 		elif arg == "--save-page":
 			_save_page = true
 		elif arg.begins_with("--luck="):
@@ -262,17 +252,6 @@ func _process(_delta: float) -> bool:
 					_save_shot("board")
 					_game.hud._board_open = false
 					_board_page = false
-				if _map_picker:
-					if _map_picker_frames == 0:
-						_game.hud._open_map_picker()
-						if _map_picker_city != "":
-							_game.hud._map_list._pick(_map_picker_city)
-					_map_picker_frames += 1
-					if _map_picker_frames < OVERLAY_SETTLE_FRAMES:
-						return false
-					_save_shot("map_picker")
-					_game.hud._world_open = false
-					_map_picker = false
 				if _save_page:
 					_save_page_frames += 1
 					if _save_page_frames == 1:
@@ -598,16 +577,16 @@ func _report() -> int:
 	# run ended under its cut-in). One more may be on its way, its BOSS_PICK_DELAY not yet up.
 	if _game.boss_picks + _game.queued_boss_picks + 1 < _game.telemetry._bosses_killed:
 		problems.append("%d bosses down but only %d picks" % [_game.telemetry._bosses_killed, _game.boss_picks + _game.queued_boss_picks])
-	# Each map's bosses as strong and as quick as their slot says (.78: .76 changed only the slots).
-	for map_id: String in Maps.ALL:
-		var bosses: Array = Maps.script_of(map_id).BOSSES
+	# Each map's bosses as strong and as quick as their slot says (.78: .76 changed only the slots;
+	# 0.8.4: 硅谷's and the deleted maps' line-ups, Maps.boss_line_ups).
+	for bosses: Array in Maps.boss_line_ups():
 		for slot in bosses.size():
 			var data: Dictionary = Spawner.ENEMY_TYPES[bosses[slot]]
 			var stats: Dictionary = BossKits.SLOT_STATS[slot]
 			if data["hp"] != stats["hp"] or data["speed"] != stats["speed"]:
 				problems.append("%s isn't as its slot (BossKits.SLOT_STATS)" % bosses[slot])
 	# The run's draws (.99): the weather one of the maps', each boss one of its slot's.
-	var weathers := Maps.ALL.map(func(map_id: String) -> String: return Maps.script_of(map_id).MAP_EVENT["id"])
+	var weathers := Maps.weathers().map(func(weather: Dictionary) -> String: return weather["id"])
 	if not weathers.has(_game.spawner.weather["id"]):
 		problems.append("weather %s isn't any map's" % _game.spawner.weather["id"])
 	for roll: String in _game.spawner.boss_rolls().split(","):

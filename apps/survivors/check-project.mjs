@@ -10,9 +10,9 @@ const problems = [];
 for (const file of ["project.godot", "export_presets.cfg", "tools/export_web.sh", "tools/fetch_web_templates.py", "tools/service_worker_removal.js"]) {
   if (!existsSync(new URL(file, game))) problems.push(`missing game/${file}`);
 }
-// Every map (scripts/maps.gd lists them; .37 added the two left out, 西雅图 and 伦敦), and the
-// achievements' pictures.
-const maps = ["bay_area.gd", "london.gd", "seattle.gd", "singapore.gd", "beijing.gd"].map((file) => readFileSync(new URL(`scripts/${file}`, game), "utf8")).join("\n");
+// The map (硅谷, the only one since 0.8.4; scripts/maps.gd keeps the deleted maps' weathers, which
+// 硅谷 still draws from), and the achievements' pictures.
+const maps = ["bay_area.gd", "maps.gd"].map((file) => readFileSync(new URL(`scripts/${file}`, game), "utf8")).join("\n");
 const buildings = [...new Set([...maps.matchAll(/"soco:([a-z0-9_]+)"/g)].map((match) => match[1]))];
 for (const name of buildings) {
   if (!existsSync(new URL(`assets/soco-st/${name}.png`, game))) problems.push(`missing game/assets/soco-st/${name}.png`);
@@ -24,7 +24,7 @@ const drawings = new Set([...(maps + achievements + enemies).matchAll(/"art:([a-
 for (const list of maps.matchAll(/"props": \[([^\]]*)\]|const VEHICLES := \[([^\]]*)\]/g)) {
   for (const name of (list[1] ?? list[2]).matchAll(/"([a-z0-9_]+)"/g)) drawings.add(name[1]);
 }
-for (const match of maps.matchAll(/const TRAIN := "([a-z0-9_]+)"|const MAP_EVENT := \{"id": "([a-z0-9_]+)"/g)) {
+for (const match of maps.matchAll(/const TRAIN := "([a-z0-9_]+)"|\{"id": "([a-z0-9_]+)", "at": /g)) {
   drawings.add(match[1] ?? `event_${match[2]}`);
 }
 // The vehicles' liveries (0.8.2): "<vehicle>_<brand>" for each of a map's LIVERIES, which

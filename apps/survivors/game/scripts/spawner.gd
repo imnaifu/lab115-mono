@@ -285,12 +285,13 @@ func replan() -> void:
 	_next_event = 0
 
 
-## Every map's weather, built or hidden (Maps.ALL), one drawn at random: 硅谷 alone is on offer
-## since .99, and the other four maps' weathers come to it this way.
+## Every map's weather, 硅谷's and the deleted maps' (Maps.weathers()), one drawn at random: 硅谷
+## alone is on offer since .99 (the only map since 0.8.4), and the other four maps' weathers come
+## to it this way.
 func _draw_weather() -> Dictionary:
 	var pool: Array[Dictionary] = []
-	for map_id: String in Maps.ALL:
-		pool.append(Maps.script_of(map_id).MAP_EVENT)
+	for weather: Dictionary in Maps.weathers():
+		pool.append(weather)
 	return pool[_game.spawn_rng.randi() % pool.size()]
 
 
@@ -301,8 +302,7 @@ func _draw_bosses() -> Array[String]:
 	var bosses: Array[String] = []
 	for slot in BossKits.SLOT_AT.size():
 		var pool: Array[String] = []
-		for map_id: String in Maps.ALL:
-			var line_up: Array = Maps.script_of(map_id).BOSSES
+		for line_up: Array in Maps.boss_line_ups():
 			if slot < line_up.size():
 				pool.append(line_up[slot])
 		bosses.append(pool[_game.spawn_rng.randi() % pool.size()])
@@ -427,8 +427,8 @@ func _plan_events() -> Array[Dictionary]:
 			"text": "终面：%s" if last else "空降：%s"})
 	# Past the fourth, one every ENDLESS_BOSS_EVERY: 无尽模式's until 0.3.29, every run's since.
 	var pool: Array[String] = []
-	for map_id: String in Maps.ALL:
-		for boss: String in Maps.script_of(map_id).BOSSES:
+	for line_up: Array in Maps.boss_line_ups():
+		for boss: String in line_up:
 			pool.append(boss)
 	var at: float = BossKits.SLOT_AT[-1] + ENDLESS_BOSS_EVERY
 	while at <= ENDLESS_BOSSES_UNTIL:

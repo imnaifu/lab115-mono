@@ -13,6 +13,9 @@ const BUILDING_DIR := "res://assets/soco-st/"
 ## the title's office block. Already trimmed and sized by tools/prepare_soco_st.gd.
 const ILLUSTRATION_DIR := "res://assets/soco-st/ui/"
 const FONT_DIR := "res://assets/fonts/"
+## Noto Sans SC is WOFF2 since 0.8.4: the same outlines and weight axis, about 1 MB less of the web
+## download than the TrueType file (tools/subset_fonts.py; the user: 首次加载处理下).
+const FONT_EXTENSIONS := {"NotoSansSC": ".woff2"}
 
 ## The UI follows the Sokosoko design system (modelled on soco-st.com, where the buildings come
 ## from): white panels on a cream ground, ink text, round controls, one warm yellow for what
@@ -139,7 +142,7 @@ static func _font_at(family: String, weight: int) -> FontVariation:
 	var key := "%s %d" % [family, weight]
 	if not _fonts.has(key):
 		var variation := FontVariation.new()
-		variation.base_font = load(FONT_DIR + family + ".ttf")
+		variation.base_font = load(FONT_DIR + family + FONT_EXTENSIONS.get(family, ".ttf"))
 		variation.variation_opentype = {TextServerManager.get_primary_interface().name_to_tag("wght"): weight}
 		_fonts[key] = variation
 	return _fonts[key]

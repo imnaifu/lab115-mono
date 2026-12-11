@@ -12,6 +12,11 @@ godot --headless --path . --import
 rm -rf "$out"
 mkdir -p "$out"
 godot --headless --path . --export-release Web "$out/index.html"
+# The link preview picture (index.png, tools/render_splash.gd). Godot writes the boot splash image
+# there, but the boot splash is off, and since 0.8.4 project.godot names no image and the export
+# leaves assets/splash.png out (export_presets.cfg's exclude_filter), so it isn't packed into the
+# game twice (0.6 MB of the first load, the user: 首次加载处理下): copy the picture in here.
+cp assets/splash.png "$out/index.png"
 # The fonts' OFL licences must travel with the fonts; ship them as plain files beside the game
 # rather than as a credits line in the UI.
 mkdir -p "$out/licenses"

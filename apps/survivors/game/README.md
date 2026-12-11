@@ -27,6 +27,7 @@ godot -e --path apps/survivors/game           # 用编辑器打开
 - **战绩图**：结算页「生成战绩图」画一张 720×1280 的竖图（`ui/share_card.gd`）：结局、存活时间、职级（`.33` 起职级就是等级：L12，北京 P12）、击杀、最强武器、凶手、一句吐槽和二维码（`assets/art/qr_share.svg`，链接带 `?from=share`，由 `tools/make_share_qr.py` 生成）。网页上盖一层显示这张图，手机长按保存或转发，浏览器支持时有「分享」，非微信里有「保存图片」。分享不给任何奖励（微信规则禁止诱导分享）。
 - **版本号**：开始画面、暂停页和结算页的右下角显示 `telemetry.gd` 的 `VERSION`，用来确认手机上是不是最新版。
 - **地图**：**`0.7.0` 起硅谷改成大厂园区、没有地标**（Goggle 总部、恐龙骨架、金门大桥、胡佛塔、Levy's 球场、泛美金字塔都去掉了，其他四张图的还在）：一种草地加行道树，草坪上散着户外工位、懒人沙发、乒乓球台、咖啡车、白板、午睡舱、快递柜这些小景和公司门牌，路牌是大厂梗路名；101 换成园区大道（跑班车和外卖电动车，两边是恶搞广告牌），没有 280 和 Caltrain；天上隔一阵飞过拖横幅的小飞机；5:00 的天气「湾区地震」改成「大裁员」掉纸箱。见 `DESIGN.md` 3.1；下面是更早的样子。照湾区的轮廓排布的街区 —— 起点在帕洛阿尔托 / 山景城（科技园区、Caltrain、斯坦福钟楼，楼顶挂着 Pear、Goggle、Beta、Envy、NUTFLIX、LinkedOut 这些恶搞招牌，园区草坪上还有大号落地招牌、Goggle 的恐龙骨架和 Beta 的大拇指牌，101 边上有 Out-N-In 汉堡店），往北半岛变窄，经过 SFO 跑道到旧金山（维多利亚排屋、泛美金字塔、Sailsforce 塔、叮当车和无人车，北岸是金门大桥和金门海峡），往南是圣何塞（西班牙红瓦房、Levy's 球场，往南和往东都走不完），往西是 Sand Hill Road 的金色山丘和红杉，再往西是太平洋，往东是盐田和海湾（越往南海湾越宽，到圣何塞收尾）。US-101 沿海湾一侧、I-280 沿山一侧，画成更宽的高速：双黄线、路面画着路线盾牌、隔一个街区一块绿色路牌，路上跑着无人车；Caltrain 的铁轨沿 Alma St 贯穿南北，火车隔一阵开过（车和火车会把人和怪往两侧挤开，但不扣血；火车来之前铁轨闪红）。海岸是按街区一行一行定的（`bay_area.gd` 的 `east_shore_column` / `west_shore_column`），沿海的路不会一半泡在水里。路口的街名牌用真实街名（El Camino Real、University Ave、Sand Hill Rd、旧金山的 Van Ness Ave……）。楼只有底座（沿正面墙一条 24 像素深）挡路，楼身可以绕到后面去，人在楼后时楼会变半透明；草地上的树干和海水也挡路，楼缝里的行道树不挡。一排楼之间至少留 36 像素的缝，最大的 boss 也挤得过去。玩家和怪物都过不去（404 幽灵除外，它们穿墙）；武器的投射物从楼上飞过。怪被楼挡住时按寻路图（`flow_field.gd`）绕过去，不会贴着墙卡住。右上角写着所在的区（`.44` 前上面还有一张小地图，用户嫌太乱去掉了）；三面是海，只有往南（和圣何塞往东）走不完。`.44` 起每张地图只留 5 个能打卡的地标，其余连楼拿掉了（硅谷拿掉的是 Caltrain 站、Beta / LinkedOut / Envy / Nutflix 园区、Out-N-In、泛美金字塔、Levy's 球场，见 DESIGN.md 2.10）。
+- **`0.8.4` 起只有硅谷一张地图**：伦敦、西雅图、新加坡、北京的地图脚本、图、选图页和世界地图都删了（首次加载少约 2.4 MB），它们的 boss 和天气在 `maps.gd` 的 `OLD_MAP_BOSSES` / `OLD_MAP_WEATHERS` 里，硅谷照旧每局从五张图的里面抽。下面几条是删之前的样子。
 - **三张地图和世界地图**（`.34`）：硅谷（965）→ 西雅图（975，`seattle.gd`：南联合湖的 Amazin' 园区出生，太空针塔、派克市场、海滨摩天轮、联合湖和华盛顿湖、520 / I-90 浮桥、东区的 Microhard；本地 boss 和「下雨」「节俭」）→ 北京（996）。开始画面的「地图」按钮打开世界地图（`ui/world_map.gd`，底图 `assets/art/world_map.svg` 按 Natural Earth 公开数据画的）：旗子、航线、即将开放的城市，点城市看卡片，「出发」直接开局。解锁是通关前一张开下一张（存档 `map_wins`），现在四张都先开放（`Maps.OPEN_FROM_START`）。`.34` 起各地图有名字的区域收拢到一半左右，地标都在约 30 秒步程内。
 - **伦敦**（`.37`，`london.gd`）：工时 955，排在硅谷后面、难度和硅谷一样；国王十字出生，泰晤士河横穿全图、只能走桥过河，A41 / A100 和地铁，本地小怪和 boss，「伦敦大雾」「监控探头」。世界地图 `.37` 起往东画到西欧（重新生成的 `world_map.svg`，投影常量在 `WorldMap`）。每张图的人行道小物件、车（`VEHICLES` / `TRAIN`）、区的小图标（`DISTRICTS` 的 `icon`）各不相同。
 - **新加坡**（`.38`，`singapore.gd`）：工时 985；纬壹科技城出生，滨海湾（两座桥）、圣淘沙岛（一座桥，地铁开到岛上为止：`RAILWAY_TO_ROW`），CTE / KPE，本地小怪和 boss，「热浪」「罚款执法官」。
@@ -58,15 +59,11 @@ scripts/
 ├── weapons/           # weapon.gd 基类 + 15 种攻击方式（aimed / facing / bomber / strike / toss / aura / swing / poke / guides / trail / zone / orbit / squad / bounce / ricochet），各自带进化后的打法；专属武器的五种按两个方向的升级次数算数值
 ├── city.gd            # 地图：按坐标哈希生成街区、画地面 / 马路 / 高速 / 园区大道 / 铁轨 / 跑道 / 盐田 / 海，楼、树、园区小景、门牌、广告牌，海水的碰撞，放小飞机
 ├── traffic.gd         # 高速上的车（硅谷 `0.7.0` 起是园区大道上的班车和外卖电动车）、铁轨上的火车（硅谷没有）（位置只由时间算出，不存状态）；撞到人和怪往两侧推开，不扣血；火车来前铁轨闪红
-├── maps.gd            # 地图切换：这一局用哪张（Maps.current）、一张接一张的解锁规则
+├── maps.gd            # 地图：`0.8.4` 起只有硅谷；删掉的四张图的 boss 和天气（每局照旧从五张图的里面抽）
 ├── bay_area.gd        # 硅谷地图数据（`0.7.0` 起是大厂园区）：分区、树、园区小景、门牌、广告牌和横幅的文字、大厂梗街名、恶搞公司品牌；地标（STAMPS）`0.7.0` 起是空的
 ├── billboard.gd       # 园区大道边的恶搞广告牌（`0.7.0`）
 ├── monument_sign.gd   # 草坪上的公司门牌「Goggle · 12 号楼」（`0.7.0`）
 ├── banner_plane.gd    # 隔一阵飞过屏幕、拖着横幅的小飞机（`0.7.0`）
-├── beijing.gd         # 北京（西二旗）地图数据，和 bay_area.gd 同名的常量和函数
-├── seattle.gd         # 西雅图地图数据（.34），同上
-├── london.gd          # 伦敦地图数据（.37），同上；泰晤士河和桥在 is_water / water_rects
-├── singapore.gd       # 新加坡地图数据（.38），同上；滨海湾、海和圣淘沙岛在 is_water / water_rects
 ├── test_mode.gd       # 测试模式（?debug=1）：从第 N 分钟开局、无敌、暂停页的测试按钮
 ├── brand_sign.gd / street_sign.gd / freeway_sign.gd   # 楼顶招牌、路口街名牌、高速路牌（文字用游戏字体现画）
 ├── art.gd             # 按名字取素材、楼的裁边、配色（界面用的 Sokosoko 色板）、字体
@@ -85,9 +82,7 @@ scripts/
 ├── pickup.gd / projectile.gd / effects.gd
 ├── ui/hud.gd          # HUD（顶栏、boss 条和倒计时、触屏摇杆、底部提示、成就弹条）和首页（开始搬砖；不止一个职业开放时上面有职业头像）/ 成就 / 个人（`0.4.4` 起一页：名片、累计数据、云存档）/ 排行榜（`0.4.3` 起今日榜 + 总榜，之前是职业榜）/ 升级（含 boss 选卡、`0.4.5` 起开局的规则卡）/ 暂停 / 结算 / 设置画面
 ├── ui/ui_kit.gd       # 界面控件：按钮、卡片、分段选择、开关、标签、等级点（照设计画布）
-├── ui/share_card.gd   # 结算页的战绩图
-├── ui/departures.gd   # 选目的地的出发大屏（.38）：一行一座城，点选、新开放时翻牌
-└── ui/world_map.gd    # 登机牌上的一段航线（.38；.34–.37 是整页世界地图），各城市的经纬度、代码、地标
+└── ui/share_card.gd   # 结算页的战绩图
 tests/smoke_test.gd    # 机器人自动玩一局的冒烟测试
 tests/balance_bot.gd   # 会玩的机器人（挑卡、躲红圈、捡星星），校准平衡公式用（DESIGN.md 2.8）
 tests/cloud_test.gd    # 云存档对着 Nakama 服务器的测试：两台设备用存档码合并、换码、删除、连不上
@@ -162,9 +157,9 @@ godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window
 - 角色、敌人、武器、道具、场景和图标都是手写的 SVG（`assets/art/`），粗描边平涂风格。新增素材照着现有的写：64×64 viewBox、描边色 `#2f3542`（和界面文字同一个墨色）、线宽 3.5。
 - 界面照设计画布「硅谷幸存者 · 界面设计」（Sokosoko 设计规范，仿 soco-st.com 的风格）：米白底、白卡片、墨色文字和描边、能点的都是胶囊形；主按钮是暖黄（`#f7c948`）加墨色硬阴影，每屏一个；暂停游戏的对话框用深色遮罩，结算和设置是整页。竖屏按 360 宽和设计稿一比一，横屏排成两栏。色值在 `art.gd`，控件在 `ui/ui_kit.gd`，规则见 `DESIGN.md` 第 4 节。
 - 楼和界面插画（`0.7.1`：奖牌、结算页插画、写字楼、官网配图，见 `DESIGN.md` 4.1）来自 [ソコスト（soco-st.com）](https://soco-st.com/guide)：可商用、可用于游戏、不需署名，但**禁止把图片本身当免费 / 图库素材再分发**，也禁止以它为底稿另画、拿去喂 AI。PNG 放在 `assets/soco-st/` 里入了库，好让部署时直接构建；仓库是公开的，原图因此能被直接下载，这是有意接受的风险。
-- 字体：标题和数字用 [Nunito](https://github.com/googlefonts/nunito)（圆体，只有拉丁字母），其余和所有中文用 [思源黑体 / Noto Sans SC](https://github.com/notofonts/noto-cjk)，都是 SIL OFL 1.1。两个都是可变字体，一个文件出所有字重；完整的思源黑体有 17 MB，`tools/subset_fonts.py` 只留脚本字符串里用到的字（约 1300 个），思源黑体另外收 GB2312 的全部字符和带重音的拉丁字母，好显示玩家自己起的昵称（`0.8.3`，一共约 7600 个字；网页版不能借用系统字体），思源黑体约 3.7 MB、Nunito 42 KB：
+- 字体：标题和数字用 [Nunito](https://github.com/googlefonts/nunito)（圆体，只有拉丁字母），其余和所有中文用 [思源黑体 / Noto Sans SC](https://github.com/notofonts/noto-cjk)，都是 SIL OFL 1.1。两个都是可变字体，一个文件出所有字重；完整的思源黑体有 17 MB，`tools/subset_fonts.py` 只留脚本字符串里用到的字（约 1300 个），思源黑体另外收 GB2312 的全部字符和带重音的拉丁字母，好显示玩家自己起的昵称（`0.8.3`，一共约 7600 个字；网页版不能借用系统字体）。思源黑体 `0.8.4` 起存成 WOFF2（Brotli 压缩，Godot 直接读，字和字重不变），约 1.9 MB（TrueType 是 3.7 MB）；Nunito 42 KB。要装 brotli 才写得出 WOFF2：
   ```bash
-  python3 -m venv /tmp/fonttools && /tmp/fonttools/bin/pip install fonttools
+  python3 -m venv /tmp/fonttools && /tmp/fonttools/bin/pip install fonttools brotli
   /tmp/fonttools/bin/python tools/subset_fonts.py
   ```
 - 头像部件（`0.8.0`，工牌和入职，见 `DESIGN.md` 2.19）来自开源的 [notion-avatar](https://github.com/Mayandev/notion-avatar)（Noto 风格线稿，原作 Felix Wong）：项目说明写 CC0，原作者的售卖页没写授权、写明不能做 NFT，见 `assets/avatar-parts/CREDITS.md`。改了部件要跑 `python3 tools/build_avatar_parts.py` 重新生成 `scripts/avatar_parts.gd`。
@@ -197,7 +192,7 @@ godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=60 
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --lang=zh --seconds=80 --god --die-at=75 --pause-at=40 --shots=/tmp/shots --shot-every=30
 ```
 
-玩北京 / 西雅图 / 伦敦 / 新加坡：`--map=bj` / `--map=sea` / `--map=ldn` / `--map=sg`（不管解锁没有）。开局马上来这张图的天气：`--weather`；截选目的地页：`--departures`，带某座城的登机牌 `--departures=sea`（配 `--shots`）。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人；`3` 战绩、`4` 图鉴 `0.4.4` 去掉了）；出发页和它的 `--depart` `0.4.1` 去掉了。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。看排行榜页：`--board`（今日榜）、`--board=total`（总榜），配 `--cloud=local` 才有数据。不加 `--seed` 时机器人玩的就是今天的今日局，同一天跑几次天气、boss、地图上的东西都一样；`tests/balance_bot.gd` 默认 `--seed=random`。机器人的成就只记在内存里，不会写进你本机的存档。
+`--map=` 和截选图页的 `--map-picker` `0.8.4` 随别的地图删了（选目的地页的 `--departures` 更早就没了）。开局马上来一场天气（今天抽到的那种）：`--weather`。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人；`3` 战绩、`4` 图鉴 `0.4.4` 去掉了）；出发页和它的 `--depart` `0.4.1` 去掉了。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。看排行榜页：`--board`（今日榜）、`--board=total`（总榜），配 `--cloud=local` 才有数据。不加 `--seed` 时机器人玩的就是今天的今日局，同一天跑几次天气、boss、地图上的东西都一样；`tests/balance_bot.gd` 默认 `--seed=random`。机器人的成就只记在内存里，不会写进你本机的存档。
 
 ```bash
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window=405x720 --handheld --seconds=3 --collection=0 --shots=/tmp/shots

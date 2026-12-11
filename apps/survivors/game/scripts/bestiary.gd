@@ -88,8 +88,7 @@ static func shown_groups() -> Array:
 	var groups: Array = [GROUPS[0]]
 	for slot in BossKits.SLOT_AT.size():
 		var ids: Array = []
-		for map_id: String in Maps.ALL:
-			var line_up: Array = Maps.script_of(map_id).BOSSES
+		for line_up: Array in Maps.boss_line_ups():
 			if slot < line_up.size():
 				ids.append(line_up[slot])
 		var at := roundi(BossKits.SLOT_AT[slot])

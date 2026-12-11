@@ -1,7 +1,8 @@
 extends SceneTree
-## Renders assets/splash.png, which the web export writes out as index.png: the link preview
-## picture (the 官网's og:image; the Dockerfile copies it to the site root too). The boot splash
-## that once showed it is off (project.godot's boot_splash/show_image). Since 0.5.8 it is the
+## Renders assets/splash.png, which tools/export_web.sh copies out as index.png (the Godot export
+## did, from project.godot's boot_splash/image, until 0.8.4): the link preview picture (the 官网's
+## og:image; the Dockerfile copies it to the site root too). The boot splash that once showed it
+## is off (project.godot's boot_splash/show_image), and the game doesn't pack it. Since 0.5.8 it is the
 ## logo's badge and the name over a few of the cast (until then the cast alone, no name). Drawn
 ## at SCALE times the layout below to stay sharp.
 ##

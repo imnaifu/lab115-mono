@@ -34,7 +34,8 @@ func _initialize() -> void:
 		"passives": _passives(),
 		"enemy_groups": _enemy_groups(),
 		"maps": _maps(),
-		"coming_soon": Maps.COMING_SOON,
+		# No city still to come since .99 (Maps.COMING_SOON, gone with the other maps in 0.8.4).
+		"coming_soon": [],
 		"achievements": _achievements(),
 		"events": _events(),
 		# .99: the weather drawn per run from every map's, and the things laid about the map.
@@ -279,7 +280,7 @@ func _maps() -> Array:
 			var boss_id: String = map.BOSSES[slot]
 			bosses.append({"id": boss_id, "name": Spawner.ENEMY_TYPES[boss_id]["name"], "art": Spawner.ENEMY_TYPES[boss_id]["art"],
 				"at": BossKits.SLOT_AT[slot]})
-		maps.append({"id": id, "name": map.NAME, "stars": map.STARS, "max_stars": MapList.MAX_STARS, "difficulty": map.DIFFICULTY,
+		maps.append({"id": id, "name": map.NAME, "stars": map.STARS, "max_stars": 3, "difficulty": map.DIFFICULTY,
 			"rank_prefix": map.RANK_PREFIX, "districts": districts, "landmarks": landmarks,
 			"event": {"name": map.MAP_EVENT.get("name", ""), "text": map.MAP_EVENT.get("text", ""), "hint": map.MAP_EVENT.get("hint", ""),
 				"at": map.MAP_EVENT.get("at", 0.0), "seconds": map.MAP_EVENT.get("seconds", 0.0),
@@ -327,8 +328,7 @@ func _layout(map: Script) -> Dictionary:
 ## Every map's weather, any of which a run can draw (Spawner._draw_weather, .99), worded for 硅谷's damage.
 func _weathers() -> Array:
 	var weathers := []
-	for map_id: String in Maps.ALL:
-		var event: Dictionary = Maps.script_of(map_id).MAP_EVENT
+	for event: Dictionary in Maps.weathers():
 		weathers.append({"id": event["id"], "name": event.get("name", ""), "hint": event.get("hint", ""),
 			"at": event.get("at", 0.0), "seconds": event.get("seconds", 0.0),
 			"detail": _event_detail(event["id"], Maps.current.DIFFICULTY["damage"])})
@@ -627,10 +627,10 @@ func _event_detail(id: String, damage_scale: float) -> String:
 			return "只有身边 %s 内看得清，再往外 %s 慢慢变浓（boss 的红色预警照样看得见）；小怪慢 %s，boss 只慢一半那么多；起雾、散雾各 %s 秒" % [
 				_num(MapEvents.FOG_CLEAR), _num(MapEvents.FOG_SOFT), _percent(1.0 - MapEvents.FOG_CROWD_SLOW), _num(MapEvents.FOG_FADE)]
 		"heat":
-			var bounds: Rect2 = Maps.script_of("sg").BOUNDS
-			var patches := roundi(bounds.get_area() / (MapEvents.HEAT_SCREEN.x * MapEvents.HEAT_SCREEN.y) * MapEvents.HEAT_PER_SCREEN)
-			return "热浪一来，全图随机铺上约 %d 块烫脚的地面（每局不同，一屏约 %s 块，半径 %s–%s）：先预热 %s 秒（橙色虚线圈，不烫），之后不动，一直烫到热浪结束；站在上面的你和怪每 %s 秒都掉 %s 血（你这边护甲照减）" % [
-				patches, _num(MapEvents.HEAT_PER_SCREEN), _num(MapEvents.HEAT_PATCH_RADIUS[0]), _num(MapEvents.HEAT_PATCH_RADIUS[1]),
+			# Laid a screen at a time as the player walks (0.5.4); the count over 新加坡's whole map went
+			# with the map (0.8.4).
+			return "热浪一来，走到哪儿，地上就随机铺上烫脚的地面（每局不同，一屏约 %s 块，半径 %s–%s）：先预热 %s 秒（橙色虚线圈，不烫），之后不动，一直烫到热浪结束；站在上面的你和怪每 %s 秒都掉 %s 血（你这边护甲照减）" % [
+				_num(MapEvents.HEAT_PER_SCREEN), _num(MapEvents.HEAT_PATCH_RADIUS[0]), _num(MapEvents.HEAT_PATCH_RADIUS[1]),
 				_num(MapEvents.HEAT_WARM), _num(MapEvents.HEAT_TICK), _hit(MapEvents.HEAT_DAMAGE * damage_scale)]
 	if id != "":
 		push_warning("dump: no site wording for map event %s" % id)

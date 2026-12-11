@@ -49,8 +49,6 @@ const BOSS_BAR_WIDTH_PORTRAIT := 80.0
 const LEVEL_UP_CARD_MIN_WIDTH := 112.0
 ## The next-boss countdown under the clock shows this many seconds ahead.
 const NEXT_BOSS_WARNING := 20.0
-## The landmark on the title screen's map button (_map_button), fitted inside this square.
-const MAP_ICON := 26.0
 ## How long the 昵称 dialog waits after the last keystroke before asking the server (.97).
 const NAME_CHECK_DELAY := 0.4
 ## The 大招 button's size (_build_ultimate_button).
@@ -220,12 +218,6 @@ var _collection_kind := "awards"
 var _collection_scroll: ScrollContainer
 ## 战绩 opened to show their details (run ids), on the collection page's 战绩 tab.
 var _history_open := {}
-## The map picker page (from the title screen, .34) and the card for the city picked on it.
-var _world_overlay: Control
-var _world_holder: Control
-var _world_open := false
-var _world_card: Control
-var _map_list: MapList
 ## The 云存档 page (from the settings), and its scrolling list.
 var _save_overlay: Control
 var _save_holder: Control
@@ -309,8 +301,6 @@ func _ready() -> void:
 	_add_corner_version(_end_overlay)
 	_collection_overlay = _overlay(Art.PAPER_SOFT)
 	_collection_holder = _full(_collection_overlay)
-	_world_overlay = _overlay(Art.PAPER_SOFT)
-	_world_holder = _full(_world_overlay)
 	_board_overlay = _overlay(Art.PAPER_SOFT)
 	_board_holder = _full(_board_overlay)
 	# Over the title and 个人; under 云存档, which 入职's 已有存档码？ opens over it.
@@ -404,14 +394,12 @@ func _process(delta: float) -> void:
 		_save_open = false
 	if state != Game.State.TITLE:
 		_collection_open = false
-		_world_open = false
 		_avatar_open = false
 	_avatar_overlay.visible = _avatar_open
 	if state != Game.State.TITLE and state != Game.State.ENDED:
 		_board_open = false
 	_board_overlay.visible = _board_open
 	_collection_overlay.visible = _collection_open
-	_world_overlay.visible = _world_open
 	_settings_overlay.visible = _settings_open
 	_save_overlay.visible = _save_open
 	if _settings_open and _tilt_hint != null:
@@ -455,10 +443,6 @@ func _unhandled_input(event: InputEvent) -> void:
 	if _collection_open:
 		if key == KEY_ESCAPE:
 			_collection_open = false
-		return
-	if _world_open:
-		if key == KEY_ESCAPE:
-			_world_open = false
 		return
 	match game.state:
 		Game.State.TITLE:
@@ -512,11 +496,9 @@ func fit_screen(turned: bool) -> void:
 	else:
 		transform = Transform2D.IDENTITY
 		_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# The title has a portrait and a landscape arrangement, and so has the map picker; a new
-	# desktop scale changes the room they have too.
+	# The title has a portrait and a landscape arrangement; a new desktop scale changes the room
+	# it has too.
 	_show_title.call_deferred()
-	if _world_open:
-		_open_map_picker.call_deferred()
 
 
 ## The HUD layer's scale (DESKTOP_UI_SCALE): 1 on a phone, which the view is made for.
@@ -1334,10 +1316,7 @@ func _show_title() -> void:
 		column.add_child(UiKit.gap(12 if portrait else 6))
 		column.add_child(_rule_pill(portrait))
 	column.add_child(UiKit.gap(16 if portrait else 6))
-	# The map button only while there is more than one map to pick (.99, the user: 地图不用选择).
-	if Maps.ORDER.size() > 1:
-		column.add_child(_map_button(portrait))
-		column.add_child(UiKit.gap(12 if portrait else 6))
+	# No map button since .99 (the user: 地图不用选择); 0.8.4 deleted the other maps and the picker.
 
 	var start := UiKit.primary_button("开始搬砖", game.start_run, 60.0 if portrait else 46.0, 21)
 	start.custom_minimum_size.x = 312.0 if portrait else 300.0
@@ -1466,37 +1445,6 @@ func _mode_note(endless: bool) -> String:
 	return "怪一直越来越多，打到倒下为止，比谁撑得久" if endless else "撑到 10:00 下班，清完场上的怪才算通关"
 
 
-## The map in use, with its stars (how hard it is: 北京 ★★★; until .60 its working week) and its
-## landmark, on a button that opens the map picker to pick another (.38; .34–.37 a world map,
-## before that a row of map tabs).
-func _map_button(portrait: bool) -> Control:
-	var row := HBoxContainer.new()
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 8)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var label := UiKit.label("地图", 13, "strong", Art.INK_MUTED)
-	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(label)
-	var button := UiKit.secondary_button("", _open_map_picker, 36.0, 14)
-	button.custom_minimum_size.x = 240.0 if portrait else 220.0
-	# The landmark in a MAP_ICON square, not the button's own icon: that is capped in width only, so a
-	# tall one (Big Ben, the Space Needle) stretched the button tall and stuck out of it (.86, the
-	# user: 地图那里 ui 不太对).
-	var content := HBoxContainer.new()
-	content.alignment = BoxContainer.ALIGNMENT_CENTER
-	content.add_theme_constant_override("separation", 8)
-	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(UiKit.icon(MapList.icon_of(Maps.current_id), MAP_ICON))
-	var name := UiKit.label("%s  ›" % Maps.label_of(Maps.current_id), 14, "strong", Art.INK)
-	name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	content.add_child(name)
-	button.add_child(content)
-	row.add_child(button)
-	# The boards' trophy (.89–.95) sat beside it; since .96 排行榜 is a home-screen tile.
-	return row
-
-
 ## 测试模式 (TestMode, ?debug=1): which minute the run starts at, and invincibility.
 func _test_row() -> Control:
 	var row := HBoxContainer.new()
@@ -1543,136 +1491,6 @@ func _test_buttons() -> Control:
 		TestMode.god = not TestMode.god
 		_show_pause(), 30.0, 12))
 	return flow
-
-
-## The map picker (.60, the user: 不用登机的逻辑，每个地图给个难度星星; .38–.59 an airport's
-## departures board and a boarding pass): every city in a list with its stars, and under it
-## (beside it, held sideways) the card for the one picked, to begin with the map in use.
-func _open_map_picker() -> void:
-	_world_open = true
-	_clear(_world_holder)
-	var portrait := _is_portrait()
-	var page := _page(Vector4(14, 16, 14, 14) if portrait else Vector4(20, 10, 20, 10))
-	_world_holder.add_child(page)
-	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 8 if portrait else 6)
-	page.add_child(column)
-
-	var header := HBoxContainer.new()
-	header.add_theme_constant_override("separation", 8)
-	column.add_child(header)
-	header.add_child(UiKit.round_button("ui_back", func() -> void: _world_open = false, 40.0, Art.INK))
-	var titles := VBoxContainer.new()
-	titles.add_theme_constant_override("separation", 0)
-	titles.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	header.add_child(titles)
-	titles.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	titles.add_child(UiKit.label("选地图", 20, "heavy"))
-	# Wrapped, so the longer English line doesn't widen the page (which then shrinks to fit).
-	var note := UiKit.label("星越多越难；通关一张，下一张就开放", 11, "muted")
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	titles.add_child(note)
-
-	var body: BoxContainer = VBoxContainer.new() if portrait else HBoxContainer.new()
-	body.add_theme_constant_override("separation", 8 if portrait else 10)
-	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	column.add_child(body)
-	_map_list = MapList.new()
-	_map_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_map_list.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_map_list.city_picked.connect(_show_map_card)
-	body.add_child(_map_list)
-	_world_card = VBoxContainer.new()
-	_world_card.add_theme_constant_override("separation", 6)
-	_world_card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_world_card.custom_minimum_size.x = 0.0 if portrait else 250.0
-	body.add_child(_world_card)
-	_show_map_card(Maps.current_id)
-	_fit_to_screen(_world_holder)
-
-
-## The card for the city picked in the map picker: its landmark, name and stars, its weather, its
-## four bosses, how far along the player is there, and 出发 if it is open (or what opens it, or
-## that it is still to come).
-func _show_map_card(id: String) -> void:
-	if not is_instance_valid(_world_card):
-		return
-	_clear(_world_card)
-	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(12, 10, 12, 10)))
-	card.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	_world_card.add_child(card)
-	var lines := VBoxContainer.new()
-	lines.add_theme_constant_override("separation", 6)
-	card.add_child(lines)
-
-	var head := HBoxContainer.new()
-	head.add_theme_constant_override("separation", 8)
-	head.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.add_child(head)
-	head.add_child(UiKit.well(MapList.icon_of(id), 40.0, Art.PAPER_SUNK, 10))
-	var city_name := UiKit.label(WorldMap.CITIES[id]["name"], 20, "heavy")
-	city_name.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	city_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	city_name.clip_text = true
-	city_name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	head.add_child(city_name)
-	if not Maps.ORDER.has(id):
-		var later := UiKit.label("还在装修，下个版本见", 12, "muted")
-		later.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lines.add_child(later)
-		return
-	head.add_child(MapList.stars(MapList.stars_of(id), 18))
-	var map := Maps.script_of(id)
-	var facts := HFlowContainer.new()
-	facts.add_theme_constant_override("h_separation", 10)
-	facts.add_theme_constant_override("v_separation", 4)
-	facts.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.add_child(facts)
-	var map_event: Dictionary = map.MAP_EVENT
-	facts.add_child(_map_fact("event_" + map_event["id"], "天气", tr(map_event["name"])))
-
-	# The four bosses it brings, in the order they come.
-	var bosses := HFlowContainer.new()
-	bosses.add_theme_constant_override("h_separation", 2)
-	bosses.add_theme_constant_override("v_separation", 2)
-	bosses.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	lines.add_child(bosses)
-	var caption := UiKit.label("boss", 10, "strong", Art.INK_MUTED)
-	caption.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	bosses.add_child(caption)
-	for boss: String in map.BOSSES:
-		bosses.add_child(UiKit.icon(Spawner.ENEMY_TYPES[boss]["art"], 20))
-
-	# 打卡 x/y in front until 0.4.0, when 打卡 went.
-	var wins := int((Progress.stat("map_wins", {}) as Dictionary).get(id, 0))
-	lines.add_child(UiKit.label(tr("通关 %d 次") % wins if wins > 0 else tr("还没通关"), 12, "body"))
-	lines.add_child(UiKit.filler())
-	if not Maps.unlocked(id):
-		var hint := UiKit.label(Maps.unlock_hint(id), 12, "strong", Art.BOSS_RED)
-		hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		lines.add_child(hint)
-		return
-	var actions := HBoxContainer.new()
-	actions.add_theme_constant_override("separation", 8)
-	lines.add_child(actions)
-	var start := UiKit.primary_button("出发", func() -> void: game.change_map(id, true), 44.0, 17)
-	start.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	actions.add_child(start)
-	if id != Maps.current_id:
-		var switch := UiKit.secondary_button("只换地图", func() -> void: game.change_map(id), 44.0, 13)
-		actions.add_child(switch)
-
-
-## A line of the map card: an optional icon, a grey caption and its value.
-func _map_fact(art: String, caption: String, value: String) -> Control:
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 3)
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.add_child(UiKit.label(caption, 10, "body", Art.INK_MUTED))
-	if art != "":
-		row.add_child(UiKit.icon(art, 16))
-	row.add_child(UiKit.label(value, 11, "strong"))
-	return row
 
 
 ## A soft disc of `color` peeking in from the left (or right) edge.
@@ -2923,22 +2741,23 @@ func _open_collection(tab: int = -1) -> void:
 ## title screen has 成就, the 昵称 card says how many runs, the job is the day's, there is one map.
 func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	var cloud := Cloud.shared()
-	# Upright, everything in one column; sideways (360 high) the 工牌 on the left and the rest on
-	# the right (0.8.2, the user: 个人页不要出现上下滚动 / 布局也可以改下), so neither scrolls.
-	var badge_side := body
-	var rest_side := body
+	# The 工牌 top left and the 生涯数据 beside it (0.8.4, the user: 个人页布局可以做成环绕的，工牌在左上;
+	# 0.8.2 upright was one centred column with the 工牌 on top). Upright what comes after them, the
+	# cloud save, goes under both at full width, round the 工牌; sideways (360 high) it stays in the
+	# right-hand column (0.8.2, the user: 个人页不要出现上下滚动 / 布局也可以改下), so neither scrolls.
+	var sides := HBoxContainer.new()
+	sides.add_theme_constant_override("separation", 14 if portrait else 24)
 	if not portrait:
-		var sides := HBoxContainer.new()
-		sides.add_theme_constant_override("separation", 24)
 		sides.size_flags_vertical = Control.SIZE_EXPAND_FILL
-		body.add_child(sides)
-		badge_side = VBoxContainer.new()
-		badge_side.add_theme_constant_override("separation", 10)
-		sides.add_child(badge_side)
-		rest_side = VBoxContainer.new()
-		rest_side.add_theme_constant_override("separation", 10)
-		rest_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		sides.add_child(rest_side)
+	body.add_child(sides)
+	var badge_side := VBoxContainer.new()
+	badge_side.add_theme_constant_override("separation", 10)
+	sides.add_child(badge_side)
+	var beside := VBoxContainer.new()
+	beside.add_theme_constant_override("separation", 8 if portrait else 10)
+	beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	sides.add_child(beside)
+	var rest_side: VBoxContainer = body if portrait else beside
 	# The 工牌 (0.8.0, the user: 自选个头像，然后用工牌的形式展示) in place of a card with the day's job's
 	# face (the user: 人物头像不要用职业); its photo, and 换头像 under it, open the 换头像 page.
 	var has_name := Leaderboard.has_name()
@@ -2960,9 +2779,10 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		actions.add_child(UiKit.secondary_button("起昵称", func() -> void:
 			_ask_name(func(_answer: Dictionary) -> void: _open_profile()), 36.0, 13))
 
-	rest_side.add_child(UiKit.label("生涯数据", 13, "strong", Art.INK_MUTED))
+	beside.add_child(UiKit.label("生涯数据", 13, "strong", Art.INK_MUTED))
+	# Upright the column beside the 工牌 is about 180 wide: the three totals one under another.
 	var grid := GridContainer.new()
-	grid.columns = 3
+	grid.columns = 1 if portrait else 3
 	grid.add_theme_constant_override("h_separation", 8)
 	grid.add_theme_constant_override("v_separation", 8)
 	var longest := Achievements.longest_seconds()
@@ -2972,7 +2792,7 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		["最长存活", _clock_text(longest) if longest > 0 else "-"],
 	]:
 		grid.add_child(_stat_cell(stat[0], stat[1]))
-	rest_side.add_child(grid)
+	beside.add_child(grid)
 
 	if cloud != null and cloud.status != Cloud.Status.OFF:
 		rest_side.add_child(UiKit.label("云存档", 13, "strong", Art.INK_MUTED))
