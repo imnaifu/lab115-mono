@@ -233,13 +233,13 @@ var _save_open := false
 var _save_scroll: ScrollContainer
 ## 入职 and 换头像 (0.8.0): one page, `_avatar_mode` "join" (on the title screen until the player has
 ## a face and, where the server can be reached, a 昵称) or "edit" (from the 工牌 on 个人); the face
-## being picked, not kept until 入职 / 保存, and the kind of part the editor shows.
+## being picked, not kept until 入职 / 保存, and its gender (0.8.1: 男 / 女 is the only choice).
 var _avatar_overlay: Control
 var _avatar_holder: Control
 var _avatar_open := false
 var _avatar_mode := "join"
 var _avatar_code := ""
-var _avatar_kind := "hair"
+var _avatar_gender := Avatar.MALE
 ## The 云存档 page: what the last action on it came to (on a green or red strip at the top), whether
 ## one is still running (its buttons wait), and whether deleting is being asked about.
 var _save_note := ""
@@ -2919,9 +2919,10 @@ func _open_collection(tab: int = -1) -> void:
 func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	var cloud := Cloud.shared()
 	# The 工牌 (0.8.0, the user: 自选个头像，然后用工牌的形式展示) in place of a card with the day's job's
-	# face (the user: 人物头像不要用职业); its photo, and 换头像 under it, open the face's editor.
+	# face (the user: 人物头像不要用职业); its photo, and 换头像 under it, open the 换头像 page.
 	var has_name := Leaderboard.has_name()
-	var badge := StaffBadge.new(210.0 if portrait else 200.0, 112.0 if portrait else 100.0)
+	# 210 × 112 in 0.8.0 (the user: 个人页工牌有点太大了).
+	var badge := StaffBadge.new(160.0 if portrait else 150.0, 84.0 if portrait else 72.0)
 	badge.set_face(_my_face())
 	badge.set_person(cloud.display_name if has_name else "", "还没有昵称")
 	badge.set_lines(_badge_lines())
@@ -3079,19 +3080,28 @@ func _check_join() -> void:
 func _open_avatar_page(mode: String) -> void:
 	_avatar_mode = mode
 	_avatar_open = true
-	_avatar_kind = "hair"
 	_avatar_code = Avatar.mine()
 	if _avatar_code.is_empty():
-		var rng := RandomNumberGenerator.new()
-		rng.randomize()
-		_avatar_code = Avatar.encode(Avatar.random_look(rng))
+		_avatar_code = _shuffled_face("")
+	_avatar_gender = Avatar.gender_of(_avatar_code)
 	Telemetry.send_event("join" if mode == "join" else "avatar", {"action": "open", "named": Leaderboard.has_name(), "cloud": Cloud.status_name()})
 	_draw_avatar_page()
 
 
-## The page: the 工牌 showing the face as it's picked (and the 昵称, or how to get one), the editor
-## (AvatarEditor), and 入职 or 保存. Upright, the 工牌 sits over the editor with the buttons beside
-## it; sideways, the 工牌 is on the left and the editor on the right.
+## A new random face of `gender` (either, given ""), never the one showing.
+func _shuffled_face(gender: String) -> String:
+	var rng := RandomNumberGenerator.new()
+	rng.randomize()
+	var code := Avatar.encode(Avatar.random_look(rng, gender))
+	while code == _avatar_code:
+		code = Avatar.encode(Avatar.random_look(rng, gender))
+	return code
+
+
+## The page (0.8.1, the user: 选择有点多了 → 都去掉，只支持随机 → 只能选性别; 0.8.0 had an editor
+## of every part, whose grid didn't scroll by swiping): the 工牌 showing the face, 男 / 女 and
+## 随机换一个 under it, what to do about the 昵称, and 入职 or 保存 at the bottom. Sideways the
+## 工牌 is on the left and the rest on the right.
 func _draw_avatar_page() -> void:
 	_clear(_avatar_holder)
 	var portrait := _is_portrait()
@@ -3099,7 +3109,7 @@ func _draw_avatar_page() -> void:
 	var page := _page(Vector4(16, 20, 16, 16) if portrait else Vector4(24, 14, 24, 12))
 	_avatar_holder.add_child(page)
 	var column := VBoxContainer.new()
-	column.add_theme_constant_override("separation", 10 if portrait else 6)
+	column.add_theme_constant_override("separation", 12 if portrait else 6)
 	page.add_child(column)
 
 	var header := HBoxContainer.new()
@@ -3112,35 +3122,46 @@ func _draw_avatar_page() -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	if join:
-		var intro := UiKit.label("先办张工牌：起个昵称，捏个头像", 13, "muted")
+		var intro := UiKit.label("先办张工牌：起个昵称，选个头像", 13, "muted")
 		intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		column.add_child(intro)
 
 	var body: BoxContainer = VBoxContainer.new() if portrait else HBoxContainer.new()
-	body.add_theme_constant_override("separation", 10 if portrait else 18)
+	body.add_theme_constant_override("separation", 14 if portrait else 28)
 	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	body.alignment = BoxContainer.ALIGNMENT_CENTER
 	column.add_child(body)
-
-	# The 工牌, and beside it (under it, sideways) what to do about the 昵称 and 随机.
-	var top: BoxContainer = HBoxContainer.new() if portrait else VBoxContainer.new()
-	top.add_theme_constant_override("separation", 14 if portrait else 8)
-	body.add_child(top)
 	var has_name := Leaderboard.has_name()
-	var badge := StaffBadge.new(150.0 if portrait else 160.0, 84.0 if portrait else 76.0)
+	var badge := StaffBadge.new(180.0 if portrait else 170.0, 100.0 if portrait else 88.0)
 	badge.set_face(_avatar_code)
 	badge.set_person(Cloud.shared().display_name if has_name else "", "你的昵称")
 	badge.set_lines(_badge_lines())
-	top.add_child(badge)
-	var actions := VBoxContainer.new()
-	actions.add_theme_constant_override("separation", 8)
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	top.add_child(actions)
+	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	body.add_child(badge)
+	# A tap on the photo shuffles too.
+	badge.photo_pressed.connect(func() -> void:
+		_avatar_code = _shuffled_face(_avatar_gender)
+		badge.set_face(_avatar_code))
 
-	var editor := AvatarEditor.new(_avatar_code, _avatar_kind)
-	editor.changed.connect(func(code: String) -> void:
-		_avatar_code = code
-		badge.set_face(code))
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation", 10)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	actions.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	actions.custom_minimum_size = Vector2(220, 0)
+	body.add_child(actions)
+	# 男 / 女: picking one shuffles to a face of it straight away.
+	var genders := [Avatar.MALE, Avatar.FEMALE]
+	actions.add_child(UiKit.segmented(["男", "女"], genders.find(_avatar_gender), func(index: int) -> void:
+		if genders[index] == _avatar_gender:
+			return
+		_avatar_gender = genders[index]
+		_avatar_code = _shuffled_face(_avatar_gender)
+		badge.set_face(_avatar_code), Art.PAPER, 40.0))
+	actions.add_child(UiKit.secondary_button("随机换一个", func() -> void:
+		_avatar_code = _shuffled_face(_avatar_gender)
+		badge.set_face(_avatar_code), 40.0, 14))
 
 	var cloud := Cloud.shared()
 	var connecting := cloud != null and cloud.status == Cloud.Status.CONNECTING
@@ -3154,10 +3175,9 @@ func _draw_avatar_page() -> void:
 		elif join:
 			var note := UiKit.label("正在连接服务器…" if connecting else "现在连不上服务器，昵称下次再起", 12, "muted")
 			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 			actions.add_child(note)
 			ready = not connecting
-	var shuffle := UiKit.secondary_button("随机换一个", func() -> void: editor.randomize_face(), 40.0, 14)
-	actions.add_child(shuffle)
 	# Someone with a 存档码 from another device shouldn't have to make a second 工牌: 云存档 brings
 	# theirs (and on a page that can ask for it, the web's).
 	if join and not has_name and cloud != null and cloud.status != Cloud.Status.DISABLED and OS.has_feature("web"):
@@ -3165,19 +3185,13 @@ func _draw_avatar_page() -> void:
 		recover.text = tr("已有存档码？")
 		recover.add_theme_font_size_override("font_size", 13)
 		recover.add_theme_color_override("font_color", Art.LINK)
+		recover.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 		recover.pressed.connect(_open_save_page)
 		actions.add_child(recover)
 
-	var right := VBoxContainer.new()
-	right.add_theme_constant_override("separation", 10 if portrait else 8)
-	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	body.add_child(right)
-	right.add_child(editor)
-	editor.kind_picked.connect(func(kind: String) -> void: _avatar_kind = kind)
 	var done := UiKit.primary_button("入职" if join else "保存", func() -> void:
 		Avatar.save_mine(_avatar_code)
-		Telemetry.send_event("join" if join else "avatar", {"action": "done", "named": Leaderboard.has_name(), "avatar": _avatar_code})
+		Telemetry.send_event("join" if join else "avatar", {"action": "done", "named": Leaderboard.has_name(), "avatar": _avatar_code, "gender": _avatar_gender})
 		_avatar_open = false
 		if join:
 			_show_title()
@@ -3187,7 +3201,7 @@ func _draw_avatar_page() -> void:
 	done.disabled = not ready
 	if not ready:
 		done.tooltip_text = tr("先起个昵称")
-	right.add_child(done)
+	column.add_child(done)
 
 
 ## The 云存档 page (Cloud), opened from the settings: whether the cloud save is on and synced, this

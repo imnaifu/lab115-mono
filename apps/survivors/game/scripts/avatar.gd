@@ -13,7 +13,11 @@ extends RefCounted
 ##
 ## The parts are SVG drawn as the game runs (Image.load_svg_from_string), so a face is sharp at
 ## any size; drawing takes a few milliseconds, so the textures are kept, and a page of many
-## (the editor's options, a board) has them drawn a few per frame (show_in).
+## (a board) has them drawn a few per frame (show_in).
+##
+## Picking part by part went in 0.8.1 (the user: 选择有点多了 → 都去掉，只支持随机 → 只能选性别):
+## the player picks 男 or 女 and shuffles, random_look drawing from that gender's parts (POOLS).
+## Codes from 0.8.0's editor still draw as they were; any part can be in a code.
 
 const TAG := "n1"
 ## Bottom to top, as the parts stack; the code's numbers in this order, then HAIR and BACK.
@@ -30,13 +34,36 @@ const BACKS := ["bcdcf2", "f7c948", "bfe3cf", "f6c6cf", "d9d1f2", "f3efe6", "ffd
 const NONE_CHANCE := {"glasses": 0.55, "accessories": 0.7, "details": 0.7, "beard": 0.75, "hair": 0.05}
 ## A random face's hair colour: the natural ones far more often.
 const HAIR_WEIGHTS := [5.0, 4.0, 2.0, 1.5, 1.0, 0.4, 0.4, 0.6]
+const MALE := "male"
+const FEMALE := "female"
+## The parts a random face of each gender draws from (0.8.1, sorted by eye from the pack): the
+## short hairstyles (and, now and then, none) or the long ones, tied up or down; beards only on
+## men; earrings, blush and the heart and lipstick mouths only on women. Kinds not listed draw
+## from every part; the eye patch (accessory 10) from neither.
+const POOLS := {
+	MALE: {
+		"hair": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17,
+			31, 32, 33, 34, 35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48],
+		"accessories": [0, 11, 12, 13, 14],
+		"details": [0, 4, 5, 6, 7, 8, 10, 11, 12],
+		"mouth": [0, 1, 2, 3, 4, 5, 6, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19],
+	},
+	FEMALE: {
+		"hair": [18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 49, 50, 51, 52, 53, 54, 55, 56, 57, 58],
+		"accessories": [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14],
+		"details": [0, 1, 2, 3, 9, 13],
+		"beard": [0],
+	},
+}
 const INK := "2f3542"
 
 ## Which part of the 1080 canvas to show: all of it; the 工牌's photo (head and shoulders' room);
 ## just the head, for the small ones (a board row, the chip), where every pixel counts.
 const VIEW_FULL := Rect2(0, 0, 1080, 1080)
-const VIEW_PHOTO := Rect2(100, 120, 880, 880)
-const VIEW_HEAD := Rect2(170, 230, 740, 740)
+## 0.8.1 (the user: 头像在左上角有点 cut off 了): from y 100, as the buns and quiffs reach y 120 (the
+## head view cut them at 230); the long hair spreading past the sides is cut, as a photo would.
+const VIEW_PHOTO := Rect2(90, 100, 900, 900)
+const VIEW_HEAD := Rect2(110, 100, 860, 860)
 ## The background's corner, as a share of its side (matched by the frames drawn round it).
 const CORNER := 0.2
 
@@ -86,18 +113,32 @@ static func count(kind: String) -> int:
 	return (AvatarParts.PARTS[kind] as Array).size()
 
 
-## A random face (入职's first one, 随机), mostly as people look: see NONE_CHANCE, HAIR_WEIGHTS.
-static func random_look(rng: RandomNumberGenerator) -> Dictionary:
+## A random face (入职's first one, 随机), mostly as people look: see NONE_CHANCE, HAIR_WEIGHTS; of
+## `gender` (MALE or FEMALE, from POOLS), or either at random.
+static func random_look(rng: RandomNumberGenerator, gender: String = "") -> Dictionary:
+	if gender != MALE and gender != FEMALE:
+		gender = MALE if rng.randf() < 0.5 else FEMALE
+	var pools: Dictionary = POOLS[gender]
 	var look := {}
 	for kind: String in KINDS:
-		var parts := count(kind)
-		if OPTIONAL.has(kind) and rng.randf() < NONE_CHANCE.get(kind, 0.0):
+		var choices: Array = pools.get(kind, range(count(kind)))
+		var some: Array = choices.filter(func(part: int) -> bool: return part != 0) if OPTIONAL.has(kind) else choices
+		# Part 0 of an optional kind is "none": taken at its NONE_CHANCE where the pool has it.
+		if some.is_empty() or (choices.has(0) and OPTIONAL.has(kind) and rng.randf() < NONE_CHANCE.get(kind, 0.0)):
 			look[kind] = 0
 		else:
-			look[kind] = rng.randi_range(1 if OPTIONAL.has(kind) else 0, parts - 1)
+			look[kind] = some[rng.randi_range(0, some.size() - 1)]
 	look[HAIR] = rng.rand_weighted(PackedFloat32Array(HAIR_WEIGHTS))
 	look[BACK] = rng.randi_range(0, BACKS.size() - 1)
 	return look
+
+
+## A face's gender by its hair (0.8.1's only choice): one of the long hairstyles is 女, else 男.
+static func gender_of(code: String) -> String:
+	var look := parse(code)
+	if look.is_empty():
+		return MALE
+	return FEMALE if (POOLS[FEMALE]["hair"] as Array).has(int(look["hair"])) else MALE
 
 
 ## The face an account without one of its own gets: the same for `seed_text` (its id) everywhere.
@@ -165,7 +206,7 @@ static func _drain() -> void:
 	while not _queue.is_empty() and Time.get_ticks_usec() - started < FRAME_BUDGET_USEC:
 		var job: Array = _queue.pop_front()
 		var rect: TextureRect = job[0]
-		# Gone, or asked for another face since (an editor tile redrawn).
+		# Gone, or asked for another face since (a board row redrawn).
 		if not is_instance_valid(rect) or rect.get_meta("avatar_key", "") != job[5]:
 			continue
 		rect.texture = texture(job[1], job[2], job[3], job[4])
