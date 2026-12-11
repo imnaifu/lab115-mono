@@ -262,7 +262,7 @@ services:
       - traefik.http.routers.lingo-api-https.middlewares=gzip
       - traefik.http.services.lingo-api.loadbalancer.server.port=8787
 
-  # 硅谷幸存者 (Silicon Valley Survivors), a Godot game (apps/survivors/game/). The image exports it to a web build and
+  # 大厂幸存者 (Tech Survivors), a Godot game (apps/survivors/game/). The image exports it to a web build and
   # serves that with nginx, so building it downloads Godot (apps/survivors/README.md).
   survivors:
     build:

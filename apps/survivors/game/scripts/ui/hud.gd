@@ -665,8 +665,8 @@ func _build_top_bar() -> void:
 	_weather_pill.add_child(weather_row)
 	# The run's weather, drawn from every map's (Spawner.weather, .99).
 	var map_event: Dictionary = game.spawner.weather
-	# The weather's own icon (.37): a quake's rock, rain, sand, fog.
-	weather_row.add_child(UiKit.icon("event_" + map_event["id"], 13))
+	# The weather's own icon (.37): rain, sand, fog; its `icon` if it has one (大裁员's box, 0.7.0).
+	weather_row.add_child(UiKit.icon(map_event.get("icon", "event_" + map_event["id"]), 13))
 	weather_row.add_child(UiKit.label(map_event.get("name", ""), 10, "strong", Art.LINK))
 	_weather_time = UiKit.label("", 10, "display", Art.LINK)
 	weather_row.add_child(_weather_time)
@@ -1298,7 +1298,7 @@ func _show_title() -> void:
 	_title_badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	_title_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	title_row.add_child(_title_badge)
-	_title_heading = _heading("硅谷幸存者", TITLE_SIZE if portrait else 40)
+	_title_heading = _heading("大厂幸存者", TITLE_SIZE if portrait else 40)
 	title_row.add_child(_title_heading)
 	_size_title(TITLE_SIZE if portrait else 40)
 	# The day's job since 0.4.3 (今日局, the user: 每天固定职业), the jobs' faces to pick from in 测试模式
@@ -1883,7 +1883,7 @@ func _size_heading(holder: Control, font_size: int) -> void:
 
 
 ## Shrinks the title when its name in the current language is too wide for one line on this
-## screen (Silicon Valley Survivors on an upright phone).
+## screen (Silicon Valley Survivors on an upright phone, the name until 0.7.0).
 func _fit_title() -> void:
 	if _title_heading == null or not is_instance_valid(_title_heading) or _root.size.x <= 0.0:
 		return

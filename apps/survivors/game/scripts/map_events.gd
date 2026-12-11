@@ -1,10 +1,11 @@
 class_name MapEvents
 extends Node2D
 ## Each map's own event (the map's MAP_EVENT, which the Spawner starts at its time, .26):
-## - "quake" (硅谷 湾区地震): for a while debris crashes down round the player (the screen shook all
-##   the while until .34; the user found it hard on the eyes, so it no longer does),
-##   each piece marked by a red circle a moment before it lands; it hurts whatever it lands on,
-##   the crowd included, so dodging it can clear the way.
+## - "quake" (硅谷 大裁员 since 0.7.0, 湾区地震 until then): for a while office boxes crash down round
+##   the player (a white file box with a plant and a mug in it, LAYOFF_BOX; rocks of debris until
+##   0.7.0, the user: 湾区地震换成大厂主题; the screen shook all the while until .34, the user found
+##   it hard on the eyes), each marked by a red circle a moment before it lands; it hurts whatever
+##   it lands on, the crowd included, so dodging it can clear the way.
 ## - "sandstorm" (北京 沙尘暴): for a while a wind blows everyone east, the player, the crowd and the
 ##   bosses alike (.92, the user: 改成对用户和怪一样的影响; the crowd 40 and the bosses 20 before,
 ##   against the player's 28), and the screen turns sandy.
@@ -86,7 +87,11 @@ const HEAT_DAMAGE := 3.0
 const HEAT_ORANGE := Color("ff8a3d")
 const HEAT_TINT := Color(1.0, 0.55, 0.2, 0.16)
 const PUDDLE := Color("7fa8c9")
-const DEBRIS := Color("8a909c")
+const DEBRIS := Color("e0d6c2")
+## What falls in 大裁员 (0.7.0) and how tall it's drawn: white, not the parcels' brown, and under red
+## circles, not their gold, so it never passes for a 快递 coming down.
+const LAYOFF_BOX := "layoff_box"
+const LAYOFF_BOX_HEIGHT := 34.0
 
 var game: Game
 
@@ -388,11 +393,9 @@ func _draw() -> void:
 				# The chunk falling onto its circle, its shadow growing under it.
 				draw_circle(at, QUAKE_RADIUS * 0.6 * progress, Color(Art.INK, 0.15))
 				var chunk := at + Vector2(0.0, -QUAKE_DROP * (1.0 - progress * progress))
-				var rock := PackedVector2Array([chunk + Vector2(-9, -4), chunk + Vector2(-3, -10), chunk + Vector2(8, -7),
-					chunk + Vector2(10, 3), chunk + Vector2(2, 9), chunk + Vector2(-8, 6)])
-				draw_colored_polygon(rock, DEBRIS)
-				rock.append(rock[0])
-				draw_polyline(rock, Art.INK, 2.0, true)
+				var box := Art.texture(LAYOFF_BOX)
+				var box_size := Vector2(box.get_width(), box.get_height()) * (LAYOFF_BOX_HEIGHT / box.get_height())
+				draw_texture_rect(box, Rect2(chunk - box_size / 2.0, box_size), false)
 		"sandstorm":
 			if _left <= 0.0:
 				return

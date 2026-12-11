@@ -1,7 +1,8 @@
 class_name Traffic
 extends RefCounted
 ## Robotaxis driving both ways down the freeways and Caltrain running north up its track (each
-## map's own since .37, its VEHICLES and TRAIN: London's black cabs, buses and the Tube).
+## map's own since .37, its VEHICLES and TRAIN: London's black cabs, buses and the Tube). 硅谷's
+## since 0.7.0: company shuttles and delivery e-bikes down the 园区大道, and no trains (TRAIN empty).
 ## Positions are a pure function of time (vehicle k of a lane is at k * spacing, plus its own
 ## fixed jitter, moved on by speed * time), so there is no state to keep beyond a pool of
 ## sprites reused for whatever is on screen.
@@ -22,7 +23,7 @@ const CAR_JITTER := 180.0
 const CAR_SIZE := 26.0
 ## Vehicles longer than a car (their art's height, drawn at a car's scale); their footprint grows
 ## along the lane to match.
-const VEHICLE_LENGTHS := {"bus_top": 37.0}
+const VEHICLE_LENGTHS := {"bus_top": 37.0, "shuttle_top": 40.0, "ebike_top": 22.0}
 ## The car's footprint either side of its centre: across the lane and along it.
 const CAR_HALF := Vector2(8.0, 13.0)
 const TRAIN_HALF_WIDTH := 10.0
@@ -62,6 +63,8 @@ var _shoved_at := {}
 var _hit_at := {}
 var _last_bang := -INF
 var _warning: TrackWarning
+## The map's vehicles that count for 赶上了班车 like a train (its CAUGHT_BY, 0.7.0; none on most maps).
+var _caught_by: Array = []
 
 
 func _init(city: City, layer: Node2D) -> void:
@@ -71,6 +74,7 @@ func _init(city: City, layer: Node2D) -> void:
 	# On the ground, under everyone in the entity layer, above the city.
 	_warning.z_index = -3
 	_layer.add_child(_warning)
+	_caught_by = Maps.current.get_script_constant_map().get("CAUGHT_BY", [])
 
 
 func tick(delta: float, view: Rect2) -> void:
@@ -106,6 +110,39 @@ func tick(delta: float, view: Rect2) -> void:
 		_show(_cars[art], car_spots.filter(func(spot: Array) -> bool: return spot[3] == art), art, _length(art))
 
 	var train_spots: Array = []
+	var warn := false
+	var track_x := 0.0
+	if Maps.current.TRAIN != "":
+		var trains := _place_trains(view, area)
+		train_spots = trains[0]
+		warn = trains[1]
+		track_x = trains[2]
+	_warning.show_on(warn, track_x, view, _time)
+
+	var game := _city.game
+	if game != null and game.state == Game.State.PLAYING:
+		for spot: Array in car_spots:
+			if _bump(game, spot[0], Vector2(CAR_HALF.x, _length(spot[3]) / 2.0), CAR_PUSH_ENEMY, CAR_PUSH_PLAYER, false,
+					_caught_by.has(spot[3])):
+				_hit_at[spot[2]] = _time
+		for spot: Array in train_spots:
+			_bump(game, spot[0], Vector2(TRAIN_HALF_WIDTH, TRAIN_LENGTH / 2.0), TRAIN_PUSH_ENEMY, TRAIN_PUSH_PLAYER, true, true)
+		# Forget enemies not shoved and cars not rocking for a while, so the tables don't grow
+		# over a run.
+		if _shoved_at.size() > 200:
+			for key in _shoved_at.keys():
+				if _time - _shoved_at[key] > ENEMY_SHOVE_GAP:
+					_shoved_at.erase(key)
+		if _hit_at.size() > 50:
+			for key in _hit_at.keys():
+				if _time - _hit_at[key] > WOBBLE_SECONDS:
+					_hit_at.erase(key)
+
+
+## The trains on screen (their spots), whether one is due (the track flashes) and the track's x:
+## [spots, warn, track_x]. Only on a map with a TRAIN.
+func _place_trains(view: Rect2, area: Rect2) -> Array:
+	var train_spots: Array = []
 	# The line nearest the view: 硅谷's comes round again every REPEAT_COLUMNS columns (0.5.4), too
 	# far apart for two to be in view.
 	var track_x: float = Maps.railway_column_near(view.get_center().x) * City.BLOCK.x + City.RAILWAY_OFFSET
@@ -124,25 +161,7 @@ func tick(delta: float, view: Rect2) -> void:
 		for at_y in _along(bottom, due_reach, TRAIN_SPACING, -_time * TRAIN_SPEED, 0.0, 99):
 			warn = warn or at_y - TRAIN_LENGTH / 2.0 > bottom
 	_show(_trains, train_spots, Maps.current.TRAIN, TRAIN_LENGTH)
-	_warning.show_on(warn, track_x, view, _time)
-
-	var game := _city.game
-	if game != null and game.state == Game.State.PLAYING:
-		for spot: Array in car_spots:
-			if _bump(game, spot[0], Vector2(CAR_HALF.x, _length(spot[3]) / 2.0), CAR_PUSH_ENEMY, CAR_PUSH_PLAYER, false):
-				_hit_at[spot[2]] = _time
-		for spot: Array in train_spots:
-			_bump(game, spot[0], Vector2(TRAIN_HALF_WIDTH, TRAIN_LENGTH / 2.0), TRAIN_PUSH_ENEMY, TRAIN_PUSH_PLAYER, true)
-		# Forget enemies not shoved and cars not rocking for a while, so the tables don't grow
-		# over a run.
-		if _shoved_at.size() > 200:
-			for key in _shoved_at.keys():
-				if _time - _shoved_at[key] > ENEMY_SHOVE_GAP:
-					_shoved_at.erase(key)
-		if _hit_at.size() > 50:
-			for key in _hit_at.keys():
-				if _time - _hit_at[key] > WOBBLE_SECONDS:
-					_hit_at.erase(key)
+	return [train_spots, warn, track_x]
 
 
 ## How long a kind of vehicle is drawn, front to back.
@@ -152,8 +171,9 @@ static func _length(art: String) -> float:
 
 ## Pushes the player and enemies overlapping a vehicle centred at `at` (its footprint `half`
 ## either side, the lane running north-south) out sideways, away from its centre line. Whether
-## it shoved anything (a car that did rocks).
-func _bump(game: Game, at: Vector2, half: Vector2, enemy_push: float, player_push: float, train: bool) -> bool:
+## it shoved anything (a car that did rocks). A train hits harder (`train`); a train, or one of the
+## map's CAUGHT_BY, knocking the player aside counts for 赶上了班车 (`catches`).
+func _bump(game: Game, at: Vector2, half: Vector2, enemy_push: float, player_push: float, train: bool, catches: bool) -> bool:
 	var hit := false
 	var player := game.player
 	if _overlaps(player.position, Player.BODY_RADIUS, at, half):
@@ -161,7 +181,7 @@ func _bump(game: Game, at: Vector2, half: Vector2, enemy_push: float, player_pus
 		if player.shove(push):
 			hit = true
 			_impact(game, player.position, push, train)
-			if train:
+			if catches:
 				game.achievements.on_train_hit()
 	for enemy in game.query_enemies(at, half.length(), false):
 		if not _overlaps(enemy.position, enemy.radius, at, half):

@@ -49,7 +49,10 @@ const SHIELD_RADIUS := 26.0
 ## (the live runs since .81, 5 of them, and DESIGN.md's earlier counts under drops), so it goes off
 ## about four times, the first time around 4:30; a run over by 5:00 (about 500) fills it once at most.
 const CHARGE_FULL := 500.0
-const BOSS_CHARGE := 20.0
+## 50 since 0.7.0 (the user: 攒大招改的稍微容易点, picked boss 20 → 50 over a smaller CHARGE_FULL):
+## live runs over around 3:30 had about 480 points, short of one cast; each boss now brings it a
+## tenth of the way, so the runs that beat their bosses fill it sooner. 20 from .95.
+const BOSS_CHARGE := 50.0
 
 ## Set off: the game stands still and the HUD plays the cut-in (SkillCutIn).
 signal winding_up

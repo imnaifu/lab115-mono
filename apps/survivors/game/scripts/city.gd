@@ -13,6 +13,10 @@ extends Node2D
 ## stand, trees don't block, and past its BOUNDS (which it reports as water) City draws the map's
 ## edge rather than the sea.
 ##
+## 硅谷 since 0.7.0 is nothing of the Bay Area's (BayArea): a campus everywhere, with a 园区大道 in
+## place of the freeways (a FREEWAYS entry with `avenue`: painted as a campus road, billboards
+## beside it), no railway, company stone signs and campus scenery on the lawns.
+##
 ## The base of each building, tree trunks and the water are solid: resolve() pushes a body out
 ## of them. Only a building's base blocks, so you can walk behind the rest of it (it fades
 ## while you do). Solids are filed in a coarse grid so each body checks only the few near it.
@@ -46,6 +50,15 @@ const RUNWAY := Color("8e949e")
 const SAND_EDGE := 12.0
 ## The campus signs on the lawn are the rooftop signs this much bigger.
 const CAMPUS_SIGN_SCALE := 1.9
+## The 园区大道 (0.7.0): a planted strip down the middle and a green bike lane along each side, inside
+## the same width as a freeway (the cars keep to Traffic.LANE_OFFSET either side of the middle).
+const MEDIAN_HALF := 4.0
+const MEDIAN := Color("8cc47a")
+const BIKE_LANE := 6.0
+const BIKE_LANE_COLOR := Color("a8d8a0")
+## Campus scenery (0.7.0) stands at least this far from the block's tree and from each other, so
+## none hides another.
+const SCENE_CLEARANCE := 70.0
 ## A company's headquarters on its own ("hq:<brand>" in a map's LANDMARKS, .77, the user: 不是只要
 ## 一个总部的吗): one of the campus district's office towers, HQ_SCALE times the usual size, with
 ## the company's sign on top.
@@ -110,6 +123,11 @@ var _fading: Array = []
 var _solid_cells := {}
 var _missing_warned := false
 var _traffic: Traffic
+## The plane towing a banner while one is up (0.7.0, the map's BANNERS), when the next one comes
+## (Game.elapsed) and how many have flown, which says whose banner is next.
+var _plane: BannerPlane
+var _next_plane_at := BannerPlane.FIRST_AT
+var _planes_flown := 0
 ## The current map's check-in landmark blocks (Maps.current.STAMPS), for _density.
 var _stamp_blocks: Array[Vector2i] = []
 ## Whether the current map is open ground (OPEN_GROUND), and its edge (BOUNDS), or null for a map
@@ -136,6 +154,27 @@ func _process(delta: float) -> void:
 	if _traffic == null:
 		_traffic = Traffic.new(self, game.entity_layer)
 	_traffic.tick(delta, Rect2(follow.position - view_half, view_half * 2.0))
+	_fly_plane(delta)
+
+
+## The banner plane (BannerPlane): flies only while the run is being played, so it waits out the
+## pauses and the level-up cards with everything else.
+func _fly_plane(delta: float) -> void:
+	if game.state != Game.State.PLAYING:
+		return
+	if _plane != null:
+		if not _plane.tick(delta):
+			_plane.queue_free()
+			_plane = null
+		return
+	var banners: Array = Maps.current.get_script_constant_map().get("BANNERS", [])
+	if banners.is_empty() or game.elapsed < _next_plane_at:
+		return
+	_plane = BannerPlane.new()
+	game.effect_layer.add_child(_plane)
+	_plane.start(game, tr(banners[_planes_flown % banners.size()]))
+	_planes_flown += 1
+	_next_plane_at = game.elapsed + BannerPlane.EVERY
 
 
 # --- Collision -----------------------------------------------------------------------------
@@ -291,6 +330,8 @@ func _draw() -> void:
 					draw_line(Vector2(x + edge, from), Vector2(x + edge, to), Art.INK, 2.0)
 				for y in range(int(from) + 10, int(to) - 20, 30):
 					draw_rect(Rect2(x - 1.5, y, 3, 15), Color.WHITE)
+			elif freeway.get("avenue", false):
+				_draw_avenue(x, row)
 			else:
 				_draw_freeway(x, row, freeway)
 			if Maps.railway_at(column, row):
@@ -351,6 +392,29 @@ func _draw_freeway(x: float, row: int, freeway: Dictionary) -> void:
 	var middle := (edge_from + edge_to) / 2.0
 	for lane in [-FREEWAY_HALF / 2.0, FREEWAY_HALF / 2.0]:
 		_draw_shield(Vector2(x + lane, middle), freeway)
+
+
+## The 园区大道's block-long segment (0.7.0): as wide as a freeway and carried over the crossings the
+## same way, in the ordinary roads' asphalt, with a planted strip down the middle (broken at the
+## crossings) and a green bike lane along each kerb. No shields: it has no route number.
+func _draw_avenue(x: float, row: int) -> void:
+	var top := row * BLOCK.y
+	var bottom := (row + 1) * BLOCK.y
+	var reach := FREEWAY_HALF + SIDEWALK
+	draw_rect(Rect2(x - reach, top - ROAD_HALF, reach * 2.0, BLOCK.y + ROAD_HALF * 2.0), PAVEMENT)
+	draw_rect(Rect2(x - FREEWAY_HALF, top - ROAD_HALF, FREEWAY_HALF * 2.0, BLOCK.y + ROAD_HALF * 2.0), ASPHALT)
+	var edge_from := top + ROAD_HALF + SIDEWALK
+	var edge_to := bottom - ROAD_HALF - SIDEWALK
+	for side in [-1.0, 1.0]:
+		var lane := Rect2(x + side * FREEWAY_HALF - (BIKE_LANE if side > 0.0 else 0.0), edge_from, BIKE_LANE, edge_to - edge_from)
+		draw_rect(lane, BIKE_LANE_COLOR)
+		var inner_x: float = x + side * (FREEWAY_HALF - BIKE_LANE)
+		draw_line(Vector2(inner_x, edge_from), Vector2(inner_x, edge_to), Color.WHITE, 1.5)
+	var median := Rect2(x - MEDIAN_HALF, edge_from + 6.0, MEDIAN_HALF * 2.0, edge_to - edge_from - 12.0)
+	draw_rect(median, MEDIAN)
+	draw_rect(median, Art.INK, false, 1.5)
+	for edge in [-reach, -FREEWAY_HALF, FREEWAY_HALF, reach]:
+		draw_line(Vector2(x + edge, edge_from), Vector2(x + edge, edge_to), Art.INK, 2.0)
 
 
 func _draw_shield(center: Vector2, freeway: Dictionary) -> void:
@@ -584,10 +648,12 @@ func _populate(block: Vector2i) -> Dictionary:
 	var corner := origin + Vector2(_road_reach_at(block.x, block.y) + 6.0, ROAD_HALF + SIDEWALK + 34.0)
 	if not Maps.current.is_water(corner):
 		var street_sign := StreetSign.new()
-		street_sign.names = [Maps.current.east_west_name(block.y), Maps.current.north_south_name(block.x, block.y)]
+		# In the run's language: 硅谷's names are Chinese since 0.7.0 (lang.gd), the other maps' English.
+		street_sign.names = [tr(Maps.current.east_west_name(block.y)), tr(Maps.current.north_south_name(block.x, block.y))]
 		street_sign.position = corner
 		content["nodes"].append(_place(street_sign))
-	_place_freeway_sign(content, block)
+	# Lawn things keep east of a billboard on the block's west edge.
+	var lawn_left := maxf(inner_left, _place_freeway_sign(content, block) + 12.0)
 
 	var landmark: String = Maps.current.LANDMARKS.get(block, "")
 	if landmark.begins_with("art:"):
@@ -611,6 +677,13 @@ func _populate(block: Vector2i) -> Dictionary:
 		content["nodes"].append(_place(plane))
 
 	var lawn_bottom := street_y - tallest - 12.0
+	var constants: Dictionary = Maps.current.get_script_constant_map()
+	var scene_spots: Array[Vector2] = []
+	if lawn_bottom - lawn_top > 30.0 and inner_right > lawn_left + 60.0:
+		scene_spots = _place_campus_scenes(content, rng, constants, Rect2(lawn_left + 30.0, lawn_top + 30.0,
+			inner_right - lawn_left - 60.0, lawn_bottom - lawn_top - 30.0))
+	if inner_right > lawn_left + 60.0:
+		_place_monument(content, rng, constants, lawn_left + 30.0, inner_right - 30.0, street_y - 6.0)
 	if lawn_bottom - lawn_top > 30.0 and inner_right > inner_left:
 		for i in rng.randi_range(district["bushes"][0], district["bushes"][1]):
 			var spot := Vector2(rng.randf_range(inner_left, inner_right), rng.randf_range(lawn_top, lawn_bottom))
@@ -621,7 +694,12 @@ func _populate(block: Vector2i) -> Dictionary:
 		# Trees would hide a lawn landmark; bushes are low enough.
 		var tree_count := 0 if Maps.current.LAWN_LANDMARKS.has(block) else rng.randi_range(district["lawn_trees"][0], district["lawn_trees"][1])
 		for i in tree_count:
-			var spot := Vector2(rng.randf_range(inner_left, inner_right), rng.randf_range(lawn_top + 40.0, lawn_bottom))
+			var spot := Vector2(rng.randf_range(lawn_left, inner_right), rng.randf_range(lawn_top + 40.0, lawn_bottom))
+			# Clear of the block's campus scenery (0.7.0): a few tries, then wherever it fell.
+			for retry in 3:
+				if _clear_of(spot, scene_spots):
+					break
+				spot = Vector2(rng.randf_range(lawn_left, inner_right), rng.randf_range(lawn_top + 40.0, lawn_bottom))
 			# On open ground trees are scenery to walk past, never in the way (.52: 哪里都能走).
 			if not Maps.current.is_water(spot):
 				_place_tree(content, tree, spot, not _open_ground)
@@ -694,15 +772,19 @@ func _place_campus_sign(content: Dictionary, brand: String, feet: Vector2) -> vo
 	content["nodes"].append(_place(holder))
 
 
-## A green overhead-style sign beside the freeway every other block, pointing each way.
-func _place_freeway_sign(content: Dictionary, block: Vector2i) -> void:
+## A green overhead-style sign beside the freeway every other block, pointing each way; beside the
+## 园区大道 a billboard instead (0.7.0, _place_billboard). Returns how far east what it put up reaches
+## (-INF for nothing), so the lawn's things keep clear of it.
+func _place_freeway_sign(content: Dictionary, block: Vector2i) -> float:
 	var freeway: Dictionary = Maps.freeway_at(block.x, block.y)
 	if freeway.is_empty() or posmod(block.y, 2) != 0:
-		return
+		return -INF
+	if freeway.get("avenue", false):
+		return _place_billboard(content, block)
 	# Below the street sign at the corner.
 	var at := Vector2(block.x * BLOCK.x + FREEWAY_HALF + SIDEWALK + 44.0, block.y * BLOCK.y + 150.0)
 	if Maps.current.is_water(at):
-		return
+		return -INF
 	var sign := FreewaySign.new()
 	sign.number = freeway["number"]
 	sign.north = posmod(block.y, 4) == 0
@@ -710,6 +792,80 @@ func _place_freeway_sign(content: Dictionary, block: Vector2i) -> void:
 	sign.toward_south = freeway["south"]
 	sign.position = at
 	content["nodes"].append(_place(sign))
+	return at.x + FreewaySign.SIZE.x / 2.0
+
+
+## A billboard beside the 园区大道 (0.7.0, the map's BILLBOARDS), below the street sign at the
+## corner: the block's own ad, the same one whenever the block comes back. Returns its east edge.
+func _place_billboard(content: Dictionary, block: Vector2i) -> float:
+	var ads: Array = Maps.current.get_script_constant_map().get("BILLBOARDS", [])
+	if ads.is_empty():
+		return -INF
+	var ad: Dictionary = ads[floori(_noise(block.x, block.y, 31) * ads.size())]
+	var billboard := Billboard.new()
+	billboard.text = tr(ad["text"])
+	billboard.brand = Maps.current.BRANDS[ad["brand"]]
+	var width := billboard.width()
+	billboard.position = Vector2(block.x * BLOCK.x + FREEWAY_HALF + SIDEWALK + 16.0 + width / 2.0, block.y * BLOCK.y + 150.0)
+	content["nodes"].append(_place(billboard))
+	return billboard.position.x + width / 2.0
+
+
+## The map's CAMPUS_SCENES on a block's lawn (0.7.0): each of CAMPUS_SCENE_CHANCES in turn
+## puts one more there (stopping at the first that doesn't), somewhere in `area` and clear of the
+## ones already up, no two the same, walked through like the other scenery. Returns where
+## they stand.
+func _place_campus_scenes(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, area: Rect2) -> Array[Vector2]:
+	var spots: Array[Vector2] = []
+	var scenes: Array = constants.get("CAMPUS_SCENES", [])
+	if scenes.is_empty():
+		return spots
+	var used: Array[String] = []
+	for chance: float in constants.get("CAMPUS_SCENE_CHANCES", []):
+		if rng.randf() >= chance:
+			break
+		var art: String = scenes[rng.randi() % scenes.size()]
+		# The next one along instead of a repeat (CAMPUS_SCENES outnumber the chances).
+		while used.has(art):
+			art = scenes[(scenes.find(art) + 1) % scenes.size()]
+		var spot := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		for retry in 3:
+			if _clear_of(spot, spots):
+				break
+			spot = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+		if Maps.current.is_water(spot) or not _clear_of(spot, spots):
+			continue
+		used.append(art)
+		spots.append(spot)
+		content["nodes"].append(_place_art(art, Maps.current.HEIGHTS[art], spot, true))
+	return spots
+
+
+## Whether `spot` is at least SCENE_CLEARANCE from every one of `spots`.
+static func _clear_of(spot: Vector2, spots: Array[Vector2]) -> bool:
+	for other in spots:
+		if spot.distance_to(other) < SCENE_CLEARANCE:
+			return false
+	return true
+
+
+## A company's stone sign (MonumentSign, 0.7.0) on MONUMENT_CHANCE of the blocks, on the lawn just
+## behind the block's south road, between `left` and `right`: one of MONUMENT_BRANDS and a building
+## number. Walked through, like the street signs.
+func _place_monument(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, left: float, right: float, feet_y: float) -> void:
+	var brands: Array = constants.get("MONUMENT_BRANDS", [])
+	if brands.is_empty() or rng.randf() >= constants.get("MONUMENT_CHANCE", 0.0):
+		return
+	var brand: String = brands[rng.randi() % brands.size()]
+	var number := rng.randi_range(1, 42)
+	var feet := Vector2(rng.randf_range(left, right), feet_y)
+	if Maps.current.is_water(feet):
+		return
+	var monument := MonumentSign.new()
+	monument.brand = Maps.current.BRANDS[brand]
+	monument.building = tr("%d 号楼") % number
+	monument.position = feet
+	content["nodes"].append(_place(monument))
 
 
 func _place_landmark(content: Dictionary, art: String, feet: Vector2) -> float:

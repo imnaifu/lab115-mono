@@ -303,12 +303,24 @@ func _layout(map: Script) -> Dictionary:
 			var district: Dictionary = map.DISTRICTS[map.district_of(Vector2i(column, row))]
 			blocks.append({"x": column, "y": row, "ground": "#" + (district["ground"] as Color).to_html(false),
 				"district": district["name"]})
+	# Every column in the drawing with a wide road, its repeats included (Maps.road_column: 硅谷's
+	# 园区大道 every REPEAT_COLUMNS columns since 0.7.0, so it shows twice); `avenue` for a campus road.
 	var freeways := []
-	for column: int in map.FREEWAYS:
-		freeways.append({"column": column, "from_row": map.FREEWAYS[column]["from_row"], "number": map.FREEWAYS[column]["number"]})
+	var period: int = constants.get("REPEAT_COLUMNS", 0)
+	var half := int(period / 2.0)
+	for column in range(floori(bounds.position.x / block_size.x), ceili(bounds.end.x / block_size.x) + 1):
+		var road := posmod(column + half, period) - half if period > 0 else column
+		if map.FREEWAYS.has(road):
+			var freeway: Dictionary = map.FREEWAYS[road]
+			freeways.append({"column": column, "from_row": freeway["from_row"], "number": freeway["number"],
+				"avenue": freeway.get("avenue", false)})
+	# No railway on a map with no trains (硅谷 since 0.7.0).
+	var railway: Variant = null
+	if map.TRAIN != "":
+		railway = {"column": map.RAILWAY_COLUMN, "from_row": map.RAILWAY_FROM_ROW, "to_row": map.RAILWAY_TO_ROW}
 	return {"bounds": [bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y],
 		"block": [block_size.x, block_size.y], "blocks": blocks, "freeways": freeways,
-		"railway": {"column": map.RAILWAY_COLUMN, "from_row": map.RAILWAY_FROM_ROW, "to_row": map.RAILWAY_TO_ROW},
+		"railway": railway,
 		"start": [block_size.x * 0.5, block_size.y * 0.45], "endless": endless}
 
 
@@ -599,7 +611,7 @@ func _by_level(values: Array) -> String:
 func _event_detail(id: String, damage_scale: float) -> String:
 	match id:
 		"quake":
-			return "每 %s 秒在你身边 %s 内落一块碎块，落点先出红圈（半径 %s）%s 秒；砸中你 %s，砸中怪 %s" % [
+			return "每 %s 秒在你身边 %s 内掉一个纸箱，落点先出红圈（半径 %s）%s 秒；砸中你 %s，砸中怪 %s" % [
 				_num(MapEvents.QUAKE_STRIKE_GAP), _num(MapEvents.QUAKE_REACH), _num(MapEvents.QUAKE_RADIUS), _num(MapEvents.QUAKE_WARNING),
 				_hit(MapEvents.QUAKE_DAMAGE * damage_scale), _hit(MapEvents.QUAKE_CROWD_DAMAGE)]
 		"sandstorm":

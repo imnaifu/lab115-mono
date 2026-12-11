@@ -118,7 +118,8 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	card.add_child(column)
 
 	# Unlike the screens' Latin kickers, the card's names the game in the player's language:
-	# nothing else on the image does, and in Chinese 硅谷幸存者 is the name people know it by.
+	# nothing else on the image does, and in Chinese 大厂幸存者 is the name people know it by (0.7.0;
+	# 硅谷幸存者 until then).
 	# With the day the run was (0.4.3, 今日局: everyone's run that day was drawn the same).
 	# The logo's badge in front (0.5.8), as wide as it draws so the line stays centred.
 	var masthead := HBoxContainer.new()
@@ -128,7 +129,7 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	var badge := UiKit.icon("logo_badge", 22 * SCALE)
 	badge.custom_minimum_size.x = badge.custom_minimum_size.y * badge.texture.get_width() / badge.texture.get_height()
 	masthead.add_child(badge)
-	masthead.add_child(UiKit.kicker(tr("硅谷幸存者").to_upper() + " · " + Daily.date_text(game.run_day), Art.INK_MUTED, 11 * SCALE))
+	masthead.add_child(UiKit.kicker(tr("大厂幸存者").to_upper() + " · " + Daily.date_text(game.run_day), Art.INK_MUTED, 11 * SCALE))
 	column.add_child(UiKit.gap(6 * SCALE))
 	var headline := HBoxContainer.new()
 	headline.alignment = BoxContainer.ALIGNMENT_CENTER

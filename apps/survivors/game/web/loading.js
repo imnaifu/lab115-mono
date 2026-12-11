@@ -7,7 +7,7 @@
 (function () {
 	var TEXT = {
 		zh: {
-			title: '硅谷幸存者',
+			title: '大厂幸存者',
 			tip: '小贴士',
 			booting: '下载完了，正在开机…',
 			// Kept to what the game has now (0.4.2): no 打卡, 培训, 年终奖 or 无尽模式 since 0.4.0 and
@@ -29,7 +29,7 @@
 			]
 		},
 		en: {
-			title: 'Silicon Valley Survivors',
+			title: 'Tech Survivors',
 			tip: 'TIP',
 			booting: 'Downloaded. Booting up…',
 			tips: [

@@ -15,6 +15,13 @@ extends RefCounted
 ## peninsula itself, built up street after street, with the Golden Gate's water to the north, the
 ## Pacific to the west and the Bay to the east.)
 ##
+## Since 0.7.0 (the game renamed 大厂幸存者 / Tech Survivors; the user: 101 280 这些硅谷相关的也都去掉，
+## caltrain 也是, then picked every other Bay Area thing too) nothing on it is the Bay Area's any
+## more, only its id (sv), NAME and the history below: one campus district everywhere with ordinary
+## street trees, street names that are big-tech jokes, a 园区大道 with company shuttles and delivery
+## e-bikes in place of the freeways and Caltrain, billboards beside it, company stone signs and
+## campus scenery on the lawns (CAMPUS_SCENES), and 大裁员 for weather.
+##
 ## One of the maps (Maps); Beijing has the same names, so whatever reads Maps.current works on
 ## either.
 
@@ -37,13 +44,16 @@ const BOSSES := ["deadline", "server_elite", "ai", "pie_boss"]
 ## Regular enemies swapped for the map's own (Game.spawn_enemy, .36); 硅谷 keeps the originals.
 const MOB_SWAPS := {}
 const RING_SWAPS := {}
-## The map's weather (MapEvents): 湾区地震 (debris crashing down). Every map's starts at 5:00 (.60, the
-## user: 地图事件都放在 5:00; until then 4:30–5:00, each map a little apart).
-## `name` and `hint` stay on screen while it lasts (.34, the user's ask: say what the weather is).
-const MAP_EVENT := {"id": "quake", "at": 300.0, "seconds": 20.0, "text": "湾区地震！小心头顶掉下来的碎块",
-	"name": "湾区地震", "hint": "躲开地上的红圈"}
+## The map's weather (MapEvents): 大裁员 since 0.7.0, office boxes crashing down (the user: 5:00 湾区地震
+## 换成大厂主题; the same "quake" underneath, so the play and the run data's id are unchanged),
+## 湾区地震 and its debris until then. Every map's starts at 5:00 (.60, the user: 地图事件都放在 5:00;
+## until then 4:30–5:00, each map a little apart). Drawn for any run since .99 (Spawner.weather).
+## `name` and `hint` stay on screen while it lasts (.34, the user's ask: say what the weather is),
+## after its `icon` (event_<id> when there's none).
+const MAP_EVENT := {"id": "quake", "at": 300.0, "seconds": 20.0, "text": "大裁员！小心头顶掉下来的纸箱",
+	"name": "大裁员", "hint": "躲开地上的红圈", "icon": "event_layoff"}
 ## The district whose office blocks line a company campus wherever it stands (City._place_row).
-const CAMPUS_DISTRICT := "peninsula"
+const CAMPUS_DISTRICT := "campus"
 ## No edge since 0.5.4 (the user: 地图改成无限的吧): the town goes on every way for ever (City
 ## streams its blocks round the player), nothing counts as water, and the freeways and the railway
 ## come round again every REPEAT_COLUMNS block columns. .52–0.5.3 it was a square 1800 out every
@@ -55,36 +65,38 @@ const OPEN_GROUND := true
 ## The part of the world the 官网's map drawing shows (tools/dump_compendium.gd): the old square,
 ## the HQ in the middle and the four corner landmarks (the minimap showed it until .44).
 const OVERVIEW := Rect2(-1520.0, -1620.0, 3600.0, 3600.0)
-## The freeways' and the railway's columns (FREEWAYS, RAILWAY_COLUMN: -2, -1 and 2) come round again
-## every this many block columns (Maps.road_column, 0.5.4): 280 / Caltrain / 101 at 6 / 7 / 10 too,
-## at -10 / -9 / -6, and so on, so the cars and the trains (赶上了 Caltrain) are there however far
-## east or west one walks. North of their first rows (San Francisco) there are none, as before.
-const REPEAT_COLUMNS := 8
+## The 园区大道's column (FREEWAYS: -2) comes round again every this many block columns
+## (Maps.road_column, 0.5.4): at 2, 6, -6 and so on, about 2240 apart, so the shuttles (赶上了班车)
+## are there however far east or west one walks, and north and south too since 0.7.0. Until 0.7.0
+## every 8, with 280 / Caltrain / 101 at -2 / -1 / 2 and only from the peninsula south.
+const REPEAT_COLUMNS := 4
 
-## Block rows at or above / below these are San Francisco / San Jose; columns at or before
-## HILLS_COLUMN are the hills, the map's west edge. (560 x 400 below is City.BLOCK, spelled out to
-## keep the two classes' constants acyclic.) .52 moved San Francisco's edge a row north and the
-## hills' a column west, so the 胡佛塔 stands on the peninsula.
-const SF_ROW := -3
-const SJ_ROW := 2
-const HILLS_COLUMN := -3
+## (560 x 400 is City.BLOCK, spelled out to keep the two classes' constants acyclic.) Until 0.7.0
+## rows at or above -3 were San Francisco, at or below 2 San Jose, columns at or before -3 the hills.
 const BLOCK_SIZE := Vector2(560.0, 400.0)
-## The freeways and the railway, by block column, and the first row they run from; `north` /
-## `south` are where the green signs point.
-const FREEWAYS := {2: {"number": "101", "shield": "shield_us", "from_row": -1, "north": "San Francisco", "south": "San Jose"},
-	-2: {"number": "280", "shield": "shield_interstate", "from_row": -1, "north": "San Francisco", "south": "San Jose"}}
+## The wide roads, by block column, and the first row they run from (Maps.freeway_at). Since 0.7.0
+## one, the 园区大道 (the user picked 换成园区大道 over no traffic at all): down column -2 (and its
+## repeats) the whole way north and south, with no route number, shield or green signs pointing to a
+## city (`avenue`: City paints it as a campus road and stands billboards beside it). Until then
+## US-101 down column 2 and I-280 down -2, from row -1 south, signed to San Francisco and San Jose.
+const FREEWAYS := {-2: {"number": "", "shield": "", "from_row": -1000000, "avenue": true, "north": "", "south": ""}}
+## No railway since 0.7.0 (the user: caltrain 也是): has_railway is false everywhere and TRAIN empty,
+## so no track is drawn and no trains run. Caltrain ran down column -1, beside Alma St, until then.
 const RAILWAY_COLUMN := -1
 const RAILWAY_FROM_ROW := -4
-## The railway runs on south for ever (Singapore's ends on Sentosa).
 const RAILWAY_TO_ROW := 1000
 ## Salt ponds lined the Bay shore from this row south until .52; with no Bay there are none
 ## (east_shore_column), but City still reads the row.
 const SALT_POND_FROM_ROW := -1
 ## Blocks given over to an airport runway: SFO's until .52, none on open ground.
 const RUNWAYS: Array[Vector2i] = []
-## What drives the freeways and the railway (Traffic, .37): robotaxis and Caltrain.
-const VEHICLES := ["car_top"]
-const TRAIN := "train_top"
+## What drives the 园区大道 (Traffic, .37): white company shuttles and delivery e-bikes since 0.7.0;
+## robotaxis on the freeways and Caltrain on its track until then. No trains.
+const VEHICLES := ["shuttle_top", "ebike_top"]
+const TRAIN := ""
+## The vehicles that count for 赶上了班车 (Achievements.on_train_hit) when they knock the player aside,
+## as a train does on the maps that have one (Traffic).
+const CAUGHT_BY := ["shuttle_top"]
 
 ## Per district: the `name` the HUD shows; ground colour; `structures` to line the streets with ("soco:<file>" for a
 ## soco-st building, "art:<svg>" for one of ours); the gap between them (at least 36, so the
@@ -94,43 +106,20 @@ const TRAIN := "train_top"
 ## Since .52 (OPEN_GROUND) only `ground`, `tree`, `bushes`, `lawn_trees` and `decor` show: there
 ## are no rows of buildings (the campus district's `structures` still make Goggle's), and each
 ## block gets at most one tree and one bush, a tree here and there as the user asked (零星).
+## One district since 0.7.0 (the user: 按方向分的城区、棕榈树也换掉), a campus lawn with ordinary street
+## trees (the plane trees London has), flowers and grass. Until then the peninsula (palms), San
+## Francisco to the north (cable cars, robotaxis), San Jose to the south and the hills on the west
+## (redwoods), with California poppies.
 const DISTRICTS := {
-	"peninsula": {
-		"name": "硅谷", "icon": "pear_park",
+	"campus": {
+		"name": "园区", "icon": "pear_park",
 		"ground": Color("dcefc6"),
 		"structures": ["soco:office", "soco:midrise_bands", "soco:midrise_grid", "soco:commercial",
 			"soco:small_1", "soco:small_2", "soco:small_3", "soco:small_4", "soco:office_block"],
 		"gap": [36.0, 70.0], "brands": ["pear", "goggle", "beta", "envy", "linkedout", "nutflix"],
-		"brand_chance": 0.85, "tree": "palm", "props": ["bike", "bike_campus", "scooter", "cone"],
+		"brand_chance": 0.85, "tree": "plane_tree", "props": [],
 		"bushes": [0, 1], "lawn_trees": [0, 1], "park_chance": 0.2,
-		"decor": [["flower", 11.0], ["poppy", 11.0], ["tuft", 12.0], ["tuft", 12.0]],
-	},
-	"sf": {
-		"name": "旧金山", "icon": "cable_car",
-		"ground": Color("e3e8da"),
-		"structures": ["art:victorian_blue", "art:victorian_pink", "art:victorian_yellow",
-			"art:victorian_mint", "art:victorian_blue", "art:victorian_pink", "soco:midrise_grid", "soco:small_3"],
-		"gap": [36.0, 48.0], "brands": [], "brand_chance": 0.0, "tree": "",
-		"props": ["robotaxi", "cable_car", "robotaxi"],
-		"bushes": [0, 1], "lawn_trees": [0, 1], "park_chance": 0.15,
-		"decor": [["tuft", 12.0], ["flower_pink", 11.0]],
-	},
-	"sj": {
-		"name": "圣何塞", "icon": "mission_house",
-		"ground": Color("e6eec6"),
-		"structures": ["art:mission_house", "art:mission_house", "art:mission_house", "soco:supermarket",
-			"soco:convenience_store", "soco:shop_1", "soco:shop_2"],
-		"gap": [36.0, 64.0], "brands": ["envy", "nutflix", "pear"], "brand_chance": 0.4, "tree": "palm",
-		"props": ["cone", "bike", "scooter"], "bushes": [0, 1], "lawn_trees": [0, 1], "park_chance": 0.15,
-		"decor": [["poppy", 11.0], ["tuft", 12.0], ["flower", 11.0]],
-	},
-	"hills": {
-		"name": "山区", "icon": "redwood",
-		"ground": Color("f0dc9a"),
-		"structures": ["soco:small_1", "soco:small_2", "soco:small_4"],
-		"gap": [120.0, 220.0], "brands": ["sandhill"], "brand_chance": 1.0, "tree": "redwood",
-		"props": [], "bushes": [0, 1], "lawn_trees": [0, 1], "park_chance": 0.4,
-		"decor": [["poppy", 11.0], ["poppy", 11.0], ["tuft", 12.0]],
+		"decor": [["flower", 11.0], ["flower_pink", 11.0], ["tuft", 12.0], ["tuft", 12.0]],
 	},
 }
 
@@ -143,7 +132,35 @@ const HEIGHTS := {
 	"palm": 58.0, "redwood": 92.0, "bush": 23.0,
 	"bike": 22.0, "bike_campus": 22.0, "cone": 14.0, "robotaxi": 24.0, "cable_car": 30.0, "scooter": 24.0,
 	"dino_skeleton": 64.0, "thumbs_up_sign": 58.0, "burger_shop": 58.0, "stadium": 150.0, "plane": 96.0,
+	"plane_tree": 70.0, "desk_outdoor": 30.0, "beanbags": 34.0, "pingpong": 24.0, "coffee_cart": 28.0,
+	"whiteboard": 32.0, "nap_pod": 28.0, "parcel_locker": 36.0, "shuttle_stop": 36.0,
 }
+
+## The campus scenery (0.7.0, the user: 地图去除地标，但是多加一些大厂特色): up to three of these on a
+## block's lawn, the first on CAMPUS_SCENE_CHANCES[0] of the blocks, a second on [1] of those and a
+## third on [2] of those (City._place_campus_scenes), about two to a screen held upright. Scenery only: walked through, no
+## use in play, and no red, gold or parcel brown, so none of it passes for an enemy or a pickup.
+const CAMPUS_SCENES := ["desk_outdoor", "beanbags", "pingpong", "coffee_cart", "whiteboard", "nap_pod",
+	"bike_campus", "parcel_locker", "shuttle_stop"]
+const CAMPUS_SCENE_CHANCES := [0.95, 0.7, 0.3]
+## A company's stone sign by the road on this share of the blocks (City._place_monument, 0.7.0):
+## the parody big-tech companies of BRANDS, not the bank, the station, the burger bar or the stadium.
+const MONUMENT_BRANDS := ["pear", "goggle", "beta", "envy", "nutflix", "linkedout", "sailsforce"]
+const MONUMENT_CHANCE := 0.3
+## The billboards beside the 园区大道, one every other block where the green freeway signs stood
+## (City._place_billboard, 0.7.0): parody ads, a line and a company, in the run's language.
+const BILLBOARDS := [
+	{"text": "你的下一个同事是 AI", "brand": "beta"},
+	{"text": "还在手写代码？", "brand": "goggle"},
+	{"text": "B 轮已融 · 疯狂招人", "brand": "envy"},
+	{"text": "让 Agent 替你开会", "brand": "linkedout"},
+	{"text": "上云吧，首月免费", "brand": "sailsforce"},
+	{"text": "下一个独角兽就是你", "brand": "pear"},
+	{"text": "大模型，小预算", "brand": "nutflix"},
+	{"text": "降本增效，从今天开始", "brand": "goggle"},
+]
+## What the little plane overhead tows now and then (BannerPlane, 0.7.0), in turn.
+const BANNERS := ["急招！待遇面议", "全员大会下午 3 点", "融资成功，今晚团建", "本周上线，不许请假"]
 
 ## One-off landmarks by block, replacing that block's row of buildings. "brand_row:<brand>"
 ## is an ordinary row where every building carries that brand (a company campus); "hq:<brand>" is
@@ -156,28 +173,21 @@ const HEIGHTS := {
 ## corners are the blocks two columns and three rows out (about 26 s' walk from the start, 39 s
 ## at three columns and rows -5 / 4), about 400 in from every edge. (.52-.67 the five stood evenly on a ring, Goggle a
 ## row of its offices.)
-const LANDMARKS := {
-	Vector2i(0, 1): "hq:goggle",
-	Vector2i(-2, -3): "art:golden_gate",
-	Vector2i(2, -3): "art:stanford_tower",
-	Vector2i(2, 3): "art:stadium",
-	Vector2i(-2, 3): "art:transamerica",
-}
-## Landmarks standing on a block's lawn, behind its buildings: the campus mascots.
-const LAWN_LANDMARKS := {Vector2i(0, 1): "dino_skeleton"}
+## None since 0.7.0 (the user, renaming the game 大厂幸存者 / Tech Survivors: 去掉地标; picked 只去掉
+## 硅谷的 over all five maps): the open ground round the start has only trees, roads, the freeways
+## and the railway. Until then Goggle's tower at (0, 1) and 金门大桥 (-2, -3), 胡佛塔 (2, -3), Levy's
+## 球场 (2, 3) and the 泛美金字塔 (-2, 3). The other maps keep theirs.
+const LANDMARKS := {}
+## Landmarks standing on a block's lawn, behind its buildings: the campus mascots. None since 0.7.0
+## (Goggle's dinosaur skeleton stood on (0, 1)).
+const LAWN_LANDMARKS := {}
 ## The map's landmarks (the middle one, then the corners clockwise from the north-west): its
 ## picture, the block it stands on (in LANDMARKS / LAWN_LANDMARKS), its name and a line about it.
 ## Only scenery since 0.4.0 (the user: 打卡去掉，地标留着); until then they were the 打卡 spots (Stamps,
 ## opening at 1:00 / 3:00 / 5:00 / 7:00 / 9:00 in this order), each with a small bonus for good once
-## checked in at (DESIGN.md 2.10). The name and the ids are from then.
-const STAMPS := {
-	"goggle": {"art": "dino_skeleton", "block": Vector2i(0, 1), "name": "Goggle 总部", "note": "草坪上躺着一副恐龙骨架"},
-	"golden_gate": {"art": "golden_gate", "block": Vector2i(-2, -3), "name": "金门大桥", "note": "一路往西北，走到地图角上"},
-	"stanford_tower": {"art": "stanford_tower", "block": Vector2i(2, -3), "name": "胡佛塔", "note": "斯坦福的钟塔，创业故事都从这儿开始"},
-	# Where Sailsforce 大厦 stood until .52.
-	"stadium": {"art": "stadium", "block": Vector2i(2, 3), "name": "Levy's 球场", "note": "周末看球的地方"},
-	"pear_park": {"art": "transamerica", "block": Vector2i(-2, 3), "name": "泛美金字塔", "note": "旧金山天际线上的尖塔"},
-}
+## checked in at (DESIGN.md 2.10). The name and the ids are from then. Empty since 0.7.0 (see
+## LANDMARKS): City then builds every block as thinly as one far from a landmark (City._density).
+const STAMPS := {}
 ## Signs that belong to a landmark drawing.
 const LANDMARK_BRANDS := {"stadium": "levys"}
 ## Landmarks that are only partly solid, as [from, to] fractions of their width: the Golden
@@ -200,45 +210,31 @@ const BRANDS := {
 	"levys": {"text": "Levy's Stadium", "color": Color("b8262b")},
 }
 
-## Real street names, roughly where they run. North-south roads by block column, east-west
-## roads by block row; anything off the table gets a numbered avenue.
-const NORTH_SOUTH := {
-	-3: "Skyline Blvd", -2: "I-280", -1: "Alma St", 0: "El Camino Real",
-	1: "Middlefield Rd", 2: "US-101", 3: "Shoreline Blvd",
-}
-## San Francisco's own north-south streets (the peninsula's roads don't run up there).
-const NORTH_SOUTH_SF := {-2: "Sunset Blvd", -1: "Divisadero St", 0: "Van Ness Ave", 1: "Embarcadero"}
-const EAST_WEST := {
-	-4: "Lombard St", -3: "Market St", -2: "Geary Blvd", -1: "Sand Hill Rd", 0: "University Ave",
-	1: "California Ave", 2: "Castro St", 3: "Santa Clara St", 4: "Story Rd",
-}
+## Street names since 0.7.0 (the user: 路牌街名换掉): big-tech jokes, shown in the run's language
+## (City translates them; lang.gd). The 园区大道 down its columns; the other north-south roads by
+## column and the east-west ones by row, round and round the lists however far one walks. Real Bay
+## Area streets until then (El Camino Real, Sand Hill Rd, Market St…), numbered past the table.
+const AVENUE_NAME := "园区大道"
+const NORTH_SOUTH := ["内卷路", "摸鱼路", "加班路", "OKR 路", "对齐路", "抓手路", "闭环路"]
+const EAST_WEST := ["打卡街", "复盘街", "赋能街", "降本街", "上线街", "回滚街", "周报街", "颗粒度街", "画饼街"]
 
 
-static func district_of(block: Vector2i) -> String:
-	if block.y <= SF_ROW:
-		return "sf"
-	if block.y >= SJ_ROW:
-		return "sj"
-	if block.x <= HILLS_COLUMN:
-		return "hills"
-	return "peninsula"
+## One district since 0.7.0 (DISTRICTS).
+static func district_of(_block: Vector2i) -> String:
+	return "campus"
 
 
-static func north_south_name(column: int, row: int = 0) -> String:
-	if row <= SF_ROW and NORTH_SOUTH_SF.has(column):
-		return NORTH_SOUTH_SF[column]
-	return NORTH_SOUTH.get(column, "%s Ave" % _ordinal(absi(column)))
+static func north_south_name(column: int, _row: int = 0) -> String:
+	# The column the road repeats, as Maps.road_column works it out (Maps isn't used here, to keep the
+	# two classes acyclic).
+	var half := int(REPEAT_COLUMNS / 2.0)
+	if FREEWAYS.has(posmod(column + half, REPEAT_COLUMNS) - half):
+		return AVENUE_NAME
+	return NORTH_SOUTH[posmod(column, NORTH_SOUTH.size())]
 
 
 static func east_west_name(row: int) -> String:
-	return EAST_WEST.get(row, "%s St" % _ordinal(absi(row)))
-
-
-static func _ordinal(number: int) -> String:
-	var suffix := "th"
-	if number % 100 < 11 or number % 100 > 13:
-		suffix = {1: "st", 2: "nd", 3: "rd"}.get(number % 10, "th")
-	return "%d%s" % [number, suffix]
+	return EAST_WEST[posmod(row, EAST_WEST.size())]
 
 
 ## The block column whose road is the row's last before the Bay: none since .52 (no sea), so no
@@ -289,6 +285,7 @@ static func freeway_at(column: int, row: int) -> Dictionary:
 	return freeway
 
 
-static func has_railway(row: int) -> bool:
-	return row >= RAILWAY_FROM_ROW
+## None since 0.7.0 (RAILWAY_COLUMN); from RAILWAY_FROM_ROW south until then.
+static func has_railway(_row: int) -> bool:
+	return false
 

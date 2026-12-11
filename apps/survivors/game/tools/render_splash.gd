@@ -61,9 +61,9 @@ func _initialize() -> void:
 	words.alignment = BoxContainer.ALIGNMENT_CENTER
 	words.add_theme_constant_override("separation", 0)
 	brand.add_child(words)
-	words.add_child(_heading("硅谷幸存者", TITLE_SIZE * SCALE))
+	words.add_child(_heading("大厂幸存者", TITLE_SIZE * SCALE))
 	words.add_child(UiKit.gap(8 * SCALE))
-	var english := UiKit.kicker("SILICON VALLEY SURVIVORS", Art.INK_MUTED, 15 * SCALE)
+	var english := UiKit.kicker("TECH SURVIVORS", Art.INK_MUTED, 15 * SCALE)
 	english.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 	words.add_child(english)
 	words.add_child(UiKit.gap(12 * SCALE))

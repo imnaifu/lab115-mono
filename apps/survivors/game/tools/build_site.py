@@ -82,7 +82,7 @@ def jobs_section(data: dict) -> str:
         intro = f"现在只有{esc(data['jobs'][0]['name'])}一个职业：点「开始搬砖」直接开局，带着它的专属武器上班。它还有一个技能，"
     else:
         intro = "每天固定一个职业，不能自己选：每 5 天每个职业轮一次，不会连着两天一样；首页写着今天是谁，点「开始搬砖」直接开局，带着它的专属武器上班。生命都是 100；近身打的护甲多一点，打得远的跑得快一点。每个职业还有一个技能，"
-    return section("jobs", "职业", intro + "开局是空的，靠打怪充能：一只小怪 1 点、一个 boss 20 点，攒满 500 点放一次，生效期间不充（手机点右上角的按钮，电脑按空格），什么时候放自己挑；放的时候画面先停一下、播一段技能动画再生效，屏幕上方写着它干什么，持续的技能按钮上有倒计时。",
+    return section("jobs", "职业", intro + "开局是空的，靠打怪充能：一只小怪 1 点、一个 boss 50 点，攒满 500 点放一次，生效期间不充（手机点右上角的按钮，电脑按空格），什么时候放自己挑；放的时候画面先停一下、播一段技能动画再生效，屏幕上方写着它干什么，持续的技能按钮上有倒计时。",
                    f'<div class="grid wide">{"".join(cards)}</div>')
 
 
@@ -376,7 +376,8 @@ boss 朝你走 {number(pacing['walk_seconds'])} 秒（在屏幕里才算），�
 
 def map_plan(game_map: dict) -> str:
     """The map seen from above (.77, the user: 改完后加到网站上): its square of land, every block in
-    its district's ground colour with the roads between, the freeways and the railway, where a run
+    its district's ground colour with the roads between, the freeways (硅谷's 园区大道 since 0.7.0)
+    and the railway (none on 硅谷 since 0.7.0), where a run
     starts and the five check-in spots with the time each opens. Drawn in world pixels."""
     layout = game_map["layout"]
     left, top, width, height = layout["bounds"]
@@ -395,13 +396,16 @@ def map_plan(game_map: dict) -> str:
     for freeway in layout["freeways"]:
         x = freeway["column"] * block_w
         y0 = max(freeway["from_row"] * block_h, top)
+        # A campus avenue's planted middle is green; a freeway's double line yellow.
+        middle = "#8cc47a" if freeway.get("avenue") else "#f7c948"
         shapes.append(f'<line x1="{x}" y1="{y0:g}" x2="{x}" y2="{bottom}" stroke="#a3a9b4" stroke-width="56"/>'
-                      f'<line x1="{x}" y1="{y0:g}" x2="{x}" y2="{bottom}" stroke="#f7c948" stroke-width="8"/>')
+                      f'<line x1="{x}" y1="{y0:g}" x2="{x}" y2="{bottom}" stroke="{middle}" stroke-width="8"/>')
     railway = layout["railway"]
-    rail_x = railway["column"] * block_w + 44
-    rail_top = max(railway["from_row"] * block_h, top)
-    rail_bottom = min((railway["to_row"] + 1) * block_h, bottom)
-    shapes.append(f'<line x1="{rail_x}" y1="{rail_top:g}" x2="{rail_x}" y2="{rail_bottom:g}" stroke="#8a5a3c" stroke-width="20" stroke-dasharray="44 22"/>')
+    if railway:
+        rail_x = railway["column"] * block_w + 44
+        rail_top = max(railway["from_row"] * block_h, top)
+        rail_bottom = min((railway["to_row"] + 1) * block_h, bottom)
+        shapes.append(f'<line x1="{rail_x}" y1="{rail_top:g}" x2="{rail_x}" y2="{rail_bottom:g}" stroke="#8a5a3c" stroke-width="20" stroke-dasharray="44 22"/>')
     start_x, start_y = layout["start"]
     shapes.append(f'<circle cx="{start_x}" cy="{start_y}" r="58" fill="#f7c948" stroke="#2f3542" stroke-width="14"/>')
     # The fence round the map; none round 硅谷's drawing since 0.5.4 (no edge: it's the part round the start).
@@ -418,7 +422,10 @@ def map_plan(game_map: dict) -> str:
                     f'{art(landmark["art"], 30, landmark["name"])}</span>')
     return (f'<div class="plan">{svg}{"".join(pins)}</div>'
             f'<p class="muted plan-key">{"画的是出生点附近，地图往哪边都没有尽头；" if layout.get("endless") else ""}'
-            f'黄点是出生点；灰色宽路是高速，棕色虚线是铁轨；图标是 {len(game_map["landmarks"])} 个地标。</p>')
+            f'黄点是出生点；'
+            + ("灰色宽路是园区大道" if any(freeway.get("avenue") for freeway in layout["freeways"]) else "灰色宽路是高速")
+            + ("，棕色虚线是铁轨" if layout["railway"] else "")
+            + (f'；图标是 {len(game_map["landmarks"])} 个地标。</p>' if game_map["landmarks"] else '。</p>'))
 
 
 def maps_section(data: dict) -> str:
@@ -429,6 +436,8 @@ def maps_section(data: dict) -> str:
         event = game_map["event"]
         # The weather is drawn per run from every map's since .99 (Spawner._draw_weather).
         weathers = "".join(f"<li><b>{esc(weather['name'])}</b>：{esc(weather['detail'])}</li>" for weather in data["weathers"])
+        # The link to the map's landmarks only when it has some (none on 硅谷 since 0.7.0).
+        landmarks_link = f'<a href="#landmarks-{esc(game_map["id"])}">{len(game_map["landmarks"])} 个地标 ›</a>　' if game_map["landmarks"] else ""
         cards.append(f"""<article class="card map">
 <h3>{esc(game_map['name'])} <span class="stars" title="难度 {game_map['stars']} 星">{"★" * game_map['stars']}<span class="off">{"★" * (game_map['max_stars'] - game_map['stars'])}</span></span></h3>
 {map_plan(game_map)}
@@ -436,20 +445,25 @@ def maps_section(data: dict) -> str:
 <p><b>分区</b>：{esc('、'.join(game_map['districts']))}</p>
 <p><b>天气</b>（{clock(event['at'])} 起，持续 {number(event['seconds'])} 秒，每天从 {len(data['weathers'])} 种里抽一种）：</p><ul>{weathers}</ul>
 <p><b>boss</b>：2:00、4:00、6:00、8:00 各从 5 个里抽一个（每天换），见<a href="#bestiary">怪物图鉴</a></p>
-<p><a href="#landmarks-{esc(game_map['id'])}">{len(game_map['landmarks'])} 个地标 ›</a>　<a href="#bestiary">怪物 ›</a></p></article>""")
+<p>{landmarks_link}<a href="#bestiary">怪物 ›</a></p></article>""")
     # Only 硅谷 is on offer since .99 (Maps.ORDER), so the text speaks of the one map and the
     # 还在装修 line goes when nothing is coming (Maps.COMING_SOON empty).
     soon = "、".join(COMING_SOON_NAMES.get(city, city) for city in data["coming_soon"])
     soon_line = f'<p class="muted soon">还在装修：{esc(soon)}</p>' if soon else ""
     return section("maps", "地图", "现在只有硅谷一张地图：一片空旷的地，没有边，往哪边走都走不到头（0.5.4 起；之前是四边围着栅栏的方形地）；"
-                   "出生点附近有 5 个地标：中间是 Goggle 总部，四周是湾区地标，只是风景；走远了也有高速和铁轨。5:00 来一次天气，天气和 4 个 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
-                   "路上的车和火车不扣血，只会把人和怪推到路边；火车来之前铁轨会先闪。",
+                   "整张图是一片园区：草地和行道树上散着户外工位、懒人沙发、乒乓球台、咖啡车这些小景，路边立着各家公司的门牌，路牌都是大厂梗；"
+                   "隔几个街区有一条园区大道，两边是广告牌，天上偶尔飞过拖着横幅的小飞机（0.7.0 起没有地标、高速和铁轨）。"
+                   "5:00 来一次天气，天气和 4 个 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
+                   "园区大道上的班车和外卖电动车不扣血，只会把人和怪推到路边。",
                    f'<div class="grid wide">{"".join(cards)}</div>{soon_line}')
 
 
 def landmarks_section(data: dict) -> str:
     """Each map's landmarks: scenery since 0.4.0 (the 打卡点 section, with opening times and bonuses,
-    until then; the user: 打卡 这些都去掉; 地标留着)."""
+    until then; the user: 打卡 这些都去掉; 地标留着). Nothing when no map on offer has any: 硅谷, the
+    only one, lost its in 0.7.0 (the user: 去掉地标)."""
+    if not any(game_map["landmarks"] for game_map in data["maps"]):
+        return ""
     blocks = []
     for game_map in data["maps"]:
         cards = "".join(f"""<article class="card stamp">{art(landmark['art'], 72, landmark['name'])}<h4>{esc(landmark['name'])}</h4>
@@ -674,26 +688,27 @@ def build(data: dict, art_dir: pathlib.Path) -> str:
                     achievements_section(data), faq_section(data)])
     # The logo's badge in the bar and beside the big name (0.5.8).
     bar_logo, hero_logo = logo(24), logo(68)
+    landmarks_nav = '<a class="link" href="#landmarks">地标</a>' if any(game_map["landmarks"] for game_map in data["maps"]) else ""
     hero_arts = "".join(art(name, 56) for name in [data["jobs"][0]["art"], "bug", "meeting", "deadline", "ai_boss", "icon_trophy", "bell"])
     page = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>硅谷幸存者 · Silicon Valley Survivors</title>
-<meta name="description" content="硅谷幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，看你能撑多久。职业、属性、武器、被动、升级、掉落、地图、难度、地标和怪物图鉴。">
-<meta property="og:title" content="硅谷幸存者 Silicon Valley Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，看你能撑多久。打开网页就能玩。">
+<title>大厂幸存者 · Tech Survivors</title>
+<meta name="description" content="大厂幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，看你能撑多久。职业、属性、武器、被动、升级、掉落、地图、难度和怪物图鉴。">
+<meta property="og:title" content="大厂幸存者 Tech Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，看你能撑多久。打开网页就能玩。">
 <meta property="og:image" content="https://survivors.lab115.com/index.png"><meta property="og:url" content="https://survivors.lab115.com/guide/">
 <meta name="theme-color" content="#f7c948">
 <link rel="icon" href="/play/index.icon.png"><link rel="apple-touch-icon" href="/play/index.apple-touch-icon.png">
 <style>{STYLE}</style></head><body>
-<nav class="top"><div class="inner"><span class="brand">{bar_logo}硅谷幸存者</span>
-<a class="link" href="#how">怎么玩</a><a class="link" href="#rules">规则</a><a class="link" href="#jobs">职业</a><a class="link" href="#stats">属性</a><a class="link" href="#weapons">武器</a><a class="link" href="#passives">被动</a><a class="link" href="#upgrades">升级</a><a class="link" href="#drops">掉落</a><a class="link" href="#objects">地图上的东西</a><a class="link" href="#maps">地图</a><a class="link" href="#difficulty">难度</a><a class="link" href="#landmarks">地标</a><a class="link" href="#bestiary">图鉴</a><a class="link" href="#achievements">成就</a><a class="link" href="#faq">问答</a>
+<nav class="top"><div class="inner"><span class="brand">{bar_logo}大厂幸存者</span>
+<a class="link" href="#how">怎么玩</a><a class="link" href="#rules">规则</a><a class="link" href="#jobs">职业</a><a class="link" href="#stats">属性</a><a class="link" href="#weapons">武器</a><a class="link" href="#passives">被动</a><a class="link" href="#upgrades">升级</a><a class="link" href="#drops">掉落</a><a class="link" href="#objects">地图上的东西</a><a class="link" href="#maps">地图</a><a class="link" href="#difficulty">难度</a>{landmarks_nav}<a class="link" href="#bestiary">图鉴</a><a class="link" href="#achievements">成就</a><a class="link" href="#faq">问答</a>
 <a class="play" href="{PLAY_URL}">开始玩</a></div></nav>
 <main><header class="hero"><div class="hero-art">{hero_arts}</div>
-<h1>{hero_logo}硅谷幸存者</h1><div class="en">SILICON VALLEY SURVIVORS</div>
+<h1>{hero_logo}大厂幸存者</h1><div class="en">TECH SURVIVORS</div>
 <p class="tagline">躲开 Bug、会议和 Deadline，看你能撑多久。<br>打开网页就能玩，手机单手、电脑键盘都行。</p>
 <a class="btn primary" href="{PLAY_URL}">开始搬砖</a>
 <span class="version">版本 {esc(data['version'])} · 本页内容由游戏数据生成</span></header>
 {body}</main>
-<footer>硅谷幸存者 · 所有公司名、招牌都是自己画的谐音梗，与真实公司无关 · <a href="{PLAY_URL}">survivors.lab115.com/play</a></footer>
+<footer>大厂幸存者 · 所有公司名、招牌都是自己画的谐音梗，与真实公司无关 · <a href="{PLAY_URL}">survivors.lab115.com/play</a></footer>
 <script>var ART = {json.dumps(_arts(data, body + hero_arts + bar_logo + hero_logo, art_dir), ensure_ascii=False)};{SCRIPT}</script>
 </body></html>"""
     return page

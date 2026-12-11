@@ -10,7 +10,7 @@ const LANGUAGES := ["zh", "en"]
 
 const EN := {
 	# Title and HUD
-	"硅谷幸存者": "Silicon Valley Survivors",
+	"大厂幸存者": "Tech Survivors",
 	"开始搬砖": "Clock In",
 	"设置": "Settings",
 	"按数字键或点卡片选择": "Press a number key or tap a card",
@@ -511,7 +511,7 @@ const EN := {
 	"末位淘汰": "Bottom-Rank Cut",
 	"特邀嘉宾：RTO 返岗令！": "Special guest: the Return-to-Office Order!",
 	"特邀嘉宾：末位淘汰！": "Special guest: the Bottom-Rank Cut!",
-	"湾区地震！小心头顶掉下来的碎块": "Bay Area earthquake! Watch for falling debris",
+	"大裁员！小心头顶掉下来的纸箱": "Layoffs! Watch out for falling boxes",
 	"狂风来了！风往东刮，站稳了": "Gale! The wind blows east, hold steady",
 	"箭头往里吸的时候逆着走，别被拖到它身边": "When the arrows pull in, walk against them",
 	"脚下的红圈收紧之前走出去": "Get out of the red ring before it closes",
@@ -605,7 +605,7 @@ const EN := {
 	"打卡 5 个地标": "Check in at 5 landmarks",
 	"湾区通": "Bay Area Local",
 	"硅谷 5 个地标全部打卡": "Check in at all 5 Silicon Valley landmarks",
-	"赶上了 Caltrain": "Caught the Caltrain",
+	"赶上了班车": "Caught the Shuttle",
 	# Maps (Maps, Beijing) and Beijing's landmarks
 	"地图": "Map",
 	"北京": "Beijing",
@@ -646,7 +646,7 @@ const EN := {
 	"后厂村敲钟": "Houchangcun IPO",
 	"京城通": "Beijing Local",
 	"北京 5 个地标全部打卡": "Check in at all 5 Beijing landmarks",
-	"被 Caltrain 或 13 号线撞飞一次": "Get knocked aside by a Caltrain or a Line 13 train",
+	"被园区班车撞飞一次": "Get knocked aside by a campus shuttle",
 	# Weapons, from the jobs rework (guides, tracking points, two directions)
 	"朝最近的怪扫一下激光，扫过的怪都挨打": "Sweeps a laser at the nearest enemy, hitting everything it crosses",
 	"logo 一直在屏幕里弹来弹去，穿透一切；撞进屏幕角落会炸全屏": "Logos keep bouncing round the screen, through everything; one that hits a corner blasts the whole screen",
@@ -761,7 +761,7 @@ const EN := {
 	"最后的考验：老板画饼 + Copilot": "The final test: Pie in the Sky + Copilot",
 	"下雨了！水坑里走不快": "Rain! Puddles slow you down",
 	# Map weather on screen (MAP_EVENT name and hint, .34)
-	"湾区地震": "Bay Area Quake",
+	"大裁员": "Layoffs",
 	"躲开地上的红圈": "dodge the red circles",
 	"狂风": "Gale",
 	"风往东刮，逆风走慢": "the wind blows east; slower into it",
@@ -1661,6 +1661,38 @@ const EN := {
 	"流量来了，人没扛住": "The traffic came; you didn't hold",
 	"被流量冲走了": "Swept away by the traffic",
 	"KPI 完成了，人没了": "KPI met, person gone",
+	# 硅谷 as a campus (0.7.0, BayArea): its street names, billboards, stone signs and the banners
+	# the plane tows
+	"园区大道": "Campus Blvd",
+	"内卷路": "Rat Race Rd",
+	"摸鱼路": "Slacker Ln",
+	"加班路": "Overtime Rd",
+	"OKR 路": "OKR Rd",
+	"对齐路": "Alignment Rd",
+	"抓手路": "Leverage Ln",
+	"闭环路": "Closed Loop Rd",
+	"打卡街": "Clock-In St",
+	"复盘街": "Retro St",
+	"赋能街": "Empower St",
+	"降本街": "Cost Cut St",
+	"上线街": "Ship It St",
+	"回滚街": "Rollback St",
+	"周报街": "Status Report St",
+	"颗粒度街": "Granularity St",
+	"画饼街": "Big Promise St",
+	"你的下一个同事是 AI": "Your next coworker is an AI",
+	"还在手写代码？": "Still writing code by hand?",
+	"B 轮已融 · 疯狂招人": "Series B raised. Hiring like mad",
+	"让 Agent 替你开会": "Let an agent take your meetings",
+	"上云吧，首月免费": "Move to the cloud. Month one free",
+	"下一个独角兽就是你": "You're the next unicorn",
+	"大模型，小预算": "Big model, small budget",
+	"降本增效，从今天开始": "Do more with less. Starting today",
+	"%d 号楼": "Bldg %d",
+	"急招！待遇面议": "Now hiring! Pay: let's talk",
+	"全员大会下午 3 点": "All-hands at 3 pm",
+	"融资成功，今晚团建": "We raised! Team dinner tonight",
+	"本周上线，不许请假": "Ship week. No time off",
 }
 
 ## localStorage key the loading page reads the language from (web/loading.js; as Device's
@@ -1705,7 +1737,7 @@ static func current() -> String:
 static func apply(code: String) -> void:
 	TranslationServer.set_locale(code)
 	# On the web this is the tab title.
-	DisplayServer.window_set_title(TranslationServer.translate("硅谷幸存者"))
+	DisplayServer.window_set_title(TranslationServer.translate("大厂幸存者"))
 	# Mirrored for the loading page (web/loading.js), which shows the name before the game, and
 	# its saved settings, can be read.
 	if OS.has_feature("web"):

@@ -1,6 +1,6 @@
 # apps/survivors
 
-`survivors.lab115.com` —— 硅谷幸存者（Silicon Valley Survivors；`.19`–`0.4.1` 叫「大厂幸存者」Big Tech Survivors），一个 Godot 4.7 做的割草游戏。
+`survivors.lab115.com` —— 大厂幸存者（Tech Survivors，`0.7.0` 起；`0.4.2`–`0.6.x` 叫「硅谷幸存者」Silicon Valley Survivors，`.19`–`0.4.1` 叫「大厂幸存者」Big Tech Survivors），一个 Godot 4.7 做的割草游戏。
 
 **`0.4.1` 起根路径直接进游戏，官网在 `/guide/`**（用户：首页改成直接进入游戏，现在的首页换个 path）：nginx 把根路径一律 302 到 `/play/`，参数原样带上（302 不是 301，浏览器不会永久记住，以后还能改）。`.39`–`0.4.0` 不带参数的根路径是官网、带参数的才进游戏；`.39` 前游戏就在根路径。官网是一页（玩法、职业、属性、武器、被动、升级、培训、地图、难度、打卡点、怪物图鉴、成就、问答），构建镜像时由 `game/tools/dump_compendium.gd` 从游戏数据导出、`game/tools/build_site.py` 拼成一个图片全部内嵌的 HTML，所以内容永远和线上游戏一致，存下来离线也能看。以前的游戏链接（战绩图二维码 `?from=share`、测试模式 `?debug=1`、各渠道的 `?from=`）照旧进游戏，印出去的二维码不用换。游戏里没有链到官网的地方，官网只能直接打开 `/guide/`。存档在浏览器 IndexedDB 的 `/userfs` 库和 localStorage 里，按域名不按路径，挪路径不丢。清老 PWA 缓存的 `index.service.worker.js` 和分享预览图 `index.png` 在根路径各留一份。
 
