@@ -95,10 +95,10 @@ const GROUPS := ["生存", "战斗", "职业", "地图", "加班", "彩蛋"]
 ## from 0.3.0; both are gold now.
 ## Each tier paid 工资 for 培训 .96–0.3.38 (¥200 / 400 / 800 / 8,888); nothing since 0.4.0.
 const TIERS := {
-	"platinum": {"name": "白金", "color": Color("6c8ebf")},
-	"gold": {"name": "黄金", "color": Color("d49a12")},
-	"silver": {"name": "白银", "color": Color("8a909c")},
-	"bronze": {"name": "青铜", "color": Color("b8733a")},
+	"platinum": {"name": "白金", "color": Color("6c8ebf"), "medal": "medal_platinum"},
+	"gold": {"name": "黄金", "color": Color("d49a12"), "medal": "medal_gold"},
+	"silver": {"name": "白银", "color": Color("8a909c"), "medal": "medal_silver"},
+	"bronze": {"name": "青铜", "color": Color("b8733a"), "medal": "medal_bronze"},
 }
 ## The 成就 page says how many players have each (rate()): from the live data (AchievementRates,
 ## written by tools/achievement_rates.py at each release) once it holds MIN_PLAYERS players; until

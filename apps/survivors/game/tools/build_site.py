@@ -2,7 +2,8 @@
 """Builds the 官网 (survivors.lab115.com/guide/ since 0.4.1, the root before; the game being at
 /play/, where the root now sends people) as one self-contained HTML
 file: every picture inlined, no fonts or scripts from anywhere else, so the same file also works
-saved and opened offline. The words and numbers come from the game itself, dumped by
+saved and opened offline. The soco-st illustrations (0.7.1) come inlined too, from
+assets/soco-st/guide/ beside the art directory (WebP, made by tools/prepare_soco_st.gd). The words and numbers come from the game itself, dumped by
 tools/dump_compendium.gd, so the site can't drift from what is live:
 
     godot --headless --path . -s tools/dump_compendium.gd -- /tmp/compendium.json
@@ -46,6 +47,20 @@ def art(name: str, size: int = 56, label: str = "") -> str:
     return f'<img class="art" data-art="{esc(name)}" width="{size}" height="{size}" alt="{esc(label)}" loading="lazy">'
 
 
+# Where the soco-st illustrations are (main() sets it beside the art directory).
+SOCO_DIR = pathlib.Path("assets/soco-st/guide")
+
+
+def soco(name: str, height: int, label: str = "") -> str:
+    """A soco-st illustration (0.7.1, the user: 图都做) inlined, `height` css px tall, as wide as
+    its shape. Empty if the file isn't there, so the page still builds without them."""
+    path = SOCO_DIR / f"{name}.webp"
+    if not path.exists():
+        return ""
+    data = base64.b64encode(path.read_bytes()).decode()
+    return f'<img class="soco" style="height:{height}px" src="data:image/webp;base64,{data}" alt="{esc(label)}">'
+
+
 def logo(height: int) -> str:
     """The logo's badge (0.5.8), at its own shape: taller than wide, unlike art()'s square."""
     return f'<img class="art" data-art="logo_badge" width="{round(height * 316 / 504)}" height="{height}" alt="">'
@@ -56,9 +71,12 @@ def clock(seconds: float) -> str:
     return f"{seconds // 60}:{seconds % 60:02d}"
 
 
-def section(anchor: str, title: str, intro: str, body: str) -> str:
-    return (f'<section id="{anchor}"><h2><span class="mark">{esc(title)}</span></h2>'
-            + (f'<p class="intro">{intro}</p>' if intro else "") + body + "</section>")
+def section(anchor: str, title: str, intro: str, body: str, pictures: str = "") -> str:
+    """With `pictures` (soco-st's, 0.7.1), they sit beside the intro, or under it on a phone."""
+    opening = f'<p class="intro">{intro}</p>' if intro else ""
+    if pictures:
+        opening = f'<div class="intro-row">{opening}<div class="soco-set">{pictures}</div></div>'
+    return f'<section id="{anchor}"><h2><span class="mark">{esc(title)}</span></h2>' + opening + body + "</section>"
 
 
 def jobs_section(data: dict) -> str:
@@ -70,7 +88,7 @@ def jobs_section(data: dict) -> str:
         lines = "、".join(f"「{esc(line)}」" for line in job["lines"])
         cards.append(f"""<article class="card job">
 <div class="head">{art(job['art'], 64, job['name'])}<div><h3>{esc(job['name'])}</h3>
-<p class="muted">{esc(job['pitch'])}</p></div></div>
+<p class="muted">{esc(job['pitch'])}</p></div>{soco("job_" + job['art'], 78)}</div>
 <p class="stats"><span>生命 <b>{number(job['hp'])}</b></span><span>护甲 <b>{number(job['armor'])}</b></span><span>移速 <b>{number(job['speed'])}</b></span></p>
 <p class="weapon">{art(weapon['art'], 28)}专属武器 <b>{esc(weapon['name'])}</b> {tag(kind)}</p>
 <p class="weapon">技能 <b>{esc(job['ultimate']['name'])}</b>（击杀充能）：{esc(job['ultimate']['text'])}</p>
@@ -240,7 +258,11 @@ def upgrades_section(data: dict) -> str:
     prefixes = {}
     for game_map in data["maps"]:
         prefixes.setdefault(game_map["rank_prefix"], []).append(game_map["name"])
-    ranks = "；".join(f"{esc('、'.join(names))} {esc(prefix)}1、{esc(prefix)}2…" for prefix, names in prefixes.items())
+    # No map's name while there's only the one (0.7.0, the user: 不要地图名, over 硅谷 L1).
+    if len(data["maps"]) == 1:
+        ranks = "；".join(f"{esc(prefix)}1、{esc(prefix)}2…" for prefix in prefixes)
+    else:
+        ranks = "；".join(f"{esc('、'.join(names))} {esc(prefix)}1、{esc(prefix)}2…" for prefix, names in prefixes.items())
     job_levels = " / ".join(str(level) for level in data["job_weapon_levels"])
     # The whole curve (.72, the user: 升一级要的经验全都列出来放到网站上): each level, what the next one
     # takes and the total from level 1. The steps are read off the curve, not written in.
@@ -338,7 +360,7 @@ def objects_section(data: dict) -> str:
              f"金色工位三张都是史诗或传说（传说 {percent(objects['golden_desk_legendary'])}）。"),
     ]
     return section("objects", "地图上的东西", "开局地图上什么都没有，快递、会议室、工位都是到点在你身边冒出来，就在屏幕里，过一会儿不用就没了。今日规则里有几条会让其中一样来得更勤。",
-                   f'<div class="grid">{"".join(cards)}</div>')
+                   f'<div class="grid">{"".join(cards)}</div>', soco("section_objects", 96, "快递"))
 
 
 def difficulty_section(data: dict) -> str:
@@ -371,7 +393,7 @@ boss 朝你走 {number(pacing['walk_seconds'])} 秒（在屏幕里才算），�
 <div class="scroll"><table class="nums"><tr><th>时间</th><th>出场生命</th><th>伤害</th><th>经验</th></tr>{slot_rows}</table></div>
 <p class="muted">出场生命已经乘上那一刻的生命倍率和地图的倍率。伤害是碰到它的伤害，招式的伤害见<a href="#bestiary">怪物图鉴</a>。</p></article>"""
     return section("difficulty", "难度", "一局越往后越难：怪越刷越多、越来越抗打，每两分钟来一个 boss。",
-                   f'<div class="grid wide">{curve_card}{waves_card}{bosses_card}</div>')
+                   f'<div class="grid wide">{curve_card}{waves_card}{bosses_card}</div>', soco("boss_deadline", 96))
 
 
 def map_plan(game_map: dict) -> str:
@@ -430,6 +452,9 @@ def map_plan(game_map: dict) -> str:
 
 def maps_section(data: dict) -> str:
     cards = []
+    # The one map on offer goes unnamed (0.7.0, the user: 不要地图名): its card is headed by its
+    # difficulty, not 硅谷.
+    one_map = len(data["maps"]) == 1
     for game_map in data["maps"]:
         difficulty = game_map["difficulty"]
         hard = "基准难度" if difficulty["hp"] <= 1.0 else f"怪物生命 ×{number(difficulty['hp'])} · 伤害 ×{number(difficulty['damage'])} · 刷怪 ×{number(difficulty['spawn'])}"
@@ -439,18 +464,18 @@ def maps_section(data: dict) -> str:
         # The link to the map's landmarks only when it has some (none on 硅谷 since 0.7.0).
         landmarks_link = f'<a href="#landmarks-{esc(game_map["id"])}">{len(game_map["landmarks"])} 个地标 ›</a>　' if game_map["landmarks"] else ""
         cards.append(f"""<article class="card map">
-<h3>{esc(game_map['name'])} <span class="stars" title="难度 {game_map['stars']} 星">{"★" * game_map['stars']}<span class="off">{"★" * (game_map['max_stars'] - game_map['stars'])}</span></span></h3>
+<h3>{"难度" if one_map else esc(game_map['name'])} <span class="stars" title="难度 {game_map['stars']} 星">{"★" * game_map['stars']}<span class="off">{"★" * (game_map['max_stars'] - game_map['stars'])}</span></span></h3>
 {map_plan(game_map)}
 <p class="muted">{esc(hard)} · 职级 {esc(game_map['rank_prefix'])}1、{esc(game_map['rank_prefix'])}2…</p>
 <p><b>分区</b>：{esc('、'.join(game_map['districts']))}</p>
-<p><b>天气</b>（{clock(event['at'])} 起，持续 {number(event['seconds'])} 秒，每天从 {len(data['weathers'])} 种里抽一种）：</p><ul>{weathers}</ul>
+<div class="soco-set side">{soco("weather_wind", 38, "狂风")}{soco("weather_rain", 42, "下雨")}</div><p><b>天气</b>（{clock(event['at'])} 起，持续 {number(event['seconds'])} 秒，每天从 {len(data['weathers'])} 种里抽一种）：</p><ul>{weathers}</ul>
 <p><b>boss</b>：2:00、4:00、6:00、8:00 各从 5 个里抽一个（每天换），见<a href="#bestiary">怪物图鉴</a></p>
 <p>{landmarks_link}<a href="#bestiary">怪物 ›</a></p></article>""")
     # Only 硅谷 is on offer since .99 (Maps.ORDER), so the text speaks of the one map and the
     # 还在装修 line goes when nothing is coming (Maps.COMING_SOON empty).
     soon = "、".join(COMING_SOON_NAMES.get(city, city) for city in data["coming_soon"])
     soon_line = f'<p class="muted soon">还在装修：{esc(soon)}</p>' if soon else ""
-    return section("maps", "地图", "现在只有硅谷一张地图：一片空旷的地，没有边，往哪边走都走不到头（0.5.4 起；之前是四边围着栅栏的方形地）；"
+    return section("maps", "地图", "现在只有一张地图：一片空旷的地，没有边，往哪边走都走不到头（0.5.4 起；之前是四边围着栅栏的方形地）；"
                    "整张图是一片园区：草地和行道树上散着户外工位、懒人沙发、乒乓球台、咖啡车这些小景，路边立着各家公司的门牌，路牌都是大厂梗；"
                    "隔几个街区有一条园区大道，两边是广告牌，天上偶尔飞过拖着横幅的小飞机（0.7.0 起没有地标、高速和铁轨）。"
                    "5:00 来一次天气，天气和 4 个 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
@@ -488,7 +513,8 @@ def bestiary_section(data: dict) -> str:
     speeds = [job["speed"] for job in data["jobs"]]
     return section("bestiary", "怪物图鉴", f"一共 {total} 种。boss 一局 4 个，2:00、4:00、6:00、8:00 各从 5 个里抽一个（每天换），招式固定。"
                    f"boss 的伤害还要减去你的护甲；距离是游戏里的像素，人物每秒走 {span(speeds)}。",
-                   f'<h3 class="sub">小怪</h3><div class="grid">{mobs}</div><h3 class="sub">boss</h3><div class="tabs">{"".join(tabs)}</div>{"".join(panels)}')
+                   f'<h3 class="sub">小怪</h3><div class="grid">{mobs}</div><h3 class="sub">boss</h3><div class="tabs">{"".join(tabs)}</div>{"".join(panels)}',
+                   soco("boss_pie_boss", 104, "老板") + soco("boss_ai", 104, "AI") + soco("boss_server_elite", 96, "服务器"))
 
 
 def _mob_card(enemy: dict) -> str:
@@ -514,7 +540,8 @@ def _boss_card(enemy: dict) -> str:
     said = [("出场", lines.get("arrive", "")), ("出招", " / ".join(lines.get("attack", []))),
             (f"{clock(enemy['phase_two_at'])} 二阶段", lines.get("phase2", "")), ("打死你", lines.get("kill", "")), ("被打死", lines.get("death", ""))]
     said_html = "".join(f"<li><span class=\"said\">{esc(when)}</span>「{esc(words)}」</li>" for when, words in said if words)
-    where = f'{clock(enemy["at"])} 出场 · {esc("、".join(enemy["maps"]))}' if enemy["maps"] else ""
+    # Which maps it comes on only while there's more than one (0.7.0: no map's name for the one).
+    where = f'{clock(enemy["at"])} 出场' + (f' · {esc("、".join(enemy["maps"]))}' if len(enemy["maps"]) > 1 else "") if enemy["maps"] else ""
     return f"""<article class="card boss"><div class="head">{art(enemy['art'], 64, enemy['name'])}<div><h3>{esc(enemy['name'])}</h3>
 <p class="muted">{where}</p></div></div><p>{esc(enemy['note'])}</p>
 <p class="stats"><span>出场生命 <b>{number(round(enemy['hp_then']))}</b></span><span>碰到 <b>{number(round(enemy['contact'], 1))}</b></span><span>速度 <b>{number(enemy['speed'])}</b></span><span>经验 <b>{enemy['xp']}</b></span></p>
@@ -534,7 +561,7 @@ def achievements_section(data: dict) -> str:
     counts = " · ".join(f"{name} {sum(1 for item in shown if item['tier'] == tier_id)} 个" for tier_id, (name, _) in TIERS.items())
     # No prize since 0.4.0 (the user: 成就保留，不给任何东西只是成就; a tier's 工资 .96–0.3.x).
     return section("achievements", "成就", f"一共 {len(shown)} 个，按难度分档：{counts}。只是成就，不给任何东西。达成率是游戏里显示的数。",
-                   f'<div class="grid">{"".join(cards)}</div>')
+                   f'<div class="grid">{"".join(cards)}</div>', soco("section_achievements", 100, "奖杯"))
 
 
 def faq_section(data: dict) -> str:
@@ -550,7 +577,7 @@ def faq_section(data: dict) -> str:
         ("为什么不能选职业？", "每局都是今日局：同一天所有人用同一个职业，遇到同样的天气和 boss，比谁撑得久。每 5 天每个职业都会轮到一次。"),
     ]
     rows = "".join(f"<details><summary>{esc(question)}</summary><p>{esc(answer)}</p></details>" for question, answer in items)
-    return section("faq", "问答", "", f'<div class="faq">{rows}</div>')
+    return section("faq", "问答", "", f'<div class="faq">{rows}</div>', soco("section_faq", 64))
 
 
 def how_section(data: dict) -> str:
@@ -608,6 +635,13 @@ h2{font-size:28px;margin:0 0 6px;font-weight:900}
 h2 .mark{background:linear-gradient(transparent 60%,var(--brand) 60%);padding:0 4px}
 h3.sub{font-size:18px;margin:22px 0 10px}
 p.intro{color:var(--muted);margin:0 0 14px;max-width:760px}
+.intro-row{display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between;margin:0 0 14px}
+.intro-row p.intro{margin:0;flex:1 1 320px}
+.soco-set{display:flex;gap:10px;align-items:flex-end;flex-shrink:0}
+.intro-row .soco-set{margin-left:auto}
+.soco-set.side{float:right;margin:0 0 6px 12px}
+img.soco{width:auto;display:block}
+.card .head img.soco{margin-left:auto;flex-shrink:0}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(200px,1fr))}
 .grid.wide{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .grid.how{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
@@ -666,7 +700,7 @@ details summary{cursor:pointer;font-weight:700;font-size:13px;margin-top:6px}
 .faq details summary{font-size:15px}
 .faq details p{margin:8px 0 0}
 footer{text-align:center;color:var(--muted);font-size:12px;padding:24px 16px 40px}
-@media (max-width:560px){header.hero h1{font-size:34px}h2{font-size:24px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.grid.wide{grid-template-columns:1fr}}
+@media (max-width:560px){.intro-row img.soco{max-height:72px}.card .head img.soco{max-height:60px}header.hero h1{font-size:34px}h2{font-size:24px}.grid{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}.grid.wide{grid-template-columns:1fr}}
 """
 
 SCRIPT = """
@@ -730,6 +764,8 @@ def main() -> None:
     if len(sys.argv) != 4:
         sys.exit("usage: build_site.py <compendium.json> <art dir> <out.html>")
     data = json.loads(pathlib.Path(sys.argv[1]).read_text(encoding="utf-8"))
+    global SOCO_DIR
+    SOCO_DIR = pathlib.Path(sys.argv[2]).parent / "soco-st" / "guide"
     out = pathlib.Path(sys.argv[3])
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(build(data, pathlib.Path(sys.argv[2])), encoding="utf-8")

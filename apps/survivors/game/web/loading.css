@@ -488,6 +488,26 @@ body {
 	}
 }
 
+/* --- soco-st's office block, under the tip (0.7.1) ------------------------------------------ */
+
+.ld-office {
+	width: min(52%, 230px);
+	margin-top: 18px;
+	opacity: 0;
+	animation: ld-office-in 0.7s ease-out 0.4s forwards;
+}
+
+@keyframes ld-office-in {
+	from {
+		opacity: 0;
+		transform: translateY(10px);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
 /* A narrow phone (0.5.8): the badge beside the name takes 1.13em, so the name comes down a size
    to keep the two on a 320-wide screen. */
 @media (max-width: 370px) {
@@ -506,6 +526,11 @@ body {
 	.ld-tip {
 		margin-top: 12px;
 	}
+
+	/* No room for the office block on a phone on its side. */
+	.ld-office {
+		display: none;
+	}
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -515,7 +540,8 @@ body {
 	}
 
 	.ld-letter,
-	.ld-logo {
+	.ld-logo,
+	.ld-office {
 		opacity: 1;
 		transform: none;
 	}

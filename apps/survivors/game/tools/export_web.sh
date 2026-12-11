@@ -22,6 +22,8 @@ mkdir -p "$out/loading"
 cp web/loading.css web/loading.js "$out/loading/"
 cp assets/art/coder.svg assets/art/bug.svg assets/art/ping.svg assets/art/ghost404.svg assets/art/star_gold.svg assets/art/logo_badge.svg "$out/loading/"
 cp assets/fonts/Nunito.ttf "$out/loading/"
+# soco-st's office block under the tip (0.7.1), the same picture the home screen shows.
+cp assets/soco-st/ui/office_campus.png "$out/loading/"
 # PWA is off, but browsers from the PWA days still run its caching worker; this replacement
 # clears it out (see the file). Keep it until nobody can still have the old one.
 cp tools/service_worker_removal.js "$out/index.service.worker.js"

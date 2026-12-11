@@ -5,20 +5,23 @@ extends SceneTree
 ## logo's badge and the name over a few of the cast (until then the cast alone, no name). Drawn
 ## at SCALE times the layout below to stay sharp.
 ##
-## It sets text, which needs a renderer: run it without --headless (the window can sit off screen).
+## It sets text, which needs a renderer: run it on the virtual screen, which writes the picture
+## into OUT_DIR (--out; assets/splash.png without it), then copy that over assets/splash.png:
 ##
-##   godot --path . --position -4000,-4000 -s tools/render_splash.gd
+##   tools/godot_xvfb.sh OUT_DIR -s tools/render_splash.gd -- --out=/out/splash.png
 
 const SIZE := Vector2i(600, 340)
 const SCALE := 3
 ## [art, frame height in px, feet position]: the cast along the bottom, the badge's programmer
 ## being the one in the middle of it all.
 const CAST := [
-	["palm", 120, Vector2(46, 326)], ["palm", 104, Vector2(556, 322)],
 	["bug", 46, Vector2(150, 326)], ["ping", 42, Vector2(210, 318)],
 	["meeting", 48, Vector2(270, 328)], ["ghost404", 50, Vector2(330, 322)],
 	["mail", 44, Vector2(390, 328)], ["techdebt", 50, Vector2(450, 326)],
 ]
+## soco-st's office block at both ends (0.7.1, the user: 图都做; two palms until then, gone from
+## the map in 0.7.0): [height, feet position, mirrored], the left one turned to face the middle.
+const OFFICES := [[100, Vector2(66, 330), true], [100, Vector2(536, 330), false]]
 const BADGE_HEIGHT := 176
 const TITLE_SIZE := 64
 const TAGLINE := "躲开 Bug、会议和 Deadline，看你能撑多久"
@@ -40,7 +43,15 @@ func _initialize() -> void:
 	var page := ColorRect.new()
 	page.color = Art.PAPER_SOFT
 	page.size = SIZE * SCALE
+	# The game's theme, for its fonts: without it the tagline's Chinese came from the system's
+	# fonts on a Mac and was missing on the virtual screen, which has none (0.7.1).
+	page.theme = UiKit.build_theme()
 	_viewport.add_child(page)
+	for office: Array in OFFICES:
+		var block := _office(office[0], office[2])
+		var block_feet: Vector2 = office[1] * SCALE
+		block.position = block_feet - Vector2(block.size.x / 2.0, block.size.y)
+		page.add_child(block)
 	for member: Array in CAST:
 		var picture := _art(member[0], member[1])
 		var feet: Vector2 = member[2] * SCALE
@@ -74,10 +85,27 @@ func _process(_delta: float) -> bool:
 	_frames += 1
 	# A few frames for the containers to lay out and the viewport to draw.
 	if _frames == 4:
-		_viewport.get_texture().get_image().save_png("res://assets/splash.png")
-		print("wrote assets/splash.png")
+		var out := "res://assets/splash.png"
+		for argument in OS.get_cmdline_user_args():
+			if argument.begins_with("--out="):
+				out = argument.trim_prefix("--out=")
+		_viewport.get_texture().get_image().save_png(out)
+		print("wrote ", out)
 		quit()
 	return false
+
+
+## soco-st's office block (Art.ILLUSTRATION_DIR) `height` tall, flipped if `mirrored`.
+func _office(height: float, mirrored: bool) -> TextureRect:
+	var image := Image.load_from_file(Art.ILLUSTRATION_DIR + "office_campus.png")
+	if mirrored:
+		image.flip_x()
+	var picture := TextureRect.new()
+	picture.texture = ImageTexture.create_from_image(image)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT
+	picture.size = Vector2(height * image.get_width() / float(image.get_height()), height) * SCALE
+	return picture
 
 
 ## An SVG from assets/art rasterised at its drawn size (not the imported texture, which is only

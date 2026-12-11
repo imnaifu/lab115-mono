@@ -100,9 +100,9 @@
 		return node;
 	}
 
-	function picture(name, className, parent) {
+	function picture(name, className, parent, extension) {
 		var image = element('img', className, parent);
-		image.src = 'loading/' + name + '.svg';
+		image.src = 'loading/' + name + '.' + (extension || 'svg');
 		image.alt = '';
 		image.draggable = false;
 		// Without the art (a local export without tools/export_web.sh), leave a gap, not a
@@ -176,6 +176,9 @@
 		percent.textContent = '0%';
 
 		var tip = element('div', 'ld-tip', page);
+		// soco-st's office block under the tip (0.7.1, the user: 图都做), fading in as the page
+		// settles; loading.css hides it where the screen is too short for it.
+		picture('office_campus', 'ld-office', page, 'png');
 		var tips = shuffled(text.tips);
 		var tipIndex = 0;
 		var tipShownAt = performance.now();

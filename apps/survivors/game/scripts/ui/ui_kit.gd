@@ -211,6 +211,22 @@ class ToggleSwitch extends Button:
 		draw_arc(center, KNOB / 2.0 - 1.0, 0.0, TAU, 32, Art.INK, UiKit.OUTLINE, true)
 
 
+## A soco-st illustration (Art.illustration) `height` tall, as wide as its own shape.
+static func illustration(illustration_name: String, height: float, tint: Color = Color.WHITE) -> TextureRect:
+	var picture := TextureRect.new()
+	picture.texture = Art.illustration(illustration_name)
+	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	# The sizes are ints: whole-number division would round the width down to a multiple of height.
+	var width := height * picture.texture.get_width() / float(picture.texture.get_height())
+	picture.custom_minimum_size = Vector2(width, height)
+	picture.size = picture.custom_minimum_size
+	picture.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	picture.modulate = tint
+	return picture
+
+
 static func icon(art: String, icon_size: float, tint: Color = Color.WHITE) -> TextureRect:
 	var picture := TextureRect.new()
 	picture.texture = Art.texture(art)

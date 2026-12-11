@@ -32,6 +32,9 @@ const TITLE_SIZE := 44
 ## as shares of the name's font size, so the two shrink together when the name has to.
 const TITLE_BADGE_HEIGHT := 1.4
 const TITLE_BADGE_GAP := 0.3
+## The office block under the home screen's tiles (0.7.1): hidden below the first, at most the second.
+const TITLE_OFFICE_MIN_HEIGHT := 72.0
+const TITLE_OFFICE_MAX_HEIGHT := 190.0
 const LOW_HP_RATIO := 0.35
 ## How red the screen's edges flash for a hit just taken (of the low-health vignette's full red).
 const HURT_FLASH := 0.6
@@ -1337,6 +1340,16 @@ func _show_title() -> void:
 	var below := UiKit.filler()
 	below.size_flags_stretch_ratio = 1.4
 	column.add_child(below)
+	# The room under the tiles holds soco-st's office block (0.7.1, the user: 图都做), drawn as big as
+	# that room allows up to its own size, and only where there's enough of it to read.
+	var office := UiKit.illustration("office_campus", 0.0)
+	office.custom_minimum_size = Vector2.ZERO
+	office.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	office.offset_top = 10.0
+	below.add_child(office)
+	below.resized.connect(func() -> void:
+		office.visible = below.size.y >= TITLE_OFFICE_MIN_HEIGHT
+		office.offset_bottom = -maxf(0.0, below.size.y - 10.0 - TITLE_OFFICE_MAX_HEIGHT))
 	# Rebuilt on every orientation change, mid-run too, when the title is hidden; and twice in a
 	# frame can happen, so only a start button still on screen takes the focus.
 	if game.state == Game.State.TITLE:
@@ -2421,7 +2434,15 @@ func _show_end() -> void:
 	var title := UiKit.label(title_text, 30, "heavy")
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	left.add_child(title)
+	title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	# With the run's soco-st picture before it (0.7.1, the same as the 战绩图's: ShareCard.picture_for),
+	# beside the title rather than over it, so the page grows only a little and shrinks no more.
+	var title_row := HBoxContainer.new()
+	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	title_row.add_theme_constant_override("separation", 10)
+	title_row.add_child(UiKit.illustration(ShareCard.picture_for(game), 56 if portrait else 48))
+	title_row.add_child(title)
+	left.add_child(title_row)
 	# One line since 0.5.3: 第 52 局 · 设计师 · 精简编制 · 合围加倍. The date went (every run is the
 	# day's, 今日局), and the 规则卡 / 今日规则 line (0.4.5) folded in by name alone.
 	var sub_parts := PackedStringArray([tr("第 %d 局") % (game.runs_before + 1), tr(Jobs.data(game.player.job)["name"])])
@@ -2941,11 +2962,22 @@ func _stat_cell(caption: String, value: String) -> Control:
 
 
 func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
-	# The tiers at a glance, hardest first: 白金 0/3 · 黄金 1/8 · ...
-	var tallies := PackedStringArray()
+	# The tiers at a glance, hardest first, each with its medal (0.7.1): 白金 0/3, 黄金 1/8, ...
+	var tally_note := UiKit.panel(UiKit.box(Art.SKY_LIGHT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(12, 6, 12, 6)))
+	var tallies := HFlowContainer.new()
+	tallies.add_theme_constant_override("h_separation", 14)
+	tallies.add_theme_constant_override("v_separation", 4)
+	tally_note.add_child(tallies)
 	for count: Array in Achievements.tier_counts():
-		tallies.append("%s %d/%d" % [tr(Achievements.TIERS[count[0]]["name"]), count[1], count[2]])
-	body.add_child(_collection_note(" · ".join(tallies)))
+		var tier: Dictionary = Achievements.TIERS[count[0]]
+		var tally := HBoxContainer.new()
+		tally.add_theme_constant_override("separation", 4)
+		tally.add_child(UiKit.illustration(tier["medal"], 22))
+		var tally_label := UiKit.label("%s %d/%d" % [tr(tier["name"]), count[1], count[2]], 12)
+		tally_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		tally.add_child(tally_label)
+		tallies.add_child(tally)
+	body.add_child(tally_note)
 	for group: String in Achievements.GROUPS:
 		# A group with nothing shown gets no heading (职业 since 0.4.6: its 敲钟 and 职业满贯 retired).
 		if not Achievements.shown().any(func(entry: Dictionary) -> bool: return entry["group"] == group):
@@ -2967,7 +2999,7 @@ func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 			var lines := [tr(entry["text"]), Achievements.rate_text(entry["id"])]
 			# No 奖金 line since 0.4.0 (the user: 不给任何东西只是成就); ¥ and 已入账 .96–0.3.x.
 			var tier := Achievements.tier_of(entry["id"])
-			var badge := [tr(tier["name"]), tier["color"]]
+			var badge := [tr(tier["name"]), tier["color"], tier["medal"]]
 			grid.add_child(_collection_card(entry["art"], tr(entry["name"]), lines, done, counted if not done else [], portrait, badge))
 
 
@@ -3271,6 +3303,9 @@ func _collection_card(art: String, title: String, lines: Array, done: bool, coun
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_row.add_child(name_label)
 		var colour: Color = badge[1]
+		# The tier's medal before its tag (0.7.1), faded with it until earned.
+		if badge.size() > 2:
+			name_row.add_child(UiKit.illustration(badge[2], 20, Color.WHITE if done else Color(1, 1, 1, 0.35)))
 		name_row.add_child(UiKit.tag(badge[0], colour if done else Color(colour, 0.35), Art.PAPER))
 		text.add_child(name_row)
 	for line: String in lines:
@@ -3874,9 +3909,18 @@ func _board_line(record: Dictionary) -> Control:
 	row.add_theme_constant_override("separation", 8)
 	strip.add_child(row)
 	# JSON numbers come back as floats: 1, not 1.0.
-	var rank := UiKit.label(str(int(record.get("rank", 0))), 15, "display")
-	rank.custom_minimum_size.x = 30
-	row.add_child(rank)
+	var place := int(record.get("rank", 0))
+	if place >= 1 and place <= 3:
+		# The top three get soco-st's numbered medal in place of the number (0.7.1, the user: 图都做).
+		var medal_slot := CenterContainer.new()
+		medal_slot.custom_minimum_size.x = 30
+		medal_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		medal_slot.add_child(UiKit.illustration("medal_rank_%d" % place, 28))
+		row.add_child(medal_slot)
+	else:
+		var rank := UiKit.label(str(place), 15, "display")
+		rank.custom_minimum_size.x = 30
+		row.add_child(rank)
 	var job: String = str(record.get("job", ""))
 	if Jobs.JOBS.has(job):
 		row.add_child(UiKit.icon(Jobs.data(job)["art"], 22))

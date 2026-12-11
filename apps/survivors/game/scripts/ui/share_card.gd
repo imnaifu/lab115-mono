@@ -84,6 +84,16 @@ const LONG_ROASTS := ["熬到期权能卖了", "比大多数创业公司活得�
 const ENDLESS_ROASTS := ["老板都走了，你还在卷", "卷到最后的人，就是你", "通宵到天亮，工位就是家"]
 const EARLY_SECONDS := 180.0
 const ENDLESS_SECONDS := 1200.0
+## The soco-st picture by how the run went (0.7.1, the user: 图都做; picture_for): the run so far
+## (paused), the full hour or past ENDLESS_SECONDS, a boss's kill, the rest. Two of each where
+## soco-st draws a man and a woman alike, taken in turn by the run's number: no job is said to be
+## either.
+const PICTURES := {
+	"ongoing": ["end_working", "end_working_f"],
+	"long": ["end_cheer"],
+	"boss": ["end_boss"],
+	"down": ["end_tired", "end_tired_f"],
+}
 ## Shared from the pause screen, mid-run.
 const ONGOING_ROASTS := ["还在搬砖，你能撑多久？", "人还在，项目也还在", "先截个图，万一待会儿没了"]
 
@@ -143,11 +153,22 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	headline.add_child(UiKit.label(headline_text, 32 * SCALE, "heavy"))
 
 	column.add_child(UiKit.gap(6 * SCALE))
+	# The clock with the run's picture beside it (0.7.1), as tall as the clock and its caption, so
+	# the card grows no taller.
+	var clock_row := HBoxContainer.new()
+	clock_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	clock_row.add_theme_constant_override("separation", 14 * SCALE)
+	column.add_child(clock_row)
+	clock_row.add_child(UiKit.illustration(picture_for(game, ongoing), 74 * SCALE))
+	var clock_column := VBoxContainer.new()
+	clock_column.add_theme_constant_override("separation", 0)
+	clock_column.alignment = BoxContainer.ALIGNMENT_CENTER
+	clock_row.add_child(clock_column)
 	var seconds := floori(game.elapsed)
-	column.add_child(_centered(UiKit.label("%02d:%02d" % [floori(seconds / 60.0), seconds % 60], 56 * SCALE, "display")))
+	clock_column.add_child(_centered(UiKit.label("%02d:%02d" % [floori(seconds / 60.0), seconds % 60], 56 * SCALE, "display")))
 	# What the big clock is (0.4.1; 离上市还差 3:21 under 10:00 and 10:00 下班，又加班 2:10 past it
 	# until then).
-	column.add_child(_centered(UiKit.label("存活时间", 13 * SCALE, "muted")))
+	clock_column.add_child(_centered(UiKit.label("存活时间", 13 * SCALE, "muted")))
 
 	column.add_child(UiKit.gap(10 * SCALE))
 	var grade_pill := UiKit.panel(UiKit.box(Art.INK, Color.TRANSPARENT, 0, UiKit.PILL, Vector4(16, 6, 16, 6) * SCALE))
@@ -247,6 +268,20 @@ func capture() -> Image:
 
 static func grade(level: int) -> String:
 	return Maps.rank_of(level)
+
+
+## The soco-st picture for how the run went (PICTURES); the end screen shows it too.
+static func picture_for(game: Game, ongoing: bool = false) -> String:
+	var kind := "down"
+	var killer := game.telemetry.last_hurt_by
+	if ongoing:
+		kind = "ongoing"
+	elif game.full_hour() or game.elapsed >= ENDLESS_SECONDS:
+		kind = "long"
+	elif Spawner.ENEMY_TYPES.has(killer) and Spawner.ENEMY_TYPES[killer].get("elite", false):
+		kind = "boss"
+	var pictures: Array = PICTURES[kind]
+	return pictures[game.runs_before % pictures.size()]
 
 
 ## The weapon that dealt the most damage this run, or "".

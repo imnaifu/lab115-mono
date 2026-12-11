@@ -9,6 +9,9 @@ extends RefCounted
 
 const ART_DIR := "res://assets/art/"
 const BUILDING_DIR := "res://assets/soco-st/"
+## The other soco-st illustrations the screens show (0.7.1): medals, the end screen's pictures,
+## the title's office block. Already trimmed and sized by tools/prepare_soco_st.gd.
+const ILLUSTRATION_DIR := "res://assets/soco-st/ui/"
 const FONT_DIR := "res://assets/fonts/"
 
 ## The UI follows the Sokosoko design system (modelled on soco-st.com, where the buildings come
@@ -64,6 +67,7 @@ const PINK := Color("ff8fa0")
 
 static var _textures := {}
 static var _buildings := {}
+static var _illustrations := {}
 static var _fonts := {}
 
 
@@ -71,6 +75,13 @@ static func texture(art_name: String) -> Texture2D:
 	if not _textures.has(art_name):
 		_textures[art_name] = load(ART_DIR + art_name + ".svg")
 	return _textures[art_name]
+
+
+## A soco-st illustration from ILLUSTRATION_DIR (PNG, not SVG like the rest of the art).
+static func illustration(illustration_name: String) -> Texture2D:
+	if not _illustrations.has(illustration_name):
+		_illustrations[illustration_name] = load(ILLUSTRATION_DIR + illustration_name + ".png")
+	return _illustrations[illustration_name]
 
 
 ## Scale factor that draws the art's frame `size` logical pixels tall.
