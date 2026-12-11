@@ -147,6 +147,19 @@ const HEIGHTS := {
 ## (up to three a block until then) are gone, the companies' logos taking their place.
 const CAMPUS_SCENES := ["coffee_cart", "bike_campus", "shuttle_stop"]
 const CAMPUS_SCENE_CHANCES := [0.5]
+## Which companies a run shows, by its language (0.8.8, the user: 中文广告牌和英文能分开吗，中文是国内
+## 大厂，英文是海外大厂): the stone signs, the big logos, the shuttles and the billboards keep to the
+## language's own list (City.shows_brand). Picking one draws the same random numbers either way, so
+## the same blocks get a sign, a logo or a billboard in both languages; only the company on it
+## changes. (A billboard is set by its width, which its line sets, so what stands beside it shifts a
+## little between the languages: so it did before the split, the two languages' lines never being
+## the same length.)
+const BRANDS_BY_LANGUAGE := {
+	"zh": ["tencents", "alipapa", "bytehop", "baidoo", "meituantuan", "pinduoshao", "jingxi", "huawhy",
+		"bigrice", "slowhand", "netodd", "beepbeep"],
+	"en": ["pear", "goggle", "beta", "envy", "nutflix", "linkedout", "sailsforce", "microhard", "amazin",
+		"closedai", "tesler", "oober", "deepmine"],
+}
 ## A company's stone sign by the road on this share of the blocks (City._place_monument, 0.7.0):
 ## the parody big-tech companies of BRANDS, not the bank, the station, the burger bar or the stadium.
 ## 0.8.2 (the user: 多一点大厂 logo，多加一些大厂的名字): twice as many, and the Chinese companies
@@ -165,8 +178,10 @@ const LIVERIES := {"shuttle_top": ["pear", "goggle", "beta", "envy", "nutflix", 
 	"microhard", "amazin", "closedai", "tesler", "tencents", "alipapa", "bytehop", "meituantuan",
 	"pinduoshao", "jingxi", "huawhy"]}
 ## The billboards beside the 园区大道, one every other block where the green freeway signs stood
-## (City._place_billboard, 0.7.0): parody ads, a line and a company, in the run's language. Lines
-## only China gets (砍一刀, 遥遥领先, 养猪, 打工人, 大力出奇迹) gave way in 0.8.8 to ones anyone gets.
+## (City._place_billboard, 0.7.0): parody ads, a line and a company, in the run's language. Only the
+## language's own companies' (BRANDS_BY_LANGUAGE, 0.8.8), so the Chinese companies' lines are read in
+## Chinese alone and keep their China-only jokes (砍一刀, 遥遥领先…: swapped for plainer ones and
+## back again within 0.8.8, once the split meant no one reads them in English).
 const BILLBOARDS := [
 	{"text": "你的下一个同事是 AI", "brand": "beta"},
 	{"text": "还在手写代码？", "brand": "goggle"},
@@ -185,16 +200,16 @@ const BILLBOARDS := [
 	{"text": "下一步棋，我替你下", "brand": "deepmine"},
 	{"text": "充值才能变强", "brand": "tencents"},
 	{"text": "今晚 12 点，全场 5 折", "brand": "alipapa"},
-	{"text": "再刷一条就睡", "brand": "bytehop"},
+	{"text": "大力出奇迹", "brand": "bytehop"},
 	{"text": "有问题？先搜一下", "brand": "baidoo"},
 	{"text": "30 分钟送达，超时免单", "brand": "meituantuan"},
-	{"text": "便宜到不敢相信", "brand": "pinduoshao"},
+	{"text": "砍一刀，帮帮忙", "brand": "pinduoshao"},
 	{"text": "今天下单，明天到", "brand": "jingxi"},
-	{"text": "折叠屏，再折一次", "brand": "huawhy"},
+	{"text": "遥遥领先", "brand": "huawhy"},
 	{"text": "性价比之王", "brand": "bigrice"},
 	{"text": "慢慢来，比较快", "brand": "slowhand"},
-	{"text": "每日登录，奖励翻倍", "brand": "netodd"},
-	{"text": "司机已到，请快下楼", "brand": "beepbeep"},
+	{"text": "做游戏，也养猪", "brand": "netodd"},
+	{"text": "打工人，车已到", "brand": "beepbeep"},
 ]
 ## What the little plane overhead tows now and then (BannerPlane, 0.7.0), in turn.
 const BANNERS := ["急招！待遇面议", "全员大会下午 3 点", "融资成功，今晚团建", "本周上线，不许请假"]

@@ -924,6 +924,10 @@ func _photograph_map_signs() -> void:
 			freeway_sign.toward_south = freeway["south"]
 			samples.append(freeway_sign)
 	for ad: Dictionary in constants.get("BILLBOARDS", []):
+		# Only the language's own companies' (City.shows_brand, 0.8.8): the others never go up, and
+		# should the language change mid-run, _stand_up photographs what comes as it comes.
+		if not City.shows_brand(ad["brand"]):
+			continue
 		var billboard := Billboard.new()
 		billboard.text = TranslationServer.translate(ad["text"])
 		billboard.brand = City.brand_entry(ad["brand"])
@@ -931,7 +935,7 @@ func _photograph_map_signs() -> void:
 	# The companies' big logos (0.8.2), one each.
 	for id: String in constants.get("MONUMENT_BRANDS", []):
 		var entry: Dictionary = City.brand_entry(id)
-		if entry.has("icon") or entry.has("badge"):
+		if (entry.has("icon") or entry.has("badge")) and City.shows_brand(id):
 			var sculpture := LogoSculpture.new()
 			sculpture.brand = entry
 			samples.append(sculpture)

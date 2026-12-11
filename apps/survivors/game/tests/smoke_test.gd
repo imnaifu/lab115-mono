@@ -460,6 +460,20 @@ func _report() -> int:
 		_outcome(), _game.elapsed, _game.level, _game.kills, _upgrades_taken, _peak_enemies,
 		_game.player.hp, _game.player.max_hp])
 	print("[smoke] naps=%d" % _game.naps)
+	# The companies on the signs, logos and billboards built so far: the run's language's own
+	# (City.shows_brand, 0.8.8: 国内大厂 in Chinese, 海外大厂 in English).
+	var companies_seen := {}
+	var pending: Array[Node] = [_game]
+	while not pending.is_empty():
+		var node: Node = pending.pop_back()
+		# Not the 2.5D view's photo studios (SubViewports with a copy of each sign they photograph).
+		if node is SubViewport:
+			continue
+		if node is Billboard or node is MonumentSign or node is LogoSculpture:
+			var company: String = node.brand.get("text", "?")
+			companies_seen[company] = companies_seen.get(company, 0) + 1
+		pending.append_array(node.get_children())
+	print("[smoke] companies seen=%s" % [companies_seen])
 	# 刷新 left against bosses down: each boss adds one (Game.BOSS_REROLLS, 0.8.7), after the
 	# reroll check spent the run's own at the first milestone level-up.
 	print("[smoke] rerolls left=%d bosses killed=%d luck=%.0f" % [_game.player.rerolls, _game.telemetry._bosses_killed,

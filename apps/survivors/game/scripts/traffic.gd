@@ -106,7 +106,11 @@ func tick(delta: float, view: Rect2) -> void:
 					var car := Vector2i(column * 2 + (1 if northbound else 0), roundi(at_y - shift))
 					var art: String = vehicles[floori(_city.noise(car.x, car.y, 23) * vehicles.size())]
 					if liveries.has(art):
-						var brands: Array = liveries[art]
+						# Only the language's own companies' shuttles (City.shows_brand, 0.8.8); all of
+						# them should a language have none among the liveries.
+						var brands: Array = (liveries[art] as Array).filter(func(id: String) -> bool: return City.shows_brand(id))
+						if brands.is_empty():
+							brands = liveries[art]
 						art += "_" + brands[floori(_city.noise(car.x, car.y, 29) * brands.size())]
 					car_spots.append([spot, northbound, car, art])
 	for art: String in _drawings(vehicles, liveries):

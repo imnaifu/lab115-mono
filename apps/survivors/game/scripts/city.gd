@@ -792,10 +792,18 @@ func _place_freeway_sign(content: Dictionary, block: Vector2i) -> float:
 	return at.x + FreewaySign.SIZE.x / 2.0
 
 
+## Whether a company is one the run's language shows (the map's BRANDS_BY_LANGUAGE, 0.8.8: 国内大厂
+## in Chinese, 海外大厂 in English); every company on a map without that list.
+static func shows_brand(id: String) -> bool:
+	var by_language: Dictionary = Maps.current.get_script_constant_map().get("BRANDS_BY_LANGUAGE", {})
+	return by_language.is_empty() or (by_language.get(Lang.current(), []) as Array).has(id)
+
+
 ## A billboard beside the 园区大道 (0.7.0, the map's BILLBOARDS), near the block's corner: the
 ## block's own ad, the same one whenever the block comes back. Returns its east edge.
 func _place_billboard(content: Dictionary, block: Vector2i) -> float:
-	var ads: Array = Maps.current.get_script_constant_map().get("BILLBOARDS", [])
+	var ads: Array = (Maps.current.get_script_constant_map().get("BILLBOARDS", []) as Array).filter(
+		func(ad: Dictionary) -> bool: return City.shows_brand(ad["brand"]))
 	if ads.is_empty():
 		return -INF
 	var ad: Dictionary = ads[floori(_noise(block.x, block.y, 31) * ads.size())]
@@ -844,7 +852,7 @@ func _place_campus_scenes(content: Dictionary, rng: RandomNumberGenerator, const
 func _place_logo(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, area: Rect2, spots: Array[Vector2]) -> void:
 	var brands: Array = (constants.get("MONUMENT_BRANDS", []) as Array).filter(func(id: String) -> bool:
 		var entry: Dictionary = Maps.current.BRANDS[id]
-		return entry.has("icon") or entry.has("badge"))
+		return (entry.has("icon") or entry.has("badge")) and City.shows_brand(id))
 	if brands.is_empty() or rng.randf() >= constants.get("LOGO_CHANCE", 0.0):
 		return
 	var id: String = brands[rng.randi() % brands.size()]
@@ -882,7 +890,8 @@ static func _clear_of(spot: Vector2, spots: Array[Vector2]) -> bool:
 ## behind the block's south road, between `left` and `right`: one of MONUMENT_BRANDS and a building
 ## number. Walked through, like the billboards.
 func _place_monument(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, left: float, right: float, feet_y: float) -> void:
-	var brands: Array = constants.get("MONUMENT_BRANDS", [])
+	var brands: Array = (constants.get("MONUMENT_BRANDS", []) as Array).filter(
+		func(id: String) -> bool: return City.shows_brand(id))
 	if brands.is_empty() or rng.randf() >= constants.get("MONUMENT_CHANCE", 0.0):
 		return
 	var brand: String = brands[rng.randi() % brands.size()]
