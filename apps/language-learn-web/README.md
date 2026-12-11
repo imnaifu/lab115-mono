@@ -43,7 +43,7 @@ cd server && npm test                        # API 的端到端测试（用本�
 | `src/scenes/<id>/content.ts` | 场景的词、人物（名字和声音）、所有台词；不碰 three.js，录音脚本也读它 |
 | `src/scenes/<id>/index.ts` | 场景的 3D：搭场景、地面和碰撞、镜头参数、每个人的对话和场景反馈 |
 | `src/scenes/village/` | 村子：词表（id 存进了用户的词卡，别改名）、买水果的对话、地形、天空、草、树、水果摊、Rosie |
-| `src/scenes/hospital/` | 医院：词表、六个任务的对话（`dialogue.ts`）、医院专用道具（`props.ts`）、医护人员的衣着（`people.ts`）、房间布局和每个任务开始时的场景状态（`index.ts`） |
+| `src/scenes/hospital/` | 医院：词表、六个任务的对话（`dialogue.ts`）、医院专用道具（`props.ts`，含宝宝：自己的宝宝跟主角同一种动物，育婴室另外三个是小猪、小猫、小羊）、医护人员是什么动物、穿什么（`people.ts`）、房间布局和每个任务开始时的场景状态（`index.ts`） |
 | `src/engine/game.ts` | 所有场景共用的页面：主角、跟随镜头、点东西、标签、词卡、生词本、开始卡片 |
 | `src/engine/scene.ts` | 场景要交给引擎的东西（接口） |
 | `src/engine/nav.ts` | 室内寻路（网格 A*）：点人或地面时绕开墙和家具走过去 |
@@ -64,10 +64,11 @@ cd server && npm test                        # API 的端到端测试（用本�
 | `tools/voice/` | 录音脚本（`npm run voice`），依赖单独安装，不进网站构建 |
 | `src/world/renderer.ts` | 离屏渲染 → 泛光（仅高画质）→ 细描边 + 调色 → 草最后单独画（不描边） |
 | `src/world/toon.ts` | 材质：两阶柔和明暗、世界坐标的笔触纹理、边缘光 |
-| `src/world/person.ts` | 人物骨架（场景里的人） |
-| `src/world/npc.ts` | 场景里的人：站姿、看人、说话、挥手点头；衣着由场景加 |
+| `src/world/person.ts` | 场景里的大人：和主角一样简单的动物（一种毛色、豆豆眼、每种一个特征），比主角高、圆身子大头；Rosie 是小猪，医院里 Linda 猫、Maya 羊、Dr. Lee 狗、Grace 考拉、Dr. Patel 狮子、Dr. Brown 大象 |
+| `src/world/clothes.ts` | 大人的工作服和配件：围裙、V 领、胸牌、眼镜、白大褂、领带、领结、听诊器、手术帽、挂表 |
+| `src/world/npc.ts` | 场景里的人：站姿、看人、说话（头轻轻点）、挥手点头；衣着由场景加 |
 | `src/world/indoor.ts` | 室内通用件：地板、带门窗的墙（镜头被挡时降成矮墙）、桌椅柜子水槽钟画等家具 |
-| `src/world/critter.ts` | 主角的三种动物造型（和 person.ts 同样的关节，外加尾巴、耳朵） |
+| `src/world/critter.ts` | 主角的三种动物造型（和 person.ts 同样的关节） |
 | `src/world/player.ts` | 主角：病号服、走路、碰撞（地面由场景给）、动作、换造型 |
 | `src/ui/*.ts` | 单词面板、对话面板、生词本（`wordBook.ts`）、3D 标签 |
 | `src/multiplayer/connection.ts` | 多人：连游戏服务器（Nakama）、进场景的房间、断线重连、收发位置和外观 |
@@ -86,7 +87,7 @@ cd server && npm test                        # API 的端到端测试（用本�
 
 ## 多人
 
-同一个场景里的人能看到彼此走动：角色、英文名（头顶）、病号服、抱着的宝宝 / 安全座椅、腕带、坐在床上、正在和场景里的人说话（名字旁一个对话图标）。对话、剧情、NPC 都只在自己的浏览器里跑，各走各的。
+同一个场景里的人能看到彼此走动：角色、英文名（头顶）、病号服、腕带、坐在床上、正在和场景里的人说话（名字旁一个对话图标）。对话、剧情、NPC 都只在自己的浏览器里跑，各走各的。
 
 - 登录还是 Logto。游戏服务器是 survivors 的那个 Nakama（https://nakama.lab115.com），lingo 的服务端在 `apps/survivors/nakama/modules/lingo.lua`（登录钩子、找房间、在线人数）和 `lingo_room.lua`（房间）。
 - 进 Nakama 用 custom id `logto_<Logto 用户 id>`，同时把 Logto 的 access token 交过去；Nakama 拿它问 Logto 的 `/api/my-account` 这是谁，对得上才放行，token 不留。lingo 的 Nakama 账号不写 display name（survivors 改名查重会查所有账号的 display name）。

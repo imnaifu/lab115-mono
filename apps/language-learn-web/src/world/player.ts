@@ -160,6 +160,10 @@ export class Player {
   }
 
   private avatar: AvatarId = 'fox';
+  /** Which animal the learner is (their baby in the hospital is the same). */
+  get animal(): AvatarId {
+    return this.avatar;
+  }
   private top = 1;
 
   /** Just the animal ('traveller'), or in a hospital gown. */

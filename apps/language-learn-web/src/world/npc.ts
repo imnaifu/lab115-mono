@@ -1,5 +1,5 @@
-// Someone in a scene the learner talks to, on the shared person rig: idle breathing, blinking,
-// a head that turns toward whoever they are talking to, a flapping mouth while they talk,
+// Someone in a scene the learner talks to, on the shared animal rig (person.ts): idle breathing,
+// blinking, a head that turns toward whoever they are talking to and bobs while they talk,
 // and wave / nod / head-shake reactions for the dialogue. What they wear is the scene's.
 
 import * as THREE from 'three';
@@ -37,8 +37,12 @@ const REST = {
 export function buildNpc({ style, pose, lookTarget, dress }: NpcOptions): NpcBody {
   const rig = buildPerson(style);
   const group = rig.root;
-  // The body already casts shadows without taking them (person.ts); the clothes choose.
   dress?.(rig);
+  // Characters stay readable in the shade: they cast shadows but don't receive them, clothes
+  // included.
+  group.traverse((object) => {
+    if (object instanceof THREE.Mesh) object.receiveShadow = false;
+  });
 
   const rest = REST[pose];
   const leftShoulder = rig.shoulders[1];
@@ -55,6 +59,7 @@ export function buildNpc({ style, pose, lookTarget, dress }: NpcOptions): NpcBod
   const toTarget = new THREE.Vector3();
   const headWorld = new THREE.Vector3();
   const blink = blinker(rig.eyes);
+  const headRestY = rig.head.position.y;
   let waving = false;
   // Not everyone breathes in step.
   const phase = Math.random() * 10;
@@ -63,7 +68,8 @@ export function buildNpc({ style, pose, lookTarget, dress }: NpcOptions): NpcBod
     currentTime = time;
     rig.body.position.y = Math.sin(time * 1.8 + phase) * 0.006;
     blink(time);
-    rig.mouth.scale.y = talking ? 0.4 + Math.abs(Math.sin(time * 13)) * 1.0 : 0.4;
+    // No mouth to move: the head bobs a little in time with the words instead.
+    rig.head.position.y = headRestY + (talking ? Math.abs(Math.sin(time * 11)) * 0.012 : 0);
     if (!waving) {
       // Small idle gestures while talking, so they aren't statues.
       leftElbow.rotation.x = rest.elbow + (talking ? Math.sin(time * 2.6) * 0.12 : 0);

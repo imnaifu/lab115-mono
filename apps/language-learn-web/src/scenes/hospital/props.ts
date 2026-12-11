@@ -614,15 +614,38 @@ export function babyHat(color = '#f2b8c6'): THREE.Group {
 
 // ── The baby ────────────────────────────────────────────────────────────
 
+/** The learner's baby is the learner's own animal; the other families' newborns are others. */
+export type BabyKind = 'fox' | 'rabbit' | 'bear' | 'pig' | 'cat' | 'sheep';
+
+interface BabyLook {
+  fur: string;
+  ears: 'pointed' | 'long' | 'round' | 'small' | 'wool';
+  /** The one lighter mark (the fox's white lower face, the bear's muzzle, the pig's snout). */
+  mark?: string;
+  nose: string;
+}
+
+// The same colours as the grown-up animals (world/critter.ts, world/person.ts).
+const BABY_LOOKS: Record<BabyKind, BabyLook> = {
+  fox: { fur: '#dd7638', ears: 'pointed', mark: '#f8efe2', nose: '#3b2a22' },
+  rabbit: { fur: '#e2d3bf', ears: 'long', nose: '#e3999a' },
+  bear: { fur: '#93603f', ears: 'round', mark: '#e2c39c', nose: '#3b2a22' },
+  pig: { fur: '#f2b0b5', ears: 'small', mark: '#f7c6c9', nose: '#c46f7a' },
+  cat: { fur: '#cdc4b9', ears: 'pointed', nose: '#e39a9a' },
+  sheep: { fur: '#f1e8dc', ears: 'wool', nose: '#6b5a52' },
+};
+
 export interface Baby {
   group: THREE.Group;
   /** Wrapped in a plain towel just after birth, or swaddled in the striped blanket with a hat. */
   setLook(look: 'towel' | 'swaddle'): void;
+  /** Which animal (the learner can change theirs). */
+  setKind(kind: BabyKind): void;
   cry(seconds: number): void;
 }
 
-/** A newborn bundle lying on its back, head toward +z, face up. */
-export function buildBaby(hatColor = '#f2b8c6'): Baby {
+/** A newborn bundle lying on its back, head toward +z (the crown), face up. */
+export function buildBaby(kind: BabyKind, hatColor = '#f2b8c6'): Baby {
   const group = new THREE.Group();
   const inner = new THREE.Group();
   group.add(inner);
@@ -632,23 +655,61 @@ export function buildBaby(hatColor = '#f2b8c6'): Baby {
   bundle.rotation.x = Math.PI / 2;
   bundle.scale.set(1, 1, 0.8);
   inner.add(at(bundle, 0, 0.07, -0.03));
-  const head = sphere(0.072, '#f1c3a6', 16, 12);
-  inner.add(at(head, 0, 0.09, 0.15));
-  // Closed eyes (little arcs), a nose, and a mouth that opens to cry.
-  for (const side of [-1, 1]) {
-    const eye = mesh(new THREE.TorusGeometry(0.011, 0.003, 4, 8, Math.PI), toon('#5a3f3a'));
-    eye.rotation.x = -Math.PI / 2 + 0.5;
-    inner.add(at(eye, side * 0.025, 0.155, 0.175));
-  }
-  inner.add(at(sphere(0.008, '#e8ad92', 6, 4), 0, 0.162, 0.19));
-  const mouth = sphere(0.011, '#c9665e', 8, 6);
-  mouth.scale.set(1.3, 0.4, 0.6);
-  inner.add(at(mouth, 0, 0.152, 0.205));
+  // The head and face are rebuilt when the animal changes.
+  const head = new THREE.Group();
+  inner.add(head);
+  // A mouth only while crying: like the grown-ups, the baby has no mouth otherwise.
+  const mouth = sphere(0.011, '#8a3b36', 8, 6);
+  mouth.visible = false;
+  inner.add(at(mouth, 0, 0.158, 0.112));
   const hat = babyHat(hatColor);
   hat.rotation.x = 1.2;
   inner.add(at(hat, 0, 0.11, 0.18));
-  // A tiny fist by the face.
-  inner.add(at(sphere(0.02, '#f1c3a6', 8, 6), 0.05, 0.14, 0.09));
+
+  const setKind = (next: BabyKind) => {
+    head.clear();
+    const look = BABY_LOOKS[next];
+    head.add(at(sphere(0.075, look.fur, 16, 12), 0, 0.09, 0.15));
+    // Closed eyes (little arcs) and a nose dot, toward the chin from the middle of the face.
+    for (const side of [-1, 1]) {
+      const eye = mesh(new THREE.TorusGeometry(0.011, 0.003, 4, 8, Math.PI), toon('#241c18'));
+      eye.rotation.x = -Math.PI / 2 + 0.5;
+      head.add(at(eye, side * 0.026, 0.16, 0.165));
+    }
+    if (look.mark) {
+      const mark = sphere(0.036, look.mark, 12, 8);
+      mark.scale.set(1.2, 0.5, 1);
+      head.add(at(mark, 0, 0.152, 0.128));
+    }
+    if (next === 'pig') {
+      head.add(at(cylinder(0.022, 0.022, 0.02, look.mark!, 12), 0, 0.165, 0.13));
+    } else {
+      head.add(at(sphere(0.009, look.nose, 6, 4), 0, 0.167, 0.138));
+    }
+    // Ears at the crown end, poking out from under a hat.
+    for (const side of [-1, 1]) {
+      if (look.ears === 'pointed' || look.ears === 'small') {
+        const size = look.ears === 'pointed' ? 1 : 0.75;
+        const ear = mesh(new THREE.ConeGeometry(0.022 * size, 0.05 * size, 8), toon(look.fur));
+        ear.rotation.set(Math.PI / 2 - 0.5, 0, side * -0.4);
+        head.add(at(ear, side * 0.05, 0.13, 0.205));
+      } else if (look.ears === 'long') {
+        const ear = mesh(new THREE.CapsuleGeometry(0.015, 0.08, 4, 8), toon(look.fur));
+        ear.rotation.set(Math.PI / 2, side * 0.25, 0);
+        head.add(at(ear, side * 0.035, 0.12, 0.26));
+      } else if (look.ears === 'round') {
+        const ear = sphere(0.024, look.fur, 10, 8);
+        ear.scale.z = 0.6;
+        head.add(at(ear, side * 0.055, 0.14, 0.2));
+      } else {
+        head.add(at(sphere(0.026, '#ffffff', 8, 6), side * 0.035, 0.145, 0.205));
+      }
+    }
+    if (look.ears === 'wool') head.add(at(sphere(0.028, '#ffffff', 8, 6), 0, 0.155, 0.215));
+    // A tiny paw by the face.
+    head.add(at(sphere(0.02, look.fur, 8, 6), 0.05, 0.14, 0.09));
+  };
+  setKind(kind);
 
   let crying = 0;
   let time = 0;
@@ -656,6 +717,7 @@ export function buildBaby(hatColor = '#f2b8c6'): Baby {
     time = now;
     crying = Math.max(0, crying - delta);
     const wail = crying > 0 ? Math.abs(Math.sin(now * 9)) : 0;
+    mouth.visible = crying > 0;
     mouth.scale.set(1.3 + wail * 0.3, 0.4 + wail * 1.6, 0.6);
     inner.rotation.z = crying > 0 ? Math.sin(now * 18) * 0.05 : 0;
     // Breathing.
@@ -670,6 +732,7 @@ export function buildBaby(hatColor = '#f2b8c6'): Baby {
   return {
     group,
     setLook,
+    setKind,
     cry(seconds) {
       crying = seconds;
     },

@@ -393,12 +393,12 @@ function build(context: BuildContext): BuiltScene {
   scene.add(at(looseDiaper, EAST - 0.35, 0.92, -3.95));
   const looseDiaperHome = looseDiaper.position.clone();
   scene.add(at(tag(props.wipes(), 'wipes', 0.2), EAST - 0.32, 0.92, -3.65));
-  // Other families' newborns, asleep in front of the viewing window.
-  const newbornHats = ['#8fc3e6', '#f2b8c6', '#f6d36b'];
-  newbornHats.forEach((hat, index) => {
+  // Other families' newborns, asleep in front of the viewing window: a piglet, a kitten and a lamb.
+  const newborns: [props.BabyKind, string][] = [['pig', '#8fc3e6'], ['cat', '#f2b8c6'], ['sheep', '#f6d36b']];
+  newborns.forEach(([kind, hat], index) => {
     const crib = props.bassinet(hat === '#8fc3e6' ? '#bfdcf0' : '#f6c1cf');
     place(tag(crib.group, 'bassinet', 1.1), 7.0 + index * 1.0, -2.05, Math.PI / 2, [0.38, 0.25]);
-    const sleeper = props.buildBaby(hat);
+    const sleeper = props.buildBaby(kind, hat);
     sleeper.setLook('swaddle');
     sleeper.group.position.copy(crib.spot);
     sleeper.group.rotation.y = Math.PI / 2 * (index % 2 ? 1 : -1);
@@ -493,7 +493,9 @@ function build(context: BuildContext): BuiltScene {
   const leeCircle = circles.find((circle) => circle.x === positions.lee.x && circle.z === positions.lee.z)!;
 
   // ── The baby ──
-  const baby = props.buildBaby('#f2b8c6');
+  // The learner's baby is the same animal as the learner (updated as each task starts, in case
+  // they changed animal in between).
+  const baby = props.buildBaby(player.animal);
   tag(baby.group, 'baby', 0.3);
   const lengthStrip = new THREE.Group();
   const stripTexture = document.createElement('canvas');
@@ -533,7 +535,8 @@ function build(context: BuildContext): BuiltScene {
     baby.group.rotation.set(0, 0, 0);
     if (where === 'patel') {
       for (const shoulder of staff.patel.rig.shoulders) shoulder.rotation.x = -1.0;
-      baby.group.position.set(0, 0.18, 0.24);
+      // In front of the round body, at the arms' height.
+      baby.group.position.set(0, 0.3, 0.34);
       baby.group.rotation.y = Math.PI / 2;
       staff.patel.rig.torso.add(baby.group);
     } else if (where === 'warmer') {
@@ -569,6 +572,7 @@ function build(context: BuildContext): BuiltScene {
     laborMonitor.setOn(index >= 2);
     iceCup.visible = index >= 2;
     // The baby sleeps swaddled in the bassinet, except during the birth and the checkup.
+    baby.setKind(player.animal);
     baby.setLook(task === 'nursery' ? 'towel' : 'swaddle');
     revealed.weight = revealed.length = false;
     scale.show('0.0 lb');
