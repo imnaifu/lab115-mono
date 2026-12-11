@@ -1,6 +1,6 @@
 # lingo
 
-在一个个 3D 小场景里学英语（three.js）。没有课：带着自己的角色在场景里走，点任何东西听它的英文、看英文解释、存成词卡；跟场景里的人用英语办一件事。界面、词义、提示、台词全是英文（登录页和验证码邮件也指定英文，`ui_locales=en`）；只有单词面板和词卡另外给母语意思和例句翻译。首页（`/`）是一个 3D 小火车站，自己的角色站在月台上，右边浮着场景列表，每个场景有自己的地址（`/en/village`），单独打包、打开时才下载。现在有两个场景：村口水果摊（`/en/village`，跟摊主 Rosie 买水果）；医院（`/en/hospital`，演准妈妈：前台登记、跟护士说宫缩、打无痛、分娩、新生儿检查、出院前问问题，六个任务互不依赖、哪个先做都行，每次的周数、宫缩、疼痛分、男女、体重身长都随机，答案在左上角的「My notes」卡上）。
+在一个个 3D 小场景里学英语（three.js）。没有课：带着自己的角色在场景里走，点任何东西听它的英文、看英文解释、存成词卡；跟场景里的人用英语办一件事。界面、词义、提示、台词全是英文（登录页和验证码邮件也指定英文，`ui_locales=en`）；只有单词面板和词卡另外给母语意思和例句翻译。首页（`/`）是一个 3D 小火车站，自己的角色站在月台上，右边浮着场景列表，每个场景有自己的地址（`/en/village`），单独打包、打开时才下载。现在有三个场景：村口水果摊（`/en/village`，跟摊主 Rosie 买水果）；咖啡馆（`/en/cafe`，Corner Café：点饮料、点吃的、听号取餐、饮料做错了跟店员说、问座位有没有人，五个任务随便哪个先做，每次点什么、几号、要不要加热、座位有没有人都随机，要点的东西画在左上角的「Your order」卡上）；医院（`/en/hospital`，前台登记、跟护士说宫缩、打无痛、分娩、新生儿检查、出院前问问题，六个任务互不依赖、哪个先做都行，每次的周数、宫缩、疼痛分、男女、体重身长都随机，答案在左上角的「My notes」卡上）。
 
 ```bash
 npm install
@@ -43,6 +43,7 @@ cd server && npm test                        # API 的端到端测试（用本�
 | `src/scenes/<id>/content.ts` | 场景的词、人物（名字和声音）、所有台词；不碰 three.js，录音脚本也读它 |
 | `src/scenes/<id>/index.ts` | 场景的 3D：搭场景、地面和碰撞、镜头参数、每个人的对话和场景反馈 |
 | `src/scenes/village/` | 村子：词表（id 存进了用户的词卡，别改名）、买水果的对话、地形、天空、草、树、水果摊、Rosie |
+| `src/scenes/cafe/` | 咖啡馆：词表、五个任务的对话和价钱（`dialogue.ts`）、点单卡上的图（`icons.ts`）、店里的东西（`props.ts`：咖啡机、点心柜、杯子、杯盖、价目表…）、布局和每个任务的动作（`index.ts`） |
 | `src/scenes/hospital/` | 医院：词表、六个任务的对话（`dialogue.ts`）、医院专用道具（`props.ts`，含宝宝：方块头的人类宝宝，自己的宝宝每次进来随机一种肤色，育婴室另外还有三个）、医护人员的身高和站姿（`people.ts`）、房间布局和每个任务开始时的场景状态（`index.ts`） |
 | `src/engine/game.ts` | 所有场景共用的页面：主角、跟随镜头、点东西、标签、词卡、生词本、开始卡片 |
 | `src/engine/scene.ts` | 场景要交给引擎的东西（接口） |
@@ -62,12 +63,12 @@ cd server && npm test                        # API 的端到端测试（用本�
 | `src/speech.ts` | 播放录音；没有录音时用浏览器朗读 |
 | `src/voiceKey.ts` | 录音文件名 = 声音 + 句子的哈希（浏览器和录音脚本共用） |
 | `tools/voice/` | 录音脚本（`npm run voice`），依赖单独安装，不进网站构建 |
-| `tools/characters/` | 生成 `src/world/heads.png`（要 ffmpeg 和 Kenney 包的 `Textures` 目录） |
+| `tools/characters/` | 生成 `src/world/heads.png`（`python3 -I tools/characters/make-heads.py`，要 ffmpeg）；Kenney 原贴图和授权放在 `kenney-blocky/`，不进网站构建 |
 | `src/world/renderer.ts` | 离屏渲染 → 泛光（仅高画质）→ 细描边 + 调色 → 草最后单独画（不描边） |
 | `src/world/toon.ts` | 材质：两阶柔和明暗、世界坐标的笔触纹理、边缘光 |
 | `src/world/blocky.ts` | 所有角色的身体：Kenney「Blocky Characters」（CC0，kenney.nl/assets/blocky-characters）的六个方块，按它的贴图排布在代码里搭；场景里的人用 Kenney 的头（`heads.png`），主角是动物：方块头上画毛色、嘴套、鼻子、眼睛，头顶加方块耳朵（尖、长、圆、垂）；衣服在运行时画到身体、手臂和腿上 |
 | `src/world/heads.png` | 场景里每个人的头，每格一个；由 `tools/characters/make-heads.py` 从 Kenney 的贴图生成（有几个改了肤色、发色） |
-| `src/world/looks.ts` | 谁长什么样、穿什么：主角的 6 种动物、病号服，Rosie 和医院里的人；画在衣服上的细节（V 领、胸牌、眼镜、白大褂、领带、领结、听诊器、手术帽、挂表、围裙） |
+| `src/world/looks.ts` | 谁长什么样、穿什么：主角的 6 种动物、病号服，Rosie、咖啡馆的 Sam / Jo / Alex 和医院里的人；画在衣服上的细节（V 领、胸牌、眼镜、白大褂、领带、领结、听诊器、手术帽、挂表、围裙） |
 | `src/world/npc.ts` | 场景里的人：站姿、看人、说话（头轻轻点）、挥手点头 |
 | `src/world/indoor.ts` | 室内通用件：地板、带门窗的墙（镜头被挡时降成矮墙）、桌椅柜子水槽钟画等家具 |
 | `src/world/player.ts` | 主角：走路、碰撞（地面由场景给）、动作、换角色、换病号服 |
@@ -82,7 +83,7 @@ cd server && npm test                        # API 的端到端测试（用本�
 2. 在 `src/scenes/catalog.ts` 里加一项。
 3. `npm run voice` 录新句子。
 
-开发时（只在 `npm run dev`）控制台里有 `lingoGame`（正在跑的页面）；医院另有 `lingoHospital.goto('nursery')` 站到某个任务的人面前（`check-in` / `labor` / `epidural` / `delivery` / `nursery` / `recovery`）。
+开发时（只在 `npm run dev`）控制台里有 `lingoGame`（正在跑的页面）；咖啡馆有 `lingoCafe.goto('pick-up')`（`order-drink` / `order-food` / `pick-up` / `fix-order` / `find-seat`）；医院另有 `lingoHospital.goto('nursery')` 站到某个任务的人面前（`check-in` / `labor` / `epidural` / `delivery` / `nursery` / `recovery`）。
 
 画风是开阔、有绘画感的卡通渲染：两阶柔和明暗（阳光偏暖、阴影偏蓝）、边缘光、手绘笔触、细描边、越远越淡的空气透视、风吹草浪。模型全部用代码拼，没有外部素材；不用任何现成游戏的角色、地名、界面或音乐。手机等低画质设备关掉泛光、草和阴影贴图减量。
 

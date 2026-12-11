@@ -31,12 +31,15 @@ export interface NpcOptions {
   lookTarget: () => THREE.Vector3;
   /** Standing this far up (metres) on something unseen: a step behind a counter. */
   raised?: number;
+  /** Sitting with the legs straight out in front (on a chair): the scene puts their feet's
+   *  origin at the seat's height. */
+  seated?: boolean;
 }
 
 // Shoulder swing at rest; negative brings the arms forward.
 const REST = { counter: -0.55, standing: 0 };
 
-export function buildNpc({ who, height, pose, lookTarget, raised = 0 }: NpcOptions): NpcBody {
+export function buildNpc({ who, height, pose, lookTarget, raised = 0, seated = false }: NpcOptions): NpcBody {
   const { look, outfit } = PEOPLE[who];
   const rig = buildBlocky(look, outfit, height, who);
   const group = rig.root;
@@ -45,6 +48,9 @@ export function buildNpc({ who, height, pose, lookTarget, raised = 0 }: NpcOptio
   const rest = REST[pose];
   const [rightShoulder, leftShoulder] = rig.shoulders;
   for (const shoulder of rig.shoulders) shoulder.rotation.x = rest;
+  // As the learner sits (player.ts): no knees, so the legs go straight out.
+  if (seated) for (const hip of rig.hips) hip.rotation.x = -Math.PI / 2;
+  const sitDrop = seated ? rig.sitDrop : 0;
 
   let talking = false;
   let reaction: 'none' | 'nod' | 'shake' = 'none';
@@ -62,7 +68,7 @@ export function buildNpc({ who, height, pose, lookTarget, raised = 0 }: NpcOptio
   onFrame((time) => {
     currentTime = time;
     // Kenney's units: the whole character is 2.7 tall.
-    rig.body.position.y = Math.sin(time * 1.8 + phase) * 0.012;
+    rig.body.position.y = Math.sin(time * 1.8 + phase) * 0.012 - sitDrop;
     // No mouth to move: the head bobs a little in time with the words instead.
     rig.head.position.y = headRestY + (talking ? Math.abs(Math.sin(time * 11)) * 0.025 : 0);
     if (!waving) {

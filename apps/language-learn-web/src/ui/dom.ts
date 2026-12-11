@@ -54,8 +54,9 @@ export function icon(name: IconName): SVGSVGElement {
 
 /** Split an English sentence into word / non-word runs, keeping apostrophes in words. */
 export function tokenize(sentence: string): { text: string; isWord: boolean }[] {
-  return sentence.split(/([A-Za-z]+(?:'[A-Za-z]+)?)/).filter(Boolean).map((text) => ({
+  // Accented letters count as letters, so "café" stays one word.
+  return sentence.split(/([A-Za-zÀ-ÖØ-öø-ÿ]+(?:'[A-Za-zÀ-ÖØ-öø-ÿ]+)?)/).filter(Boolean).map((text) => ({
     text,
-    isWord: /^[A-Za-z]/.test(text),
+    isWord: /^[A-Za-zÀ-ÖØ-öø-ÿ]/.test(text),
   }));
 }

@@ -247,7 +247,7 @@ export function gownOutfit(look: Look): Outfit {
 
 // ── The people in the scenes ──
 
-export type PersonId = 'rosie' | 'linda' | 'maya' | 'grace' | 'lee' | 'patel' | 'brown';
+export type PersonId = 'rosie' | 'linda' | 'maya' | 'grace' | 'lee' | 'patel' | 'brown' | 'sam' | 'jo' | 'alex';
 
 const WHITE_COAT = '#f6f5f1';
 
@@ -306,5 +306,19 @@ export const PEOPLE: Record<PersonId, Character> = {
       hem: 0.4,
       details: all(coatFront('#f2e3b0'), bowTie('#e86f5a'), stethoscope, starBadge),
     },
+  },
+  // The café's two baristas, in the same rust apron over their own shirts, and a customer.
+  sam: {
+    look: { head: 7, skin: SKIN.dark },
+    outfit: { top: '#33363d', sleeves: 'short', trousers: '#3d3a36', shoes: '#2a2420', details: all(apron('#b3663f'), badge('#f2e3b0')) },
+  },
+  jo: {
+    look: { head: 8, skin: SKIN.fair },
+    outfit: { top: '#e9e4d8', sleeves: 'long', sleeveColour: '#e9e4d8', trousers: '#4a5568', shoes: '#5a3d2c', details: all(apron('#b3663f'), badge('#f2e3b0')) },
+  },
+  // At a table by the window: a mustard sweater.
+  alex: {
+    look: { head: 9, skin: SKIN.tan },
+    outfit: { top: '#d9a441', sleeves: 'long', trousers: '#4f6d8f', shoes: '#3a3230' },
   },
 };

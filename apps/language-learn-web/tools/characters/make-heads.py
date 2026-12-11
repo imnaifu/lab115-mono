@@ -8,12 +8,17 @@ texture holds the head's six faces. Some are recoloured here (skin, hair) so tha
 Kenney's faces make more different people. These are the people in the scenes; the
 learner's characters are animals, painted in blocky.ts.
 
-Usage (needs ffmpeg on PATH):
-    python3 -I tools/characters/make-heads.py <Kenney pack>/Models/Textures src/world/heads.png
+Kenney's textures are kept next to this script (kenney-blocky/, with the pack's licence), so
+the sheet can be made again without downloading the pack.
+
+Usage (needs ffmpeg on PATH), from apps/language-learn-web:
+    python3 -I tools/characters/make-heads.py
+    python3 -I tools/characters/make-heads.py <textures dir> <output png>
 """
 
 import subprocess
 import sys
+from pathlib import Path
 
 SOURCE_W, SOURCE_H = 512, 384
 COLUMNS = 4
@@ -33,6 +38,9 @@ HEADS = [
     ('j', {}),  # Dr. Lee
     ('q', {}),  # Dr. Patel
     ('i', {}),  # Dr. Brown: glasses and a grey moustache
+    ('f', {}),  # Sam, a barista at the café
+    ('c', {}),  # Jo, the other barista: ginger eyebrows and moustache
+    ('m', {}),  # Alex, a customer at the café
 ]
 
 
@@ -109,7 +117,9 @@ def bleed(pixels, steps):
 
 
 def main():
-    textures, output = sys.argv[1], sys.argv[2]
+    here = Path(__file__).resolve().parent
+    textures = sys.argv[1] if len(sys.argv) > 1 else str(here / 'kenney-blocky' / 'Textures')
+    output = sys.argv[2] if len(sys.argv) > 2 else str(here.parent.parent / 'src' / 'world' / 'heads.png')
     rows = (len(HEADS) + COLUMNS - 1) // COLUMNS
     sheet_w, sheet_h = SOURCE_W * COLUMNS, SOURCE_H * rows
     sheet = bytearray(bytes(BACKGROUND) * (sheet_w * sheet_h))

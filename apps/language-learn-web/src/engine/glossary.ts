@@ -41,7 +41,7 @@ export function addWordsToGlossary(words: readonly Word[]): void {
   for (const word of words) {
     const surfaces = [word.en, ...(word.plural ? [word.plural] : []), ...(word.forms ?? [])];
     for (const surface of surfaces) {
-      if (/^[A-Za-z']+$/.test(surface)) GLOSSARY.set(surface.toLowerCase(), word.def);
+      if (/^[A-Za-zÀ-ÖØ-öø-ÿ']+$/.test(surface)) GLOSSARY.set(surface.toLowerCase(), word.def);
       terms.push({ text: surface.toLowerCase(), wordId: word.id });
     }
   }

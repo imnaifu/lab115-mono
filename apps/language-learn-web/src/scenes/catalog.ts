@@ -41,6 +41,16 @@ export const SCENES: SceneEntry[] = [
     content: async () => (await import('./hospital/content')).content,
     load: async () => (await import('./hospital')).default,
   },
+  {
+    id: 'cafe',
+    lang: 'en',
+    title: 'Café',
+    subtitle: 'Order a coffee',
+    blurb: 'Five tasks in English, in any order: order a drink, order something to eat, pick up your drink, fix a wrong order, find a seat.',
+    cover: ['#ecd3b0', '#a9cbb7'],
+    content: async () => (await import('./cafe/content')).content,
+    load: async () => (await import('./cafe')).default,
+  },
 ];
 
 export function scenePath(entry: SceneEntry): string {

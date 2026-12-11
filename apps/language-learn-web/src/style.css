@@ -397,6 +397,13 @@ button.pill:hover { background: var(--paper-soft); }
 .shopping__items.is-done img { opacity: 0.35; }
 .shopping__check { color: var(--success); font: 700 12px/18px var(--font-sans); margin-top: var(--space-1); display: none; }
 .shopping__items.is-done + .shopping__check { display: block; }
+/* The café's order card: the same card, with the order number as a ticket among the pictures */
+.order__items { align-items: center; }
+.order__number {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 40px; height: 32px; padding: 0 var(--space-2);
+  border-radius: var(--radius-sm, 6px); background: var(--ink, #2e2a28); color: var(--paper); font: 700 15px/1 var(--font-sans);
+}
+.order__number.is-unknown { background: transparent; color: var(--ink-muted); border: 2px dashed currentColor; }
 
 /* ── Review modal ── */
 .modal-layer { position: absolute; inset: 0; z-index: 50; display: grid; place-items: center; padding: var(--space-4); }
