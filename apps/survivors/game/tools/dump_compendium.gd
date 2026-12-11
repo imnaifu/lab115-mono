@@ -336,13 +336,17 @@ func _weathers() -> Array:
 
 
 ## A run's schedule: the rings (Spawner.EVENTS) and the four bosses' times (each map's own bosses).
+## The fourth isn't called 最后一战 since 0.8.6 (the user: 已经没有最后的说法了): more come after it.
 func _events() -> Array:
 	var events := []
 	for event: Dictionary in Spawner.EVENTS:
 		if event.has("text"):
 			events.append({"at": event["at"], "kind": event["kind"], "text": event["text"]})
 	for slot in BossKits.SLOT_AT.size():
-		events.append({"at": BossKits.SLOT_AT[slot], "kind": "elite", "text": "最后一战" if slot == BossKits.SLOT_AT.size() - 1 else "boss"})
+		var text := "boss"
+		if slot == BossKits.SLOT_AT.size() - 1:
+			text = "boss，之后每 %d 分钟再来一个" % roundi(Spawner.ENDLESS_BOSS_EVERY / 60.0)
+		events.append({"at": BossKits.SLOT_AT[slot], "kind": "elite", "text": text})
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
 	return events
 
@@ -418,7 +422,10 @@ func _xp() -> Array:
 ## strength (BossKits.SLOT_STATS, whichever map's boss it is) and rhythm.
 func _pacing() -> Dictionary:
 	var minutes := []
-	for minute in range(0, int(Game.TEN_MINUTES / 60.0) + 1):
+	# Every minute to 10:00, then sparser to the 60:00 a run can last (a run has no ten-minute end
+	# since 0.4.1, so the table shouldn't stop there: 0.8.6, the user: 10min 也没有了).
+	var sampled: Array = range(0, int(Game.TEN_MINUTES / 60.0) + 1) + [15, 20, 30, 45, int(Game.ENDLESS_MAX_SECONDS / 60.0)]
+	for minute: int in sampled:
 		minutes.append({"minute": minute, "rate": Spawner.rate_at(minute * 60.0, 1.0), "hp": Spawner.hp_scale_at(minute * 60.0, 1.0)})
 	var waves := []
 	for wave: Dictionary in Spawner.WAVES:
@@ -434,7 +441,8 @@ func _pacing() -> Dictionary:
 			"damage": stats["damage"], "xp": stats["xp"]})
 	return {"minutes": minutes, "waves": waves, "boss_slots": slots, "walk_seconds": BossKits.WALK_SECONDS,
 		"phase_two_at": BossKits.PHASE_TWO_AT,
-		"hp_per_minute": Spawner.HP_PER_MINUTE, "max_alive": Spawner.MAX_ALIVE}
+		"hp_per_minute": Spawner.HP_PER_MINUTE, "hp_steps": Spawner.ENDLESS_HP_STEPS,
+		"boss_every": Spawner.ENDLESS_BOSS_EVERY, "max_alive": Spawner.MAX_ALIVE}
 
 
 

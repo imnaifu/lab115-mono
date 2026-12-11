@@ -370,26 +370,34 @@ def difficulty_section(data: dict) -> str:
     # The map's own health multiplier (硅谷 ×1.25 since .99) on top of the minute's in the table.
     map_hp = data["maps"][0]["difficulty"]["hp"]
     map_hp_note = f"；表里是每分钟的倍率，地图本身还要再 ×{number(map_hp)}" if map_hp != 1.0 else ""
+    # Health grows faster from each step's minute on (Spawner.ENDLESS_HP_STEPS), not +25% all run.
+    growth, hp_growth = pacing["hp_per_minute"], ""
+    for index, (minute, extra) in enumerate([[0, 0.0]] + pacing["hp_steps"]):
+        growth += extra
+        hp_growth += ("每分钟 +" if index == 0 else f"、{int(minute)}:00 起每分钟 +") + percent(growth)
     curve_card = f"""<article class="card"><h3>怪越来越多、越来越抗打</h3>
 <div class="scroll"><table class="nums"><tr><th>时间</th><th>每秒刷怪</th><th>怪物生命</th></tr>{minute_rows}</table></div>
-<p class="muted">每秒刷怪每 30 秒多 0.225 只、8:00 起每 30 秒多 0.5 只，一档一档往上涨（表里是每分钟开头那一档）。怪物生命每分钟 +{percent(pacing['hp_per_minute'])}，boss 也一样{map_hp_note}。场上到了 {pacing['max_alive']} 只就先停刷。</p></article>"""
+<p class="muted">每秒刷怪每 30 秒多 0.225 只、8:00 起每 30 秒多 0.5 只，一档一档往上涨（表里是那一分钟开头那一档，10:00 以后隔得更开）。怪物生命{hp_growth}，boss 也一样{map_hp_note}。场上到了 {pacing['max_alive']} 只就先停刷。</p></article>"""
 
     start, wave_rows = 0.0, []
     for wave in pacing["waves"]:
         total = sum(mob["weight"] for mob in wave["mix"])
         mobs = "".join(f'<span class="mob">{art(mob["art"], 24, mob["name"])}{esc(mob["name"])} {percent(mob["weight"] / total)}</span>' for mob in wave["mix"])
-        wave_rows.append(f'<li><span class="at">{clock(start)}–{clock(wave["until"])}</span><span>{mobs}</span></li>')
+        # The last mix lasts the rest of the run, not to its `until` (10:00).
+        span = f"{clock(start)} 起" if wave is pacing["waves"][-1] else f"{clock(start)}–{clock(wave['until'])}"
+        wave_rows.append(f'<li><span class="at">{span}</span><span>{mobs}</span></li>')
         start = wave["until"]
     rings = "、".join(f"{clock(event['at'])} {esc(event['text'].rstrip('！'))}" for event in data["events"] if event["kind"] == "ring")
     waves_card = f"""<article class="card"><h3>什么时候出什么小怪</h3><ol class="timeline">{"".join(wave_rows)}</ol>
 <p class="muted">另外还有包围圈：{rings}。</p></article>"""
 
-    slot_rows = "".join(f"<tr><td>{clock(slot['at'])}{' 最后一战' if index == len(pacing['boss_slots']) - 1 else ''}</td><td>{number(round(slot['hp_then'] * map_hp))}</td>"
-                        f"<td>{number(slot['damage'])}</td><td>{slot['xp']}</td></tr>" for index, slot in enumerate(pacing["boss_slots"]))
+    slot_rows = "".join(f"<tr><td>{clock(slot['at'])}</td><td>{number(round(slot['hp_then'] * map_hp))}</td>"
+                        f"<td>{number(slot['damage'])}</td><td>{slot['xp']}</td></tr>" for slot in pacing["boss_slots"])
+    boss_every = number(pacing["boss_every"] / 60)
     bosses_card = f"""<article class="card"><h3>boss 排期</h3>
-<p class="muted">一局 4 个 boss，2:00、4:00、6:00、8:00 各来一个，每个时间点每天从 5 个 boss 里抽一个（同一天每局一样）：同一时间点的生命、速度、伤害一样，招式不同（见<a href="#bestiary">怪物图鉴</a>）。
+<p class="muted">2:00、4:00、6:00、8:00 各来一个 boss，每个时间点每天从 5 个 boss 里抽一个（同一天每局一样）：同一时间点的生命、速度、伤害一样，招式不同（见<a href="#bestiary">怪物图鉴</a>）。8:00 之后每 {boss_every} 分钟再来一个，从所有 boss 里随机抽，一直到倒下。
 boss 朝你走 {number(pacing['walk_seconds'])} 秒（在屏幕里才算），出一招，再走，一直循环。攻击只有三类：近战（它自己冲、扫、跳、砸）、定点（地上出红色区域，到时间炸）、远程（发子弹）。
-前三个各是一类；最后一战两类两招轮流出，{clock(pacing['phase_two_at'])} 进二阶段：近战更宽更远、定点范围更大、远程更密。没打死的 boss 不会走，下一个照样到点来，场上最多同时 4 个。</p>
+前三个各是一类；8:00 那个两类两招轮流出，{clock(pacing['phase_two_at'])} 进二阶段：近战更宽更远、定点范围更大、远程更密。没打死的 boss 不会走，下一个照样到点来，场上的 boss 不限个数。</p>
 <div class="scroll"><table class="nums"><tr><th>时间</th><th>出场生命</th><th>伤害</th><th>经验</th></tr>{slot_rows}</table></div>
 <p class="muted">出场生命已经乘上那一刻的生命倍率和地图的倍率。伤害是碰到它的伤害，招式的伤害见<a href="#bestiary">怪物图鉴</a>。</p></article>"""
     return section("difficulty", "难度", "一局越往后越难：怪越刷越多、越来越抗打，每两分钟来一个 boss。",
@@ -511,7 +519,7 @@ def bestiary_section(data: dict) -> str:
         panels.append(f'<div class="panel" data-panel="{index}"><div class="grid wide">{elites}</div></div>')
     total = sum(len(group["enemies"]) for group in groups)
     speeds = [job["speed"] for job in data["jobs"]]
-    return section("bestiary", "怪物图鉴", f"一共 {total} 种。boss 一局 4 个，2:00、4:00、6:00、8:00 各从 5 个里抽一个（每天换），招式固定。"
+    return section("bestiary", "怪物图鉴", f"一共 {total} 种。boss 2:00、4:00、6:00、8:00 各从 5 个里抽一个（每天换），之后每 {number(data['pacing']['boss_every'] / 60)} 分钟从所有 boss 里随机来一个，招式固定。"
                    f"boss 的伤害还要减去你的护甲；距离是游戏里的像素，人物每秒走 {span(speeds)}。",
                    f'<h3 class="sub">小怪</h3><div class="grid">{mobs}</div><h3 class="sub">boss</h3><div class="tabs">{"".join(tabs)}</div>{"".join(panels)}',
                    soco("boss_pie_boss", 104, "老板") + soco("boss_ai", 104, "AI") + soco("boss_server_elite", 96, "服务器"))
@@ -596,12 +604,12 @@ def how_section(data: dict) -> str:
 <li>打死的怪掉经验星星，走近才会吸过来</li>
 <li>升级时三选一：拿武器还是拿被动</li>
 <li>开局前从 3 张<a href="#rules">规则卡</a>里选一张，这局一直有效；每天还有一条<a href="#daily-rules">今日规则</a></li>
-<li>每两分钟来一个 boss，一局 4 个、每天随机抽，打掉和升级一样选一张卡</li>
+<li>每两分钟来一个 boss，每天随机抽，打掉和升级一样选一张卡</li>
 <li>今日局：每天换一局，同一天每一局的职业、天气、boss 和规则卡都一样，升级卡每局都重新抽</li>
 <li>没有局外成长：同一天大家的开局都一样，比的是这一局怎么选</li>
 <li>没有通关，一直打到倒下，撑得越久越好，撑满 60 分钟自动结束。刷怪每 30 秒涨一档，8:00 起涨得快一倍多，不会突然跳；第 4 个 boss 之后每 2 分钟再来一个（从所有 boss 里随机抽）；怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%；撑过 5 分钟、15 分钟，撑到 20:00、30:00，撑满 60 分钟都有成就</li>
 {board}
-<li>只有一个模式，没有通关（0.4.1 起；0.3.29–0.4.0 撑到 10:00 算通关，更早要清完场；之前的「无尽模式」0.3.29 并进来了）</li></ul>
+<li>只有一个模式</li></ul>
 <h3>操作</h3><ul><li>手机：按住屏幕任意处拖动（可选陀螺仪）</li><li>电脑：WASD 或方向键</li></ul></article>
 <article class="card"><h3>一局的节奏</h3><p class="muted">每局都一样（5:00 的天气和每个 boss 是谁每天换）：</p><ol class="timeline">{rows}</ol></article>
 </div>""")
