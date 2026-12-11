@@ -67,17 +67,12 @@ var regen := 0.0
 var might := 1.0
 var cooldown_scale := 1.0
 ## 运气: makes rarer level-up cards and an extra card likelier (Upgrades.luck_factor,
-## extra_card_chance). From the 锦鲤 passive (and a desk's card); 打卡's luck landmarks and 培训 added
-## to it until 0.4.0.
-## At most MAX_LUCK, all of those together (.60, the user: 就算拉满也不能优秀比普通概率高, 运气封顶要
-## 保证场外所有 + 场内不会超过 170): until .97 at 170 优秀's 24 × 2.7 = 64.8 was just under 普通's 65
-## (25 / 25 / 22 / 19 / 10%); with luck lifting tiers half as much since .97 (Upgrades.luck_factor)
-## 普通 stays well ahead there (52 / 25 / 12 / 7 / 3%). Past it the card isn't offered
-## (Upgrades._passive_open).
-const MAX_LUCK := 170.0
-var luck := 0.0:
-	set(value):
-		luck = minf(value, MAX_LUCK)
+## extra_card_chance). Only from the 锦鲤 passive since 0.8.7 (a desk's card gave some until then;
+## 打卡's luck landmarks and 培训 until 0.4.0).
+## No cap since 0.8.7 (the user: 运气上限去掉; 170 from .60 to 0.8.6, so 优秀 never passed 普通):
+## five 锦鲤 levels are all there is, 265 at most (five 传说 cards, Upgrades.STAT_STEPS), about 160 as
+## a rule, and the tiers keep their order (普通 ≥ 优秀 ≥ … ≥ 传说) until about 425.
+var luck := 0.0
 ## 刷新 (.96): how many more times this run a level-up's cards can be redrawn (Game.reroll_upgrade).
 ## BASE_REROLLS a run (培训 added one a rank until 0.4.0).
 const BASE_REROLLS := 1

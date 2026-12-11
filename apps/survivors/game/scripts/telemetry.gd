@@ -91,6 +91,9 @@ extends RefCounted
 ##   is out of `parcels_dropped` (come down), not comparable with 0.4.5's; rooms and desks come on
 ##   the clock too (a room every 3 minutes from 2:30, a desk every 3 from 1:00), so `rooms_won`,
 ##   `rooms_lost` and `desks` aren't either.
+##   From 0.8.7 (a 刷新 for every boss down, 锦鲤 +30 a level, luck uncapped and 锦鲤's alone): a run has
+##   more 刷新 to spend, so `rerolls` isn't comparable with 0.8.6's; `luck` can pass 170 (265 at
+##   most) and comes only from 锦鲤 (no desk card), so it reads straight as how much 锦鲤 was taken.
 ## - cloud_action (.30): the cloud save and its page (设置 → 云存档), `action` with a `result`: connect
 ##   (once per page when the first sync settles: synced / offline, `ms`, `merged` when the cloud
 ##   brought progress), open (the 云存档 page, with its `status`), code (a 存档码 made: ok /
@@ -126,7 +129,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.8.6"
+const VERSION := "0.8.7"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.

@@ -55,8 +55,9 @@ const LUCK_PER_POINT := 0.005
 ## The passives that add a number, by how much at common rarity (percent for the multipliers);
 ## the card text has it as %s. The rest are table perks. 冰美式 8 in 0.3.32 (the user: 冰美式加的多了点
 ## → go; 10 before), 6 since 0.3.33 (冰美式再削弱一点 → +6%): +30% at level 5, a desk's half +3%.
+## 锦鲤 +30 since 0.8.7 (the user: 让锦鲤卡更值得 → 30 可以; +20 before): two levels give what three did.
 const STAT_STEPS := {"might": 6.0, "armor": 1.0, "vitality": 20.0, "swiftness": 8.0, "haste": 8.0,
-	"magnet": 30.0, "regen": 0.3, "luck": 20.0}
+	"magnet": 30.0, "regen": 0.3, "luck": 30.0}
 ## What a scaled step is rounded to (1 unless listed), so cards show clean numbers and give exactly
 ## what they show: 冰美式 ×1.15 is +12%, not +11.5%, and 工位绿植's 0.345 is 0.35, not a 0.3 that
 ## reads the same as a common card.
@@ -266,18 +267,16 @@ func _job_pair_due(for_level: int) -> Array:
 	return pair
 
 
-## A passive at `level` can still go up: under its max level, and for 锦鲤 while luck is under
-## Player.MAX_LUCK (a level past it would give nothing).
+## A passive at `level` can still go up: under its max level (锦鲤 also stopped at Player.MAX_LUCK
+## until 0.8.7, when luck lost its cap).
 func _passive_open(passive_id: String, level: int) -> bool:
-	if passive_id == "luck" and _game.player.luck >= Player.MAX_LUCK:
-		return false
 	return level < max_level("passive", passive_id)
 
 
 ## How much likelier `luck` makes a tier past the first: each point LUCK_PER_POINT per tier,
 ## compounding (luck 50: green ×1.25, blue ×1.56, purple ×1.95, orange ×2.44), so it lifts the rare
-## end most. Half what it was until .97 (1% a point: luck 50 gave green ×1.5 … orange ×5.1). Luck
-## itself stops at Player.MAX_LUCK (.60): there 普通 is still the likeliest (52%, then 25 / 12 / 7 / 3).
+## end most. Half what it was until .97 (1% a point: luck 50 gave green ×1.5 … orange ×5.1). At the
+## most luck a run can have (265, five 传说 锦鲤) 普通 is still the likeliest (42%, then 25 / 15 / 11 / 7).
 ## Card rarity (RARITIES) uses it, a boss's pick's too (0.4.0); a year-end bonus's 绩效 did until .43,
 ## when its odds were fixed (its upgrade's rarity came from that 绩效 from .46 till the bonus went).
 static func luck_factor(luck: float, tier: int) -> float:
@@ -321,11 +320,11 @@ const DESK_CHOICES := 3
 const GOLDEN_DESK_LEGENDARY := 0.3
 
 
-## A charged desk's cards (DESK_SHARE): three different stats, none for luck once it's capped.
+## A charged desk's cards (DESK_SHARE): three different stats, never luck (0.8.7, the user: 工位不给运气:
+## luck is 锦鲤's alone, which keeps a run's luck within five of its levels now it has no cap).
 func desk_choices(golden: bool) -> Array:
 	var ids: Array = STAT_STEPS.keys()
-	if _game.player.luck >= Player.MAX_LUCK:
-		ids.erase("luck")
+	ids.erase("luck")
 	var choices := []
 	# 扁平化管理 (Rules, 0.4.5): one more, all 普通, a golden desk's too.
 	var flat := _game.rules.flat_cards()
@@ -722,7 +721,7 @@ func _passive_numbers(passive_id: String, next_level: int, rarity: int = 0, give
 		"regen":
 			return _step("回血", tr("%s/秒") % _amount_text(player.regen), tr("%s/秒") % _amount_text(player.regen + step))
 		"luck":
-			return _step("运气", _amount_text(player.luck), _amount_text(minf(player.luck + step, Player.MAX_LUCK)))
+			return _step("运气", _amount_text(player.luck), _amount_text(player.luck + step))
 	if PERK_STAT_NAMES.has(passive_id):
 		return _perk_numbers(passive_id, current, next_level, rarity)
 	return ""

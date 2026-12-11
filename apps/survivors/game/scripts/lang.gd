@@ -1342,7 +1342,7 @@ const EN := {
 	"%d 秒内打掉围上来的 %d 个精英，打完选一张卡": "In %d s, beat the %d elites closing in to pick a card",
 	# Boss and meeting-room cut-ins (0.3.19; picks instead of a year-end bonus since 0.4.0)
 	"%s被干掉了！": "%s is down!",
-	"选一个带走": "Pick one to keep",
+	"选一个带走，刷新 +1": "Pick one to keep, +1 reroll",
 	"%s被干掉了": "%s down",
 	"会开完了！": "Meeting over!",
 	"%d 个精英都打完了，选一个带走": "All %d elites beaten: pick one to keep",
@@ -1518,7 +1518,7 @@ const EN := {
 	"规则卡「%s」· 今日规则「%s」": "Rule card: %s · Today's rule: %s",
 	"期权兑现！伤害 +%d%%": "Options vested! Damage +%d%%",
 	"OKR 没完成！%s打你 ×%s": "OKR missed! %s now hits you ×%s",
-	"OKR 完成，多选一次": "OKR met: one more pick",
+	"OKR 完成，多选一次，刷新 +1": "OKR met: one more pick, +1 reroll",
 	"OKR 完成": "OKR met",
 	"单兵作战": "Lone Wolf",
 	"伤害 +25%，生命 −40": "Damage +25%, HP −40",

@@ -152,6 +152,8 @@ const BOSS_KILL_HITSTOP := 0.08
 ## How long after a boss goes down its pick comes (its cut-in, then the cards; .69 for the year-end
 ## bonus it was until 0.4.0): long enough to see it fall before the dialog covers it.
 const BOSS_PICK_DELAY := 0.6
+## 刷新 a boss down adds to the run's (Player.rerolls; 0.8.7).
+const BOSS_REROLLS := 1
 ## Hits pushing at least this hard kick up dust behind what they hit.
 const DUST_PUSH := 120.0
 ## Every job talks trash (Jobs "lines") when its own weapon lands a hit, at most this often.
@@ -938,9 +940,12 @@ func _kill(enemy: Enemy) -> void:
 		var boss_name := tr(Spawner.ENEMY_TYPES[enemy.type_name]["name"])
 		# OKR (0.4.5): down within its time, a second pick right after the first.
 		var okr := rules.okr_hit(enemy)
+		# A 刷新 for every boss down (0.8.7, the user: 打掉 boss 送刷新), given now so the pick it
+		# brings can already use it. A meeting room's pick gives none.
+		player.rerolls += BOSS_REROLLS
 		get_tree().create_timer(BOSS_PICK_DELAY, false).timeout.connect(_pick_after_cut_in.bind(
 			Spawner.ENEMY_TYPES[enemy.type_name]["art"], tr("%s被干掉了！") % boss_name,
-			tr("OKR 完成，多选一次") if okr else tr("选一个带走"), tr("%s被干掉了") % boss_name,
+			tr("OKR 完成，多选一次，刷新 +1") if okr else tr("选一个带走，刷新 +1"), tr("%s被干掉了") % boss_name,
 			tr("OKR 完成") if okr else ""))
 		# No 珍珠奶茶 from a boss since .99 (the user: 奶茶放到快递里面，boss 不用了): it comes in the
 		# parcels on the ground (MapObjects) instead; .48–.98 every boss dropped one.

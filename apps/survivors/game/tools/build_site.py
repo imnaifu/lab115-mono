@@ -297,7 +297,7 @@ def upgrades_section(data: dict) -> str:
     card_rows = "".join(f"<tr><td><b>{number(row['luck'])}</b></td>" + "".join(f"<td>{percent(share)}</td>" for share in row["cards"]) + "</tr>" for row in luck)
     more_rows = "".join(f"<tr><td><b>{number(row['luck'])}</b></td><td>{percent(row['extra_card'])}</td></tr>" for row in luck)
     luck_card = f"""<article class="card"><h3>运气</h3>
-<p class="muted">运气来自被动「锦鲤」和工位。每点让优秀及以上每一档的几率多 1%，逐档复利，越稀有的涨得越多。运气最多 {number(data['max_luck'])}，加起来超过也按 {number(data['max_luck'])} 算（拉满时优秀也不会比普通多），到了以后升级不再出锦鲤。</p>
+<p class="muted">运气只来自被动「锦鲤」：每级 +{number(data['koi_step'])}（抽到稀有的锦鲤给得更多），最多 {data['koi_levels']} 级。每点让优秀及以上每一档的几率多 {percent(data['luck_per_point'])}，逐档复利，越稀有的涨得越多；运气再高也还是普通卡最多。</p>
 <div class="scroll"><table class="nums"><tr><th>运气</th>{head}</tr>{card_rows}</table></div>
 <div class="scroll"><table class="nums"><tr><th>运气</th><th>升级时多一张卡</th></tr>{more_rows}</table></div></article>"""
 
@@ -321,8 +321,8 @@ def drops_section(data: dict) -> str:
         card("magnet", "磁铁", f"升到 {drops['magnet_from_level']} 级以后，普通怪有 {percent(drops['magnet_chance'])} 的几率掉。捡到时屏幕里的星星一起飞过来（屏幕外的不算）。"),
         card("nap", "午休", f"升到 {drops['nap_from_level']} 级以后，普通怪有 {percent(drops['nap_chance'])} 的几率掉。捡到时全图的怪原地定住 {number(drops['nap_seconds'])} 秒，boss 也一样，这期间新来的怪也定住；定住的怪贴身照样扣血，boss 已经落地的圈照样会炸。"),
     ]
-    boss_card = card("icon_trophy", "打掉 boss", "boss 倒下后弹出选卡，和升级一样：一样多张、一样的稀有度和运气、一样能刷新，选一张带走；"
-                     "但不算升级，不涨职级，专属武器也不会因为它到点。会议室打完也给一次。")
+    boss_card = card("icon_trophy", "打掉 boss", "boss 倒下后送一次刷新，再弹出选卡，和升级一样：一样多张、一样的稀有度和运气、一样能刷新，选一张带走；"
+                     "但不算升级，不涨职级，专属武器也不会因为它到点。会议室打完也给一次选卡，不送刷新。")
     return section("drops", "掉落", "打怪会掉东西，走近就捡；打掉 boss 给一次选卡。地上还有快递、会议室这些，见<a href=\"#objects\">地图上的东西</a>。",
                    f'<div class="grid">{"".join(small)}</div><div class="grid wide">{boss_card}</div>')
 
@@ -356,7 +356,7 @@ def objects_section(data: dict) -> str:
         card("meeting_room", "紧急会议室", f"{clock(objects['room_first'])} 起每 {number(objects['room_every'] / 60)} 分钟在你身边出现一间，等你 {number(objects['room_waits'])} 秒（人在圈里不算），最后几秒会闪，不进就没了。站进圈里就开会：四周围上来 {objects['room_elites']} 个金色精英（当时的小怪，生命 ×{number(objects['room_elite_health'])}），"
              f"{number(objects['room_seconds'])} 秒内全打掉就选一张卡（和打掉 boss 一样）；没打完，精英留下，什么都不给。"),
         card("monitors", "工位", f"{clock(objects['desk_first'])} 起每 {number(objects['desk_every'] / 60)} 分钟在你身边出现一个，等你 {number(objects['desk_waits'])} 秒（人在圈里不算），每个有 {percent(objects['desk_golden_chance'])} 是金色的。在圈里累计站满 {number(objects['desk_charge'])} 秒（出圈会往回退），"
-             f"三选一拿一项属性：伤害、冷却、生命、护甲、移速、拾取、运气、回血里随机三项，数值是同名被动一级的 {percent(objects['desk_share'])}，稀有度照升级卡的规则抽，不占被动格；"
+             f"三选一拿一项属性：伤害、冷却、生命、护甲、移速、拾取、回血里随机三项（不出运气），数值是同名被动一级的 {percent(objects['desk_share'])}，稀有度照升级卡的规则抽，不占被动格；"
              f"金色工位三张都是史诗或传说（传说 {percent(objects['golden_desk_legendary'])}）。"),
     ]
     return section("objects", "地图上的东西", "开局地图上什么都没有，快递、会议室、工位都是到点在你身边冒出来，就在屏幕里，过一会儿不用就没了。今日规则里有几条会让其中一样来得更勤。",

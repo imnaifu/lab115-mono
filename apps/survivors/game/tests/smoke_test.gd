@@ -460,6 +460,10 @@ func _report() -> int:
 		_outcome(), _game.elapsed, _game.level, _game.kills, _upgrades_taken, _peak_enemies,
 		_game.player.hp, _game.player.max_hp])
 	print("[smoke] naps=%d" % _game.naps)
+	# 刷新 left against bosses down: each boss adds one (Game.BOSS_REROLLS, 0.8.7), after the
+	# reroll check spent the run's own at the first milestone level-up.
+	print("[smoke] rerolls left=%d bosses killed=%d luck=%.0f" % [_game.player.rerolls, _game.telemetry._bosses_killed,
+		_game.player.luck])
 	print("[smoke] weapons=%s passives=%s (* evolved)" % [", ".join(weapon_levels), ", ".join(passive_levels)])
 	print("[smoke] last hurt by=%s" % _game.telemetry.last_hurt_by)
 	# Which enemies are about at the end, by kind: shows the crowd's look-alikes (Spawner.LOOKALIKES,

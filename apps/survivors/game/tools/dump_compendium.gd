@@ -8,9 +8,9 @@ extends SceneTree
 ##
 ##   godot --headless --path . -s tools/dump_compendium.gd -- /tmp/compendium.json
 
-## The luck values the site's luck table shows: none, one 锦鲤, and on up to about what a run can
-## reach, Player.MAX_LUCK (.60).
-const LUCK_SHOWN := [0.0, 20.0, 50.0, 100.0, 170.0]
+## The luck values the site's luck table shows: none, one and two 锦鲤, five common ones (150), and
+## about the most a run sees (luck has no cap since 0.8.7; five 传说 锦鲤 would be 265).
+const LUCK_SHOWN := [0.0, 30.0, 60.0, 100.0, 150.0, 200.0]
 ## How far the site's XP curve goes.
 const XP_LEVELS := 50
 
@@ -56,7 +56,8 @@ func _initialize() -> void:
 		"daily_rules": Rules.RULE_ORDER.map(func(id: String) -> Dictionary: return _rule_entry(id, Rules.RULES[id])),
 		"stats": _stats(),
 		"rarities": _rarities(),
-		"luck": _luck(), "max_luck": Player.MAX_LUCK,
+		"luck": _luck(), "luck_per_point": Upgrades.LUCK_PER_POINT, "koi_step": Upgrades.STAT_STEPS["luck"],
+		"koi_levels": Upgrades.max_level("passive", "luck"),
 		"drops": {"heal_amount": Game.HEAL_AMOUNT,
 			"magnet_chance": Game.MAGNET_DROP_CHANCE, "magnet_from_level": Game.MAGNET_FROM_LEVEL,
 			"nap_chance": Game.NAP_DROP_CHANCE, "nap_from_level": Game.NAP_FROM_LEVEL, "nap_seconds": Game.NAP_SECONDS,
