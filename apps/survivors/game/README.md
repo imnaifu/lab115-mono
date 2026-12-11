@@ -222,6 +222,8 @@ push 到 main 就行：Coolify 构建 `apps/survivors/Dockerfile` 时会下载 G
 
 导出脚本会把游戏包改名成带内容哈希的 `index-<哈希>.pck`，并改写 `index.html` 里的 `GODOT_CONFIG.mainPack` 指向它：页面只会加载和自己同一次导出的包，nginx 也可以让浏览器永久缓存这个包（`index.html` 本身每次都校验）。`0.8.5` 起引擎也一样：`index.wasm`、`index.js` 和两个音频 worklet 改名成 `engine-<哈希>.*`（引擎按 `GODOT_CONFIG.executable` 找这几个文件，页面的 `<script>` 跟着改），只有升级 Godot 时才变，nginx 给它们一年的 `immutable` 缓存，Cloudflare 也可以按缓存规则长期缓存。脚本还把 `VERSION` 写进 `version.txt`：一个开着的标签页从后台切回来时，如果线上已经是新版本、而且没有正在进行的一局，网页会自动刷新到新版本（代码在 `export_presets.cfg` 的对局数据脚本里）。
 
+**游戏包要每次导出都一样**（`0.8.6`）：内容没变，哈希就不该变，否则只改官网或文档也会让玩家重新下载整个包。部署在 Docker 里从头构建、没有 `.godot` 缓存，场景从 `.tscn` 转成二进制时，没写 `unique_id` 的节点每次拿到一个随机编号，所以入口场景 `scenes/main.tscn` 的根节点写死了 `unique_id=1`（之前线上两个只差官网文字的包，唯一的不同就是这个编号）。新加场景或节点时也写上固定的 `unique_id`。本机导出有缓存，看不出这个问题；要验证就复制一份不带 `.godot` 的项目，从头导出两次比哈希。
+
 想在本地先看 Web 版：装好 Web 导出模板后跑 `./tools/export_web.sh`，产物在 `apps/survivors/public/`（不入库），用任意静态服务器打开。模板用 `python3 tools/fetch_web_templates.py 4.7.2 "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"` 装（只下 Web 那 20 MB，不下完整的 1.3 GB）。
 
 **PWA 目前关着**（`export_presets.cfg` 的 `progressive_web_app/enabled=false`，图标和其余配置都还在）。之前开过一阵，那时访问过的浏览器里还留着缓存优先的 service worker，所以导出脚本会把 `tools/service_worker_removal.js` 放在原来的 `index.service.worker.js` 位置：老浏览器检查更新时会换上它，它清空缓存并注销自己；网页外壳里也有一段兜底脚本做同样的事。这些老访客发版后第一次打开还是旧版，再打开就恢复正常。以后要重新开 PWA，把开关打开，并把导出脚本里复制这个文件的那行去掉。
