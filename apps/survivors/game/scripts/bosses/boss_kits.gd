@@ -160,12 +160,13 @@ const KITS := {
 	},
 	"kaya_boss": {
 		"attacks": [
-			{"kind": "placed", "form": "bigsquare", "name": "礼包落地", "half": 55.0, "fuse": 1.8, "damage": 20.0},
-			{"kind": "ranged", "form": "spiral", "name": "撒遣散费", "warn": 0.8, "seconds": 2.0, "every": 0.08, "arms": 1, "speed": 90.0, "damage": 8.0},
+			# 组织架构调整 since 0.8.8 (N+1 大礼包's 礼包落地 / 撒遣散费 before): same moves, new names.
+			{"kind": "placed", "form": "bigsquare", "name": "新架构图落地", "half": 55.0, "fuse": 1.8, "damage": 20.0},
+			{"kind": "ranged", "form": "spiral", "name": "换汇报线", "warn": 0.8, "seconds": 2.0, "every": 0.08, "arms": 1, "speed": 90.0, "damage": 8.0},
 		],
 		"phase2": [{"half": 75.0}, {"arms": 2}],
-		"lines": {"arrive": "恭喜，你获得了 N+1 大礼包", "attack": ["签了就能领", "N 是多少你自己算"], "phase2": "今天签，再加一个月",
-			"kill": "江湖再见", "death": "礼包已领取"},
+		"lines": {"arrive": "下周一起，新的汇报线生效", "attack": ["你换老板了", "两个团队合并一下"], "phase2": "不行，再调一次",
+			"kill": "新架构里没有你的位置", "death": "…下个季度再调"},
 	},
 	# 北京: 远程 → 定点 → 近战; the last 近战 + 定点.
 	"juanwang": {
@@ -174,7 +175,7 @@ const KITS := {
 	},
 	"ppt": {
 		"attacks": [{"kind": "placed", "form": "lead", "name": "下一页", "count": 3, "every": 0.6, "ahead": 1.0, "size": Vector2(60.0, 40.0), "fuse": 1.2, "damage": 15.0}],
-		"lines": {"arrive": "请用 PPT 讲讲你的价值", "attack": ["下一页"], "kill": "抓手不够，闭环没打通", "death": "感谢聆听"},
+		"lines": {"arrive": "请用 PPT 讲讲你的价值", "attack": ["下一页"], "kill": "数据不够，故事没讲圆", "death": "感谢聆听"},
 	},
 	"elimination": {
 		"attacks": [{"kind": "melee", "form": "slam", "name": "圈名单", "radius": 70.0, "warn": 1.2, "damage": 18.0}],
@@ -182,12 +183,13 @@ const KITS := {
 	},
 	"annual_party": {
 		"attacks": [
-			{"kind": "melee", "form": "dash", "name": "再冲一年", "width": 32.0, "length": 220.0, "warn": 1.0, "damage": 20.0},
-			{"kind": "placed", "form": "chain", "name": "放鞭炮", "count": 8, "every": 0.25, "radius": 25.0, "fuse": 1.0, "damage": 10.0},
+			# CEO 演讲 since 0.8.8 (年会讲话's 再冲一年 / 放鞭炮 before): same moves, a keynote's names.
+			{"kind": "melee", "form": "dash", "name": "颠覆行业", "width": 32.0, "length": 220.0, "warn": 1.0, "damage": 20.0},
+			{"kind": "placed", "form": "chain", "name": "One more thing", "count": 8, "every": 0.25, "radius": 25.0, "fuse": 1.0, "damage": 10.0},
 		],
 		"phase2": [{"width": 50.0, "length": 300.0}, {"radius": 38.0}],
-		"lines": {"arrive": "感谢大家这一年的奋斗", "attack": ["明年再冲一把", "放鞭炮！"], "phase2": "年终奖，明年发",
-			"kill": "这份福报给你了", "death": "…抽奖开始吧"},
+		"lines": {"arrive": "感谢大家来到今天的发布会", "attack": ["我们要颠覆这个行业", "还有一件事…"], "phase2": "今年，我们 all in AI",
+			"kill": "掌声送给你", "death": "…下面是问答环节"},
 	},
 }
 

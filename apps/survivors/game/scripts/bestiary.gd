@@ -31,7 +31,7 @@ const NOTES := {
 	"parcel": "当日达，一来就是一圈，只在西雅图出现",
 	"dingding": "已读未读，对面都看得见",
 	"small_req": "「就改一个小需求」，改了一整周",
-	"daily_report": "周报不够，还要日报",
+	"daily_report": "一天三次进度汇报，汇报的就是这三次汇报",
 	"group_chat": "一言不合就拉群，群比人多",
 	"read_no_reply": "消息发出去，石沉大海，墙也挡不住它",
 	"kpi": "数字压在身上，推都推不动",
@@ -75,11 +75,11 @@ const NOTES := {
 	"forms": "什么都要先填表",
 	"apac_cut": "一张通知覆盖整个亚太",
 	"parachute_boss": "从总部空降，落地就在你头上",
-	"kaya_boss": "人人都想要，没人想收到",
+	"kaya_boss": "每个季度调一次，没人知道自己归谁管",
 	"juanwang": "原地打转，越卷越多",
 	"ppt": "一页接一页，页页拍在你前面",
 	"elimination": "画个圈，圈里的走人",
-	"annual_party": "讲完明年再冲一把，然后放鞭炮",
+	"annual_party": "一讲就是一小时，最后总还有一件事",
 }
 
 

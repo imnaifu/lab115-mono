@@ -25,13 +25,16 @@ extends RefCounted
 const CARDS := {
 	"solo": {"name": "单兵作战", "art": "ach_crosshair", "text": "伤害 +25%，生命 −40",
 		"might": 0.25, "max_hp": -40.0},
-	"iron_bowl": {"name": "铁饭碗", "art": "ach_shield_heart", "text": "护甲 +3，伤害 −15%",
+	# 0.8.8 renamed three for jokes any big-tech worker gets (the user: 大厂梗找那种通用的): 铁饭碗 →
+	# 带薪养老 (retired in place), 润 → 快速迭代 (move fast and break things), and 期权画饼 → 熬到兑现
+	# (a vesting cliff; not 画饼 twice, the user: 不要叫画饼了，重复了, 老板画饼 being a boss).
+	"iron_bowl": {"name": "带薪养老", "art": "ach_shield_heart", "text": "护甲 +3，伤害 −15%",
 		"armor": 3.0, "might": -0.15},
 	"layoff": {"name": "裁员优化", "art": "layoff", "text": "冷却 −20%，生命 −30",
 		"cooldown": 0.8, "max_hp": -30.0},
 	"lie_flat": {"name": "躺平", "art": "nap", "text": "生命 +30，移速 −10",
 		"max_hp": 30.0, "speed": -10.0},
-	"run": {"name": "润", "art": "going_overseas", "text": "移速 +12，生命 −20",
+	"run": {"name": "快速迭代", "art": "move_fast", "text": "移速 +12，生命 −20",
 		"speed": 12.0, "max_hp": -20.0},
 	"lean": {"name": "精简编制", "art": "reorg", "text": "最多带 4 把武器（平时 6 把），伤害 +15%",
 		"weapons": 4, "might": 0.15},
@@ -39,7 +42,7 @@ const CARDS := {
 		"pickup": 1.5, "speed_times": 0.85},
 	"flat": {"name": "扁平化管理", "art": "committee", "text": "升级、boss、工位的卡全是普通，每次多一张",
 		"extra_cards": 1, "flat": true},
-	"vesting": {"name": "期权画饼", "art": "pie", "text": "5:00 前伤害 −10%，之后 +30%",
+	"vesting": {"name": "熬到兑现", "art": "icon_lock", "text": "5:00 前伤害 −10%，之后 +30%",
 		"might": -0.1, "vest_at": 300.0, "vest_might": 0.4},
 	"job_hop": {"name": "跳槽", "art": "headhunter", "text": "刷新 +3，经验 −15%",
 		"rerolls": 3, "xp": 0.85},

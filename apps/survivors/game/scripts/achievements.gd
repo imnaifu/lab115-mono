@@ -44,7 +44,8 @@ const LIST := [
 	{"id": "untouched", "tier": "silver", "art": "firewall", "group": "生存", "name": "毫发无损", "text": "开局 3 分钟一滴血没掉"},
 	{"id": "title_director", "tier": "silver", "art": "one_on_one", "group": "生存", "name": "升总监", "text": "一局升到 25 级「总监」"},
 	{"id": "endless_12", "tier": "gold", "art": "night_page", "group": "生存", "name": "通宵", "text": "撑到 30:00"},
-	{"id": "endless_15", "tier": "gold", "art": "icon_infinity", "group": "生存", "name": "996", "text": "撑满 60 分钟"},
+	# 死亡行军 since 0.8.8 (996 before: a China-only number; 通宵 is already 30:00's).
+	{"id": "endless_15", "tier": "gold", "art": "icon_infinity", "group": "生存", "name": "死亡行军", "text": "撑满 60 分钟"},
 	{"id": "steady_win", "tier": "gold", "art": "ach_shield_heart", "group": "生存", "name": "稳如老狗", "text": "前 15 分钟生命一直在一半以上"},
 	{"id": "no_passives", "tier": "gold", "art": "frugality", "group": "生存", "name": "极简主义", "text": "不拿任何被动撑过 15 分钟"},
 	{"id": "title_free", "tier": "gold", "art": "moneybag", "group": "生存", "name": "财务自由", "text": "一局升到 50 级「财务自由」"},

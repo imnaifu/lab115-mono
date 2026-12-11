@@ -88,7 +88,8 @@ const ENEMY_TYPES := {
 	# user's call: the crowd is the same everywhere, only the bosses are the map's own); these stay
 	# in the table, unused.
 	# 北京.
-	"dingding": {"name": "盯盯消息", "art": "dingding", "size": 22.0, "color": Color("5b9cff"),
+	# 工作群消息 since 0.8.8 (盯盯消息 before, a DingTalk joke only China gets: the user: 大厂梗找那种通用的).
+	"dingding": {"name": "工作群消息", "art": "dingding", "size": 22.0, "color": Color("5b9cff"),
 		"hp": 5.0, "speed": 38.0, "damage": 5.0, "xp": 1, "radius": 5.0, "wobble": 30.0},
 	# Three of the old local crowd back in every map's mix from .57 (the user: 加更多小怪类型，不用技能，
 	# 只要数值), each with numbers of its own between the seven's: 小需求 quick fodder (a bug's
@@ -96,7 +97,8 @@ const ENEMY_TYPES := {
 	# and 宕机服务器. (Until .40 they were Beijing's stand-ins, the numbers of the ones they replaced.)
 	"small_req": {"name": "小需求", "art": "small_req", "size": 24.0, "color": Color("ffd25e"),
 		"hp": 13.0, "speed": 38.0, "damage": 6.0, "xp": 1, "radius": 6.0},
-	"daily_report": {"name": "日报", "art": "daily_report", "size": 24.0, "color": Color("fff7e0"),
+	# 进度汇报 since 0.8.8 (日报 before: daily reports are a China thing; status updates are everywhere).
+	"daily_report": {"name": "进度汇报", "art": "daily_report", "size": 24.0, "color": Color("fff7e0"),
 		"hp": 18.0, "speed": 34.0, "damage": 8.0, "xp": 2, "radius": 6.0},
 	"group_chat": {"name": "拉个群", "art": "group_chat", "size": 26.0, "color": Color("6cc25a"),
 		"hp": 34.0, "speed": 23.0, "damage": 9.0, "xp": 3, "radius": 6.0},
@@ -200,16 +202,20 @@ const ENEMY_TYPES := {
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
 	"parachute_boss": {"name": "空降老板", "art": "parachute_boss", "size": 52.0, "color": Color("d9d1f2"),
 		"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"kaya_boss": {"name": "N+1 大礼包", "art": "severance_pack", "size": 58.0, "color": Color("e8504a"),
+	# 组织架构调整 since 0.8.8 (N+1 大礼包 in 0.8.6–0.8.7: N+1 is China's severance formula and reads as
+	# nothing in English, the user: n+1 就是中国才有的；every big company has a reorg).
+	"kaya_boss": {"name": "组织架构调整", "art": "reorg", "size": 58.0, "color": Color("e8504a"),
 		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	# 北京.
 	"juanwang": {"name": "卷王", "art": "juanwang", "size": 58.0, "color": Color("ffd36b"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"ppt": {"name": "述职 PPT", "art": "ppt", "size": 54.0, "color": Color("f0a35e"),
+	# 季度汇报 PPT since 0.8.8 (述职 PPT before: 述职 is China's; a quarterly review deck is everyone's).
+	"ppt": {"name": "季度汇报 PPT", "art": "ppt", "size": 54.0, "color": Color("f0a35e"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
 	"elimination": {"name": "末位淘汰", "art": "elimination", "size": 58.0, "color": Color("d64545"),
 		"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"annual_party": {"name": "年会讲话", "art": "annual_party", "size": 58.0, "color": Color("ff5d5d"),
+	# CEO 演讲 since 0.8.8 (年会讲话 before: the year-end party speech is an East Asian thing).
+	"annual_party": {"name": "CEO 演讲", "art": "annual_party", "size": 58.0, "color": Color("ff5d5d"),
 		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 }
 
@@ -228,7 +234,7 @@ const QUIPS := {
 	"kpi": ["超额完成", "明年翻倍"],
 	"traffic_flood": ["已扩容", "限流成功"],
 	# The look-alikes' (LOOKALIKES, 0.8.6).
-	"dingding": ["收到请回复", "DING 一下"],
+	"dingding": ["收到请回复", "在吗？"],
 	"at_here": ["已静音", "请勿 @所有人"],
 	"sev3_ticket": ["已转给别的组", "关单了"],
 	"daily_report": ["同昨日", "今日无事"],

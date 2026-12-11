@@ -165,7 +165,8 @@ const LIVERIES := {"shuttle_top": ["pear", "goggle", "beta", "envy", "nutflix", 
 	"microhard", "amazin", "closedai", "tesler", "tencents", "alipapa", "bytehop", "meituantuan",
 	"pinduoshao", "jingxi", "huawhy"]}
 ## The billboards beside the 园区大道, one every other block where the green freeway signs stood
-## (City._place_billboard, 0.7.0): parody ads, a line and a company, in the run's language.
+## (City._place_billboard, 0.7.0): parody ads, a line and a company, in the run's language. Lines
+## only China gets (砍一刀, 遥遥领先, 养猪, 打工人, 大力出奇迹) gave way in 0.8.8 to ones anyone gets.
 const BILLBOARDS := [
 	{"text": "你的下一个同事是 AI", "brand": "beta"},
 	{"text": "还在手写代码？", "brand": "goggle"},
@@ -184,16 +185,16 @@ const BILLBOARDS := [
 	{"text": "下一步棋，我替你下", "brand": "deepmine"},
 	{"text": "充值才能变强", "brand": "tencents"},
 	{"text": "今晚 12 点，全场 5 折", "brand": "alipapa"},
-	{"text": "大力出奇迹", "brand": "bytehop"},
+	{"text": "再刷一条就睡", "brand": "bytehop"},
 	{"text": "有问题？先搜一下", "brand": "baidoo"},
 	{"text": "30 分钟送达，超时免单", "brand": "meituantuan"},
-	{"text": "砍一刀，帮帮忙", "brand": "pinduoshao"},
+	{"text": "便宜到不敢相信", "brand": "pinduoshao"},
 	{"text": "今天下单，明天到", "brand": "jingxi"},
-	{"text": "遥遥领先", "brand": "huawhy"},
+	{"text": "折叠屏，再折一次", "brand": "huawhy"},
 	{"text": "性价比之王", "brand": "bigrice"},
 	{"text": "慢慢来，比较快", "brand": "slowhand"},
-	{"text": "做游戏，也养猪", "brand": "netodd"},
-	{"text": "打工人，车已到", "brand": "beepbeep"},
+	{"text": "每日登录，奖励翻倍", "brand": "netodd"},
+	{"text": "司机已到，请快下楼", "brand": "beepbeep"},
 ]
 ## What the little plane overhead tows now and then (BannerPlane, 0.7.0), in turn.
 const BANNERS := ["急招！待遇面议", "全员大会下午 3 点", "融资成功，今晚团建", "本周上线，不许请假"]

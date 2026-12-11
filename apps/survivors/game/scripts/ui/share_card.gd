@@ -21,7 +21,7 @@ var _frame: MarginContainer
 ## killer has a list and the card picks one, and 硅谷's regular crowd have their own too (_roast).
 const KILLER_ROASTS := {
 	"deadline": ["死于 Deadline。经典。", "延期申请还在审批", "Deadline 是第一生产力，也是第一杀手"],
-	"layoff": ["被裁员通知带走，N+1 都没拿到"],
+	"layoff": ["被裁员通知带走，遣散费都没拿到"],
 	"pie_boss": ["吃了老板画的饼，然后倒下了", "期权还有三年才兑现", "饼太大，噎着了"],
 	"spaghetti": ["被屎山代码埋了"],
 	"spaghetti_small": ["被屎山代码埋了"],
@@ -41,7 +41,7 @@ const KILLER_ROASTS := {
 	"small_req": ["只是一个小需求", "「就改一行」，改没了"],
 	"traffic_flood": ["流量来了，人没扛住", "被流量冲走了"],
 	# Each map's own versions of the ones above (.36).
-	"annual_party": ["年会上被画的饼噎住了"],
+	"annual_party": ["CEO 演讲听到一半，人先没了"],
 	"all_hands": ["全员大会开到一半，人先倒了"],
 	"zhongtai": ["被大中台压在了下面"],
 	"zhongtai_small": ["被大中台压在了下面"],
@@ -49,10 +49,10 @@ const KILLER_ROASTS := {
 	"microservice": ["被微服务围殴"],
 	"group_chat": ["被拉进第 99 个群，没出来"],
 	# The look-alikes' (Spawner.LOOKALIKES, 0.8.6).
-	"dingding": ["DING 了一下，人没了"],
+	"dingding": ["工作群一响，人没了"],
 	"at_here": ["被 @所有人 淹没了"],
 	"sev3_ticket": ["一张 Sev-3 工单，拖了你一辈子"],
-	"daily_report": ["日报还没写完，人先没了"],
+	"daily_report": ["进度汇报还没写完，人先没了"],
 	"code_review": ["两千行的 CR，没看完就倒了"],
 	"read_no_reply": ["已读不回，你也不回了"],
 	"night_page": ["凌晨三点被 Page，没扛住"],
@@ -74,7 +74,7 @@ const KILLER_ROASTS := {
 	"eu_fine": ["被欧盟罚到破产"],
 	"cctv": ["被监控拍下了最后一刻"],
 	# 新加坡's (.38).
-	"kaya_boss": ["领了 N+1，体面地走了"],
+	"kaya_boss": ["新架构图里，找不到你了"],
 	"forms": ["表格还没填完，人先没了"],
 	"form_small": ["表格还没填完，人先没了"],
 	"durian": ["被一颗榴莲砸倒了"],
