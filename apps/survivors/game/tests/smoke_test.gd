@@ -462,6 +462,17 @@ func _report() -> int:
 	print("[smoke] naps=%d" % _game.naps)
 	print("[smoke] weapons=%s passives=%s (* evolved)" % [", ".join(weapon_levels), ", ".join(passive_levels)])
 	print("[smoke] last hurt by=%s" % _game.telemetry.last_hurt_by)
+	# Which enemies are about at the end, by kind: shows the crowd's look-alikes (Spawner.LOOKALIKES,
+	# 0.8.6) walking in beside the enemies they stand in for.
+	var crowd_counts := {}
+	for node in _game.entity_layer.get_children():
+		if node is Enemy:
+			var type_name: String = (node as Enemy).type_name
+			crowd_counts[type_name] = crowd_counts.get(type_name, 0) + 1
+	var crowd_parts := PackedStringArray()
+	for type_name: String in crowd_counts:
+		crowd_parts.append("%s:%d" % [type_name, crowd_counts[type_name]])
+	print("[smoke] enemies about=%s" % ", ".join(crowd_parts))
 	print("[smoke] achievements=%s" % ",".join(_game.achievements.new_ids))
 	print("[smoke] boss rolls=%s" % _game.spawner.boss_rolls())
 	print("[smoke] bosses killed=%d of %d, picks taken=%d (bosses and the meeting room), still owed=%d" % [

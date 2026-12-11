@@ -102,13 +102,15 @@ const GROUND_SCALE_MAX_HANDHELD := 1.5
 const CULL_SIDE := 400.0
 const CULL_FAR := 60.0
 const CULL_NEAR := 450.0
-## Drawn signs (brand, street, freeway) are photographed once into a texture to stand up (_photograph):
+## Drawn signs (brand, freeway, billboard, stone sign, logo) are photographed once into a texture to
+## stand up (_photograph):
 ## the most texture pixels per world pixel (a phone's screen has about 3 per world pixel).
 const SIGN_SCALE := 3.0
-## Street signs' photographs kept for signs to come back to, the most recently used (0.5.4): on 硅谷
-## with no edge every street corner's sign differs (its street names), so a long walk would
-## otherwise keep piling up textures. One still hanging on a sign is kept; a dropped one is taken
-## again if its sign comes back.
+## Photographs of signs taken as they come kept for signs to come back to, the most recently used
+## (0.5.4): on 硅谷 with no edge the companies' stone signs differ by their building numbers (and
+## every street corner's sign by its street names until the street signs went in 0.8.6), so a long
+## walk would otherwise keep piling up textures. One still hanging on a sign is kept; a dropped one
+## is taken again if its sign comes back.
 const SIGN_SHOTS_KEPT := 120
 
 enum Kind { CHARACTER, SCENERY, FLYING }
@@ -506,7 +508,7 @@ func _scan(node: Node) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is Sprite2D:
 		_consider(node as Sprite2D)
-	elif (node is BrandSign or node is StreetSign or node is FreewaySign or node is Billboard or node is MonumentSign \
+	elif (node is BrandSign or node is FreewaySign or node is Billboard or node is MonumentSign \
 			or node is LogoSculpture) and game.entity_layer.is_ancestor_of(node):
 		_stand_up(node as Node2D)
 	# A top_level item escapes the game's BIT_WORLD (its parent on the canvas is the canvas
@@ -556,7 +558,7 @@ func _consider(sprite: Sprite2D) -> void:
 	card.root = root as Node2D
 	card.kind = kind
 	var parent := sprite.get_parent()
-	card.casts = kind == Kind.SCENERY or parent is StreetSign or parent is FreewaySign or parent is Billboard \
+	card.casts = kind == Kind.SCENERY or parent is FreewaySign or parent is Billboard \
 			or parent is MonumentSign or parent is LogoSculpture
 	card.mirror = _spare.pop_back() if not _spare.is_empty() else _new_mirror()
 	# Bound to the id, not the card: a card holding a callable that holds the card never frees.
@@ -904,8 +906,8 @@ func _sign_scale() -> float:
 
 ## Every brand and freeway sign the map can put up, its billboards (0.7.0, in the run's language,
 ## as City puts them up) and its companies' big logos (0.8.2), photographed as the game loads (0.5.12), so a run takes no photographs of
-## them: a few dozen, against a street sign at every corner of a map with no edge and the companies'
-## stone signs with their building numbers (those are taken as they come).
+## them: a few dozen, against the companies' stone signs with their building numbers on a map with
+## no edge (those are taken as they come).
 func _photograph_map_signs() -> void:
 	var constants: Dictionary = Maps.current.get_script_constant_map()
 	var samples: Array[Node2D] = []

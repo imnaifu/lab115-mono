@@ -8,7 +8,10 @@ extends RefCounted
 ## The crowd, the same everywhere (.41; .36-.40 each map had its own), then each map's four bosses
 ## (.45; until .44 eleven a map).
 const GROUPS := [
-	{"name": "小怪", "ids": ["ping", "small_req", "bug", "mail", "meeting", "kpi", "ghost", "techdebt", "traffic_flood", "server"]},
+	# Each with its look-alikes after it (Spawner.LOOKALIKES, 0.8.6).
+	{"name": "小怪", "ids": ["ping", "dingding", "at_here", "small_req", "bug", "sev3_ticket", "mail", "daily_report",
+		"code_review", "meeting", "group_chat", "one_on_one", "kpi", "ghost", "read_no_reply", "night_page", "techdebt",
+		"six_pager", "traffic_flood", "server", "cloud_bill"]},
 	{"name": "硅谷 boss", "ids": ["deadline", "server_elite", "ai", "pie_boss"]},
 	{"name": "伦敦 boss", "ids": ["committee", "redundancy", "gdpr", "scone_boss"]},
 	{"name": "西雅图 boss", "ids": ["monolith", "meeting_spam", "pip", "all_hands"]},
@@ -61,10 +64,10 @@ const NOTES := {
 	"server_elite": "一台挂了带着一串挂",
 	"ai": "一个字一个字往外蹦",
 	"pie_boss": "饼越画越大，期权撒一地",
-	"committee": "你还没想好，它已经替你决定了",
+	"committee": "一个章盖下来，要等五个人签字",
 	"redundancy": "英式裁员：先约你 15 分钟",
-	"gdpr": "合规文件一发一大把",
-	"scone_boss": "喝茶聊聊，其实是谈话",
+	"gdpr": "什么都要过一下法务",
+	"scone_boss": "说是聊聊发展，其实是谈话",
 	"monolith": "十年没拆的单体，一重启全站抖",
 	"meeting_spam": "邀请一封接一封追着你",
 	"pip": "直接在你身上画个叉",
@@ -72,7 +75,7 @@ const NOTES := {
 	"forms": "什么都要先填表",
 	"apac_cut": "一张通知覆盖整个亚太",
 	"parachute_boss": "从总部空降，落地就在你头上",
-	"kaya_boss": "画饼的亚太版：吐司更大，咖椰抹一地",
+	"kaya_boss": "人人都想要，没人想收到",
 	"juanwang": "原地打转，越卷越多",
 	"ppt": "一页接一页，页页拍在你前面",
 	"elimination": "画个圈，圈里的走人",

@@ -3,7 +3,7 @@ extends Node2D
 ## A company's low stone sign on a campus lawn by the road (0.7.0, the user: 多加一些大厂特色): its
 ## icon and name on a pale slab on a grey plinth, the building's number under them ("12 号楼" /
 ## "Bldg 12"). Drawn rather than an SVG so the text uses the game font. Sits with its foot at the
-## node's origin; walked through, like the street signs. View25D photographs it like the other signs.
+## node's origin; walked through, like the billboards. View25D photographs it like the other signs.
 
 const FONT_SIZE := 12
 const NUMBER_SIZE := 9

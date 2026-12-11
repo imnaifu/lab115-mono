@@ -238,6 +238,9 @@ var spawn_rng := RandomNumberGenerator.new()
 var object_rng := RandomNumberGenerator.new()
 ## Where the weather strikes (MapEvents).
 var event_rng := RandomNumberGenerator.new()
+## Which look-alike walks in for a crowd enemy (Spawner.LOOKALIKES, 0.8.6): a stream of its own so
+## spawn_rng draws what it drew before they came.
+var look_rng := RandomNumberGenerator.new()
 ## The day this run is (Daily.today when the scene was laid out), its streams grown from that day's seed.
 var run_day := -1
 ## The day's 今日规则 and the run's 规则卡 (0.4.5), and what they change as the run goes.
@@ -1526,6 +1529,7 @@ func _seed_streams() -> void:
 	spawn_rng = Daily.stream("spawns")
 	object_rng = Daily.stream("objects")
 	event_rng = Daily.stream("events")
+	look_rng = Daily.stream("looks")
 
 
 ## 测试模式: the run as if played up to `minute`: the clock there, the bosses before it skipped,

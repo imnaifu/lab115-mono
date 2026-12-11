@@ -88,8 +88,8 @@ const KITS := {
 	},
 	# 伦敦: 定点 → 近战 → 远程; the last 近战 + 定点.
 	"committee": {
-		"attacks": [{"kind": "placed", "form": "lead", "name": "替你拍板", "count": 1, "every": 0.6, "ahead": 1.0, "radius": 40.0, "fuse": 1.2, "damage": 15.0}],
-		"lines": {"arrive": "此事需提交委员会审议", "attack": ["已经替你决定好了"], "kill": "全票通过", "death": "本次会议休会"},
+		"attacks": [{"kind": "placed", "form": "lead", "name": "盖章", "count": 1, "every": 0.6, "ahead": 1.0, "radius": 40.0, "fuse": 1.2, "damage": 15.0}],
+		"lines": {"arrive": "这个要走审批", "attack": ["找你上级批一下"], "kill": "审批驳回", "death": "审批通过"},
 	},
 	"redundancy": {
 		# 0.3.16 (the user: 冗余通知 boss 的扇形宽度小点，长度长一点，这样可以侧边走位躲): 60° and 120 long
@@ -101,17 +101,17 @@ const KITS := {
 		"lines": {"arrive": "Hi，约你 15 分钟聊聊", "attack": ["一刀切"], "kill": "请把工牌留在前台", "death": "这份通知发错人了"},
 	},
 	"gdpr": {
-		"attacks": [{"kind": "ranged", "form": "spread", "name": "群发告知书", "warn": 0.8, "count": 5, "step": 15.0, "speed": 110.0, "damage": 8.0}],
-		"lines": {"arrive": "你的数据要审查一下", "attack": ["请查收告知书"], "kill": "违规，罚款 4%", "death": "已依法删除"},
+		"attacks": [{"kind": "ranged", "form": "spread", "name": "律师函", "warn": 0.8, "count": 5, "step": 15.0, "speed": 110.0, "damage": 8.0}],
+		"lines": {"arrive": "这个要过一下法务", "attack": ["请查收律师函"], "kill": "风险太大，不予通过", "death": "法务没意见了"},
 	},
 	"scone_boss": {
 		"attacks": [
 			{"kind": "melee", "form": "leap", "name": "拍拍肩", "radius": 45.0, "warn": 1.3, "damage": 18.0},
-			{"kind": "placed", "form": "plus", "name": "一盘司康", "radius": 28.0, "spacing": 55.0, "fuse": 1.2, "damage": 15.0},
+			{"kind": "placed", "form": "plus", "name": "一叠协议", "radius": 28.0, "spacing": 55.0, "fuse": 1.2, "damage": 15.0},
 		],
 		"phase2": [{"radius": 60.0}, {"radius": 38.0, "spacing": 70.0}],
-		"lines": {"arrive": "来，喝杯茶，聊聊", "attack": ["我们聊聊你的发展", "尝尝司康"], "phase2": "这不是绩效问题，是文化契合",
-			"kill": "我们会想念你的", "death": "那…下周再约个茶"},
+		"lines": {"arrive": "来，喝杯茶，聊聊", "attack": ["我们聊聊你的发展", "先把协议签了"], "phase2": "这不是绩效问题，是文化契合",
+			"kill": "我们会想念你的", "death": "那…下周再约"},
 	},
 	# 西雅图: 近战 → 远程 → 定点; the last 近战 + 远程.
 	"monolith": {
@@ -160,16 +160,16 @@ const KITS := {
 	},
 	"kaya_boss": {
 		"attacks": [
-			{"kind": "placed", "form": "bigsquare", "name": "画吐司", "half": 55.0, "fuse": 1.8, "damage": 20.0},
-			{"kind": "ranged", "form": "spiral", "name": "抹咖椰", "warn": 0.8, "seconds": 2.0, "every": 0.08, "arms": 1, "speed": 90.0, "damage": 8.0},
+			{"kind": "placed", "form": "bigsquare", "name": "礼包落地", "half": 55.0, "fuse": 1.8, "damage": 20.0},
+			{"kind": "ranged", "form": "spiral", "name": "撒遣散费", "warn": 0.8, "seconds": 2.0, "every": 0.08, "arms": 1, "speed": 90.0, "damage": 8.0},
 		],
 		"phase2": [{"half": 75.0}, {"arms": 2}],
-		"lines": {"arrive": "明年亚太区翻倍增长", "attack": ["这片吐司很大", "每个人都有份"], "phase2": "增长目标再加一倍",
-			"kill": "你缺少 ownership", "death": "先吃早饭吧"},
+		"lines": {"arrive": "恭喜，你获得了 N+1 大礼包", "attack": ["签了就能领", "N 是多少你自己算"], "phase2": "今天签，再加一个月",
+			"kill": "江湖再见", "death": "礼包已领取"},
 	},
 	# 北京: 远程 → 定点 → 近战; the last 近战 + 定点.
 	"juanwang": {
-		"attacks": [{"kind": "ranged", "form": "spiral", "name": "内卷", "warn": 0.8, "seconds": 2.0, "every": 0.1, "arms": 1, "speed": 90.0, "damage": 6.0}],
+		"attacks": [{"kind": "ranged", "form": "spiral", "name": "卷到飞起", "warn": 0.8, "seconds": 2.0, "every": 0.1, "arms": 1, "speed": 90.0, "damage": 6.0}],
 		"lines": {"arrive": "凌晨两点我还在线", "attack": ["卷起来"], "kill": "你被卷没了", "death": "…今天先卷到这"},
 	},
 	"ppt": {

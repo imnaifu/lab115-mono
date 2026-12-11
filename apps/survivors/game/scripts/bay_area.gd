@@ -18,7 +18,7 @@ extends RefCounted
 ## Since 0.7.0 (the game renamed 大厂幸存者 / Tech Survivors; the user: 101 280 这些硅谷相关的也都去掉，
 ## caltrain 也是, then picked every other Bay Area thing too) nothing on it is the Bay Area's any
 ## more, only its id (sv), NAME and the history below: one campus district everywhere with ordinary
-## street trees, street names that are big-tech jokes, a 园区大道 with company shuttles and delivery
+## street trees, no street signs (0.8.6), a 园区大道 with company shuttles and delivery
 ## e-bikes in place of the freeways and Caltrain, billboards beside it, company stone signs and
 ## campus scenery on the lawns (CAMPUS_SCENES), and 大裁员 for weather.
 ##
@@ -269,31 +269,13 @@ const BRANDS := {
 	"levys": {"text": "Levy's Stadium", "color": Color("b8262b")},
 }
 
-## Street names since 0.7.0 (the user: 路牌街名换掉): big-tech jokes, shown in the run's language
-## (City translates them; lang.gd). The 园区大道 down its columns; the other north-south roads by
-## column and the east-west ones by row, round and round the lists however far one walks. Real Bay
-## Area streets until then (El Camino Real, Sand Hill Rd, Market St…), numbered past the table.
-const AVENUE_NAME := "园区大道"
-const NORTH_SOUTH := ["内卷路", "摸鱼路", "加班路", "OKR 路", "对齐路", "抓手路", "闭环路"]
-const EAST_WEST := ["打卡街", "复盘街", "赋能街", "降本街", "上线街", "回滚街", "周报街", "颗粒度街", "画饼街"]
+## No street names since 0.8.6 (the user: 街道路牌都去掉，不用这个): City puts up no street signs.
+## Big-tech jokes from 0.7.0 (内卷路, 打卡街…), real Bay Area streets before that.
 
 
 ## One district since 0.7.0 (DISTRICTS).
 static func district_of(_block: Vector2i) -> String:
 	return "campus"
-
-
-static func north_south_name(column: int, _row: int = 0) -> String:
-	# The column the road repeats, as Maps.road_column works it out (Maps isn't used here, to keep the
-	# two classes acyclic).
-	var half := int(REPEAT_COLUMNS / 2.0)
-	if FREEWAYS.has(posmod(column + half, REPEAT_COLUMNS) - half):
-		return AVENUE_NAME
-	return NORTH_SOUTH[posmod(column, NORTH_SOUTH.size())]
-
-
-static func east_west_name(row: int) -> String:
-	return EAST_WEST[posmod(row, EAST_WEST.size())]
 
 
 ## The block column whose road is the row's last before the Bay: none since .52 (no sea), so no

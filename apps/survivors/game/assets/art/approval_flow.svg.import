@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://b0lutmqyb17mt"
-path="res://.godot/imported/kaya_boss.svg-2f84a002a56d6d5d8a2efb2efb9c074a.ctex"
+uid="uid://b62ipyys4f5qu"
+path="res://.godot/imported/approval_flow.svg-f553bec8c76f6cabf1fd5ed87a202627.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/kaya_boss.svg"
-dest_files=["res://.godot/imported/kaya_boss.svg-2f84a002a56d6d5d8a2efb2efb9c074a.ctex"]
+source_file="res://assets/art/approval_flow.svg"
+dest_files=["res://.godot/imported/approval_flow.svg-f553bec8c76f6cabf1fd5ed87a202627.ctex"]
 
 [params]
 

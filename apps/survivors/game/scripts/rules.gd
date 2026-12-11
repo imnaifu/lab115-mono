@@ -68,7 +68,7 @@ const RULES := {
 		"no_heal": true, "parcel_every": 20.0},
 	"double_ring": {"name": "合围加倍", "art": "at_here", "text": "合围的怪翻倍，每次合围身边掉一个磁铁",
 		"ring": 2, "ring_magnet": true},
-	"all_hands": {"name": "全员开会", "art": "all_hands", "text": "会议室从每 3 分钟一间变成每 1.5 分钟一间",
+	"all_hands": {"name": "天天开会", "art": "meeting", "text": "会议室从每 3 分钟一间变成每 1.5 分钟一间",
 		"room_every": 90.0},
 	"inspection": {"name": "老板视察", "art": "inspection", "text": "boss 提前到 1:30、3:30、5:30、7:30，血量 −20%",
 		"boss_at": [90.0, 210.0, 330.0, 450.0], "boss_hp": 0.8},

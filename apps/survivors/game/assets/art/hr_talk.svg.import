@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d2vjut5fyluf8"
-path="res://.godot/imported/scone_boss.svg-26fa6389cce56878450e60a12892a0ab.ctex"
+uid="uid://cammo8j06gv54"
+path="res://.godot/imported/hr_talk.svg-0ade8387efe65b2be4a7c0d5868c5f13.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/scone_boss.svg"
-dest_files=["res://.godot/imported/scone_boss.svg-26fa6389cce56878450e60a12892a0ab.ctex"]
+source_file="res://assets/art/hr_talk.svg"
+dest_files=["res://.godot/imported/hr_talk.svg-0ade8387efe65b2be4a7c0d5868c5f13.ctex"]
 
 [params]
 

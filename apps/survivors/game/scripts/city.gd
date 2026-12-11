@@ -626,9 +626,10 @@ func _park_chance(district: Dictionary, density: float) -> float:
 	return lerpf(minf(SPARSE_PARK_MAX, chance + SPARSE_PARK_EXTRA), chance * DENSE_PARK_SHARE, density)
 
 
-## Builds one block: a street sign at its corner, a row of buildings (or a landmark) along its
-## bottom road with trees in the gaps and props on the sidewalk, and bushes and trees dotted
-## over the lawn behind. Some blocks are parks with no buildings.
+## Builds one block: a row of buildings (or a landmark) along its bottom road with trees in the
+## gaps and props on the sidewalk, and bushes and trees dotted over the lawn behind. Some blocks
+## are parks with no buildings. No street sign at its corner since 0.8.6 (the user: 街道路牌都去掉，
+## 不用这个); placing one drew nothing from `rng`, so the blocks are laid out as before.
 func _populate(block: Vector2i) -> Dictionary:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = int(_noise(block.x, block.y, 7) * 2147483647.0) + seed_value
@@ -645,13 +646,6 @@ func _populate(block: Vector2i) -> Dictionary:
 	var density := _density(block)
 	var is_park: bool = rng.randf() < _park_chance(district, density) or Maps.current.RUNWAYS.has(block)
 
-	var corner := origin + Vector2(_road_reach_at(block.x, block.y) + 6.0, ROAD_HALF + SIDEWALK + 34.0)
-	if not Maps.current.is_water(corner):
-		var street_sign := StreetSign.new()
-		# In the run's language: 硅谷's names are Chinese since 0.7.0 (lang.gd), the other maps' English.
-		street_sign.names = [tr(Maps.current.east_west_name(block.y)), tr(Maps.current.north_south_name(block.x, block.y))]
-		street_sign.position = corner
-		content["nodes"].append(_place(street_sign))
 	# Lawn things keep east of a billboard on the block's west edge.
 	var lawn_left := maxf(inner_left, _place_freeway_sign(content, block) + 12.0)
 
@@ -784,7 +778,7 @@ func _place_freeway_sign(content: Dictionary, block: Vector2i) -> float:
 		return -INF
 	if freeway.get("avenue", false):
 		return _place_billboard(content, block)
-	# Below the street sign at the corner.
+	# Below where the street sign stood at the corner (until 0.8.6).
 	var at := Vector2(block.x * BLOCK.x + FREEWAY_HALF + SIDEWALK + 44.0, block.y * BLOCK.y + 150.0)
 	if Maps.current.is_water(at):
 		return -INF
@@ -798,8 +792,8 @@ func _place_freeway_sign(content: Dictionary, block: Vector2i) -> float:
 	return at.x + FreewaySign.SIZE.x / 2.0
 
 
-## A billboard beside the 园区大道 (0.7.0, the map's BILLBOARDS), below the street sign at the
-## corner: the block's own ad, the same one whenever the block comes back. Returns its east edge.
+## A billboard beside the 园区大道 (0.7.0, the map's BILLBOARDS), near the block's corner: the
+## block's own ad, the same one whenever the block comes back. Returns its east edge.
 func _place_billboard(content: Dictionary, block: Vector2i) -> float:
 	var ads: Array = Maps.current.get_script_constant_map().get("BILLBOARDS", [])
 	if ads.is_empty():
@@ -886,7 +880,7 @@ static func _clear_of(spot: Vector2, spots: Array[Vector2]) -> bool:
 
 ## A company's stone sign (MonumentSign, 0.7.0) on MONUMENT_CHANCE of the blocks, on the lawn just
 ## behind the block's south road, between `left` and `right`: one of MONUMENT_BRANDS and a building
-## number. Walked through, like the street signs.
+## number. Walked through, like the billboards.
 func _place_monument(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, left: float, right: float, feet_y: float) -> void:
 	var brands: Array = constants.get("MONUMENT_BRANDS", [])
 	if brands.is_empty() or rng.randf() >= constants.get("MONUMENT_CHANCE", 0.0):

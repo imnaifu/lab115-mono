@@ -173,13 +173,16 @@ const ENEMY_TYPES := {
 	"pie_boss": {"name": "老板画饼", "art": "pie_boss", "size": 58.0, "color": Color("f2c46b"),
 		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	# 伦敦.
-	"committee": {"name": "委员会", "art": "committee", "size": 60.0, "color": Color("a9b3c4"),
+	# 0.8.6 (the user: 大厂梗去重 → go): the deleted maps' local bosses became big-tech ones, their
+	# attacks, strength and ids (the daily draw, saves, telemetry) kept: 委员会 → 审批流, GDPR 合规官 →
+	# 法务审核, 老板递司康 → HR 约谈, 老板画咖椰吐司 → N+1 大礼包.
+	"committee": {"name": "审批流", "art": "approval_flow", "size": 60.0, "color": Color("e8504a"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	"redundancy": {"name": "冗余通知", "art": "redundancy", "size": 54.0, "color": Color("d4b483"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"gdpr": {"name": "GDPR 合规官", "art": "gdpr", "size": 58.0, "color": Color("5b9cff"),
+	"gdpr": {"name": "法务审核", "art": "legal_review", "size": 58.0, "color": Color("c98a4b"),
 		"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"scone_boss": {"name": "老板递司康", "art": "scone_boss", "size": 58.0, "color": Color("f2c46b"),
+	"scone_boss": {"name": "HR 约谈", "art": "hr_talk", "size": 58.0, "color": Color("a9b3c4"),
 		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	# 西雅图.
 	"monolith": {"name": "巨石应用", "art": "monolith", "size": 60.0, "color": Color("8a909c"),
@@ -197,7 +200,7 @@ const ENEMY_TYPES := {
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
 	"parachute_boss": {"name": "空降老板", "art": "parachute_boss", "size": 52.0, "color": Color("d9d1f2"),
 		"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"kaya_boss": {"name": "老板画咖椰吐司", "art": "kaya_boss", "size": 58.0, "color": Color("f2c46b"),
+	"kaya_boss": {"name": "N+1 大礼包", "art": "severance_pack", "size": 58.0, "color": Color("e8504a"),
 		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	# 北京.
 	"juanwang": {"name": "卷王", "art": "juanwang", "size": 58.0, "color": Color("ffd36b"),
@@ -216,7 +219,7 @@ const ENEMY_TYPES := {
 const QUIPS := {
 	"ping": ["已读", "99+", "收到"],
 	"bug": ["wontfix", "无法复现", "已知问题"],
-	"mail": ["Re: Re: Fw:", "已归档", "标为已读"],
+	"mail": ["Re: Re: Fw:", "已归档", "已转发"],
 	"meeting": ["已拒绝", "这个会我就不去了", "能发邮件吗"],
 	"ghost": ["200 OK", "页面已恢复"],
 	"techdebt": ["TODO: 下个迭代还", "先这样吧"],
@@ -224,6 +227,35 @@ const QUIPS := {
 	"small_req": ["已排期", "就改一行"],
 	"kpi": ["超额完成", "明年翻倍"],
 	"traffic_flood": ["已扩容", "限流成功"],
+	# The look-alikes' (LOOKALIKES, 0.8.6).
+	"dingding": ["收到请回复", "DING 一下"],
+	"at_here": ["已静音", "请勿 @所有人"],
+	"sev3_ticket": ["已转给别的组", "关单了"],
+	"daily_report": ["同昨日", "今日无事"],
+	"code_review": ["LGTM", "nit: 多了个空格"],
+	"group_chat": ["已退群", "消息免打扰"],
+	"one_on_one": ["最近挺好的", "没什么要聊的"],
+	"read_no_reply": ["…", "在吗？"],
+	"night_page": ["已 ack", "明早再看"],
+	"six_pager": ["附录在第七页", "先读完再说"],
+	"cloud_bill": ["预算超了", "已关机省钱"],
+}
+
+## Look-alikes of the crowd (0.8.6, the user: 大厂梗去重 → go): the deleted maps' own enemies, each with
+## exactly the stats of one of ours (they stood in for it there, ENEMY_TYPES), now walking in 硅谷
+## too. When the mix (WAVES, a meeting room's elites) picks an enemy that has some, it is the enemy
+## itself or one of its look-alikes, evenly, from a stream of its own (Game.look_rng), so the
+## spawns' draws (spawn_rng), and with them the day's run, stay what they were. Same stats, so the
+## difficulty doesn't move. Not 早高峰打工人 (no exact twin) nor Prime 包裹 (the parcels' picture). The
+## rings (EVENTS) keep the enemy their banner names.
+const LOOKALIKES := {
+	"ping": ["dingding", "at_here"],
+	"bug": ["sev3_ticket"],
+	"mail": ["daily_report", "code_review"],
+	"meeting": ["group_chat", "one_on_one"],
+	"ghost": ["read_no_reply", "night_page"],
+	"techdebt": ["six_pager"],
+	"server": ["cloud_bill"],
 }
 
 ## Mix of the steady trickle by run time; each entry applies until its `until` second.
@@ -454,7 +486,11 @@ func _pick_type() -> String:
 	var weights := PackedFloat32Array()
 	for type_name in names:
 		weights.append(mix[type_name])
-	return names[_game.spawn_rng.rand_weighted(weights)]
+	var picked: String = names[_game.spawn_rng.rand_weighted(weights)]
+	if not LOOKALIKES.has(picked):
+		return picked
+	var looks: Array = [picked] + LOOKALIKES[picked]
+	return looks[_game.look_rng.randi() % looks.size()]
 
 
 func _run_event(event: Dictionary) -> void:
