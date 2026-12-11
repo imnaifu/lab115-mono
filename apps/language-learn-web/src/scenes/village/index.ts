@@ -85,8 +85,7 @@ function build(context: BuildContext): BuiltScene {
       back: 5.2,
       up: 1.6,
       side: 1.0,
-      minDistance: 2.5,
-      maxDistance: 14,
+      distance: 14,
       minPolarAngle: 0.25,
       maxPolarAngle: 1.5,
       // Narrow (portrait) screens get a wider view so the stall still fits.

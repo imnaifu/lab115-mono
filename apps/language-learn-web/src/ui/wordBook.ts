@@ -1,5 +1,6 @@
-// The word book: every saved card, newest first. One card at a time (the word, tap to flip for
-// its meaning and example) plus the list of all of them. No review schedule, no right or wrong.
+// The word book: a list of every saved card, newest first, English only; tapping one opens it
+// with its meaning and example. Nothing is read aloud until the learner taps a speaker.
+// No review schedule, no right or wrong.
 
 import { translationOf, type Translation } from '../data/native';
 import { cardWord, findWord, type CardWord } from '../data/words';
@@ -35,46 +36,29 @@ function nativeOf(card: Card, word: CardWord): Translation | undefined {
   return undefined;
 }
 
-/** The first of several meanings ("门；大门" → "门"), for the list of cards. */
-function shortMeaning(translation: Translation | undefined): string {
-  return translation ? translation.meaning.split('；')[0] : '';
-}
-
 export class WordBook {
   readonly element: HTMLElement;
   private readonly modal: HTMLElement;
   private cards: Card[] = [];
-  private index = 0;
-  private flipped = false;
+  /** The card opened from the list; null while the list shows. */
+  private opened: Card | null = null;
 
   constructor(private readonly onClose: () => void) {
     this.modal = h('div', { class: 'modal', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Word cards' });
     this.element = h('div', { class: 'modal-layer', hidden: true }, h('div', { class: 'scrim', onclick: () => this.close() }), this.modal);
     document.addEventListener('keydown', (event) => {
-      if (this.element.hidden) return;
-      if (event.key === 'Escape') this.close();
-      if (!this.cards.length) return;
-      if (event.key === ' ') {
-        event.preventDefault();
-        this.flipped = !this.flipped;
-        this.render();
-      } else if (event.key === 'ArrowLeft') {
-        event.preventDefault();
-        this.show(this.index - 1);
-      } else if (event.key === 'ArrowRight') {
-        event.preventDefault();
-        this.show(this.index + 1);
-      }
+      if (this.element.hidden || event.key !== 'Escape') return;
+      // Out of an opened card first, then out of the book.
+      if (this.opened) this.showList();
+      else this.close();
     });
   }
 
   open(): void {
     this.cards = allCards();
-    this.index = 0;
-    this.flipped = false;
+    this.opened = null;
     this.element.hidden = false;
     this.render();
-    this.speakCurrent();
   }
 
   close(): void {
@@ -82,38 +66,31 @@ export class WordBook {
     this.onClose();
   }
 
-  /** Go to a card (wrapping around at either end), front side up. */
-  private show(index: number): void {
-    if (!this.cards.length) return;
-    this.index = (index + this.cards.length) % this.cards.length;
-    this.flipped = false;
+  private openCard(card: Card): void {
+    this.opened = card;
     this.render();
-    this.speakCurrent();
+    this.modal.scrollTop = 0;
   }
 
-  private speakCurrent(): void {
-    const card = this.cards[this.index];
-    if (card) void speak(wordOf(card).en);
+  private showList(): void {
+    this.opened = null;
+    this.render();
   }
 
   private remove(card: Card): void {
     removeCard(card.wordId);
     this.cards = allCards();
-    // The next card slides into the removed one's place (or the last one, at the end).
-    this.index = Math.min(this.index, Math.max(this.cards.length - 1, 0));
-    this.flipped = false;
-    this.render();
+    this.showList();
   }
 
   private render(): void {
-    const head = h(
-      'div',
-      { class: 'modal__head' },
-      h('h2', { class: 'modal__title' }, 'Word cards'),
-      h('button', { class: 'iconbtn', 'aria-label': 'Close', onclick: () => this.close() }, icon('close')),
-    );
-    const card = this.cards[this.index];
-    if (!card) {
+    const closeButton = h('button', { class: 'iconbtn', 'aria-label': 'Close', onclick: () => this.close() }, icon('close'));
+    if (this.opened) {
+      this.renderCard(this.opened, closeButton);
+      return;
+    }
+    const head = h('div', { class: 'modal__head' }, h('h2', { class: 'modal__title' }, 'Word cards'), closeButton);
+    if (!this.cards.length) {
       this.modal.replaceChildren(
         head,
         h(
@@ -126,61 +103,50 @@ export class WordBook {
       );
       return;
     }
-
-    const word = wordOf(card);
-    const native = nativeOf(card, word);
-    const face = this.flipped
-      ? h(
-          'div',
-          { class: 'flashcard', role: 'button', tabindex: '0', 'aria-label': 'Show the word only', onclick: () => { this.flipped = false; this.render(); } },
-          h('span', { class: 'flashcard__en', lang: 'en' }, word.en),
-          h('span', { class: 'flashcard__hint' }, word.ipa ? `${word.pos} ${word.ipa}` : word.pos),
-          native ? h('span', { class: 'flashcard__native' }, native.meaning) : null,
-          word.def ? h('span', { class: 'flashcard__def' }, word.def) : null,
-          word.example ? h('p', { class: 'flashcard__example', lang: 'en' }, word.example) : null,
-          native?.example ? foldedTranslation(native.example, savedNative(), 'flashcard__extr') : null,
-        )
-      : h(
-          'div',
-          { class: 'flashcard', role: 'button', tabindex: '0', 'aria-label': 'Flip the card', onclick: () => { this.flipped = true; this.render(); } },
-          h('span', { class: 'flashcard__en', lang: 'en' }, word.en),
-          h('span', { class: 'flashcard__hint' }, 'Tap to see what it means'),
-        );
-
-    const several = this.cards.length > 1;
+    const count = this.cards.length;
     this.modal.replaceChildren(
       head,
-      h('div', { class: 'review__progress' }, `${this.index + 1} / ${this.cards.length}`),
-      face,
-      h(
-        'div',
-        { class: 'review__grade' },
-        several ? h('button', { class: 'btn btn--secondary wordbook__step', 'aria-label': 'Previous card', onclick: () => this.show(this.index - 1) }, icon('back')) : null,
-        h('button', { class: 'btn btn--secondary', onclick: () => void speak(word.en) }, icon('speaker'), 'Listen'),
-        several ? h('button', { class: 'btn btn--secondary wordbook__step', 'aria-label': 'Next card', onclick: () => this.show(this.index + 1) }, icon('next')) : null,
-      ),
-      // Only on the back, so it isn't tapped by mistake while flipping through; on the front its
-      // room stays, so the list below doesn't jump as the card flips.
-      this.flipped
-        ? h('button', { class: 'btn btn--ghost btn--sm wordbook__remove', onclick: () => this.remove(card) }, 'Remove from my cards')
-        : h('div', { class: 'wordbook__remove wordbook__remove--room', 'aria-hidden': 'true' }),
+      h('div', { class: 'review__progress' }, count === 1 ? '1 word' : `${count} words`),
       h(
         'ul',
         { class: 'deck' },
-        ...this.cards.map((item, position) => {
-          const itemWord = wordOf(item);
+        ...this.cards.map((card) => {
+          const word = wordOf(card);
           return h(
             'li',
-            {},
-            h(
-              'button',
-              { class: position === this.index ? 'deck__item deck__item--current' : 'deck__item', 'aria-current': position === this.index ? 'true' : null, onclick: () => this.show(position) },
-              h('span', { class: 'en', lang: 'en' }, itemWord.en),
-              h('span', { class: 'deck__meaning' }, shortMeaning(nativeOf(item, itemWord))),
-            ),
+            { class: 'deck__row' },
+            h('button', { class: 'iconbtn', 'aria-label': `Listen to ${word.en}`, onclick: () => void speak(word.en) }, icon('speaker')),
+            h('button', { class: 'deck__item', onclick: () => this.openCard(card) }, h('span', { class: 'en', lang: 'en' }, word.en), icon('next')),
           );
         }),
       ),
+    );
+  }
+
+  /** One card, everything on it at once: the word, its meaning in the learner's language,
+   *  the English definition and the example. */
+  private renderCard(card: Card, closeButton: HTMLElement): void {
+    const word = wordOf(card);
+    const native = nativeOf(card, word);
+    this.modal.replaceChildren(
+      h(
+        'div',
+        { class: 'modal__head' },
+        h('button', { class: 'btn btn--ghost btn--sm wordbook__back', onclick: () => this.showList() }, icon('back'), 'All cards'),
+        closeButton,
+      ),
+      h(
+        'div',
+        { class: 'flashcard flashcard--open' },
+        h('span', { class: 'flashcard__en', lang: 'en' }, word.en),
+        h('span', { class: 'flashcard__hint' }, word.ipa ? `${word.pos} ${word.ipa}` : word.pos),
+        native ? h('span', { class: 'flashcard__native' }, native.meaning) : null,
+        word.def ? h('span', { class: 'flashcard__def' }, word.def) : null,
+        word.example ? h('p', { class: 'flashcard__example', lang: 'en' }, word.example) : null,
+        native?.example ? foldedTranslation(native.example, savedNative(), 'flashcard__extr') : null,
+      ),
+      h('div', { class: 'review__grade' }, h('button', { class: 'btn btn--secondary', onclick: () => void speak(word.en) }, icon('speaker'), 'Listen')),
+      h('button', { class: 'btn btn--ghost btn--sm wordbook__remove', onclick: () => this.remove(card) }, 'Remove from my cards'),
     );
   }
 }

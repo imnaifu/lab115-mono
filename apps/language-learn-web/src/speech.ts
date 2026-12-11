@@ -5,6 +5,7 @@
 
 import { NARRATOR_VOICE } from './data/avatars';
 import clipKeys from './data/voiceClips.json';
+import { duckMusic } from './music';
 import { voiceKey } from './voiceKey';
 
 export type Speed = 'normal' | 'slow';
@@ -191,14 +192,26 @@ export function stopSpeaking(): void {
   finish?.();
 }
 
+let lineCount = 0;
+
 /** Speak a line; resolves when it ends or is interrupted, never later than a timeout. */
 export function speak(text: string, options: { speed?: Speed; who?: Speaker } = {}): Promise<void> {
   const speed = options.speed ?? 'normal';
   const who = options.who ?? NARRATOR_VOICE;
   const url = clipUrl(text, who);
-  if (url) return playClip(url, speed);
-  stopSpeaking();
-  return speakWithBrowser(text, speed, who);
+  let line: Promise<void>;
+  if (url) line = playClip(url, speed);
+  else {
+    stopSpeaking();
+    line = speakWithBrowser(text, speed, who);
+  }
+  // The music steps back while English is spoken. A line cut off by the next one resolves
+  // after that one has begun, so only the latest line may bring the music back up.
+  const lineNumber = ++lineCount;
+  duckMusic(true);
+  return line.finally(() => {
+    if (lineNumber === lineCount) duckMusic(false);
+  });
 }
 
 // 0.05 s of 8-bit silence, played from inside the first tap.

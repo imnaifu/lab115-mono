@@ -21,7 +21,7 @@ export function foldedTranslation(
       class: open ? 'fold fold--open' : 'fold',
       'aria-expanded': String(open),
       onclick: (event: Event) => {
-        // The flashcard around it speaks the word on any click.
+        // Keep the click from reaching anything tappable it might sit inside.
         event.stopPropagation();
         isOpen = !isOpen;
         content.hidden = !isOpen;

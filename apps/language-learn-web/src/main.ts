@@ -2,6 +2,7 @@ import '@fontsource/nunito/latin-700.css';
 import '@fontsource/nunito/latin-800.css';
 import './style.css';
 import { completeSignIn } from './auth';
+import { startMusicOnFirstTap } from './music';
 import { findScene, type SceneEntry } from './scenes/catalog';
 import { h } from './ui/dom';
 
@@ -45,6 +46,8 @@ async function openScene(root: HTMLElement, entry: SceneEntry, notice?: string):
 async function boot(): Promise<void> {
   const root = document.getElementById('app');
   if (!root) return;
+  // Background music, on every page, from the first tap (browsers allow no sooner).
+  startMusicOnFirstTap();
   let notice: string | undefined;
   try {
     // Puts the page back at where sign-in started (a scene, or the list).

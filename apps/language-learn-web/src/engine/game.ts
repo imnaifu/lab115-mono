@@ -8,6 +8,7 @@ import type { Identity } from '../auth';
 import { AVATARS, getAvatar, type AvatarId } from '../data/avatars';
 import { setTranslations, type NativeLang } from '../data/native';
 import { getWord, registerWords, type Word } from '../data/words';
+import { startMusic } from '../music';
 import type { SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
 import { hasEnglishVoice, hasRecordings, loadVoices, setLearnerVoice, speak, speechSupported, unlockSpeech } from '../speech';
@@ -15,6 +16,7 @@ import { allCards, completeTask, hasSetUp, markSeen, onStoreChange, saveAvatar, 
 import { DialoguePanel } from '../ui/dialoguePanel';
 import { h, icon } from '../ui/dom';
 import { LabelLayer } from '../ui/labels';
+import { createMusicChoices } from '../ui/musicChoices';
 import { TaskPanel } from '../ui/taskPanel';
 import { createNameField, type NameField } from '../ui/nameField';
 import { createNativePicker, type NativePicker } from '../ui/nativePicker';
@@ -191,13 +193,13 @@ export class Game {
       enableDamping: true,
       dampingFactor: 0.08,
       enablePan: false,
-      minDistance: camera.minDistance,
-      maxDistance: camera.maxDistance,
+      // The distance is fixed; only the angle can be turned.
+      enableZoom: false,
       minPolarAngle: camera.minPolarAngle,
       maxPolarAngle: camera.maxPolarAngle,
       rotateSpeed: 0.6,
-      zoomSpeed: 0.8,
     });
+    this.holdDistance(true);
 
     // ── UI ──
     const labelRoot = h('div', { class: 'labels' });
@@ -228,6 +230,7 @@ export class Game {
     this.avatarMenu.append(
       h('div', { class: 'avatar-menu__name' }, this.menuName.element),
       h('div', { class: 'avatar-menu__name' }, this.menuLang.element),
+      h('div', { class: 'avatar-menu__name' }, h('div', { class: 'langs' }, h('p', { class: 'langs__label' }, 'Music'), createMusicChoices())),
       this.accountLine,
     );
     document.addEventListener('pointerdown', (event) => {
@@ -297,6 +300,8 @@ export class Game {
         // The task just done stays done; offer the next one not done yet (any order is fine).
         const next = this.selectedTask && taskCount(this.sceneKey, this.selectedTask) > 0 ? this.firstUndoneTask() : undefined;
         if (next) this.pickTask(next.id);
+        // Locked again before flying back; the flight lands exactly at that distance.
+        this.holdDistance(true);
         this.flyCamera(this.followCameraPosition(), this.followTarget(), () => (this.following = true));
       },
     });
@@ -354,11 +359,22 @@ export class Game {
 
   /** Behind the player's back and a little to their right, looking past their shoulder. */
   private followCameraPosition(): THREE.Vector3 {
-    const { back, side, up } = this.built.camera;
+    const { back, side, up, distance } = this.built.camera;
     const facing = this.player.facing;
     const behind = new THREE.Vector3(-Math.sin(facing), 0, -Math.cos(facing)).multiplyScalar(back);
     const right = new THREE.Vector3(-Math.cos(facing), 0, Math.sin(facing)).multiplyScalar(side);
-    return this.followTarget().add(behind).add(right).add(new THREE.Vector3(0, up, 0));
+    // back / up / side give the direction; stretched to the fixed distance, or OrbitControls
+    // would jump the camera there on its first update after a flight.
+    const offset = behind.add(right).add(new THREE.Vector3(0, up, 0)).setLength(distance);
+    return this.followTarget().add(offset);
+  }
+
+  /** Hold the orbit camera at the scene's fixed distance, or (in a conversation) let it stay
+   *  wherever the NPC's talkCamera put it: the limits would otherwise pull it back out. */
+  private holdDistance(held: boolean): void {
+    const { distance } = this.built.camera;
+    this.controls.minDistance = held ? distance : 0;
+    this.controls.maxDistance = held ? distance : Infinity;
   }
 
   private get isPortrait(): boolean {
@@ -525,8 +541,9 @@ export class Game {
 
   private enter(start: HTMLElement): void {
     if (this.avatarId === null || !this.identity || savedNative() === null) return;
-    // Speech has to be unlocked inside this tap on iOS.
+    // Speech has to be unlocked inside this tap on iOS, and the music started in it.
     unlockSpeech();
+    startMusic();
     start.hidden = true;
     void loadVoices().then(() => {
       // Recordings cover every line; the browser's own voices are only the fallback.
@@ -622,13 +639,19 @@ export class Game {
     });
 
     // On a trackpad a two-finger swipe turns the view, like a drag; a pinch (a wheel event with
-    // ctrlKey) and a mouse wheel still zoom. A capture listener runs before OrbitControls' own
-    // wheel handler on the canvas, so a swipe never reaches it.
+    // ctrlKey) and a mouse wheel do nothing, as the camera can't zoom. A capture listener runs
+    // before OrbitControls' own wheel handler on the canvas, so a swipe never reaches it.
     let trackpadGestureUntil = 0;
     this.canvas.addEventListener(
       'wheel',
       (event) => {
-        if (!this.controls.enabled || event.ctrlKey) return;
+        // With zoom off OrbitControls no longer cancels a pinch, and the browser would zoom
+        // the whole page instead.
+        if (event.ctrlKey) {
+          event.preventDefault();
+          return;
+        }
+        if (!this.controls.enabled) return;
         const now = performance.now();
         // Browsers don't say what made a wheel event. Trackpads scroll sideways too, and in
         // Chrome and Safari their legacy wheelDeltaY is exactly -3 × deltaY (a mouse notch is
@@ -835,6 +858,7 @@ export class Game {
     this.sheet.hide();
     this.player.frozen = true;
     this.following = false;
+    this.holdDistance(false);
     const { position, target } = npc.talkCamera(this.isPortrait);
     this.flyCamera(position, target);
     const task = this.taskFor(npc);

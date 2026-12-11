@@ -14,6 +14,7 @@ import { SCENES, scenePath, type SceneEntry } from '../scenes/catalog';
 import { GOOGLE_MARK, openSession, signIn, signOutNow } from '../session';
 import { allCards, hasSetUp, onStoreChange, saveAvatar, savedAvatar, savedName, savedNative, saveNative, seenAmong, taskCount } from '../store';
 import { h, icon } from '../ui/dom';
+import { createMusicChoices } from '../ui/musicChoices';
 import { createNameField } from '../ui/nameField';
 import { createNativePicker } from '../ui/nativePicker';
 import type { WordBook } from '../ui/wordBook';
@@ -232,6 +233,7 @@ export function showHome(root: HTMLElement, notice?: string): void {
             h('div', { class: 'lobby__stat' }, h('dt', { class: 'ticket__label' }, 'Word cards'), cardTotal),
           ),
           h('button', { class: 'btn btn--secondary btn--block', onclick: () => void openWordBook() }, icon('cards'), 'Open my word cards'),
+          h('div', { class: 'ticket__music' }, h('span', { class: 'ticket__label' }, 'Music'), createMusicChoices()),
         ),
       ),
     );

@@ -425,16 +425,18 @@ button.pill:hover { background: var(--paper-soft); }
 .review__grade .btn { flex: 1; }
 .review__empty { text-align: center; padding: var(--space-4) 0; }
 .review__empty p { color: var(--ink-muted); font-size: 14px; line-height: 22px; margin: var(--space-2) 0 var(--space-4); }
-.deck { list-style: none; margin: var(--space-4) 0 0; padding: 0; display: grid; gap: var(--space-1); text-align: left; max-height: 220px; overflow-y: auto; }
-.deck__item { display: flex; justify-content: space-between; gap: var(--space-3); width: 100%; padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-sm); background: var(--paper-soft); color: var(--ink); font: 400 14px/20px var(--font-sans); text-align: left; cursor: pointer; }
+/* The list is the whole modal now, which scrolls itself past 90vh. */
+.deck { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-1); text-align: left; }
+/* A row: the speaker on the left, then the word, which opens the card. */
+.deck__row { display: flex; align-items: center; gap: var(--space-1); padding-left: var(--space-1); border-radius: var(--radius-sm); background: var(--paper-soft); }
+.deck__item { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); min-height: var(--tap-min); padding: var(--space-2) var(--space-3); border: 0; border-radius: var(--radius-sm); background: transparent; color: var(--ink); font: 400 15px/20px var(--font-sans); text-align: left; cursor: pointer; }
 .deck__item:hover { background: var(--paper-sunk); }
-.deck__item--current { box-shadow: inset 0 0 0 2px var(--ink); }
+.deck__item svg { color: var(--ink-muted); }
 .deck .en { font-weight: 800; }
-.deck__meaning { color: var(--ink-muted); }
-/* Previous / next are just arrows; Listen takes the room between them. */
-.review__grade .wordbook__step { flex: 0 0 auto; }
+/* An opened card shows everything at once: nothing to tap on it. */
+.flashcard--open { cursor: default; }
+.wordbook__back { padding-left: 0; }
 .wordbook__remove { display: block; margin: var(--space-2) auto 0; }
-.wordbook__remove--room { height: var(--control-h-sm); }
 
 /* ── Start screen ── */
 .start {
@@ -682,6 +684,10 @@ img[data-avatar-pic]:not([src]) { visibility: hidden; }
   padding-top: var(--space-2); border-top: 1px dotted rgb(61 107 90 / 0.4);
 }
 .lobby__stat dd { margin: 0; font: 800 22px/28px var(--font-en); }
+/* Music on / off along the ticket's foot: label left, two small choices right. */
+.ticket__music { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.ticket__music .langs__row { flex: 0 1 150px; }
+.ticket__music .langs__item { height: var(--control-h-sm); font-size: 13px; }
 @media (max-width: 760px) {
   .home--station .home__main {
     display: flex; flex-direction: column; gap: var(--space-3);

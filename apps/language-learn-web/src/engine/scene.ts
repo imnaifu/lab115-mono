@@ -54,9 +54,10 @@ export interface CameraSettings {
   back: number;
   up: number;
   side: number;
-  /** How far the learner can zoom and tilt the orbit camera. */
-  minDistance: number;
-  maxDistance: number;
+  /** How far the orbit camera stays from the player's chest. Fixed: the learner can't zoom;
+   *  only a conversation brings it closer (to the NPC's talkCamera). */
+  distance: number;
+  /** How far the learner can tilt the orbit camera. */
   minPolarAngle: number;
   maxPolarAngle: number;
   /** Field of view; portrait screens get a wider one so the scene still fits. */
