@@ -33,7 +33,8 @@ import {
   type WallSpec,
 } from '../../world/indoor';
 import type { NpcBody } from '../../world/npc';
-import type { BoxCollider, CircleCollider, Ground } from '../../world/player';
+import { CARRY_ANGLE, limbWidth } from '../../world/blocky';
+import { LEARNER_HEIGHT, type BoxCollider, type CircleCollider, type Ground } from '../../world/player';
 import { at, box, cylinder, mesh, tag, toon } from '../../world/toon';
 import { content } from './content';
 import { createRun, isStage, NAMES, PEOPLE, STAGES, stageDone, stageSteps, WEIGHTS, type Run, type Stage } from './dialogue';
@@ -267,9 +268,8 @@ function build(context: BuildContext): BuiltScene {
   scene.add(at(deskBracelet, braceletHome.x, braceletHome.y, braceletHome.z));
   const card = tag(props.insuranceCard(), 'insurance-card', 0.25);
   scene.add(card);
-  // The bracelet she wears, on her paw.
-  const wornBracelet = props.idBracelet();
-  wornBracelet.scale.setScalar(0.75);
+  // The bracelet she wears, on her wrist.
+  const wornBracelet = wristBracelet();
   for (let i = 0; i < 5; i++) place(tag(chair('#7fb0a8', '#6b6f76'), 'chair', 1.0), WEST + 0.5, 2.4 + i * 0.62, Math.PI / 2, [0.28, 0.28]);
   place(tag(props.vendingMachine(), 'vending-machine', 2.1), WEST + 0.48, 6.45, Math.PI / 2, [0.42, 0.52]);
   place(tag(plant('#c98b5a'), 'plant', 1.0), LOBBY_EAST - 0.45, SOUTH - 0.45, 0, 0.3);
@@ -385,12 +385,12 @@ function build(context: BuildContext): BuiltScene {
   scene.add(at(looseDiaper, EAST - 0.35, 0.92, -3.95));
   const looseDiaperHome = looseDiaper.position.clone();
   scene.add(at(tag(props.wipes(), 'wipes', 0.2), EAST - 0.32, 0.92, -3.65));
-  // Other families' newborns, asleep along the hallway side of the nursery: a piglet, a kitten and a lamb.
-  const newborns: [props.BabyKind, string][] = [['pig', '#8fc3e6'], ['cat', '#f2b8c6'], ['sheep', '#f6d36b']];
-  newborns.forEach(([kind, hat], index) => {
+  // Other families' newborns, asleep along the hallway side of the nursery.
+  const newborns: [skin: string, hat: string][] = [['#f6d1a5', '#8fc3e6'], ['#8d5641', '#f2b8c6'], ['#cc8860', '#f6d36b']];
+  newborns.forEach(([skin, hat], index) => {
     const crib = props.bassinet(hat === '#8fc3e6' ? '#bfdcf0' : '#f6c1cf');
     place(tag(crib.group, 'bassinet', 1.1), 7.0 + index * 1.0, -2.05, Math.PI / 2, [0.38, 0.25]);
-    const sleeper = props.buildBaby(kind, hat);
+    const sleeper = props.buildBaby(skin, hat);
     sleeper.setLook('swaddle');
     sleeper.group.position.copy(crib.spot);
     sleeper.group.rotation.y = Math.PI / 2 * (index % 2 ? 1 : -1);
@@ -485,9 +485,9 @@ function build(context: BuildContext): BuiltScene {
   const leeCircle = circles.find((circle) => circle.x === positions.lee.x && circle.z === positions.lee.z)!;
 
   // ── The baby ──
-  // The learner's baby is the same animal as the learner (updated as each task starts, in case
-  // they changed animal in between).
-  const baby = props.buildBaby(player.animal);
+  // The learner's baby has the learner's skin (updated as each task starts, in case they
+  // changed character in between).
+  const baby = props.buildBaby(player.skin);
   tag(baby.group, 'baby', 0.3);
   const lengthStrip = new THREE.Group();
   const stripTexture = document.createElement('canvas');
@@ -526,11 +526,11 @@ function build(context: BuildContext): BuiltScene {
     baby.group.scale.setScalar(1);
     baby.group.rotation.set(0, 0, 0);
     if (where === 'patel') {
-      for (const shoulder of staff.patel.rig.shoulders) shoulder.rotation.x = -1.0;
-      // In front of the round body, at the arms' height.
-      baby.group.position.set(0, 0.3, 0.34);
+      for (const shoulder of staff.patel.rig.shoulders) shoulder.rotation.x = CARRY_ANGLE;
+      // In front of the chest, on the forearms.
+      baby.group.position.set(0, 0, 0.06);
       baby.group.rotation.y = Math.PI / 2;
-      staff.patel.rig.torso.add(baby.group);
+      staff.patel.rig.chest.add(baby.group);
     } else if (where === 'warmer') {
       baby.group.position.copy(world(warmer.group, warmer.spot));
       baby.group.rotation.y = Math.PI / 2;
@@ -564,7 +564,7 @@ function build(context: BuildContext): BuiltScene {
     laborMonitor.setOn(index >= 2);
     iceCup.visible = index >= 2;
     // The baby sleeps swaddled in the bassinet, except during the birth and the checkup.
-    baby.setKind(player.animal);
+    baby.setSkin(player.skin);
     baby.setLook(task === 'nursery' ? 'towel' : 'swaddle');
     revealed.weight = revealed.length = false;
     scale.show('0.0 lb');
@@ -895,17 +895,25 @@ function build(context: BuildContext): BuiltScene {
       wrist: player.wornItem === wornBracelet ? 'bracelet' : undefined,
     }),
     prop: (kind: string): THREE.Object3D | null => {
-      if (kind === 'bracelet') {
-        const worn = props.idBracelet();
-        worn.scale.setScalar(0.75);
-        return worn;
-      }
+      if (kind === 'bracelet') return wristBracelet();
       return null;
     },
   };
 }
 
 const wait = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+
+/** The ID bracelet as worn: a band round the square wrist (world/blocky.ts), with its tag. */
+function wristBracelet(): THREE.Group {
+  const band = new THREE.Group();
+  const outer = limbWidth(LEARNER_HEIGHT) + 0.02;
+  const thickness = 0.012;
+  for (const [x, z, width, depth] of [[0, outer / 2, outer, thickness], [0, -outer / 2, outer, thickness], [outer / 2, 0, thickness, outer], [-outer / 2, 0, thickness, outer]]) {
+    band.add(at(box(width, 0.03, depth, '#fafafa'), x, 0, z));
+  }
+  band.add(at(box(0.05, 0.026, 0.008, '#9fd0e8'), 0, 0, outer / 2 + 0.006));
+  return band;
+}
 
 /** Draw the measuring strip along the baby, marked with the length in inches. */
 function drawStrip(canvas: HTMLCanvasElement, texture: THREE.CanvasTexture, inches: number): void {

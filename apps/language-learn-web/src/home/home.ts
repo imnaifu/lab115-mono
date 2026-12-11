@@ -2,12 +2,12 @@
 // character on the platform. On the right hangs the station's departures board: each scene is a
 // train to take, with how many of its words the learner has found. Their ticket, under the
 // character, has their name and numbers and opens their word cards. Signing in and setting up
-// (language, which animal, English name) happen on a paper notice pinned to the board. The page
+// (language, which character, English name) happen on a paper notice pinned to the board. The page
 // itself is plain DOM and shows at once over a sky-coloured background; three.js and the station
 // load behind it and fade in (and are then already loaded when a scene opens).
 
 import type { Identity } from '../auth';
-import { AVATARS, getAvatar, type AvatarId } from '../data/avatars';
+import { AVATARS, DEFAULT_AVATAR, getAvatar, type AvatarId } from '../data/avatars';
 import type { Lobby } from '../lobby/lobby';
 import { setTranslations } from '../data/native';
 import { SCENES, scenePath, type SceneEntry } from '../scenes/catalog';
@@ -19,7 +19,7 @@ import { createNameField } from '../ui/nameField';
 import { createNativePicker } from '../ui/nativePicker';
 import type { WordBook } from '../ui/wordBook';
 
-type PortraitKind = 'face' | 'full';
+type PortraitKind = 'face';
 
 function sceneKey(entry: SceneEntry): string {
   return `${entry.lang}/${entry.id}`;
@@ -78,9 +78,9 @@ export function showHome(root: HTMLElement, notice?: string): void {
   );
   root.append(page);
 
-  /** The character on the platform: the saved animal (a fox till one is picked) and name. */
+  /** The character on the platform: the saved one (the default till one is picked) and name. */
   const syncLobby = () => {
-    lobby?.setAvatar(getAvatar(savedAvatar())?.id ?? 'fox');
+    lobby?.setAvatar(getAvatar(savedAvatar())?.id ?? DEFAULT_AVATAR);
     lobby?.setName(signedIn ? savedName() : null);
   };
 
@@ -152,7 +152,7 @@ export function showHome(root: HTMLElement, notice?: string): void {
     );
   };
 
-  /** Pick language, animal and name: on the first visit (`first`), or to change them later. */
+  /** Pick language, character and name: on the first visit (`first`), or to change them later. */
   const showSetup = (first: boolean) => {
     const langPicker = createNativePicker("What's your native language?", (lang) => {
       saveNative(lang);
@@ -161,9 +161,8 @@ export function showHome(root: HTMLElement, notice?: string): void {
     const items = AVATARS.map((avatar) =>
       h(
         'button',
-        { class: 'picker__item', role: 'radio', 'data-avatar': avatar.id, onclick: () => { saveAvatar(avatar.id); update(); } },
-        portraitImage(avatar.id, 'full', 'picker__img'),
-        h('span', {}, avatar.name),
+        { class: 'picker__item', role: 'radio', 'aria-label': avatar.name, 'data-avatar': avatar.id, onclick: () => { saveAvatar(avatar.id); update(); } },
+        portraitImage(avatar.id, 'face', 'picker__img'),
       ),
     );
     const nameField = createNameField('name-home', 'Your English name');
@@ -171,7 +170,7 @@ export function showHome(root: HTMLElement, notice?: string): void {
       class: 'btn btn--primary btn--block',
       onclick: () => {
         if (savedNative() === null || !getAvatar(savedAvatar())) return;
-        // A name is asked for here: it shows above the learner's animal, to them and to others.
+        // A name is asked for here: it shows above the learner's character, to them and to others.
         if (!nameField.commit(true)) return;
         showLearner();
         refresh();
@@ -184,7 +183,7 @@ export function showHome(root: HTMLElement, notice?: string): void {
       langPicker.show(lang);
       for (const item of items) item.setAttribute('aria-checked', String(item.dataset.avatar === avatar?.id));
       done.disabled = lang === null || !avatar;
-      done.textContent = lang === null ? 'Pick your language first' : !avatar ? 'Pick an animal first' : first ? "Let's go" : 'Done';
+      done.textContent = lang === null ? 'Pick your language first' : !avatar ? 'Pick a character first' : first ? "Let's go" : 'Done';
     };
     update();
     me.hidden = true;
@@ -193,11 +192,11 @@ export function showHome(root: HTMLElement, notice?: string): void {
         'div',
         { class: 'board__notice' },
         h('h1', { class: 'lobby__title' }, first ? 'Welcome! Who are you?' : 'Your character'),
-        h('p', { class: 'lobby__muted', hidden: !first }, 'Pick your language, the animal you walk around as, and an English name. Other people in a scene see your animal with your name above it.'),
+        h('p', { class: 'lobby__muted', hidden: !first }, 'Pick your language, the character you walk around as, and an English name. Other people in a scene see your character with your name above it.'),
         langPicker.element,
         h('p', { class: 'lobby__muted' }, 'Word cards show meanings in your language.'),
-        h('p', { class: 'start__label' }, 'Pick an animal'),
-        h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Pick an animal' }, ...items),
+        h('p', { class: 'start__label' }, 'Pick a character'),
+        h('div', { class: 'picker', role: 'radiogroup', 'aria-label': 'Pick a character' }, ...items),
         nameField.element,
         done,
       ),
@@ -225,7 +224,7 @@ export function showHome(root: HTMLElement, notice?: string): void {
             h('span', { class: 'ticket__label' }, 'Passenger'),
             h('button', { class: 'btn btn--ghost btn--sm lobby__change', onclick: () => showSetup(false) }, 'Edit profile'),
           ),
-          h('div', { class: 'lobby__who' }, h('h1', { class: 'lobby__name' }, savedName() ?? avatar.name), h('span', { class: 'lobby__species' }, avatar.name)),
+          h('div', { class: 'lobby__who' }, h('h1', { class: 'lobby__name' }, savedName() ?? 'Traveller')),
           h(
             'dl',
             { class: 'lobby__stats' },
@@ -259,9 +258,9 @@ export function showHome(root: HTMLElement, notice?: string): void {
   if (notice) status.textContent = notice;
   // The station: three.js is the big download, so it comes in behind the page. The pickers'
   // pictures are drawn once it is here. Without WebGL the page stays on its plain sky.
-  void import('../lobby/lobby')
-    .then(({ startLobby }) => {
-      lobby = startLobby(stage, getAvatar(savedAvatar())?.id ?? 'fox');
+  void Promise.all([import('../lobby/lobby'), import('../world/blocky').then(({ loadCharacters }) => loadCharacters())])
+    .then(([{ startLobby }]) => {
+      lobby = startLobby(stage, getAvatar(savedAvatar())?.id ?? DEFAULT_AVATAR);
       syncLobby();
       return import('../world/thumbs');
     })

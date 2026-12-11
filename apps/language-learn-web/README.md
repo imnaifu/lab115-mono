@@ -43,7 +43,7 @@ cd server && npm test                        # API 的端到端测试（用本�
 | `src/scenes/<id>/content.ts` | 场景的词、人物（名字和声音）、所有台词；不碰 three.js，录音脚本也读它 |
 | `src/scenes/<id>/index.ts` | 场景的 3D：搭场景、地面和碰撞、镜头参数、每个人的对话和场景反馈 |
 | `src/scenes/village/` | 村子：词表（id 存进了用户的词卡，别改名）、买水果的对话、地形、天空、草、树、水果摊、Rosie |
-| `src/scenes/hospital/` | 医院：词表、六个任务的对话（`dialogue.ts`）、医院专用道具（`props.ts`，含宝宝：自己的宝宝跟主角同一种动物，育婴室另外三个是小猪、小猫、小羊）、医护人员是什么动物、穿什么（`people.ts`）、房间布局和每个任务开始时的场景状态（`index.ts`） |
+| `src/scenes/hospital/` | 医院：词表、六个任务的对话（`dialogue.ts`）、医院专用道具（`props.ts`，含宝宝：方块头，自己的宝宝跟主角同肤色，育婴室另外还有三个）、医护人员的身高和站姿（`people.ts`）、房间布局和每个任务开始时的场景状态（`index.ts`） |
 | `src/engine/game.ts` | 所有场景共用的页面：主角、跟随镜头、点东西、标签、词卡、生词本、开始卡片 |
 | `src/engine/scene.ts` | 场景要交给引擎的东西（接口） |
 | `src/engine/nav.ts` | 室内寻路（网格 A*）：点人或地面时绕开墙和家具走过去 |
@@ -52,7 +52,7 @@ cd server && npm test                        # API 的端到端测试（用本�
 | `src/engine/glossary.ts` | 字幕里点单词的简单英文解释（常用词在这里，场景补自己的；a / the / is 这类语法词不给解释，点了只读音） |
 | `src/engine/content.ts` | 场景内容的接口；列出一个场景所有要录音的句子 |
 | `src/data/words.ts` | 词的结构、当前页面的词表登记 |
-| `src/data/avatars.ts` | 可选角色和各自的配音声音、旁白声音 |
+| `src/data/avatars.ts` | 可选角色（3 女 3 男）和各自的配音声音、旁白声音；以前存的 fox / rabbit / bear 自动换成同声音的人 |
 | `src/session.ts` | 登录状态（首页和场景共用）：找到用户、同步进度、退出 |
 | `src/auth.ts` | 登录 / 退出（`@logto/browser`），给 API 和 Nakama 的令牌；读账号 custom data 里的旧进度（只读，搬家用） |
 | `src/api.ts` | 调 lingo API：读全部进度、发改动 |
@@ -62,14 +62,15 @@ cd server && npm test                        # API 的端到端测试（用本�
 | `src/speech.ts` | 播放录音；没有录音时用浏览器朗读 |
 | `src/voiceKey.ts` | 录音文件名 = 声音 + 句子的哈希（浏览器和录音脚本共用） |
 | `tools/voice/` | 录音脚本（`npm run voice`），依赖单独安装，不进网站构建 |
+| `tools/characters/` | 生成 `src/world/heads.png`（要 ffmpeg 和 Kenney 包的 `Textures` 目录） |
 | `src/world/renderer.ts` | 离屏渲染 → 泛光（仅高画质）→ 细描边 + 调色 → 草最后单独画（不描边） |
 | `src/world/toon.ts` | 材质：两阶柔和明暗、世界坐标的笔触纹理、边缘光 |
-| `src/world/person.ts` | 场景里的大人：和主角一样简单的动物（一种毛色、豆豆眼、每种一个特征），比主角高、圆身子大头；Rosie 是小猪，医院里 Linda 猫、Maya 羊、Dr. Lee 狗、Grace 考拉、Dr. Patel 狮子、Dr. Brown 大象 |
-| `src/world/clothes.ts` | 大人的工作服和配件：围裙、V 领、胸牌、眼镜、白大褂、领带、领结、听诊器、手术帽、挂表 |
-| `src/world/npc.ts` | 场景里的人：站姿、看人、说话（头轻轻点）、挥手点头；衣着由场景加 |
+| `src/world/blocky.ts` | 所有人物的身体：Kenney「Blocky Characters」（CC0，kenney.nl/assets/blocky-characters）的六个方块，按它的贴图排布在代码里搭；头用 Kenney 的原画（`heads.png`），衣服在运行时画到身体、手臂和腿上 |
+| `src/world/heads.png` | 所有人物的头，每格一个；由 `tools/characters/make-heads.py` 从 Kenney 的贴图生成（有几个改了肤色、发色） |
+| `src/world/looks.ts` | 谁长什么样、穿什么：主角的 6 个角色、病号服，Rosie 和医院里的人；画在衣服上的细节（V 领、胸牌、眼镜、白大褂、领带、领结、听诊器、手术帽、挂表、围裙） |
+| `src/world/npc.ts` | 场景里的人：站姿、看人、说话（头轻轻点）、挥手点头 |
 | `src/world/indoor.ts` | 室内通用件：地板、带门窗的墙（镜头被挡时降成矮墙）、桌椅柜子水槽钟画等家具 |
-| `src/world/critter.ts` | 主角的三种动物造型（和 person.ts 同样的关节） |
-| `src/world/player.ts` | 主角：病号服、走路、碰撞（地面由场景给）、动作、换造型 |
+| `src/world/player.ts` | 主角：走路、碰撞（地面由场景给）、动作、换角色、换病号服 |
 | `src/ui/*.ts` | 单词面板、对话面板、生词本（`wordBook.ts`）、3D 标签 |
 | `src/multiplayer/connection.ts` | 多人：连游戏服务器（Nakama）、进场景的房间、断线重连、收发位置和外观 |
 | `src/multiplayer/crowd.ts` | 多人：别的玩家的角色（晚 0.15 秒平滑跟随）、头顶名字、只画最近的几个 |

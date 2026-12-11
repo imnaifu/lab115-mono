@@ -3,14 +3,14 @@
 
 import * as THREE from 'three';
 import { AVATARS, type AvatarId } from '../data/avatars';
-import { buildCritter } from './critter';
+import { buildBlocky } from './blocky';
+import { AVATAR_CHARACTERS } from './looks';
+import { LEARNER_HEIGHT } from './player';
 
-/** Head-and-shoulders portraits of each character, a little turned, for the picker. */
+/** Head-and-shoulders portraits of each character, a little turned, for the pickers. */
 export interface AvatarPortrait {
-  /** Head and shoulders, for small round buttons. */
+  /** Head and shoulders: the faces are what tell the people apart. */
   face: string;
-  /** The whole character, for the start card picker. */
-  full: string;
 }
 
 export function renderAvatarPortraits(size = 160): Map<AvatarId, AvatarPortrait> {
@@ -39,16 +39,16 @@ export function renderAvatarPortraits(size = 160): Map<AvatarId, AvatarPortrait>
   };
 
   for (const avatar of AVATARS) {
-    const rig = buildCritter(avatar.id);
+    const { look, outfit } = AVATAR_CHARACTERS[avatar.id];
+    // The same key as the learner's character, so the texture is painted once.
+    const rig = buildBlocky(look, outfit, LEARNER_HEIGHT, `${avatar.id}|traveller`);
     rig.root.rotation.y = 0.35;
     scene.add(rig.root);
     rig.root.updateMatrixWorld(true);
     const top = new THREE.Box3().setFromObject(rig.head).max.y;
     portraits.set(avatar.id, {
-      // Mid-chest to above the ears.
+      // Mid-chest to the top of the head.
       face: shoot(rig.chestHeight * 0.92, top, 1.08),
-      // Feet to ears: the plush proportions are the point.
-      full: shoot(-0.02, top, 1.12),
     });
     scene.remove(rig.root);
   }

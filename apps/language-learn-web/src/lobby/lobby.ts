@@ -128,7 +128,7 @@ export function startLobby(host: HTMLElement, avatar: AvatarId): Lobby {
       if (next === currentAvatar) return;
       currentAvatar = next;
       player.setAvatar(next);
-      // A new animal says hello.
+      // A new character says hello.
       nextWave = Math.min(nextWave, performance.now() / 1000 - started + 0.4);
     },
     setName(name) {

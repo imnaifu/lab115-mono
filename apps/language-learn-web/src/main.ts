@@ -34,6 +34,8 @@ async function openScene(root: HTMLElement, entry: SceneEntry, notice?: string):
   const [{ Game }, definition] = await Promise.all([
     import('./engine/game'),
     entry.load(),
+    // The characters' heads: every character is built (and painted) when the scene is.
+    import('./world/blocky').then(({ loadCharacters }) => loadCharacters()),
     Promise.race([
       Promise.all([document.fonts.load('800 64px Nunito'), document.fonts.load('700 16px Nunito')]),
       new Promise((resolve) => setTimeout(resolve, 1500)),

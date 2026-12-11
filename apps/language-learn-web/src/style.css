@@ -472,14 +472,14 @@ button.pill:hover { background: var(--paper-soft); }
 }
 .start__back .sk-ico { width: 16px; height: 16px; }
 .start__back:hover { text-decoration: underline; }
-/* Character picker: three portraits, the chosen one ringed in the brand yellow. */
+/* Character picker: six portraits in two rows, the chosen one ringed in the brand yellow. */
 .picker { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--space-2); margin: 0 0 var(--space-5); }
 .picker__item {
   display: flex; flex-direction: column; align-items: center; gap: var(--space-1); padding: var(--space-2) 0 var(--space-3);
   border: 2px solid var(--line); border-radius: var(--radius-md); background: var(--paper-soft); cursor: pointer;
   font: 700 14px/20px var(--font-sans); transition: border-color 120ms var(--ease), transform 120ms var(--ease);
 }
-.picker__item img { width: 84px; height: 84px; }
+.picker__item img { width: 72px; height: 72px; }
 .picker__item:hover { border-color: var(--line-strong); }
 .picker__item:active { transform: translateY(1px); }
 .picker__item[aria-checked="true"] { border-color: var(--brand); background: var(--brand-soft); }
@@ -641,7 +641,7 @@ html.is-page #app { position: static; }
 .board__notice .home__title { font-size: 28px; line-height: 34px; margin: 0; }
 .board__notice .home__signin { margin-top: 0; padding: 0; border: 0; background: transparent; }
 .board__notice .picker { margin: 0; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.board__notice .picker__item img { width: 68px; height: 68px; }
+.board__notice .picker__item img { width: 60px; height: 60px; }
 .board__notice .start__label { margin: 0; }
 .lobby__muted { margin: 0; font-size: 14px; line-height: 22px; color: var(--ink-muted); }
 .lobby__title { font: 800 24px/30px var(--font-display); margin: 0; }
@@ -677,7 +677,6 @@ img[data-avatar-pic]:not([src]) { visibility: hidden; }
 .ticket__label { margin: 0; font: 800 11px/16px var(--font-en); letter-spacing: 0.12em; text-transform: uppercase; color: #5f7d72; }
 .lobby__who { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-2); }
 .lobby__name { font: 800 24px/30px var(--font-display); margin: 0; }
-.lobby__species { font-size: 14px; color: var(--ink-muted); }
 .lobby__change { margin-right: calc(-1 * var(--space-2)); }
 .lobby__stats {
   display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); margin: 0 0 var(--space-1);

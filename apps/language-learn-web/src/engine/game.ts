@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import type { Identity } from '../auth';
-import { AVATARS, getAvatar, type AvatarId } from '../data/avatars';
+import { AVATARS, DEFAULT_AVATAR, getAvatar, type AvatarId } from '../data/avatars';
 import { setTranslations, type NativeLang } from '../data/native';
 import { getWord, registerWords, type Word } from '../data/words';
 import { startMusic } from '../music';
@@ -136,7 +136,7 @@ export class Game {
 
     // ── World ──
     // Before a first pick the fox stands in, unseen from the start camera's height.
-    this.player = new Player(this.avatarId ?? 'fox');
+    this.player = new Player(this.avatarId ?? DEFAULT_AVATAR);
     setLearnerVoice(this.learnerVoice(this.avatarId));
     // The scene's own panels (a shopping list) sit under the dialogue and word-book layers.
     const sceneUi = h('div', { class: 'scene-ui' });
@@ -216,9 +216,8 @@ export class Game {
       ...AVATARS.map((avatar) =>
         h(
           'button',
-          { class: 'avatar-menu__item', role: 'menuitemradio', 'data-avatar': avatar.id, onclick: () => this.chooseFromMenu(avatar.id) },
+          { class: 'avatar-menu__item', role: 'menuitemradio', 'aria-label': avatar.name, 'data-avatar': avatar.id, onclick: () => this.chooseFromMenu(avatar.id) },
           h('img', { src: this.portraits.get(avatar.id)?.face, alt: '' }),
-          avatar.name,
         ),
       ),
     );
@@ -408,9 +407,8 @@ export class Game {
     const items = AVATARS.map((avatar) =>
       h(
         'button',
-        { class: 'picker__item', role: 'radio', 'data-avatar': avatar.id, onclick: () => pick(avatar.id) },
-        h('img', { src: this.portraits.get(avatar.id)?.full, alt: '' }),
-        h('span', {}, avatar.name),
+        { class: 'picker__item', role: 'radio', 'aria-label': avatar.name, 'data-avatar': avatar.id, onclick: () => pick(avatar.id) },
+        h('img', { src: this.portraits.get(avatar.id)?.face, alt: '' }),
       ),
     );
     // The first visit asks for a pick before entering; later visits keep the last one.
@@ -463,7 +461,7 @@ export class Game {
     this.root.append(start);
 
     // Signed out: only the sign-in button. Signed in: the way in, once the account's progress is
-    // here; the pickers too if language, animal or name are still missing (set up on the home
+    // here; the pickers too if language, character or name are still missing (set up on the home
     // page, but this page can be opened straight from a link).
     const showSignedIn = (signedIn: boolean) => {
       pickGroup.hidden = !signedIn || loading || hasSetUp();
@@ -570,7 +568,7 @@ export class Game {
   /** Show a character without saving it again (e.g. the one their account came back with). */
   private useAvatar(id: AvatarId | null): void {
     this.avatarId = id;
-    const shown = getAvatar(id ?? 'fox')!;
+    const shown = getAvatar(id ?? DEFAULT_AVATAR)!;
     this.player.setAvatar(shown.id);
     setLearnerVoice(this.learnerVoice(id));
     this.refreshAvatarButton();
@@ -578,11 +576,11 @@ export class Game {
 
   /** The scene's own voice for the learner if it has one (the mother in the hospital). */
   private learnerVoice(id: AvatarId | null): string {
-    return this.definition.content.learnerVoice ?? getAvatar(id ?? 'fox')!.voice;
+    return this.definition.content.learnerVoice ?? getAvatar(id ?? DEFAULT_AVATAR)!.voice;
   }
 
   private refreshAvatarButton(): void {
-    const id = this.avatarId ?? 'fox';
+    const id = this.avatarId ?? DEFAULT_AVATAR;
     this.avatarButton.replaceChildren(h('img', { src: this.portraits.get(id)?.face, alt: '' }));
     this.avatarButton.hidden = !this.entered;
     this.avatarMenu.querySelectorAll<HTMLElement>('.avatar-menu__item').forEach((item) => {
@@ -609,8 +607,8 @@ export class Game {
   private chooseFromMenu(id: AvatarId): void {
     this.avatarMenu.hidden = true;
     if (id === this.avatarId) return;
+    // No toast: the picture on the button changes with them.
     this.setAvatar(id);
-    this.toast(`You're the ${getAvatar(id)!.name.toLowerCase()} now`);
   }
 
   // ── Input ───────────────────────────────────────────────────────────
@@ -991,7 +989,7 @@ export class Game {
     if (!room) return;
     const look: Look = {
       ...(this.learnerName ? { name: this.learnerName } : {}),
-      avatar: this.avatarId ?? 'fox',
+      avatar: this.avatarId ?? DEFAULT_AVATAR,
       outfit: player.wearing,
       ...this.built.carrying?.(),
       perched: player.isPerched,

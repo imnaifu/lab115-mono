@@ -186,7 +186,7 @@ export function saveNative(lang: NativeLang): void {
   changed(profileOp());
 }
 
-/** Language, animal and English name all picked: the home page's first-visit setup is done. */
+/** Language, character and English name all picked: the home page's first-visit setup is done. */
 export function hasSetUp(): boolean {
   return savedNative() !== null && getAvatar(savedAvatar()) !== undefined && savedName() !== null;
 }

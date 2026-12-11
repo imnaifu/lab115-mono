@@ -1,16 +1,18 @@
-// Someone in a scene the learner talks to, on the shared animal rig (person.ts): idle breathing,
-// blinking, a head that turns toward whoever they are talking to and bobs while they talk,
-// and wave / nod / head-shake reactions for the dialogue. What they wear is the scene's.
+// Someone in a scene the learner talks to, on the Blocky rig (blocky.ts, dressed by
+// looks.ts): idle breathing, a head that turns toward whoever they are talking to and bobs
+// while they talk, small arm movements while talking, and wave / nod / head-shake reactions
+// for the dialogue.
 
 import * as THREE from 'three';
 import { onFrame, tween } from './anim';
-import { blinker, buildPerson, type PersonRig, type PersonStyle } from './person';
+import { buildBlocky, type BlockyRig } from './blocky';
+import { PEOPLE, type PersonId } from './looks';
 
 export interface NpcBody {
   group: THREE.Group;
   /** Above their head, for the speech-bubble label. */
   headTop: THREE.Object3D;
-  rig: PersonRig;
+  rig: BlockyRig;
   setTalking(talking: boolean): void;
   wave(): void;
   nod(): void;
@@ -20,35 +22,29 @@ export interface NpcBody {
 }
 
 export interface NpcOptions {
-  style: PersonStyle;
-  /** Arms at rest: forearms forward (over a counter, or holding a chart), or hanging down. */
+  who: PersonId;
+  /** Standing height in metres. */
+  height: number;
+  /** Arms at rest: forward (resting on a counter), or hanging down. */
   pose: 'counter' | 'standing';
   /** Asked every frame where they should look (the learner, or the camera). */
   lookTarget: () => THREE.Vector3;
-  /** Their clothes and things, added to the rig. */
-  dress?: (rig: PersonRig) => void;
+  /** Standing this far up (metres) on something unseen: a step behind a counter. */
+  raised?: number;
 }
 
-const REST = {
-  counter: { shoulder: -0.25, elbow: -0.85 },
-  standing: { shoulder: 0.04, elbow: -0.22 },
-};
+// Shoulder swing at rest; negative brings the arms forward.
+const REST = { counter: -0.55, standing: 0 };
 
-export function buildNpc({ style, pose, lookTarget, dress }: NpcOptions): NpcBody {
-  const rig = buildPerson(style);
+export function buildNpc({ who, height, pose, lookTarget, raised = 0 }: NpcOptions): NpcBody {
+  const { look, outfit } = PEOPLE[who];
+  const rig = buildBlocky(look, outfit, height, who);
   const group = rig.root;
-  dress?.(rig);
-  // Characters stay readable in the shade: they cast shadows but don't receive them, clothes
-  // included.
-  group.traverse((object) => {
-    if (object instanceof THREE.Mesh) object.receiveShadow = false;
-  });
-
+  // Everything under the root moves up; the root stays where the scene puts it.
+  for (const child of group.children) child.position.y += raised;
   const rest = REST[pose];
-  const leftShoulder = rig.shoulders[1];
-  const [rightElbow, leftElbow] = rig.elbows;
-  for (const shoulder of rig.shoulders) shoulder.rotation.x = rest.shoulder;
-  for (const elbow of rig.elbows) elbow.rotation.x = rest.elbow;
+  const [rightShoulder, leftShoulder] = rig.shoulders;
+  for (const shoulder of rig.shoulders) shoulder.rotation.x = rest;
 
   let talking = false;
   let reaction: 'none' | 'nod' | 'shake' = 'none';
@@ -58,7 +54,6 @@ export function buildNpc({ style, pose, lookTarget, dress }: NpcOptions): NpcBod
   let currentTime = 0;
   const toTarget = new THREE.Vector3();
   const headWorld = new THREE.Vector3();
-  const blink = blinker(rig.eyes);
   const headRestY = rig.head.position.y;
   let waving = false;
   // Not everyone breathes in step.
@@ -66,14 +61,14 @@ export function buildNpc({ style, pose, lookTarget, dress }: NpcOptions): NpcBod
 
   onFrame((time) => {
     currentTime = time;
-    rig.body.position.y = Math.sin(time * 1.8 + phase) * 0.006;
-    blink(time);
+    // Kenney's units: the whole character is 2.7 tall.
+    rig.body.position.y = Math.sin(time * 1.8 + phase) * 0.012;
     // No mouth to move: the head bobs a little in time with the words instead.
-    rig.head.position.y = headRestY + (talking ? Math.abs(Math.sin(time * 11)) * 0.012 : 0);
+    rig.head.position.y = headRestY + (talking ? Math.abs(Math.sin(time * 11)) * 0.025 : 0);
     if (!waving) {
-      // Small idle gestures while talking, so they aren't statues.
-      leftElbow.rotation.x = rest.elbow + (talking ? Math.sin(time * 2.6) * 0.12 : 0);
-      rightElbow.rotation.x = rest.elbow + (talking ? Math.sin(time * 2.1 + 1) * 0.1 : 0);
+      // Small gestures while talking, so they aren't statues.
+      leftShoulder.rotation.x = rest + (talking ? Math.sin(time * 2.6) * 0.12 : 0);
+      rightShoulder.rotation.x = rest + (talking ? Math.sin(time * 2.1 + 1) * 0.1 : 0);
     }
 
     // Turn the head toward the target, within a natural range. The smoothed yaw is kept
@@ -108,16 +103,13 @@ export function buildNpc({ style, pose, lookTarget, dress }: NpcOptions): NpcBod
       if (waving) return;
       waving = true;
       const baseShoulder = leftShoulder.rotation.clone();
-      const baseElbow = leftElbow.rotation.clone();
       void tween(1.5, (t) => {
         const raise = Math.sin(Math.min(1, t * 1.6) * Math.PI * 0.5) * (t > 0.8 ? 1 - (t - 0.8) / 0.2 : 1);
-        leftShoulder.rotation.z = baseShoulder.z + raise * 2.3;
+        // Out to the side and up past the head, waggling from the shoulder (there's no elbow).
+        leftShoulder.rotation.z = baseShoulder.z + raise * (2.6 + Math.sin(t * Math.PI * 7) * 0.25);
         leftShoulder.rotation.x = baseShoulder.x * (1 - raise);
-        leftElbow.rotation.x = baseElbow.x * (1 - raise);
-        leftElbow.rotation.z = Math.sin(t * Math.PI * 7) * 0.45 * raise;
       }).then(() => {
         leftShoulder.rotation.copy(baseShoulder);
-        leftElbow.rotation.copy(baseElbow);
         waving = false;
       });
     },

@@ -3,7 +3,7 @@
 // with their name over their head. They can't be tapped or bumped into.
 
 import * as THREE from 'three';
-import { getAvatar, type AvatarId } from '../data/avatars';
+import { DEFAULT_AVATAR, getAvatar, type AvatarId } from '../data/avatars';
 import { h, icon } from '../ui/dom';
 import type { LabelLayer } from '../ui/labels';
 import { angleLerp, Player, type Ground } from '../world/player';
@@ -82,7 +82,7 @@ export class Crowd implements RoomEvents {
     const before = other.look;
     other.look = look;
     const { player } = other;
-    const avatar: AvatarId = getAvatar(look.avatar)?.id ?? 'fox';
+    const avatar: AvatarId = getAvatar(look.avatar)?.id ?? DEFAULT_AVATAR;
     if (avatar !== before?.avatar) player.setAvatar(avatar);
     player.setOutfit(look.outfit === 'gown' ? 'gown' : 'traveller');
     player.curl(look.curled);
@@ -148,7 +148,7 @@ export class Crowd implements RoomEvents {
   }
 
   private add(id: string): Other {
-    const player = new Player('fox');
+    const player = new Player(DEFAULT_AVATAR);
     player.group.visible = false;
     this.options.scene.add(player.group);
     const anchor = new THREE.Object3D();

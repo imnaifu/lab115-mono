@@ -1,15 +1,13 @@
-// The learner's own character: a small animal (fox, rabbit or bear, picked on the start
-// card), wearing nothing but a hospital gown when a scene calls for one. Walks to a tapped
-// point or with the keyboard, slides around obstacles, and has a procedural walk cycle,
-// idle breathing, blinking, a wagging tail, a head that bobs while talking and a few
-// gestures for the dialogue.
+// The learner's own character: one of six people (picked on the start card, looks.ts), in
+// their own clothes or a hospital gown when a scene calls for one. Walks to a tapped point
+// or with the keyboard, slides around obstacles, and has a procedural walk cycle, idle
+// breathing, a head that bobs while talking and a few gestures for the dialogue.
 
 import * as THREE from 'three';
 import type { AvatarId } from '../data/avatars';
 import { ease, onFrame, tween } from './anim';
-import { buildCritter, type CritterRig } from './critter';
-import { blinker } from './person';
-import { at, mesh, sphere, toon } from './toon';
+import { buildBlocky, CARRY_ANGLE, strideLength, type BlockyRig } from './blocky';
+import { AVATAR_CHARACTERS, gownOutfit } from './looks';
 
 export interface CircleCollider {
   x: number;
@@ -39,28 +37,9 @@ const FLAT: Ground = { heightAt: () => 0, isWalkable: () => true, confine: () =>
 
 const WALK_SPEED = 2.5; // m/s
 const BODY_RADIUS = 0.28;
-
-/** A hospital gown: pale blue with small dots, over the body down to the legs. */
-function dressGown(rig: CritterRig): void {
-  const { neckY, bodyRadius, bodyHeight } = rig.fit;
-  const fabric = toon('#a9cbe3');
-  const gown = mesh(new THREE.CylinderGeometry(bodyRadius * 0.82, bodyRadius * 1.16, bodyHeight * 1.08, 20, 1, true), fabric);
-  rig.torso.add(at(gown, 0, bodyHeight * 0.42, 0));
-  const collar = mesh(new THREE.TorusGeometry(bodyRadius * 0.6, 0.03, 8, 20), toon('#8fb6d3'));
-  collar.rotation.x = Math.PI / 2;
-  rig.torso.add(at(collar, 0, neckY - 0.02, 0.005));
-  // A scatter of darker dots, the classic hospital print.
-  for (let i = 0; i < 14; i++) {
-    const angle = i * 2.4;
-    const height = bodyHeight * (0.05 + ((i * 0.37) % 0.8));
-    const radius = bodyRadius * (0.86 + (height / bodyHeight) * -0.22 + 0.3);
-    const dot = sphere(0.014, '#6f9cc0', 6, 4);
-    dot.scale.z = 0.35;
-    dot.lookAt(Math.sin(angle), 0, Math.cos(angle));
-    rig.torso.add(at(dot, Math.sin(angle) * radius, height, Math.cos(angle) * radius));
-  }
-  gown.receiveShadow = false;
-}
+export const LEARNER_HEIGHT = 1.5;
+/** How far the legs swing either way while walking, in radians. */
+const LEG_SWING = 0.45;
 
 export function angleLerp(from: number, to: number, amount: number): number {
   let difference = to - from;
@@ -76,8 +55,7 @@ export class Player {
   /** While true, input is ignored (e.g. during the conversation). */
   frozen = false;
 
-  private rig!: CritterRig;
-  private blink: (time: number) => void = () => undefined;
+  private rig!: BlockyRig;
   private readonly velocity = new THREE.Vector3();
   private readonly input = new THREE.Vector2();
   private waypoints: THREE.Vector3[] = [];
@@ -98,7 +76,7 @@ export class Player {
   private held: THREE.Object3D | null = null;
   /** Height while sitting up on something (a bed); null when standing on the ground. */
   private perchY: number | null = null;
-  /** Worn on the right paw (a hospital bracelet); kept when the character changes. */
+  /** Worn on the right wrist (a hospital bracelet); kept when the character changes. */
   private wristItem: THREE.Object3D | null = null;
   /** Bent forward (rounding the back for an epidural, or pushing). */
   private curled = false;
@@ -113,7 +91,6 @@ export class Player {
     this.setAvatar(avatar);
     this.stopFrames = onFrame((time, delta) => {
       this.time = time;
-      this.blink(time);
       this.update(delta);
     });
   }
@@ -135,19 +112,19 @@ export class Player {
   setAvatar(avatar: AvatarId): void {
     if (this.rig) this.group.remove(this.rig.root);
     this.avatar = avatar;
-    this.rig = buildCritter(avatar);
-    // 'traveller' is just the animal itself now (the name stays: other players send it).
-    if (this.outfit === 'gown') dressGown(this.rig);
-    this.blink = blinker(this.rig.eyes);
+    const { look, outfit } = AVATAR_CHARACTERS[avatar];
+    // 'traveller' is their own clothes (the name stays: other players send it).
+    const gown = this.outfit === 'gown';
+    this.rig = buildBlocky(look, gown ? gownOutfit(look) : outfit, LEARNER_HEIGHT, `${avatar}|${this.outfit}`);
     this.group.add(this.rig.root);
-    // Measured before anything is put in the paws, so a held baby doesn't lift the name tag.
+    // Measured before anything is put in the hands, so a held baby doesn't lift the name tag.
     this.group.updateMatrixWorld(true);
     this.top = new THREE.Box3().setFromObject(this.rig.root).max.y - this.group.getWorldPosition(new THREE.Vector3()).y;
     if (this.held) this.hold(this.held);
     if (this.wristItem) this.wear(this.wristItem);
   }
 
-  /** Put something on the right paw (null takes it off). */
+  /** Put something on the right wrist (null takes it off). */
   wear(object: THREE.Object3D | null): void {
     if (this.wristItem && this.wristItem !== object) this.wristItem.removeFromParent();
     this.wristItem = object;
@@ -159,14 +136,14 @@ export class Player {
     this.curled = on;
   }
 
-  private avatar: AvatarId = 'fox';
-  /** Which animal the learner is (their baby in the hospital is the same). */
-  get animal(): AvatarId {
-    return this.avatar;
+  private avatar: AvatarId = 'woman-a';
+  /** The character's skin colour (their baby in the hospital has the same). */
+  get skin(): string {
+    return AVATAR_CHARACTERS[this.avatar].look.skin;
   }
   private top = 1;
 
-  /** Just the animal ('traveller'), or in a hospital gown. */
+  /** Their own clothes ('traveller'), or a hospital gown. */
   setOutfit(outfit: 'traveller' | 'gown'): void {
     if (outfit === this.outfit) return;
     this.outfit = outfit;
@@ -176,13 +153,12 @@ export class Player {
   /** Carry something in both arms in front of the chest (null puts it down). */
   hold(object: THREE.Object3D | null): void {
     // Something handed on (moved out of the arms first) stays where it went.
-    if (this.held && this.held !== object && this.held.parent === this.rig.torso) this.held.removeFromParent();
+    if (this.held && this.held !== object && this.held.parent === this.rig.chest) this.held.removeFromParent();
     this.held = object;
     if (!object) return;
     // The caller turns it as it should lie in the arms; only its place is set here.
-    const { bodyRadius, bodyHeight } = this.rig.fit;
-    object.position.set(0, bodyHeight * 0.5, bodyRadius + 0.06);
-    this.rig.torso.add(object);
+    object.position.set(0, 0, 0.06);
+    this.rig.chest.add(object);
   }
 
   get holding(): THREE.Object3D | null {
@@ -234,7 +210,7 @@ export class Player {
     return this.curled;
   }
 
-  /** What is on the right paw (a hospital bracelet), if anything. */
+  /** What is on the right wrist (a hospital bracelet), if anything. */
   get wornItem(): THREE.Object3D | null {
     return this.wristItem;
   }
@@ -252,7 +228,7 @@ export class Player {
     return this.rig.eyeHeight;
   }
 
-  /** The top of the character (ears included) above its feet: where a name tag sits. */
+  /** The top of the character above its feet: where a name tag sits. */
   get headTop(): number {
     return this.top;
   }
@@ -328,7 +304,7 @@ export class Player {
     return this.rig.rightHand.getWorldPosition(target);
   }
 
-  /** Hold the right paw out (to pay), then lower it. Resolves when the paw is out. */
+  /** Hold the right hand out (to pay), then lower it. Resolves when the hand is out. */
   async reach(): Promise<void> {
     // The arm is one piece, so the whole gesture is a swing from the shoulder.
     const shoulder = this.rig.shoulders[0];
@@ -344,14 +320,14 @@ export class Player {
     }, 700);
   }
 
-  /** Raise the right paw and wave it (hello, on the home page). Skipped mid-gesture or carrying. */
+  /** Raise the right hand and wave it (hello, on the home page). Skipped mid-gesture or carrying. */
   async wave(): Promise<void> {
     if (this.gesturing || this.held) return;
     // shoulders[0] is on the character's right (−x when facing the camera); swinging it round z
-    // past the head lifts the paw up and out to that side.
+    // past the head lifts the hand up and out to that side.
     const shoulder = this.rig.shoulders[0];
-    const restZ = (shoulder.userData.restZ as number | undefined) ?? shoulder.rotation.z;
-    const raisedZ = -2.45;
+    const restZ = 0;
+    const raisedZ = -2.6;
     this.gesturing = true;
     shoulder.rotation.x = -0.15;
     await tween(0.3, (t) => {
@@ -476,56 +452,46 @@ export class Player {
     const rig = this.rig;
     const time = this.time;
     const amount = THREE.MathUtils.clamp(speed / WALK_SPEED, 0, 1);
-    this.walkPhase += (moved / rig.stride) * Math.PI * 2;
+    this.walkPhase += (moved / strideLength(rig, LEG_SWING)) * Math.PI * 2;
     const phase = this.walkPhase;
     const swing = Math.sin(phase);
 
+    // Everything below is in Kenney's units (the character is 2.7 tall), not metres.
     const [rightHip, leftHip] = rig.hips;
-    // Negative x rotation swings a leg forward. The legs are one piece (no knees), so
-    // short quick swings read as a toddler's patter.
-    rightHip.rotation.x = -swing * 0.6 * amount;
-    leftHip.rotation.x = swing * 0.6 * amount;
+    // Negative x rotation swings a leg forward. The legs are one piece (no knees).
+    const legAngle = swing * LEG_SWING * amount;
+    rightHip.rotation.x = -legAngle;
+    leftHip.rotation.x = legAngle;
     // Sitting up on a bed: legs straight out in front.
     const sitting = this.perchY !== null;
     if (sitting) {
-      rightHip.rotation.x = -1.35;
-      leftHip.rotation.x = -1.35;
+      rightHip.rotation.x = -Math.PI / 2;
+      leftHip.rotation.x = -Math.PI / 2;
     }
 
-    // The arms rest a little out from the body (critter.ts); remember that tilt once.
-    for (const shoulder of rig.shoulders) shoulder.userData.restZ ??= shoulder.rotation.z;
     if (this.held) {
-      // Both arms forward and in, cradling what is carried.
+      // Both arms forward, cradling what is carried.
       for (const shoulder of rig.shoulders) {
-        shoulder.rotation.x = -1.05 + Math.sin(time * 1.4) * 0.02;
-        shoulder.rotation.z = (shoulder.userData.restZ as number) * -0.4;
+        shoulder.rotation.x = CARRY_ANGLE + Math.sin(time * 1.4) * 0.02;
+        shoulder.rotation.z = 0;
       }
     } else if (!this.gesturing) {
       const [rightShoulder, leftShoulder] = rig.shoulders;
-      for (const shoulder of rig.shoulders) shoulder.rotation.z = shoulder.userData.restZ as number;
+      for (const shoulder of rig.shoulders) shoulder.rotation.z = 0;
       // Arms swing against the legs; a little sway when standing.
       const idle = Math.sin(time * 1.4) * 0.03 * (1 - amount);
       rightShoulder.rotation.x = swing * 0.5 * amount + idle;
       leftShoulder.rotation.x = -swing * 0.5 * amount - idle;
     }
 
-    // Body: sinks as the legs spread (a stiff leg swung out lifts its foot, so this keeps
+    // Body: sinks as the legs spread (a straight leg swung out lifts its foot, so this keeps
     // the planted foot on the ground), with a small bounce as the legs pass each other;
-    // leans into the walk and waddles side to side; breathes when still.
-    rig.body.position.y = (Math.abs(Math.cos(phase)) * 0.012 - swing * swing * 0.027 * amount) * amount + Math.sin(time * 1.7) * 0.004 - (sitting ? 0.12 : 0);
-    rig.torso.rotation.x += ((this.curled ? 0.5 : 0.07 * amount) - rig.torso.rotation.x) * (1 - Math.exp(-6 * delta));
-    rig.torso.rotation.y = swing * 0.05 * amount;
-    rig.torso.rotation.z = swing * 0.12 * amount;
-
-    // Tail: a lazy sway standing, a quicker wag in step with the walk. Ears twitch now
-    // and then (a short flick every few seconds, each ear at its own time).
-    rig.tail.rotation.y = Math.sin(time * 1.6) * 0.25 * (1 - amount) + swing * 0.3 * amount;
-    rig.tail.rotation.z = Math.sin(time * 1.1) * 0.06;
-    rig.ears.forEach((ear, index) => {
-      const cycle = (time + index * 1.7) % 4.3;
-      const rest = (ear.userData.restX as number | undefined) ?? 0;
-      ear.rotation.x = rest + (cycle < 0.25 ? Math.sin((cycle / 0.25) * Math.PI) * -0.3 : 0) - amount * 0.12;
-    });
+    // leans into the walk; breathes when still.
+    const sink = 1 - Math.cos(legAngle);
+    rig.body.position.y = Math.abs(Math.cos(phase)) * 0.03 * amount - sink + Math.sin(time * 1.7) * 0.008 - (sitting ? rig.sitDrop : 0);
+    rig.torso.rotation.x += ((this.curled ? 0.5 : 0.06 * amount) - rig.torso.rotation.x) * (1 - Math.exp(-6 * delta));
+    rig.torso.rotation.y = swing * 0.06 * amount;
+    rig.torso.rotation.z = swing * 0.04 * amount;
 
     // Head: look at something that was just tapped, otherwise ahead; nod on request.
     let yaw = 0;
@@ -543,7 +509,7 @@ export class Player {
     rig.head.rotation.y += (yaw - rig.head.rotation.y) * follow;
     rig.head.rotation.x += (pitch - rig.head.rotation.x) * follow;
     // No mouth to move: the head bobs a little in time with the words instead.
-    rig.head.position.y = rig.fit.neckY + (this.talking ? Math.abs(Math.sin(time * 11)) * 0.012 : 0);
+    rig.head.position.y = rig.neckY + (this.talking ? Math.abs(Math.sin(time * 11)) * 0.025 : 0);
   }
 
   private syncTransform(): void {

@@ -108,7 +108,7 @@ function build(context: BuildContext): BuiltScene {
           z < 0.95 && Math.abs(x) < 2.8 ? [new THREE.Vector3(x >= 0 ? 2.5 : -2.5, 0, 1.5)] : [],
         talkCamera: (portrait) =>
           // Portrait screens are narrow: come round further behind the player so both fit.
-          // Kept low: the player is a small animal, and the dialogue panel covers the bottom.
+          // Kept low: the dialogue panel covers the bottom of the screen.
           portrait
             ? { position: new THREE.Vector3(0.1, 2.6, 6.4), target: new THREE.Vector3(-0.15, 0.3, -0.2) }
             : { position: new THREE.Vector3(1.45, 1.95, 4.9), target: new THREE.Vector3(-0.3, 0.85, -0.35) },

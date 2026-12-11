@@ -67,7 +67,7 @@ export function isStage(id: string): id is Stage {
   return (STAGES as readonly string[]).includes(id);
 }
 
-/** The mother's voice, whichever animal she is. */
+/** The learner's voice in this scene, whichever character they picked. */
 export const LEARNER_VOICE = 'af_bella';
 
 const NUMBER: Record<number, string> = {
