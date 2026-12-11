@@ -95,7 +95,7 @@ addons/com.heroiclabs.nakama/   # Nakama 的 Godot 客户端（Apache-2.0，固�
 tools/                 # 导出 Web 版、下载 Web 导出模板、渲染启动图和 PWA 图标、重新下载 soco-st 素材、裁剪字体、生成战绩图的二维码；godot_xvfb.sh 在 Docker 的虚拟屏上跑 Godot 截图（不在本机开窗口）
 assets/icons/          # PWA 图标（tools/render_icons.gd 从主角 SVG 生成；PWA 目前关着，留着以后用）
 assets/art/            # 自绘 SVG（主角、敌人、武器、道具、场景、图标）
-assets/fonts/          # Nunito + 思源黑体，只留游戏用到的字（tools/subset_fonts.py 生成，glyphs.txt 是字表；OFL，许可证同目录）
+assets/fonts/          # Nunito + 思源黑体，只留游戏用到的字，思源黑体另收 GB2312 全部字给玩家的昵称（tools/subset_fonts.py 生成，glyphs.txt 是字表；OFL，许可证同目录）
 assets/audio/          # sfx/ 音效（按用途命名）、music/ 标题和战斗两首循环音乐（.import 里开了 loop）
 assets/soco-st/        # soco-st 的楼（入库；tools/fetch_soco_st.sh 记录来源、可重新下载）
 assets/soco-st/ui/     # soco-st 插画（0.7.1）：奖牌、结算页和战绩图的插画、首页和加载页的写字楼（tools/prepare_soco_st.gd 下载、裁好、缩好）
@@ -162,7 +162,7 @@ godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window
 - 角色、敌人、武器、道具、场景和图标都是手写的 SVG（`assets/art/`），粗描边平涂风格。新增素材照着现有的写：64×64 viewBox、描边色 `#2f3542`（和界面文字同一个墨色）、线宽 3.5。
 - 界面照设计画布「硅谷幸存者 · 界面设计」（Sokosoko 设计规范，仿 soco-st.com 的风格）：米白底、白卡片、墨色文字和描边、能点的都是胶囊形；主按钮是暖黄（`#f7c948`）加墨色硬阴影，每屏一个；暂停游戏的对话框用深色遮罩，结算和设置是整页。竖屏按 360 宽和设计稿一比一，横屏排成两栏。色值在 `art.gd`，控件在 `ui/ui_kit.gd`，规则见 `DESIGN.md` 第 4 节。
 - 楼和界面插画（`0.7.1`：奖牌、结算页插画、写字楼、官网配图，见 `DESIGN.md` 4.1）来自 [ソコスト（soco-st.com）](https://soco-st.com/guide)：可商用、可用于游戏、不需署名，但**禁止把图片本身当免费 / 图库素材再分发**，也禁止以它为底稿另画、拿去喂 AI。PNG 放在 `assets/soco-st/` 里入了库，好让部署时直接构建；仓库是公开的，原图因此能被直接下载，这是有意接受的风险。
-- 字体：标题和数字用 [Nunito](https://github.com/googlefonts/nunito)（圆体，只有拉丁字母），其余和所有中文用 [思源黑体 / Noto Sans SC](https://github.com/notofonts/noto-cjk)，都是 SIL OFL 1.1。两个都是可变字体，一个文件出所有字重；完整的思源黑体有 17 MB，`tools/subset_fonts.py` 只留脚本字符串里用到的字（约 400 个），两个加起来不到 200 KB：
+- 字体：标题和数字用 [Nunito](https://github.com/googlefonts/nunito)（圆体，只有拉丁字母），其余和所有中文用 [思源黑体 / Noto Sans SC](https://github.com/notofonts/noto-cjk)，都是 SIL OFL 1.1。两个都是可变字体，一个文件出所有字重；完整的思源黑体有 17 MB，`tools/subset_fonts.py` 只留脚本字符串里用到的字（约 1300 个），思源黑体另外收 GB2312 的全部字符和带重音的拉丁字母，好显示玩家自己起的昵称（`0.8.3`，一共约 7600 个字；网页版不能借用系统字体），思源黑体约 3.7 MB、Nunito 42 KB：
   ```bash
   python3 -m venv /tmp/fonttools && /tmp/fonttools/bin/pip install fonttools
   /tmp/fonttools/bin/python tools/subset_fonts.py
