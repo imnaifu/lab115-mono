@@ -682,6 +682,9 @@ func _populate(block: Vector2i) -> Dictionary:
 	if lawn_bottom - lawn_top > 30.0 and inner_right > lawn_left + 60.0:
 		scene_spots = _place_campus_scenes(content, rng, constants, Rect2(lawn_left + 30.0, lawn_top + 30.0,
 			inner_right - lawn_left - 60.0, lawn_bottom - lawn_top - 30.0))
+	if lawn_bottom - lawn_top > 30.0 and inner_right > lawn_left + 60.0:
+		_place_logo(content, rng, constants, Rect2(lawn_left + 30.0, lawn_top + 50.0,
+			inner_right - lawn_left - 60.0, lawn_bottom - lawn_top - 50.0), scene_spots)
 	if inner_right > lawn_left + 60.0:
 		_place_monument(content, rng, constants, lawn_left + 30.0, inner_right - 30.0, street_y - 6.0)
 	if lawn_bottom - lawn_top > 30.0 and inner_right > inner_left:
@@ -804,7 +807,7 @@ func _place_billboard(content: Dictionary, block: Vector2i) -> float:
 	var ad: Dictionary = ads[floori(_noise(block.x, block.y, 31) * ads.size())]
 	var billboard := Billboard.new()
 	billboard.text = tr(ad["text"])
-	billboard.brand = Maps.current.BRANDS[ad["brand"]]
+	billboard.brand = City.brand_entry(ad["brand"])
 	var width := billboard.width()
 	billboard.position = Vector2(block.x * BLOCK.x + FREEWAY_HALF + SIDEWALK + 16.0 + width / 2.0, block.y * BLOCK.y + 150.0)
 	content["nodes"].append(_place(billboard))
@@ -841,6 +844,38 @@ func _place_campus_scenes(content: Dictionary, rng: RandomNumberGenerator, const
 	return spots
 
 
+## A company's big logo (LogoSculpture, 0.8.2) on LOGO_CHANCE of the blocks, somewhere in `area`
+## clear of the block's campus scenery (`spots`, which it joins, so the trees keep clear of it
+## too): one of MONUMENT_BRANDS with an icon or a badge.
+func _place_logo(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, area: Rect2, spots: Array[Vector2]) -> void:
+	var brands: Array = (constants.get("MONUMENT_BRANDS", []) as Array).filter(func(id: String) -> bool:
+		var entry: Dictionary = Maps.current.BRANDS[id]
+		return entry.has("icon") or entry.has("badge"))
+	if brands.is_empty() or rng.randf() >= constants.get("LOGO_CHANCE", 0.0):
+		return
+	var id: String = brands[rng.randi() % brands.size()]
+	var feet := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+	for retry in 3:
+		if _clear_of(feet, spots):
+			break
+		feet = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
+	if Maps.current.is_water(feet) or not _clear_of(feet, spots):
+		return
+	var sculpture := LogoSculpture.new()
+	sculpture.brand = City.brand_entry(id)
+	sculpture.position = feet
+	spots.append(feet)
+	content["nodes"].append(_place(sculpture))
+
+
+## The map's BRANDS entry `id` with its name in the run's language (0.8.2: the Chinese companies'
+## names have English ones, TenCents, AliPapa …; the rest are the same in both).
+static func brand_entry(id: String) -> Dictionary:
+	var entry: Dictionary = (Maps.current.BRANDS[id] as Dictionary).duplicate()
+	entry["text"] = TranslationServer.translate(entry["text"])
+	return entry
+
+
 ## Whether `spot` is at least SCENE_CLEARANCE from every one of `spots`.
 static func _clear_of(spot: Vector2, spots: Array[Vector2]) -> bool:
 	for other in spots:
@@ -862,7 +897,7 @@ func _place_monument(content: Dictionary, rng: RandomNumberGenerator, constants:
 	if Maps.current.is_water(feet):
 		return
 	var monument := MonumentSign.new()
-	monument.brand = Maps.current.BRANDS[brand]
+	monument.brand = City.brand_entry(brand)
 	monument.building = tr("%d 号楼") % number
 	monument.position = feet
 	content["nodes"].append(_place(monument))

@@ -65,10 +65,8 @@ func _init(width: float, photo_size: float) -> void:
 
 	var margins := MarginContainer.new()
 	margins.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	for side: String in ["left", "right"]:
-		margins.add_theme_constant_override("margin_" + side, 12)
-	margins.add_theme_constant_override("margin_top", 12)
-	margins.add_theme_constant_override("margin_bottom", 12)
+	for side: String in ["left", "right", "top", "bottom"]:
+		margins.add_theme_constant_override("margin_" + side, _margin())
 	inside.add_child(margins)
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 4)
@@ -123,18 +121,46 @@ func set_person(display_name: String, placeholder: String = "") -> void:
 	_name.add_theme_color_override("font_color", Art.INK if display_name != "" else Art.INK_MUTED)
 	_name.remove_theme_font_size_override("font_size")
 	_name.add_theme_font_size_override("font_size", 18 if _width >= 180.0 else 15)
-	UiKit.shrink_within(_name, _width - 24.0 - BORDER * 2.0, 11)
+	UiKit.shrink_within(_name, _inner_width(), 11)
 
 
-## The small lines under the name (already translated, with numbers in them).
+## The small lines under the name (already translated, with numbers in them). On a small 工牌 (the
+## 个人 page's since 0.8.2) a line too wide for it breaks at its " · " and, still too wide, shrinks.
 func set_lines(lines: Array) -> void:
 	for child in _lines.get_children():
 		child.queue_free()
 	for line: String in lines:
-		var shown := UiKit.label(line, 12 if _width >= 180.0 else 11, "muted")
-		shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		shown.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		_lines.add_child(shown)
+		var parts := [line]
+		if _text_width(line) > _inner_width() and line.contains(" · "):
+			parts = line.split(" · ")
+		for part: String in parts:
+			var shown := UiKit.label(part, _line_size(), "muted")
+			shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			shown.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+			UiKit.shrink_within(shown, _inner_width(), 9)
+			_lines.add_child(shown)
+
+
+func _line_size() -> int:
+	return 12 if _width >= 180.0 else 11
+
+
+## How wide `text` draws as one of the small lines.
+func _text_width(text: String) -> float:
+	var probe := UiKit.label(text, _line_size(), "muted")
+	var width := UiKit.text_width(probe)
+	probe.free()
+	return width
+
+
+## The room inside the card's border and margins, for the name and the lines.
+func _inner_width() -> float:
+	return _width - _margin() * 2.0 - BORDER * 2.0
+
+
+## The card's inner margin: tighter on a small 工牌.
+func _margin() -> int:
+	return 12 if _width >= 150.0 else 8
 
 
 static func _lanyard_texture() -> Texture2D:

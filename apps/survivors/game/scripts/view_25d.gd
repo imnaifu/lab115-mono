@@ -506,8 +506,8 @@ func _scan(node: Node) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is Sprite2D:
 		_consider(node as Sprite2D)
-	elif (node is BrandSign or node is StreetSign or node is FreewaySign or node is Billboard or node is MonumentSign) \
-			and game.entity_layer.is_ancestor_of(node):
+	elif (node is BrandSign or node is StreetSign or node is FreewaySign or node is Billboard or node is MonumentSign \
+			or node is LogoSculpture) and game.entity_layer.is_ancestor_of(node):
 		_stand_up(node as Node2D)
 	# A top_level item escapes the game's BIT_WORLD (its parent on the canvas is the canvas
 	# itself), so it would show flat on the main viewport too: keep it to the ground, unless it
@@ -557,7 +557,7 @@ func _consider(sprite: Sprite2D) -> void:
 	card.kind = kind
 	var parent := sprite.get_parent()
 	card.casts = kind == Kind.SCENERY or parent is StreetSign or parent is FreewaySign or parent is Billboard \
-			or parent is MonumentSign
+			or parent is MonumentSign or parent is LogoSculpture
 	card.mirror = _spare.pop_back() if not _spare.is_empty() else _new_mirror()
 	# Bound to the id, not the card: a card holding a callable that holds the card never frees.
 	card.on_exit = _release.bind(sprite.get_instance_id())
@@ -902,8 +902,8 @@ func _sign_scale() -> float:
 	return clampf(ceilf(pixels_across / world_across * 1.25 * 2.0) / 2.0, 1.5, SIGN_SCALE)
 
 
-## Every brand and freeway sign the map can put up, and its billboards (0.7.0, in the run's language,
-## as City puts them up), photographed as the game loads (0.5.12), so a run takes no photographs of
+## Every brand and freeway sign the map can put up, its billboards (0.7.0, in the run's language,
+## as City puts them up) and its companies' big logos (0.8.2), photographed as the game loads (0.5.12), so a run takes no photographs of
 ## them: a few dozen, against a street sign at every corner of a map with no edge and the companies'
 ## stone signs with their building numbers (those are taken as they come).
 func _photograph_map_signs() -> void:
@@ -924,8 +924,15 @@ func _photograph_map_signs() -> void:
 	for ad: Dictionary in constants.get("BILLBOARDS", []):
 		var billboard := Billboard.new()
 		billboard.text = TranslationServer.translate(ad["text"])
-		billboard.brand = constants["BRANDS"][ad["brand"]]
+		billboard.brand = City.brand_entry(ad["brand"])
 		samples.append(billboard)
+	# The companies' big logos (0.8.2), one each.
+	for id: String in constants.get("MONUMENT_BRANDS", []):
+		var entry: Dictionary = City.brand_entry(id)
+		if entry.has("icon") or entry.has("badge"):
+			var sculpture := LogoSculpture.new()
+			sculpture.brand = entry
+			samples.append(sculpture)
 	for sample in samples:
 		_sign_kept[_sign_key(sample)] = _photograph(sample)
 		sample.free()

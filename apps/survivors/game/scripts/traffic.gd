@@ -82,6 +82,8 @@ func tick(delta: float, view: Rect2) -> void:
 	var area := view.grow(MARGIN)
 	var car_spots: Array = []
 	var vehicles: Array = Maps.current.VEHICLES
+	# A vehicle with liveries (硅谷's shuttles, 0.8.2) comes in one of them: "<art>_<brand>".
+	var liveries: Dictionary = Maps.current.get_script_constant_map().get("LIVERIES", {})
 	# The block columns in reach, each with its freeway if it has one (硅谷's come round again every
 	# REPEAT_COLUMNS columns since 0.5.4, Maps.freeway_column).
 	var first_column := floori((area.position.x - City.FREEWAY_HALF) / City.BLOCK.x)
@@ -103,8 +105,11 @@ func tick(delta: float, view: Rect2) -> void:
 					# and so which kind of vehicle it is.
 					var car := Vector2i(column * 2 + (1 if northbound else 0), roundi(at_y - shift))
 					var art: String = vehicles[floori(_city.noise(car.x, car.y, 23) * vehicles.size())]
+					if liveries.has(art):
+						var brands: Array = liveries[art]
+						art += "_" + brands[floori(_city.noise(car.x, car.y, 29) * brands.size())]
 					car_spots.append([spot, northbound, car, art])
-	for art: String in vehicles:
+	for art: String in _drawings(vehicles, liveries):
 		if not _cars.has(art):
 			_cars[art] = [] as Array[Sprite2D]
 		_show(_cars[art], car_spots.filter(func(spot: Array) -> bool: return spot[3] == art), art, _length(art))
@@ -123,7 +128,7 @@ func tick(delta: float, view: Rect2) -> void:
 	if game != null and game.state == Game.State.PLAYING:
 		for spot: Array in car_spots:
 			if _bump(game, spot[0], Vector2(CAR_HALF.x, _length(spot[3]) / 2.0), CAR_PUSH_ENEMY, CAR_PUSH_PLAYER, false,
-					_caught_by.has(spot[3]), spot[3]):
+					_caught_by.has(_base(spot[3])), spot[3]):
 				_hit_at[spot[2]] = _time
 		for spot: Array in train_spots:
 			_bump(game, spot[0], Vector2(TRAIN_HALF_WIDTH, TRAIN_LENGTH / 2.0), TRAIN_PUSH_ENEMY, TRAIN_PUSH_PLAYER, true, true)
@@ -166,7 +171,25 @@ func _place_trains(view: Rect2, area: Rect2) -> Array:
 
 ## How long a kind of vehicle is drawn, front to back.
 static func _length(art: String) -> float:
-	return VEHICLE_LENGTHS.get(art, CAR_SIZE)
+	return VEHICLE_LENGTHS.get(_base(art), CAR_SIZE)
+
+
+## A vehicle drawing's kind without its livery: "shuttle_top_goggle" is a "shuttle_top".
+static func _base(art: String) -> String:
+	var top := art.find("_top")
+	return art if top < 0 else art.substr(0, top + 4)
+
+
+## Every drawing the map's vehicles come in: each of `vehicles`, or each of its liveries.
+static func _drawings(vehicles: Array, liveries: Dictionary) -> Array:
+	var drawings := []
+	for art: String in vehicles:
+		if liveries.has(art):
+			for brand: String in liveries[art]:
+				drawings.append(art + "_" + brand)
+		else:
+			drawings.append(art)
+	return drawings
 
 
 ## Pushes the player and enemies overlapping a vehicle centred at `at` (its footprint `half`

@@ -140,13 +140,28 @@ const HEIGHTS := {
 ## block's lawn, the first on CAMPUS_SCENE_CHANCES[0] of the blocks, a second on [1] of those and a
 ## third on [2] of those (City._place_campus_scenes), about two to a screen held upright. Scenery only: walked through, no
 ## use in play, and no red, gold or parcel brown, so none of it passes for an enemy or a pickup.
-const CAMPUS_SCENES := ["desk_outdoor", "beanbags", "pingpong", "coffee_cart", "whiteboard", "nap_pod",
-	"bike_campus", "parcel_locker", "shuttle_stop"]
-const CAMPUS_SCENE_CHANCES := [0.95, 0.7, 0.3]
+## 0.8.2 (the user: 少一点奇怪的东西出现): only the three anyone knows at a glance, one on about half
+## the blocks; the outdoor desk, bean bags, ping-pong table, whiteboard, nap pod and parcel lockers
+## (up to three a block until then) are gone, the companies' logos taking their place.
+const CAMPUS_SCENES := ["coffee_cart", "bike_campus", "shuttle_stop"]
+const CAMPUS_SCENE_CHANCES := [0.5]
 ## A company's stone sign by the road on this share of the blocks (City._place_monument, 0.7.0):
 ## the parody big-tech companies of BRANDS, not the bank, the station, the burger bar or the stadium.
-const MONUMENT_BRANDS := ["pear", "goggle", "beta", "envy", "nutflix", "linkedout", "sailsforce"]
-const MONUMENT_CHANCE := 0.3
+## 0.8.2 (the user: 多一点大厂 logo，多加一些大厂的名字): twice as many, and the Chinese companies
+## and more American ones with them (the ones the other maps had kept their names).
+const MONUMENT_BRANDS := ["pear", "goggle", "beta", "envy", "nutflix", "linkedout", "sailsforce",
+	"microhard", "amazin", "closedai", "tesler", "oober", "deepmine",
+	"tencents", "alipapa", "bytehop", "baidoo", "meituantuan", "pinduoshao", "jingxi", "huawhy",
+	"bigrice", "slowhand", "netodd", "beepbeep"]
+const MONUMENT_CHANCE := 0.6
+## A company's big logo on a plinth on the lawn (LogoSculpture, 0.8.2) on this share of the blocks,
+## one of MONUMENT_BRANDS that has an icon or a badge.
+const LOGO_CHANCE := 0.33
+## The 园区大道's shuttles in the companies' colours (0.8.2): "shuttle_top_<brand>" drawings that
+## tools/build_liveries.py makes from shuttle_top and each brand's icon; Traffic picks one a shuttle.
+const LIVERIES := {"shuttle_top": ["pear", "goggle", "beta", "envy", "nutflix", "sailsforce",
+	"microhard", "amazin", "closedai", "tesler", "tencents", "alipapa", "bytehop", "meituantuan",
+	"pinduoshao", "jingxi", "huawhy"]}
 ## The billboards beside the 园区大道, one every other block where the green freeway signs stood
 ## (City._place_billboard, 0.7.0): parody ads, a line and a company, in the run's language.
 const BILLBOARDS := [
@@ -158,6 +173,25 @@ const BILLBOARDS := [
 	{"text": "下一个独角兽就是你", "brand": "pear"},
 	{"text": "大模型，小预算", "brand": "nutflix"},
 	{"text": "降本增效，从今天开始", "brand": "goggle"},
+	# 0.8.2: one or two for each company added.
+	{"text": "试过关机再开机吗？", "brand": "microhard"},
+	{"text": "一键下单，后悔来不及", "brand": "amazin"},
+	{"text": "比你更懂你的代码", "brand": "closedai"},
+	{"text": "自动驾驶，手别离方向盘", "brand": "tesler"},
+	{"text": "下班打车，公司报销", "brand": "oober"},
+	{"text": "下一步棋，我替你下", "brand": "deepmine"},
+	{"text": "充值才能变强", "brand": "tencents"},
+	{"text": "今晚 12 点，全场 5 折", "brand": "alipapa"},
+	{"text": "大力出奇迹", "brand": "bytehop"},
+	{"text": "有问题？先搜一下", "brand": "baidoo"},
+	{"text": "30 分钟送达，超时免单", "brand": "meituantuan"},
+	{"text": "砍一刀，帮帮忙", "brand": "pinduoshao"},
+	{"text": "今天下单，明天到", "brand": "jingxi"},
+	{"text": "遥遥领先", "brand": "huawhy"},
+	{"text": "性价比之王", "brand": "bigrice"},
+	{"text": "慢慢来，比较快", "brand": "slowhand"},
+	{"text": "做游戏，也养猪", "brand": "netodd"},
+	{"text": "打工人，车已到", "brand": "beepbeep"},
 ]
 ## What the little plane overhead tows now and then (BannerPlane, 0.7.0), in turn.
 const BANNERS := ["急招！待遇面议", "全员大会下午 3 点", "融资成功，今晚团建", "本周上线，不许请假"]
@@ -204,6 +238,27 @@ const BRANDS := {
 	"nutflix": {"text": "NUTFLIX", "icon": "icon_nut", "color": Color("d63a2f")},
 	"linkedout": {"text": "Linked", "badge": "out", "color": Color("2f6fb5")},
 	"sailsforce": {"text": "Sailsforce", "icon": "icon_sail", "color": Color("2f9ad6")},
+	# 0.8.2: the American ones the other maps had (Seattle's, London's), the ones the user picked,
+	# and China's big companies (Beijing's names where it had them), each drawn from scratch. The
+	# Chinese names are the run's language's (City.brand_entry: TenCents, AliPapa … in English).
+	"microhard": {"text": "Microhard", "icon": "icon_window", "color": Color("2f6fb0")},
+	"amazin": {"text": "Amazin'", "icon": "icon_box_smile", "color": Color("e08a1e")},
+	"closedai": {"text": "ClosedAI", "icon": "icon_lock", "color": Color("12805f")},
+	"tesler": {"text": "Tesler", "icon": "icon_bolt", "color": Color("cc2b2b")},
+	"oober": {"text": "Oober", "icon": "icon_ride", "color": Color("2f3542")},
+	"deepmine": {"text": "DeepMine", "icon": "icon_pickaxe", "color": Color("2f6fb0")},
+	"tencents": {"text": "疼讯", "icon": "icon_coin", "color": Color("1f6fd6")},
+	"alipapa": {"text": "阿狸爸爸", "icon": "icon_fox", "color": Color("e8650c")},
+	"bytehop": {"text": "字节跳跳", "icon": "icon_note", "color": Color("1f2a44")},
+	"baidoo": {"text": "白度", "icon": "icon_paw", "color": Color("2f5fe0")},
+	"meituantuan": {"text": "美团团", "icon": "icon_kangaroo", "color": Color("b8860b")},
+	"pinduoshao": {"text": "拼多少", "icon": "icon_tag", "color": Color("e02e24")},
+	"jingxi": {"text": "京西", "icon": "icon_cart", "color": Color("e1251b")},
+	"huawhy": {"text": "花为", "icon": "icon_bloom", "color": Color("c7000b")},
+	"bigrice": {"text": "大米", "icon": "icon_rice", "color": Color("ff6a00")},
+	"slowhand": {"text": "慢手", "icon": "icon_snail", "color": Color("ff5000")},
+	"netodd": {"text": "网异", "icon": "icon_web", "color": Color("d63a2f")},
+	"beepbeep": {"text": "嘀嘀", "icon": "icon_taxi", "color": Color("f08a4b")},
 	"sandhill": {"text": "Sand Hill Capital", "icon": "moneybag", "color": Color("8a6a2c")},
 	"station": {"text": "Palo Alto", "color": Color("2f3542")},
 	"outnin": {"text": "Out-N-In", "color": Color("d63a2f")},

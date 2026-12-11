@@ -157,14 +157,19 @@ static func code_or_default(code: String, id: String) -> String:
 static func svg(look: Dictionary, view: Rect2, back: bool = true) -> String:
 	var hair: String = HAIR_COLORS[int(look.get(HAIR, 0))]
 	var text := '<svg xmlns="http://www.w3.org/2000/svg" viewBox="%d %d %d %d">' % [view.position.x, view.position.y, view.size.x, view.size.y]
+	var frame := '<rect x="%d" y="%d" width="%d" height="%d" rx="%d"' % [view.position.x, view.position.y,
+		view.size.x, view.size.y, view.size.x * CORNER]
+	# The parts are cut to the background's rounded square (0.8.2, the user: 有些头像都溢出框了): long
+	# hair and the shoulders reached into its corners, past the frame drawn round it.
+	text += '<defs><clipPath id="frame">%s/></clipPath></defs>' % frame
 	if back:
-		text += '<rect x="%d" y="%d" width="%d" height="%d" rx="%d" fill="#%s"/>' % [view.position.x, view.position.y,
-			view.size.x, view.size.y, view.size.x * CORNER, BACKS[int(look.get(BACK, 0))]]
+		text += '%s fill="#%s"/>' % [frame, BACKS[int(look.get(BACK, 0))]]
+	text += '<g clip-path="url(#frame)">'
 	for kind: String in KINDS:
 		var part: String = AvatarParts.PARTS[kind][int(look.get(kind, 0))]
 		# The face's own shape is filled white (notion-avatar does the same).
 		text += ("<g fill='#ffffff'>%s</g>" if kind == "face" else "<g>%s</g>") % part
-	text += "</svg>"
+	text += "</g></svg>"
 	return text.replace("{I}", "#" + INK).replace("{H}", "#" + hair)
 
 

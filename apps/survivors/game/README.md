@@ -100,6 +100,7 @@ assets/audio/          # sfx/ 音效（按用途命名）、music/ 标题和战�
 assets/soco-st/        # soco-st 的楼（入库；tools/fetch_soco_st.sh 记录来源、可重新下载）
 assets/soco-st/ui/     # soco-st 插画（0.7.1）：奖牌、结算页和战绩图的插画、首页和加载页的写字楼（tools/prepare_soco_st.gd 下载、裁好、缩好）
 assets/soco-st/guide/  # 官网用的 soco-st 插画（WebP，tools/build_site.py 内嵌；.gdignore 让游戏不导入）
+assets/art/shuttle_top_*.svg  # 印着各家 logo 的班车（0.8.2，tools/build_liveries.py 从 shuttle_top.svg 和图标生成，改了 BayArea.LIVERIES 或图标要重跑）
 assets/avatar-parts/   # 拼头像的部件（0.8.0，notion-avatar 的 Noto 风格线稿 SVG；.gdignore，游戏用的是 tools/build_avatar_parts.py 打成的 scripts/avatar_parts.gd）
 ```
 

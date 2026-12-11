@@ -27,6 +27,13 @@ for (const list of maps.matchAll(/"props": \[([^\]]*)\]|const VEHICLES := \[([^\
 for (const match of maps.matchAll(/const TRAIN := "([a-z0-9_]+)"|const MAP_EVENT := \{"id": "([a-z0-9_]+)"/g)) {
   drawings.add(match[1] ?? `event_${match[2]}`);
 }
+// The vehicles' liveries (0.8.2): "<vehicle>_<brand>" for each of a map's LIVERIES, which
+// game/tools/build_liveries.py draws.
+for (const block of maps.matchAll(/const LIVERIES := \{([\s\S]*?)\}\n/g)) {
+  for (const [, vehicle, brands] of block[1].matchAll(/"([a-z0-9_]+)": \[([^\]]*)\]/g)) {
+    for (const brand of brands.matchAll(/"([a-z0-9_]+)"/g)) drawings.add(`${vehicle}_${brand[1]}`);
+  }
+}
 for (const name of drawings) {
   if (!existsSync(new URL(`assets/art/${name}.svg`, game))) problems.push(`missing game/assets/art/${name}.svg`);
 }

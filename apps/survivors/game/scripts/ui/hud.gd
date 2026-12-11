@@ -2894,21 +2894,26 @@ func _open_collection(tab: int = -1) -> void:
 		count.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		header.add_child(count)
 
-	var scroll := ScrollContainer.new()
-	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	column.add_child(scroll)
-	_collection_scroll = scroll
-	if kept_scroll > 0:
-		_scroll_after_layout(scroll, kept_scroll)
 	var body := VBoxContainer.new()
 	body.add_theme_constant_override("separation", 10)
 	body.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	scroll.add_child(body)
+	# 个人 doesn't scroll (0.8.2, the user: 个人页不要出现上下滚动): it is laid out to fit, and a
+	# screen too short for it all the same shrinks the whole page (_fit_to_screen) instead.
 	if profile:
+		_collection_scroll = null
+		column.add_child(body)
 		_fill_profile(body, portrait)
 	else:
+		var scroll := ScrollContainer.new()
+		scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+		column.add_child(scroll)
+		_collection_scroll = scroll
+		if kept_scroll > 0:
+			_scroll_after_layout(scroll, kept_scroll)
+		scroll.add_child(body)
 		_fill_achievements(body, portrait)
+	_fit_to_screen(_collection_holder)
 	_focus(back)
 
 
@@ -2918,27 +2923,44 @@ func _open_collection(tab: int = -1) -> void:
 ## title screen has 成就, the 昵称 card says how many runs, the job is the day's, there is one map.
 func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	var cloud := Cloud.shared()
+	# Upright, everything in one column; sideways (360 high) the 工牌 on the left and the rest on
+	# the right (0.8.2, the user: 个人页不要出现上下滚动 / 布局也可以改下), so neither scrolls.
+	var badge_side := body
+	var rest_side := body
+	if not portrait:
+		var sides := HBoxContainer.new()
+		sides.add_theme_constant_override("separation", 24)
+		sides.size_flags_vertical = Control.SIZE_EXPAND_FILL
+		body.add_child(sides)
+		badge_side = VBoxContainer.new()
+		badge_side.add_theme_constant_override("separation", 10)
+		sides.add_child(badge_side)
+		rest_side = VBoxContainer.new()
+		rest_side.add_theme_constant_override("separation", 10)
+		rest_side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		sides.add_child(rest_side)
 	# The 工牌 (0.8.0, the user: 自选个头像，然后用工牌的形式展示) in place of a card with the day's job's
 	# face (the user: 人物头像不要用职业); its photo, and 换头像 under it, open the 换头像 page.
 	var has_name := Leaderboard.has_name()
-	# 210 × 112 in 0.8.0 (the user: 个人页工牌有点太大了).
-	var badge := StaffBadge.new(160.0 if portrait else 150.0, 84.0 if portrait else 72.0)
+	# 210 × 112 in 0.8.0, 160 × 84 (150 × 72 sideways) in 0.8.1 (the user: 个人页工牌有点太大了, then
+	# 工牌再小点).
+	var badge := StaffBadge.new(132.0 if portrait else 124.0, 60.0 if portrait else 52.0)
 	badge.set_face(_my_face())
 	badge.set_person(cloud.display_name if has_name else "", "还没有昵称")
 	badge.set_lines(_badge_lines())
 	badge.photo_pressed.connect(_open_avatar_page.bind("edit"))
-	body.add_child(badge)
+	badge_side.add_child(badge)
 	var actions := HBoxContainer.new()
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 8)
-	body.add_child(actions)
+	badge_side.add_child(actions)
 	actions.add_child(UiKit.secondary_button("换头像", _open_avatar_page.bind("edit"), 36.0, 13))
 	# Picked once (.97): only asked for while there's none.
 	if Leaderboard.online() and not has_name:
 		actions.add_child(UiKit.secondary_button("起昵称", func() -> void:
 			_ask_name(func(_answer: Dictionary) -> void: _open_profile()), 36.0, 13))
 
-	body.add_child(UiKit.label("生涯数据", 13, "strong", Art.INK_MUTED))
+	rest_side.add_child(UiKit.label("生涯数据", 13, "strong", Art.INK_MUTED))
 	var grid := GridContainer.new()
 	grid.columns = 3
 	grid.add_theme_constant_override("h_separation", 8)
@@ -2950,16 +2972,16 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		["最长存活", _clock_text(longest) if longest > 0 else "-"],
 	]:
 		grid.add_child(_stat_cell(stat[0], stat[1]))
-	body.add_child(grid)
+	rest_side.add_child(grid)
 
 	if cloud != null and cloud.status != Cloud.Status.OFF:
-		body.add_child(UiKit.label("云存档", 13, "strong", Art.INK_MUTED))
+		rest_side.add_child(UiKit.label("云存档", 13, "strong", Art.INK_MUTED))
 		var manage := UiKit.secondary_button("管理存档", _open_save_page, 40.0)
 		manage.icon = Art.texture("floppy")
 		manage.add_theme_constant_override("icon_max_width", 18)
 		manage.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var rows: Array[Control] = [_setting_row("云存档", "Cloud Save", manage, CLOUD_STATUS_TEXT[cloud.status])]
-		body.add_child(_settings_card(rows))
+		rest_side.add_child(_settings_card(rows))
 
 
 ## A number with its caption under it, on a soft card (the 个人 page's totals).

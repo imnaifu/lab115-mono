@@ -476,8 +476,8 @@ def maps_section(data: dict) -> str:
     soon = "、".join(COMING_SOON_NAMES.get(city, city) for city in data["coming_soon"])
     soon_line = f'<p class="muted soon">还在装修：{esc(soon)}</p>' if soon else ""
     return section("maps", "地图", "现在只有一张地图：一片空旷的地，没有边，往哪边走都走不到头（0.5.4 起；之前是四边围着栅栏的方形地）；"
-                   "整张图是一片园区：草地和行道树上散着户外工位、懒人沙发、乒乓球台、咖啡车这些小景，路边立着各家公司的门牌，路牌都是大厂梗；"
-                   "隔几个街区有一条园区大道，两边是广告牌，天上偶尔飞过拖着横幅的小飞机（0.7.0 起没有地标、高速和铁轨）。"
+                   "整张图是一片园区：草地上立着各家大厂的大 logo 和门牌（Goggle、Pear、疼讯、阿狸爸爸、字节跳跳……二十多家，都是谐音梗），偶尔有咖啡车、园区单车，路牌都是大厂梗；"
+                   "隔几个街区有一条园区大道，跑着印各家 logo 的班车，两边是广告牌，天上偶尔飞过拖着横幅的小飞机（0.7.0 起没有地标、高速和铁轨）。"
                    "5:00 来一次天气，天气和 4 个 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
                    "园区大道上的班车和外卖电动车不扣血，只会把人和怪推到路边。",
                    f'<div class="grid wide">{"".join(cards)}</div>{soon_line}')
