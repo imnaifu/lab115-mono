@@ -37,7 +37,7 @@ export interface CritterRig {
   chestHeight: number;
   /** Metres covered by one full walk cycle (two steps); short legs take quick little steps. */
   stride: number;
-  /** Torso-local fit for the scarf and backpack. */
+  /** Torso-local fit for clothes (the hospital gown). */
   fit: { neckY: number; bodyRadius: number; bodyHeight: number };
 }
 

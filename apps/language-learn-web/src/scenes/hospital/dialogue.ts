@@ -367,7 +367,7 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
         },
         talk(undefined, { en: `Now I'll swaddle ${baby.her} in this blanket, nice and snug.` }, [
           right('Can you show me how to swaddle?', { en: 'Sure. Fold, tuck, and wrap. Like a little burrito!' }),
-          wrong(`Can ${baby.she} wear my scarf?`, { en: 'Ha! A blanket is better for babies.' }),
+          wrong(`Can ${baby.she} wear my gown?`, { en: 'Ha! A blanket is better for babies.' }),
           aside(`Why swaddle ${baby.her}?`, { en: `It keeps ${baby.her} warm, and ${baby.she} feels safe.` }),
         ], random, { enter: 'swaddle' }),
         talk(undefined, { en: `All done. ${baby.She} can sleep in the bassinet now.` }, [
@@ -524,7 +524,7 @@ export const GLOSSARY: [string, string][] = [
   ['dry', 'not wet'], ['snug', 'warm, safe and tight'], ['show', 'to let someone see how'],
   ['fold', 'to bend something so one part lies on another'], ['tuck', 'to push the edge of something in'],
   ['wrap', 'to put cloth all around something'], ['burrito', 'a Mexican food rolled up in a soft, flat bread'],
-  ['scarf', 'cloth you wear around your neck'], ['safe', 'not in danger'], ['room', 'a space in a building, with walls'],
+  ['safe', 'not in danger'], ['room', 'a space in a building, with walls'],
   ['stay', 'to not leave'], ['best', 'better than all others'], ['friends', 'people you like and know well'], ['sent', 'past of send'],
   ['birthday', 'the day you were born'], ['makes', 'makes sense: is easy to understand'], ['sense', 'makes sense: is easy to understand'],
   ['worked', 'past of work'], ['hard', 'with a lot of effort'], ['sore', 'hurting, especially after hard work'],
