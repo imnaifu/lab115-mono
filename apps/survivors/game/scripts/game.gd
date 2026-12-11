@@ -1293,6 +1293,7 @@ func choose_upgrade(index: int) -> void:
 	var picked: Dictionary = current_choices[index]
 	upgrades.apply(picked)
 	telemetry.on_pick(picked)
+	achievements.on_card_picked(picked)
 	# A weapon taken as far as it goes (0.5.11): a line about it, said once play resumes.
 	if picked["kind"] == "weapon":
 		var weapon := player.get_weapon(picked["id"])

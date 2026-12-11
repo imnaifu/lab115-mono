@@ -34,6 +34,8 @@ const TITLE_BADGE_HEIGHT := 1.4
 const TITLE_BADGE_GAP := 0.3
 ## The office block under the home screen's tiles (0.7.1): hidden below the first, at most the second.
 const TITLE_OFFICE_MIN_HEIGHT := 72.0
+## The room kept clear at each side of the screen by the banner under the announcements (_badge).
+const BADGE_MARGIN := 12.0
 const TITLE_OFFICE_MAX_HEIGHT := 190.0
 const LOW_HP_RATIO := 0.35
 ## How red the screen's edges flash for a hit just taken (of the low-health vignette's full red).
@@ -229,6 +231,15 @@ var _save_overlay: Control
 var _save_holder: Control
 var _save_open := false
 var _save_scroll: ScrollContainer
+## 入职 and 换头像 (0.8.0): one page, `_avatar_mode` "join" (on the title screen until the player has
+## a face and, where the server can be reached, a 昵称) or "edit" (from the 工牌 on 个人); the face
+## being picked, not kept until 入职 / 保存, and the kind of part the editor shows.
+var _avatar_overlay: Control
+var _avatar_holder: Control
+var _avatar_open := false
+var _avatar_mode := "join"
+var _avatar_code := ""
+var _avatar_kind := "hair"
 ## The 云存档 page: what the last action on it came to (on a green or red strip at the top), whether
 ## one is still running (its buttons wait), and whether deleting is being asked about.
 var _save_note := ""
@@ -302,6 +313,9 @@ func _ready() -> void:
 	_world_holder = _full(_world_overlay)
 	_board_overlay = _overlay(Art.PAPER_SOFT)
 	_board_holder = _full(_board_overlay)
+	# Over the title and 个人; under 云存档, which 入职's 已有存档码？ opens over it.
+	_avatar_overlay = _overlay(Art.PAPER_SOFT)
+	_avatar_holder = _full(_avatar_overlay)
 	# Last, so it opens on top of the title or pause screen it was opened from.
 	_settings_overlay = _overlay(Art.PAPER_SOFT)
 	_settings_holder = _full(_settings_overlay)
@@ -391,6 +405,8 @@ func _process(delta: float) -> void:
 	if state != Game.State.TITLE:
 		_collection_open = false
 		_world_open = false
+		_avatar_open = false
+	_avatar_overlay.visible = _avatar_open
 	if state != Game.State.TITLE and state != Game.State.ENDED:
 		_board_open = false
 	_board_overlay.visible = _board_open
@@ -1114,6 +1130,11 @@ func _next_badge() -> void:
 	_badge_kicker.text = badge[1]
 	_badge_kicker.add_theme_color_override("font_color", badge[3])
 	_badge_title.text = badge[2]
+	# Wrapped within the screen (0.7.2): the programmer's 技能 line, 33 characters, ran off both sides
+	# of a phone held upright. The room is the screen less its margins, the picture and the padding.
+	var room := _root.size.x - BADGE_MARGIN * 2.0 - 34.0 - 10.0 - 26.0 - UiKit.OUTLINE * 2.0
+	UiKit.wrap_within(_badge_kicker, room)
+	UiKit.wrap_within(_badge_title, room)
 	_badge.add_theme_stylebox_override("panel", UiKit.box(Art.PAPER, badge[3] if stamp else Art.INK, UiKit.OUTLINE_HEAVY if stamp else UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(10, 6, 16, 6)))
 	# Back to a zero-width anchor point, so the box regrows round the centre for the new text.
 	_badge.offset_left = 0
@@ -1357,6 +1378,7 @@ func _show_title() -> void:
 			if is_instance_valid(start) and start.is_inside_tree():
 				_focus(start)).call_deferred()
 	_fit_title()
+	_check_join.call_deferred()
 
 
 ## The home screen's way into the 个人 page: the 昵称 (or 我的 without one) and ›. The job's face
@@ -1370,13 +1392,20 @@ func _profile_chip() -> Button:
 	content.offset_left = 12
 	content.offset_right = -12
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# The 工牌's face (0.8.0), once there is one.
+	var face_shown := not Avatar.mine().is_empty()
+	if face_shown:
+		content.offset_left = 6
+		content.add_theme_constant_override("separation", 6)
+		content.add_child(_face_icon(Avatar.mine(), 30.0))
 	var label := UiKit.label(shown_name + "  ›", 14, "strong", Art.INK)
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	content.add_child(label)
 	chip.add_child(content)
 	# Wide enough for the name: the button doesn't size itself to a child.
-	chip.custom_minimum_size.x = 24.0 + Art.font(700).get_string_size(shown_name + "  ›", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	chip.custom_minimum_size.x = 24.0 + Art.font(700).get_string_size(shown_name + "  ›", HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x \
+		+ (30.0 if face_shown else 0.0)
 	chip.tooltip_text = tr("个人")
 	return chip
 
@@ -2889,38 +2918,24 @@ func _open_collection(tab: int = -1) -> void:
 ## title screen has 成就, the 昵称 card says how many runs, the job is the day's, there is one map.
 func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	var cloud := Cloud.shared()
-	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, UiKit.OUTLINE, UiKit.RADIUS_CARD, Vector4(12, 10, 12, 10)))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
-	card.add_child(row)
-	row.add_child(UiKit.well(Jobs.data(game.player.job)["art"], 56.0, Art.BRAND_SOFT))
-	var who := VBoxContainer.new()
-	who.add_theme_constant_override("separation", 2)
-	who.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	who.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	row.add_child(who)
+	# The 工牌 (0.8.0, the user: 自选个头像，然后用工牌的形式展示) in place of a card with the day's job's
+	# face (the user: 人物头像不要用职业); its photo, and 换头像 under it, open the face's editor.
 	var has_name := Leaderboard.has_name()
-	var name_label := UiKit.label(cloud.display_name if has_name else tr("还没有昵称"), 18, "heavy", Art.INK if has_name else Art.INK_MUTED)
-	name_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	name_label.clip_text = true
-	who.add_child(name_label)
-	# 入职: when 第一天上班 was earned (the first run's end); the save keeps the earliest time.
-	var runs := int(Progress.stat("runs", 0))
-	var since := Progress.achievement_time("first_day")
-	var tenure := tr("共 %d 局") % runs
-	if since > 0:
-		var days := floori((Time.get_unix_time_from_system() - since) / 86400.0) + 1
-		tenure = tr("入职第 %d 天 · 共 %d 局") % [days, runs]
-	var tenure_label := UiKit.label(tenure, 12, "muted")
-	tenure_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	who.add_child(tenure_label)
+	var badge := StaffBadge.new(210.0 if portrait else 200.0, 112.0 if portrait else 100.0)
+	badge.set_face(_my_face())
+	badge.set_person(cloud.display_name if has_name else "", "还没有昵称")
+	badge.set_lines(_badge_lines())
+	badge.photo_pressed.connect(_open_avatar_page.bind("edit"))
+	body.add_child(badge)
+	var actions := HBoxContainer.new()
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.add_theme_constant_override("separation", 8)
+	body.add_child(actions)
+	actions.add_child(UiKit.secondary_button("换头像", _open_avatar_page.bind("edit"), 36.0, 13))
 	# Picked once (.97): only asked for while there's none.
 	if Leaderboard.online() and not has_name:
-		var pick := UiKit.secondary_button("起昵称", func() -> void:
-			_ask_name(func(_answer: Dictionary) -> void: _open_profile()), 34.0, 13)
-		pick.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		row.add_child(pick)
-	body.add_child(card)
+		actions.add_child(UiKit.secondary_button("起昵称", func() -> void:
+			_ask_name(func(_answer: Dictionary) -> void: _open_profile()), 36.0, 13))
 
 	body.add_child(UiKit.label("生涯数据", 13, "strong", Art.INK_MUTED))
 	var grid := GridContainer.new()
@@ -3001,6 +3016,178 @@ func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 			var tier := Achievements.tier_of(entry["id"])
 			var badge := [tr(tier["name"]), tier["color"], tier["medal"]]
 			grid.add_child(_collection_card(entry["art"], tr(entry["name"]), lines, done, counted if not done else [], portrait, badge))
+
+
+## This player's 工牌 face: theirs, or (before 入职) the one their account would show on the boards.
+func _my_face() -> String:
+	if not Avatar.mine().is_empty():
+		return Avatar.mine()
+	var cloud := Cloud.shared()
+	return Avatar.encode(Avatar.look_for(cloud.account_id() if cloud != null else ""))
+
+
+## A face `size` across, just the head on its rounded background (a board row, the home chip).
+func _face_icon(code: String, size: float) -> TextureRect:
+	var face := TextureRect.new()
+	face.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	face.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	face.custom_minimum_size = Vector2(size, size)
+	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	Avatar.show_in(face, code, Avatar.pixels_for(size), Avatar.VIEW_HEAD)
+	return face
+
+
+## The lines under the 昵称 on the 工牌: how long they've been at it, and their 工号 once they have
+## an account. 入职's day is when 第一天上班 was earned (the first run's end; the save keeps the
+## earliest time).
+func _badge_lines() -> Array:
+	var lines := []
+	var runs := int(Progress.stat("runs", 0))
+	var since := Progress.achievement_time("first_day")
+	if since > 0:
+		var days := floori((Time.get_unix_time_from_system() - since) / 86400.0) + 1
+		lines.append(tr("入职第 %d 天 · 共 %d 局") % [days, runs])
+	elif runs > 0:
+		lines.append(tr("共 %d 局") % runs)
+	else:
+		lines.append(tr("入职第 %d 天") % 1)
+	var cloud := Cloud.shared()
+	var number := Avatar.staff_number(cloud.account_id() if cloud != null else "")
+	if not number.is_empty():
+		lines.append(tr("工号 %s") % number)
+	return lines
+
+
+## Whether the title screen has to send the player through 入职 first (0.8.0, the user: 进来就要
+## “入职”，名字+头像): no face kept yet, or a server to be reached and no 昵称 on it. Not in a test
+## (the smoke test's runs, 测试模式), whose saves don't last.
+func _needs_join() -> bool:
+	if not Progress.to_disk or TestMode.on:
+		return false
+	if Avatar.mine().is_empty():
+		return true
+	return Leaderboard.online() and not Leaderboard.has_name()
+
+
+func _check_join() -> void:
+	if game.state == Game.State.TITLE and not _avatar_open and _needs_join():
+		_open_avatar_page("join")
+
+
+## 入职 (`mode` "join") or 换头像 ("edit"), on a face to start from: the player's own, or a random one.
+func _open_avatar_page(mode: String) -> void:
+	_avatar_mode = mode
+	_avatar_open = true
+	_avatar_kind = "hair"
+	_avatar_code = Avatar.mine()
+	if _avatar_code.is_empty():
+		var rng := RandomNumberGenerator.new()
+		rng.randomize()
+		_avatar_code = Avatar.encode(Avatar.random_look(rng))
+	Telemetry.send_event("join" if mode == "join" else "avatar", {"action": "open", "named": Leaderboard.has_name(), "cloud": Cloud.status_name()})
+	_draw_avatar_page()
+
+
+## The page: the 工牌 showing the face as it's picked (and the 昵称, or how to get one), the editor
+## (AvatarEditor), and 入职 or 保存. Upright, the 工牌 sits over the editor with the buttons beside
+## it; sideways, the 工牌 is on the left and the editor on the right.
+func _draw_avatar_page() -> void:
+	_clear(_avatar_holder)
+	var portrait := _is_portrait()
+	var join := _avatar_mode == "join"
+	var page := _page(Vector4(16, 20, 16, 16) if portrait else Vector4(24, 14, 24, 12))
+	_avatar_holder.add_child(page)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10 if portrait else 6)
+	page.add_child(column)
+
+	var header := HBoxContainer.new()
+	header.add_theme_constant_override("separation", 8)
+	column.add_child(header)
+	if not join:
+		header.add_child(UiKit.round_button("ui_back", func() -> void: _avatar_open = false, 44.0, Art.INK))
+	var title := UiKit.label("欢迎入职" if join else "换头像", 22, "heavy")
+	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	header.add_child(title)
+	if join:
+		var intro := UiKit.label("先办张工牌：起个昵称，捏个头像", 13, "muted")
+		intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		column.add_child(intro)
+
+	var body: BoxContainer = VBoxContainer.new() if portrait else HBoxContainer.new()
+	body.add_theme_constant_override("separation", 10 if portrait else 18)
+	body.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	column.add_child(body)
+
+	# The 工牌, and beside it (under it, sideways) what to do about the 昵称 and 随机.
+	var top: BoxContainer = HBoxContainer.new() if portrait else VBoxContainer.new()
+	top.add_theme_constant_override("separation", 14 if portrait else 8)
+	body.add_child(top)
+	var has_name := Leaderboard.has_name()
+	var badge := StaffBadge.new(150.0 if portrait else 160.0, 84.0 if portrait else 76.0)
+	badge.set_face(_avatar_code)
+	badge.set_person(Cloud.shared().display_name if has_name else "", "你的昵称")
+	badge.set_lines(_badge_lines())
+	top.add_child(badge)
+	var actions := VBoxContainer.new()
+	actions.add_theme_constant_override("separation", 8)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	actions.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(actions)
+
+	var editor := AvatarEditor.new(_avatar_code, _avatar_kind)
+	editor.changed.connect(func(code: String) -> void:
+		_avatar_code = code
+		badge.set_face(code))
+
+	var cloud := Cloud.shared()
+	var connecting := cloud != null and cloud.status == Cloud.Status.CONNECTING
+	# The 昵称 is picked here only where the server can check it's free; it stays the same after.
+	var ready := true
+	if not has_name:
+		if Leaderboard.online():
+			actions.add_child(UiKit.secondary_button("起个昵称", func() -> void:
+				_ask_name(func(_answer: Dictionary) -> void: _draw_avatar_page()), 40.0, 14))
+			ready = not join
+		elif join:
+			var note := UiKit.label("正在连接服务器…" if connecting else "现在连不上服务器，昵称下次再起", 12, "muted")
+			note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			actions.add_child(note)
+			ready = not connecting
+	var shuffle := UiKit.secondary_button("随机换一个", func() -> void: editor.randomize_face(), 40.0, 14)
+	actions.add_child(shuffle)
+	# Someone with a 存档码 from another device shouldn't have to make a second 工牌: 云存档 brings
+	# theirs (and on a page that can ask for it, the web's).
+	if join and not has_name and cloud != null and cloud.status != Cloud.Status.DISABLED and OS.has_feature("web"):
+		var recover := LinkButton.new()
+		recover.text = tr("已有存档码？")
+		recover.add_theme_font_size_override("font_size", 13)
+		recover.add_theme_color_override("font_color", Art.LINK)
+		recover.pressed.connect(_open_save_page)
+		actions.add_child(recover)
+
+	var right := VBoxContainer.new()
+	right.add_theme_constant_override("separation", 10 if portrait else 8)
+	right.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	body.add_child(right)
+	right.add_child(editor)
+	editor.kind_picked.connect(func(kind: String) -> void: _avatar_kind = kind)
+	var done := UiKit.primary_button("入职" if join else "保存", func() -> void:
+		Avatar.save_mine(_avatar_code)
+		Telemetry.send_event("join" if join else "avatar", {"action": "done", "named": Leaderboard.has_name(), "avatar": _avatar_code})
+		_avatar_open = false
+		if join:
+			_show_title()
+			_show_toast(tr("入职成功，开始搬砖吧"))
+		elif _collection_open:
+			_open_collection(), 50.0 if portrait else 44.0, 18)
+	done.disabled = not ready
+	if not ready:
+		done.tooltip_text = tr("先起个昵称")
+	right.add_child(done)
 
 
 ## The 云存档 page (Cloud), opened from the settings: whether the cloud save is on and synced, this
@@ -3182,6 +3369,15 @@ func _save_buttons(buttons: Array) -> HBoxContainer:
 func _on_cloud_changed(progress_merged: bool) -> void:
 	if progress_merged and game.state == Game.State.TITLE:
 		_show_title()
+	if _avatar_open:
+		# 入职 done for this player on another device (a 存档码 brought their face and 昵称 over).
+		if _avatar_mode == "join" and not _needs_join():
+			_avatar_open = false
+		else:
+			_draw_avatar_page()
+	else:
+		# Connected: a player without a 昵称 gets 入职's page for one.
+		_check_join()
 	if _collection_open:
 		_open_collection()
 	if _save_open:
@@ -3921,9 +4117,12 @@ func _board_line(record: Dictionary) -> Control:
 		var rank := UiKit.label(str(place), 15, "display")
 		rank.custom_minimum_size.x = 30
 		row.add_child(rank)
-	var job: String = str(record.get("job", ""))
-	if Jobs.JOBS.has(job):
-		row.add_child(UiKit.icon(Jobs.data(job)["art"], 22))
+	# Its player's 工牌 face (0.8.0, the user: 人物头像不要用职业) in place of the run's job: their
+	# own, or one made from their account for a player without (Avatar.code_or_default).
+	var face_code := Avatar.code_or_default(str(record.get("avatar", "")), str(record.get("user", "")))
+	if mine and not Avatar.mine().is_empty():
+		face_code = Avatar.mine()
+	row.add_child(_face_icon(face_code, 28.0))
 	var shown_name := UiKit.label(str(record.get("name", "")), 14, "strong", Art.INK)
 	shown_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	shown_name.clip_text = true

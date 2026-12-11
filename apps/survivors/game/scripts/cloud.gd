@@ -67,6 +67,10 @@ var status := Status.OFF
 var code := ""
 ## This account's 昵称 on the leaderboards (.78, Leaderboard), "" until the player picks one.
 var display_name := ""
+## The 工牌 face the account shows on the boards (its avatar field, 0.8.0): what this device last
+## read or put there; publish_avatar() puts the saved one there when they differ.
+var _published_avatar := ""
+var _publishing := false
 var _client: NakamaClient
 var _session: NakamaSession
 var _config := ConfigFile.new()
@@ -253,6 +257,7 @@ func _start() -> void:
 		var account: NakamaAPI.ApiAccount = await _client.get_account_async(_session)
 		if not account.is_exception():
 			display_name = account.user.display_name if account.user.display_name != null else ""
+			_published_avatar = account.user.avatar_url if account.user.avatar_url != null else ""
 		if not account.is_exception() and account.custom_id != code:
 			_remember_code(account.custom_id)
 		await _sync()
@@ -383,6 +388,25 @@ func _sync() -> void:
 	_set_status(Status.SYNCED if done else Status.OFFLINE, merged)
 	if _pending:
 		_schedule_upload()
+	elif done:
+		# The save may have brought a face picked on another device, or one picked offline.
+		publish_avatar()
+
+
+## Puts the saved 工牌 face (Avatar.mine) on the account, where the boards read it, unless it's
+## there already. Quiet when it can't: the next sync tries again.
+func publish_avatar() -> void:
+	var code := Avatar.mine()
+	if _publishing or code.is_empty() or code == _published_avatar or status != Status.SYNCED:
+		return
+	_publishing = true
+	var answer := await call_rpc("survivors_set_avatar", {"avatar": code})
+	_publishing = false
+	if answer.get("ok", false):
+		_published_avatar = code
+		# Picked again while this one was on its way.
+		if Avatar.mine() != code:
+			publish_avatar()
 
 
 func _set_status(value: Status, progress_merged: bool = false) -> void:

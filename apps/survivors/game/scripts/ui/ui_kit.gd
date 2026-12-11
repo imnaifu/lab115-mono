@@ -67,6 +67,31 @@ static func panel(style: StyleBox) -> PanelContainer:
 
 ## Text in one of the design's styles: "body" (regular), "muted" (secondary grey), "strong"
 ## (bold), "heavy" (black weight), "display" (Nunito black, for numbers and Latin headings).
+## Lets `line` wrap at `max_width` when its text runs longer, and keeps it on one line at its own
+## width otherwise (0.7.2: a 技能's line and a boss's name ran off a phone held upright). Call it after
+## setting the text; the label needs its font set (every style but "body" and "muted" sets one).
+static func wrap_within(line: Label, max_width: float) -> void:
+	if text_width(line) > max_width:
+		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		line.custom_minimum_size.x = max_width
+	else:
+		line.autowrap_mode = TextServer.AUTOWRAP_OFF
+		line.custom_minimum_size.x = 0.0
+
+
+## Takes `line`'s font size down until its text fits `max_width` on one line, not below `smallest`.
+static func shrink_within(line: Label, max_width: float, smallest: int) -> void:
+	var font_size := line.get_theme_font_size("font_size")
+	var width := text_width(line)
+	if width > max_width:
+		line.add_theme_font_size_override("font_size", maxi(smallest, floori(font_size * max_width / width)))
+
+
+## How wide `line`'s text draws on one line, translated as it will show.
+static func text_width(line: Label) -> float:
+	return line.get_theme_font("font").get_string_size(line.atr(line.text), HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+
+
 static func label(text: String, font_size: int, style: String = "body", color: Color = Color.TRANSPARENT) -> Label:
 	var line := Label.new()
 	line.text = text

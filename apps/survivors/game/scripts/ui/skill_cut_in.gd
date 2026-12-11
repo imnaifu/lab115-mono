@@ -16,6 +16,13 @@ const FLASH := 0.8
 const BAND_HEIGHT := 86.0
 const TILT_DEGREES := -6.0
 const FACE_SIZE := 60.0
+## The gap between the face and the words, and the room kept clear at each side of the screen.
+const GAP := 12.0
+const EDGE := 18.0
+## The name's size, and the smallest it goes to fit a narrow screen (0.7.2: Empty Promises is down!
+## ran off the right of a phone held upright in English).
+const TITLE_SIZE := 30
+const TITLE_SMALLEST := 18
 ## Pale speed lines across the band: how many, and how far apart down it.
 const STREAKS := 7
 
@@ -85,7 +92,7 @@ func _build_band(art: String, title: String, line: String, area_size: Vector2) -
 	_slider.add_child(_band)
 
 	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 12)
+	row.add_theme_constant_override("separation", GAP)
 	row.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -100,12 +107,17 @@ func _build_band(art: String, title: String, line: String, area_size: Vector2) -
 	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	row.add_child(words)
-	var name_label := UiKit.label(title, 30, "display", Art.INK)
+	# What's left of the screen beside the face: the name shrinks to fit it, the line wraps in it.
+	var room := area_size.x - FACE_SIZE - GAP - EDGE * 2.0
+	var name_label := UiKit.label(title, TITLE_SIZE, "display", Art.INK)
 	name_label.add_theme_constant_override("outline_size", 8)
 	name_label.add_theme_color_override("font_outline_color", Art.PAPER)
+	UiKit.shrink_within(name_label, room, TITLE_SMALLEST)
 	words.add_child(name_label)
 	if line != "":
-		words.add_child(UiKit.label(line, 14, "strong", Art.INK))
+		var line_label := UiKit.label(line, 14, "strong", Art.INK)
+		UiKit.wrap_within(line_label, room)
+		words.add_child(line_label)
 
 
 func _draw_band() -> void:

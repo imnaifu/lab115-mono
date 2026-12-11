@@ -50,6 +50,7 @@ total only, its day's board having started over. The job boards stay, no longer 
 client.
 
   survivors_set_name    {name}                    -> {ok, name} | {error}
+  survivors_set_avatar  {avatar}                  -> {ok} | {error}   (0.8.0)
   survivors_submit      {map, ms, job, run, cleared, mode} -> {ok, rank, job_rank, best_ms, best_cleared} | {error}
                         mode "daily": {map, ms, job, run, day, mode} -> {ok, rank, best_ms, total_rank, total_ms} | {error}
   survivors_board       {map, mode, job}          -> {records: [...], me: {...}|null, name}
@@ -58,6 +59,12 @@ client.
 
 `cleared` missing counts as true (a client before .96 sent clears only). A record comes back with
 `ms` (the clear time, or how long the run lasted) and `cleared`.
+
+工牌 from 0.8.0 (the user: 自选个头像，然后用工牌的形式展示): each player's face is a short code the
+game puts together ("n1:" and twelve small numbers, the parts picked), kept in the account's own
+avatar field, set through survivors_set_avatar (Nakama's account update stays turned away, below),
+and every board row comes with its owner's as `avatar` ("" for none; the game then makes one from
+the account id). The server only checks the code's form; the game draws it.
   survivors_name_check  {name}                    -> {ok} | {error}
   survivors_feedback    {text, where, context}    -> {ok} | {error}
 
@@ -292,6 +299,38 @@ local function name_check(context, payload)
   return reply({ ok = true })
 end
 
+-- A 工牌 face's code (0.8.0): "n1:" and twelve numbers of one or two digits; what they pick is the
+-- game's business.
+local AVATAR_FIELDS = 12
+
+local function avatar_problem(avatar)
+  if #avatar > 64 or not avatar:match("^n1:[%d%.]+$") then
+    return "form"
+  end
+  local fields = 0
+  for number in avatar:sub(4):gmatch("[^%.]+") do
+    if #number > 2 then
+      return "form"
+    end
+    fields = fields + 1
+  end
+  -- Not `and nil or`: nil reads as false there, which would turn every code away.
+  local dots = select(2, avatar:gsub("%.", ""))
+  if fields ~= AVATAR_FIELDS or dots ~= AVATAR_FIELDS - 1 then
+    return "form"
+  end
+  return nil
+end
+
+local function set_avatar(context, payload)
+  local avatar = tostring(decode(payload).avatar or "")
+  if avatar_problem(avatar) ~= nil then
+    return reply({ error = "form" })
+  end
+  nk.account_update_id(context.user_id, nil, nil, nil, nil, nil, nil, avatar)
+  return reply({ ok = true })
+end
+
 local function set_name(context, payload)
   if display_name(context.user_id) ~= "" then
     return reply({ error = "has_name" })
@@ -449,9 +488,11 @@ local function board(context, payload)
     table.insert(ids, record.owner_id)
   end
   local names = {}
+  local avatars = {}
   if #ids > 0 then
     for _, user in ipairs(nk.users_get_id(ids)) do
       names[user.user_id] = user.display_name or ""
+      avatars[user.user_id] = user.avatar_url or ""
     end
   end
   local function row(record)
@@ -462,7 +503,7 @@ local function board(context, payload)
     local metadata = record.metadata or {}
     local ms, cleared = decoded(record.score, mode)
     return { rank = record.rank, user = record.owner_id, name = name, ms = ms, cleared = cleared,
-      job = metadata.job or "", me = record.owner_id == context.user_id }
+      job = metadata.job or "", me = record.owner_id == context.user_id, avatar = avatars[record.owner_id] or "" }
   end
   local rows = {}
   for index, record in ipairs(records) do
@@ -477,6 +518,10 @@ local function board(context, payload)
   local me = nil
   if owner_records and owner_records[1] then
     names[context.user_id] = display_name(context.user_id)
+    if avatars[context.user_id] == nil then
+      local ok, account = pcall(nk.account_get_id, context.user_id)
+      avatars[context.user_id] = ok and account and account.user.avatar_url or ""
+    end
     me = row(owner_records[1])
     -- The player's own record on a day that's over comes with rank 0 (checked on 3.41): its place
     -- on the list when it's there; otherwise it stays 0 and the game doesn't show it under the list.
@@ -539,6 +584,7 @@ nk.register_rpc(set_name, "survivors_set_name")
 nk.register_rpc(submit, "survivors_submit")
 nk.register_rpc(board, "survivors_board")
 nk.register_rpc(name_check, "survivors_name_check")
+nk.register_rpc(set_avatar, "survivors_set_avatar")
 -- Nakama's own account update would set a display name past survivors_set_name's checks (unique,
 -- once, blocked words); the game never calls it (.97), so it is turned away (a before hook
 -- returning nil rejects the request).

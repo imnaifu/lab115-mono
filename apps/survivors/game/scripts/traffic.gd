@@ -123,7 +123,7 @@ func tick(delta: float, view: Rect2) -> void:
 	if game != null and game.state == Game.State.PLAYING:
 		for spot: Array in car_spots:
 			if _bump(game, spot[0], Vector2(CAR_HALF.x, _length(spot[3]) / 2.0), CAR_PUSH_ENEMY, CAR_PUSH_PLAYER, false,
-					_caught_by.has(spot[3])):
+					_caught_by.has(spot[3]), spot[3]):
 				_hit_at[spot[2]] = _time
 		for spot: Array in train_spots:
 			_bump(game, spot[0], Vector2(TRAIN_HALF_WIDTH, TRAIN_LENGTH / 2.0), TRAIN_PUSH_ENEMY, TRAIN_PUSH_PLAYER, true, true)
@@ -172,8 +172,9 @@ static func _length(art: String) -> float:
 ## Pushes the player and enemies overlapping a vehicle centred at `at` (its footprint `half`
 ## either side, the lane running north-south) out sideways, away from its centre line. Whether
 ## it shoved anything (a car that did rocks). A train hits harder (`train`); a train, or one of the
-## map's CAUGHT_BY, knocking the player aside counts for 赶上了班车 (`catches`).
-func _bump(game: Game, at: Vector2, half: Vector2, enemy_push: float, player_push: float, train: bool, catches: bool) -> bool:
+## map's CAUGHT_BY, knocking the player aside counts for 赶上了班车 (`catches`); which car it was
+## (`vehicle`, its art) for 外卖先走 (0.8.0).
+func _bump(game: Game, at: Vector2, half: Vector2, enemy_push: float, player_push: float, train: bool, catches: bool, vehicle: String = "") -> bool:
 	var hit := false
 	var player := game.player
 	if _overlaps(player.position, Player.BODY_RADIUS, at, half):
@@ -183,6 +184,7 @@ func _bump(game: Game, at: Vector2, half: Vector2, enemy_push: float, player_pus
 			_impact(game, player.position, push, train)
 			if catches:
 				game.achievements.on_train_hit()
+			game.achievements.on_vehicle_hit(vehicle)
 	for enemy in game.query_enemies(at, half.length(), false):
 		if not _overlaps(enemy.position, enemy.radius, at, half):
 			continue

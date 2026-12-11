@@ -100,6 +100,7 @@ assets/audio/          # sfx/ 音效（按用途命名）、music/ 标题和战�
 assets/soco-st/        # soco-st 的楼（入库；tools/fetch_soco_st.sh 记录来源、可重新下载）
 assets/soco-st/ui/     # soco-st 插画（0.7.1）：奖牌、结算页和战绩图的插画、首页和加载页的写字楼（tools/prepare_soco_st.gd 下载、裁好、缩好）
 assets/soco-st/guide/  # 官网用的 soco-st 插画（WebP，tools/build_site.py 内嵌；.gdignore 让游戏不导入）
+assets/avatar-parts/   # 拼头像的部件（0.8.0，notion-avatar 的 Noto 风格线稿 SVG；.gdignore，游戏用的是 tools/build_avatar_parts.py 打成的 scripts/avatar_parts.gd）
 ```
 
 **平衡公式**（`.72`）：改数值前后各跑一次 `godot --headless --path . -s tools/dump_compendium.gd -- /tmp/compendium.json && python3 tools/balance.py /tmp/compendium.json`，它按 DESIGN.md 2.8 的固定公式算各地图开局的预测撑过 10 分钟的比例（`0.4.0` 起没有局外成长，只剩这一列；之前还有培训 / 打卡 / 练满）；公式不改，只在用 `tests/balance_bot.gd` 重新校准时改它顶部的 `PARAMS`。
@@ -165,6 +166,7 @@ godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window
   python3 -m venv /tmp/fonttools && /tmp/fonttools/bin/pip install fonttools
   /tmp/fonttools/bin/python tools/subset_fonts.py
   ```
+- 头像部件（`0.8.0`，工牌和入职，见 `DESIGN.md` 2.19）来自开源的 [notion-avatar](https://github.com/Mayandev/notion-avatar)（Noto 风格线稿，原作 Felix Wong）：项目说明写 CC0，原作者的售卖页没写授权、写明不能做 NFT，见 `assets/avatar-parts/CREDITS.md`。改了部件要跑 `python3 tools/build_avatar_parts.py` 重新生成 `scripts/avatar_parts.gd`。
 - 音效：Kenney 的 Interface / Sci-Fi / Digital / RPG 几个音效包（CC0，取自 OpenGameArt），加一个自己合成的心跳，按用途改了名，来源和原文件名对照见 `assets/audio/README.md`。音乐：[Ninja Adventure](https://github.com/pixel-boy/NinjaAdventure) 的 theme_lost_village（标题）和 theme_plain（战斗），CC0。都不需要署名，游戏里也不写出处。
 
 ## 测试

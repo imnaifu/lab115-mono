@@ -1,0 +1,145 @@
+class_name StaffBadge
+extends VBoxContainer
+## The 工牌 (0.8.0, the user: 自选个头像，然后用工牌的形式展示): a lanyard and clip over a white card with a
+## blue band (the logo's badge, logo_badge.svg, made a real one), the player's face (Avatar) as its
+## photo, their 昵称 and a line or two under it (入职第几天, 工号). On the 个人 page and on 入职 and
+## 换头像, where it follows the face being picked.
+
+signal photo_pressed
+
+## The lanyard and clip, drawn like the face as the game runs, in the logo's colours.
+const LANYARD_SVG := """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+<g fill="none" stroke-linecap="round" stroke-linejoin="round">
+<path d="M44 58 L30 10 Q60 -10 90 10 L76 58" stroke="#2f3542" stroke-width="16"/>
+<path d="M44 58 L30 10 Q60 -10 90 10 L76 58" stroke="#5b9cff" stroke-width="7"/>
+</g>
+<rect x="45" y="42" width="30" height="20" rx="6" fill="#dfe4ea" stroke="#2f3542" stroke-width="4"/>
+</svg>"""
+const BORDER := 3
+
+static var _lanyard: Texture2D
+
+var _photo: TextureRect
+var _photo_size := 0.0
+var _name: Label
+var _lines: VBoxContainer
+var _width := 0.0
+var _code := ""
+
+
+## A 工牌 `width` across with a photo `photo_size` across.
+func _init(width: float, photo_size: float) -> void:
+	_width = width
+	_photo_size = photo_size
+	add_theme_constant_override("separation", 0)
+	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+	var lanyard := TextureRect.new()
+	lanyard.texture = _lanyard_texture()
+	lanyard.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lanyard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lanyard.custom_minimum_size = Vector2(width * 0.42, width * 0.42 * 64.0 / 120.0)
+	lanyard.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	lanyard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(lanyard)
+
+	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, BORDER, UiKit.RADIUS_LG))
+	card.custom_minimum_size.x = width
+	add_child(card)
+	var inside := VBoxContainer.new()
+	inside.add_theme_constant_override("separation", 0)
+	inside.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(inside)
+
+	# The band: the game's name in white on the logo's blue, the card's top corners rounded.
+	var band_style := UiKit.box(Art.BLUE, Art.INK, 0, 0, Vector4(10, 6, 10, 6))
+	band_style.corner_radius_top_left = UiKit.RADIUS_LG - BORDER
+	band_style.corner_radius_top_right = UiKit.RADIUS_LG - BORDER
+	band_style.border_width_bottom = BORDER
+	var band := UiKit.panel(band_style)
+	inside.add_child(band)
+	var game_name := UiKit.label("大厂幸存者", 13 if width >= 180.0 else 11, "heavy", Art.PAPER)
+	game_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	band.add_child(game_name)
+
+	var margins := MarginContainer.new()
+	margins.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	for side: String in ["left", "right"]:
+		margins.add_theme_constant_override("margin_" + side, 12)
+	margins.add_theme_constant_override("margin_top", 12)
+	margins.add_theme_constant_override("margin_bottom", 12)
+	inside.add_child(margins)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 4)
+	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	margins.add_child(column)
+
+	# The photo: the face on its background, a frame drawn over it; tapping it is 换头像's way in.
+	var frame := Control.new()
+	frame.custom_minimum_size = Vector2(photo_size, photo_size)
+	frame.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	frame.mouse_filter = Control.MOUSE_FILTER_STOP
+	frame.gui_input.connect(func(event: InputEvent) -> void:
+		# A touch comes as a mouse click too (the project's emulate_mouse_from_touch).
+		if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+			photo_pressed.emit())
+	column.add_child(frame)
+	_photo = TextureRect.new()
+	_photo.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_photo.stretch_mode = TextureRect.STRETCH_SCALE
+	_photo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	frame.add_child(_photo)
+	var outline := Panel.new()
+	outline.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	outline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	outline.add_theme_stylebox_override("panel", UiKit.box(Color.TRANSPARENT, Art.INK, BORDER, roundi(photo_size * Avatar.CORNER)))
+	frame.add_child(outline)
+
+	column.add_child(UiKit.gap(4))
+	_name = UiKit.label("", 18 if width >= 180.0 else 15, "heavy", Art.INK)
+	_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	column.add_child(_name)
+	_lines = VBoxContainer.new()
+	_lines.add_theme_constant_override("separation", 0)
+	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	column.add_child(_lines)
+
+
+## Shows the face in `code` as the photo.
+func set_face(code: String) -> void:
+	if code == _code:
+		return
+	_code = code
+	_photo.texture = Avatar.texture(code, Avatar.pixels_for(_photo_size))
+
+
+## The 昵称, or `placeholder` in grey while there is none.
+func set_person(display_name: String, placeholder: String = "") -> void:
+	var shown := display_name if display_name != "" else tr(placeholder)
+	_name.text = shown
+	_name.add_theme_color_override("font_color", Art.INK if display_name != "" else Art.INK_MUTED)
+	_name.remove_theme_font_size_override("font_size")
+	_name.add_theme_font_size_override("font_size", 18 if _width >= 180.0 else 15)
+	UiKit.shrink_within(_name, _width - 24.0 - BORDER * 2.0, 11)
+
+
+## The small lines under the name (already translated, with numbers in them).
+func set_lines(lines: Array) -> void:
+	for child in _lines.get_children():
+		child.queue_free()
+	for line: String in lines:
+		var shown := UiKit.label(line, 12 if _width >= 180.0 else 11, "muted")
+		shown.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		shown.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		_lines.add_child(shown)
+
+
+static func _lanyard_texture() -> Texture2D:
+	if _lanyard == null:
+		var image := Image.new()
+		image.load_svg_from_string(LANYARD_SVG, 3.0)
+		_lanyard = ImageTexture.create_from_image(image)
+	return _lanyard

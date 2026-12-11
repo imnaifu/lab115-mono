@@ -96,6 +96,8 @@ const LAYOFF_BOX_HEIGHT := 34.0
 var game: Game
 
 var _id := ""
+## Whether a falling box hit the player this run (躲过裁员, 0.8.0).
+var player_hit := false
 var _left := 0.0
 var _seconds := 0.0
 ## Debris on its way down: where it lands, seconds until it does.
@@ -156,6 +158,16 @@ func weather_left() -> float:
 	return maxf(_left, 0.0)
 
 
+## The run's weather ("quake", "rain" …), "" before it comes.
+func weather_id() -> String:
+	return _id
+
+
+## Whether the run's weather has come and gone (风雨无阻, 0.8.0: the player is still up when asked).
+func weather_over() -> bool:
+	return _id != "" and _left <= 0.0
+
+
 func active() -> bool:
 	return _left > 0.0 or not _strikes.is_empty() or not _puddles.is_empty() or not _hot_patches.is_empty()
 
@@ -214,6 +226,7 @@ func _land(at: Vector2) -> void:
 	Effects.poof(game, at, DEBRIS)
 	Effects.dust(game, at, Vector2.UP)
 	if game.player.position.distance_to(at) <= QUAKE_RADIUS + Player.HURT_RADIUS:
+		player_hit = true
 		game.hurt_player(QUAKE_DAMAGE * Maps.difficulty("damage"), "quake_debris", "debris")
 	for enemy in game.query_enemies(at, QUAKE_RADIUS):
 		game.damage_enemy(enemy, QUAKE_CROWD_DAMAGE, (enemy.position - at).normalized() * 60.0, "quake_debris", true)

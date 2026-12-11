@@ -20,6 +20,11 @@ extends RefCounted
 ## Nothing reads them now; they're kept (merge_text keeps what it doesn't know) and merged by the
 ## old rules, so a page still on an older build merges them right.
 ##
+## `profile` (0.8.0) holds who the player is: `avatar`, their 工牌's face (Avatar), as "<unix time
+## it was picked>:<code>", where two saves keep the later one (on the same time, the larger text,
+## so two devices agree), the one thing here that may go back to an older value. A page still on
+## an older build keeps its own (it merges text by keeping this device's), until the next page load.
+##
 ## 战绩 (66–0.4.3, shown on 个人 until its tab went in 0.4.4) are the one thing that goes: `runs` has
 ## an entry per run (its id, a summary that never changes), and only the newest RUNS_KEPT are kept,
 ## the rest dropped whenever two saves merge. Which ones are newest is the same on every device (by
@@ -90,6 +95,16 @@ static func set_stat(key: String, value: Variant) -> void:
 	_load().set_value("stats", key, value)
 
 
+## Who the player is (`avatar`, see the top), `default` before it's set.
+static func profile(key: String, default: Variant) -> Variant:
+	return _load().get_value("profile", key, default)
+
+
+## Sets one of `profile` without saving (the caller saves).
+static func set_profile(key: String, value: Variant) -> void:
+	_load().set_value("profile", key, value)
+
+
 static func save() -> void:
 	_save()
 
@@ -127,6 +142,8 @@ static func merge_text(text: String) -> bool:
 			var merged: Variant
 			if section in EARNED and (mine is int) and (theirs is int):
 				merged = mini(mine, theirs)
+			elif section == "profile" and (mine is String) and (theirs is String):
+				merged = _later(mine, theirs)
 			else:
 				merged = _merge_value(mine, theirs)
 			# Compared as text: arrays and dictionaries then compare by what's in them.
@@ -157,6 +174,16 @@ static func _merge_value(mine: Variant, theirs: Variant) -> Variant:
 			table[key] = _merge_value(table[key], theirs[key]) if table.has(key) else theirs[key]
 		return table
 	return mine
+
+
+## Of two "<unix time>:<value>" texts, the one picked later; on the same time the larger text, so
+## that two devices merging each other's pick the same one.
+static func _later(mine: String, theirs: String) -> String:
+	var mine_at := mine.get_slice(":", 0).to_int()
+	var theirs_at := theirs.get_slice(":", 0).to_int()
+	if mine_at != theirs_at:
+		return mine if mine_at > theirs_at else theirs
+	return mine if mine >= theirs else theirs
 
 
 static func _keys(section: String) -> PackedStringArray:
