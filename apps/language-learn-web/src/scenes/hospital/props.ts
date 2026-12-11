@@ -1047,7 +1047,7 @@ export function vendingMachine(): THREE.Group {
   return machine;
 }
 
-/** A sign with words on it, for walls and over doors. Faces +z. */
+/** A sign with words on both faces, to stand on a post. Its front faces +z. */
 export function signPlate(text: string, width = 0.9, colour = '#4f9a94'): THREE.Group {
   const plate = new THREE.Group();
   const height = width * 0.24;
@@ -1061,7 +1061,11 @@ export function signPlate(text: string, width = 0.9, colour = '#4f9a94'): THREE.
     ctx.textBaseline = 'middle';
     ctx.fillText(text, w / 2, h / 2 + 2);
   }, 384, Math.round(384 * 0.24));
-  plate.add(at(mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: face }), { castShadow: false }), 0, 0, 0.016));
+  const front = mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshBasicMaterial({ map: face }), { castShadow: false });
+  // Lettered on both sides: it stands in the open, and the camera can come round either way.
+  const back = front.clone();
+  back.rotation.y = Math.PI;
+  plate.add(at(front, 0, 0, 0.016), at(back, 0, 0, -0.016));
   return plate;
 }
 

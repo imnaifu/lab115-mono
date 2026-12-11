@@ -1,6 +1,8 @@
 // The hospital: having a baby, from the front desk to going home. One floor with five rooms
 // off a hallway (labor, delivery, nursery on the north side; the lobby and the recovery room
-// on the south), the entrance and an ambulance outside. The learner is the mother; six
+// on the south), the entrance and an ambulance outside. Only the outside walls stand: the
+// rooms are open to each other, so nothing inside hides the learner from the camera, and each
+// room's floor says which room it is. The learner is the mother; six
 // conversations take her through it in order (dialogue.ts), and between them she walks from
 // room to room herself. Two cuts skip time: the hours after the epidural, and the days
 // before going home.
@@ -32,7 +34,7 @@ import {
 } from '../../world/indoor';
 import type { NpcBody } from '../../world/npc';
 import type { BoxCollider, CircleCollider, Ground } from '../../world/player';
-import { at, box, glow, mesh, tag, toon } from '../../world/toon';
+import { at, box, cylinder, mesh, tag, toon } from '../../world/toon';
 import { content } from './content';
 import { createRun, isStage, NAMES, PEOPLE, STAGES, stageDone, stageSteps, WEIGHTS, type Run, type Stage } from './dialogue';
 import { buildStaff, type StaffId } from './people';
@@ -103,17 +105,7 @@ const WALLS: WallSpec[] = [
   // 9–10: south outside wall, with the entrance.
   { from: [WEST, SOUTH], to: [LOBBY_EAST, SOUTH], openings: [{ at: 1.5, width: 1.4, kind: 'window' }, { at: ENTRANCE_X - WEST, width: 2.2, kind: 'door', top: 2.3 }, { at: 8.6, width: 1.8, kind: 'window' }] },
   { from: [LOBBY_EAST, SOUTH], to: [EAST, SOUTH], openings: [{ at: 4.0, width: 2.0, kind: 'window' }] },
-  // 11–13: the hallway's north side, a door into each room (and the nursery's viewing window).
-  { from: [WEST, HALL_NORTH], to: [LABOR_EAST, HALL_NORTH], openings: [{ at: 4.6, width: 1.4, kind: 'door' }] },
-  { from: [LABOR_EAST, HALL_NORTH], to: [DELIVERY_EAST, HALL_NORTH], openings: [{ at: 3.4, width: 1.6, kind: 'door' }] },
-  { from: [DELIVERY_EAST, HALL_NORTH], to: [EAST, HALL_NORTH], openings: [{ at: 1.8, width: 1.4, kind: 'door' }, { at: 4.7, width: 2.4, kind: 'interior-window', sill: 0.85, top: 2.0 }] },
-  // 14–15: the hallway's south side: open to the lobby, a door to the recovery room.
-  { from: [WEST, HALL_SOUTH], to: [LOBBY_EAST, HALL_SOUTH], openings: [{ at: ENTRANCE_X - WEST, width: 4.0, kind: 'gap' }] },
-  { from: [LOBBY_EAST, HALL_SOUTH], to: [EAST, HALL_SOUTH], openings: [{ at: 2.0, width: 1.4, kind: 'door' }] },
-  // 16–18: between rooms.
-  { from: [LABOR_EAST, NORTH], to: [LABOR_EAST, HALL_NORTH] },
-  { from: [DELIVERY_EAST, NORTH], to: [DELIVERY_EAST, HALL_NORTH] },
-  { from: [LOBBY_EAST, HALL_SOUTH], to: [LOBBY_EAST, SOUTH] },
+  // No walls inside: they stood between the camera and the learner wherever she went.
 ];
 
 function build(context: BuildContext): BuiltScene {
@@ -211,39 +203,39 @@ function build(context: BuildContext): BuiltScene {
     return object.localToWorld(local.clone());
   };
 
-  // Doors stand open against the wall, inside each room.
-  const doorLeaf = (width: number) => {
-    const leaf = new THREE.Group();
-    leaf.add(at(box(width, 2.15, 0.05, '#c9a77f'), width / 2, 1.075, 0));
-    leaf.add(at(box(0.04, 0.04, 0.16, '#d9dde1'), width - 0.12, 1.05, 0));
-    leaf.add(at(mesh(new THREE.PlaneGeometry(0.25, 0.6), glow('#d8eaf3'), { castShadow: false }), width * 0.5, 1.5, 0.026));
-    return tag(leaf, 'door', 2.3);
+  // Room signs stand on posts at the edge of each room, facing the hallway, where the inside
+  // walls used to be (so they stand clear of the way in); the one pointing the way faces the lobby.
+  const signPost = (plate: THREE.Object3D, top = 1.95) => {
+    const plateHeight = new THREE.Box3().setFromObject(plate).getSize(new THREE.Vector3()).y;
+    // The post stops under the plate so it doesn't show through the lettering.
+    const postHeight = top - plateHeight;
+    const stand = new THREE.Group();
+    stand.add(at(cylinder(0.15, 0.17, 0.04, '#8fa8a0', 16), 0, 0.02, 0));
+    stand.add(at(cylinder(0.025, 0.025, postHeight, '#8fa8a0', 8), 0, postHeight / 2, 0));
+    stand.add(at(plate, 0, top - plateHeight / 2, 0));
+    return tag(stand, 'sign', top + 0.15);
   };
-  hang(11, doorLeaf(1.3), -6.05, 0, -1.4, Math.PI / 2);
-  hang(12, doorLeaf(1.5), -0.75, 0, -1.4, Math.PI / 2);
-  hang(13, doorLeaf(1.3), 4.55, 0, -1.4, Math.PI / 2);
-  hang(15, doorLeaf(1.3), 3.35, 0, 1.4, -Math.PI / 2);
-
-  // Signs over the doors, on the hallway side.
-  const doorSign = (text: string) => tag(props.signPlate(text, 0.9), 'sign', 0.3);
-  hang(11, doorSign('Labor Room'), -5.4, 2.42, -1.2, 0);
-  hang(12, doorSign('Delivery Room'), 0, 2.42, -1.2, 0);
-  hang(13, doorSign('Nursery'), 5.2, 2.42, -1.2, 0);
-  hang(15, doorSign('Recovery'), 4.0, 2.42, 1.2, Math.PI);
-  hang(14, tag(props.signPlate('Labor & Delivery ↑', 1.3, '#2f5d8a'), 'sign', 0.4), -1.2, 2.0, 1.4, Math.PI);
+  place(signPost(props.signPlate('Labor Room', 0.9)), -4.4, HALL_NORTH, 0, 0.18);
+  place(signPost(props.signPlate('Delivery Room', 0.9)), 1.3, HALL_NORTH, 0, 0.18);
+  place(signPost(props.signPlate('Nursery', 0.9)), 4.2, HALL_NORTH, 0, 0.18);
+  place(signPost(props.signPlate('Recovery', 0.9)), 5.0, HALL_SOUTH, Math.PI, 0.18);
+  place(signPost(props.signPlate('Labor & Delivery ↑', 1.3, '#2f5d8a')), -1.2, HALL_SOUTH, 0, 0.18);
   hang(9, tag(props.hospitalSign(), 'hospital', 0.6), ENTRANCE_X, 3.0, SOUTH + 0.12, 0);
-  hang(14, tag(clock(3, 10), 'clock', 0.35), -2.9, 2.0, 1.4, Math.PI);
-  hang(16, tag(clock(9, 40), 'clock', 0.35), LABOR_EAST - 0.1, 2.0, -4.2, -Math.PI / 2);
-  hang(17, tag(clock(11, 5), 'clock', 0.35), DELIVERY_EAST - 0.1, 2.0, -4.6, -Math.PI / 2);
-  // Hand sanitizer by the room doors, as hospitals have.
-  const wallSanitizer = () => {
-    const unit = new THREE.Group();
-    unit.add(at(box(0.12, 0.22, 0.1, '#f2f4f5'), 0, 0, 0.05));
-    unit.add(at(box(0.06, 0.03, 0.05, '#4f9a94'), 0, -0.12, 0.08));
-    return tag(unit, 'hand-sanitizer', 0.3);
+  // Clocks on the outside walls of the hallway, the labor room and the delivery room.
+  hang(4, tag(clock(3, 10), 'clock', 0.35), WEST + 0.1, 2.0, 0, Math.PI / 2);
+  hang(0, tag(clock(9, 40), 'clock', 0.35), -5.15, 2.05, NORTH + 0.1, 0);
+  hang(1, tag(clock(11, 5), 'clock', 0.35), -2.2, 2.0, NORTH + 0.1, 0);
+  // Hand sanitizer on a stand at the edge of the labor room and the nursery, as hospitals have.
+  const sanitizerStand = () => {
+    const stand = new THREE.Group();
+    stand.add(at(cylinder(0.15, 0.17, 0.04, '#c4cbd0', 16), 0, 0.02, 0));
+    stand.add(at(cylinder(0.022, 0.022, 1.3, '#c4cbd0', 8), 0, 0.65, 0));
+    stand.add(at(box(0.12, 0.22, 0.1, '#f2f4f5'), 0, 1.25, 0.06));
+    stand.add(at(box(0.06, 0.03, 0.05, '#4f9a94'), 0, 1.13, 0.09));
+    return tag(stand, 'hand-sanitizer', 1.55);
   };
-  hang(11, wallSanitizer(), -6.6, 1.25, -1.2, 0);
-  hang(13, wallSanitizer(), 6.25, 1.25, -1.2, 0);
+  place(sanitizerStand(), -6.6, HALL_NORTH, 0, 0.18);
+  place(sanitizerStand(), 6.25, HALL_NORTH, 0, 0.18);
 
   // ── Outside ──
   place(tag(props.ambulance().group, 'ambulance', 2.6), 4.4, 9.5, 0, [2.6, 1.05]);
@@ -351,7 +343,7 @@ function build(context: BuildContext): BuiltScene {
   place(tag(deliveryMonitor.group, 'monitor', 1.8), -1.4, -6.45, 0.2, 0.3);
   tag(deliveryMonitor.cuff, 'blood-pressure', 0.3);
   place(tag(sink('#d9cfc0'), 'sink', 1.2), LABOR_EAST + 0.27, -2.2, Math.PI / 2, [0.27, 0.36]);
-  hang(16, tag(props.glovesBox(), 'gloves', 0.25), LABOR_EAST + 0.09, 1.45, -3.0, Math.PI / 2);
+  hang(1, tag(props.glovesBox(), 'gloves', 0.25), 2.5, 1.45, NORTH + 0.09, 0);
   place(tag(trashCan('#e1e5e8'), 'trash-can', 0.6), 2.9, -6.55, 0, 0.22);
 
   // ── Nursery ──
@@ -393,7 +385,7 @@ function build(context: BuildContext): BuiltScene {
   scene.add(at(looseDiaper, EAST - 0.35, 0.92, -3.95));
   const looseDiaperHome = looseDiaper.position.clone();
   scene.add(at(tag(props.wipes(), 'wipes', 0.2), EAST - 0.32, 0.92, -3.65));
-  // Other families' newborns, asleep in front of the viewing window: a piglet, a kitten and a lamb.
+  // Other families' newborns, asleep along the hallway side of the nursery: a piglet, a kitten and a lamb.
   const newborns: [props.BabyKind, string][] = [['pig', '#8fc3e6'], ['cat', '#f2b8c6'], ['sheep', '#f6d36b']];
   newborns.forEach(([kind, hat], index) => {
     const crib = props.bassinet(hat === '#8fc3e6' ? '#bfdcf0' : '#f6c1cf');
