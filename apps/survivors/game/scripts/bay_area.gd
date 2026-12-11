@@ -112,7 +112,7 @@ const CAUGHT_BY := ["shuttle_top"]
 ## (redwoods), with California poppies.
 const DISTRICTS := {
 	"campus": {
-		"name": "园区", "icon": "pear_park",
+		"name": "园区",
 		"ground": Color("dcefc6"),
 		"structures": ["soco:office", "soco:midrise_bands", "soco:midrise_grid", "soco:commercial",
 			"soco:small_1", "soco:small_2", "soco:small_3", "soco:small_4", "soco:office_block"],
@@ -124,16 +124,18 @@ const DISTRICTS := {
 }
 
 ## Height in logical pixels of each of our own structure drawings (soco-st buildings use
-## City.BUILDING_SCALE instead), and of the props and trees.
+## City.BUILDING_SCALE instead), and of the props and trees. 0.8.5 (the user: 首次加载, 清掉用不到的图)
+## deleted the drawings nothing draws any more, and their heights here: the landmarks and street
+## scenery 0.7.0 took off (Victorian houses, Transamerica, the Golden Gate, Levy's stadium, the
+## dinosaur, cable cars, robotaxis, Caltrain, redwoods…) and the campus scenery 0.8.2 took off
+## (outdoor desk, bean bags, ping-pong, whiteboard). The nap pod, parcel lockers and thumbs-up sign
+## stay: achievements show them.
 const HEIGHTS := {
-	"victorian_blue": 74.0, "victorian_pink": 74.0, "victorian_yellow": 74.0, "victorian_mint": 74.0,
-	"mission_house": 50.0, "transamerica": 180.0, "sailsforce_tower": 196.0, "golden_gate": 170.0,
-	"stanford_tower": 140.0, "pear_park": 62.0, "caltrain": 46.0,
-	"palm": 58.0, "redwood": 92.0, "bush": 23.0,
-	"bike": 22.0, "bike_campus": 22.0, "cone": 14.0, "robotaxi": 24.0, "cable_car": 30.0, "scooter": 24.0,
-	"dino_skeleton": 64.0, "thumbs_up_sign": 58.0, "burger_shop": 58.0, "stadium": 150.0, "plane": 96.0,
-	"plane_tree": 70.0, "desk_outdoor": 30.0, "beanbags": 34.0, "pingpong": 24.0, "coffee_cart": 28.0,
-	"whiteboard": 32.0, "nap_pod": 28.0, "parcel_locker": 36.0, "shuttle_stop": 36.0,
+	"palm": 58.0, "bush": 23.0,
+	"bike_campus": 22.0, "scooter": 24.0,
+	"thumbs_up_sign": 58.0, "plane": 96.0,
+	"plane_tree": 70.0, "coffee_cart": 28.0,
+	"nap_pod": 28.0, "parcel_locker": 36.0, "shuttle_stop": 36.0,
 }
 
 ## The campus scenery (0.7.0, the user: 地图去除地标，但是多加一些大厂特色): up to three of these on a
@@ -222,11 +224,13 @@ const LAWN_LANDMARKS := {}
 ## checked in at (DESIGN.md 2.10). The name and the ids are from then. Empty since 0.7.0 (see
 ## LANDMARKS): City then builds every block as thinly as one far from a landmark (City._density).
 const STAMPS := {}
-## Signs that belong to a landmark drawing.
-const LANDMARK_BRANDS := {"stadium": "levys"}
-## Landmarks that are only partly solid, as [from, to] fractions of their width: the Golden
-## Gate's towers block, the deck between them is walked under.
-const SOLID_SPANS := {"golden_gate": [[0.22, 0.28], [0.72, 0.78]]}
+## Signs that belong to a landmark drawing. None since 0.8.5: Levy's stadium, the only one, went
+## with 0.7.0's landmarks and its drawing in 0.8.5.
+const LANDMARK_BRANDS := {}
+## Landmarks that are only partly solid, as [from, to] fractions of their width (the Golden
+## Gate's towers blocked, the deck between them was walked under). None since 0.8.5, the Golden
+## Gate's drawing gone with 0.7.0's landmarks.
+const SOLID_SPANS := {}
 
 ## Parody companies: a name, an icon and a colour, close enough to recognise and drawn from
 ## scratch rather than borrowing anyone's logo.

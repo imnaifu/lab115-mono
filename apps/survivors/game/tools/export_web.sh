@@ -49,7 +49,22 @@ match = re.search(r"const GODOT_CONFIG = (\{.*?\});\n", html)
 config = json.loads(match.group(1))
 config["mainPack"] = pack
 config["fileSizes"][pack] = config["fileSizes"].pop("index.pck")
+# The engine as well (0.8.5): index.wasm, the index.js that loads it and its two audio worklets,
+# which the engine finds by GODOT_CONFIG's executable name (<executable>.wasm, .audio.worklet.js
+# …), become engine-<hash>.*, so browsers and Cloudflare can keep them for good like the package
+# (nginx.conf; the user: Cloudflare 缓存游戏包和引擎). They change only with Godot itself.
+engine_files = ["index.wasm", "index.js", "index.audio.worklet.js", "index.audio.position.worklet.js"]
+engine_digest = hashlib.sha256()
+for name in engine_files:
+    engine_digest.update((out / name).read_bytes())
+engine = f"engine-{engine_digest.hexdigest()[:12]}"
+for name in engine_files:
+    (out / name).rename(out / (engine + name.removeprefix("index")))
+config["executable"] = engine
+config["fileSizes"][f"{engine}.wasm"] = config["fileSizes"].pop("index.wasm")
 html = html[:match.start(1)] + json.dumps(config, separators=(",", ":")) + html[match.end(1):]
+html, loaders = re.subn(r'<script src="index\.js"></script>', f'<script src="{engine}.js"></script>', html)
+assert loaders == 1, "no index.js script tag in the exported page"
 # The page's <title> is project.godot's config/name, which stays 硅谷幸存者 since 0.7.0: Godot keeps
 # user:// (settings, progress, the cloud save's device id) in a folder named after it, the web
 # build's IndexedDB too, so renaming it would lose every player's save. The game is 大厂幸存者
@@ -57,7 +72,7 @@ html = html[:match.start(1)] + json.dumps(config, separators=(",", ":")) + html[
 html, titles = re.subn(r"<title>[^<]*</title>", "<title>大厂幸存者</title>", html, count=1)
 assert titles == 1, "no <title> in the exported page"
 page.write_text(html, encoding="utf-8")
-print(f"game package: {pack}")
+print(f"game package: {pack}, engine: {engine}")
 PY
 # The release's version, for the page to notice a tab left open across a release (see the
 # telemetry script in export_presets.cfg).

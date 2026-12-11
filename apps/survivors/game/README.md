@@ -206,7 +206,7 @@ godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window
 
 push 到 main 就行：Coolify 构建 `apps/survivors/Dockerfile` 时会下载 Godot、从这个目录导出 Web 版（`tools/export_web.sh`），不需要在本地导出、也不提交导出产物。
 
-导出脚本会把游戏包改名成带内容哈希的 `index-<哈希>.pck`，并改写 `index.html` 里的 `GODOT_CONFIG.mainPack` 指向它：页面只会加载和自己同一次导出的包，nginx 也可以让浏览器永久缓存这个包（`index.html` 本身每次都校验）。脚本还把 `VERSION` 写进 `version.txt`：一个开着的标签页从后台切回来时，如果线上已经是新版本、而且没有正在进行的一局，网页会自动刷新到新版本（代码在 `export_presets.cfg` 的对局数据脚本里）。
+导出脚本会把游戏包改名成带内容哈希的 `index-<哈希>.pck`，并改写 `index.html` 里的 `GODOT_CONFIG.mainPack` 指向它：页面只会加载和自己同一次导出的包，nginx 也可以让浏览器永久缓存这个包（`index.html` 本身每次都校验）。`0.8.5` 起引擎也一样：`index.wasm`、`index.js` 和两个音频 worklet 改名成 `engine-<哈希>.*`（引擎按 `GODOT_CONFIG.executable` 找这几个文件，页面的 `<script>` 跟着改），只有升级 Godot 时才变，nginx 给它们一年的 `immutable` 缓存，Cloudflare 也可以按缓存规则长期缓存。脚本还把 `VERSION` 写进 `version.txt`：一个开着的标签页从后台切回来时，如果线上已经是新版本、而且没有正在进行的一局，网页会自动刷新到新版本（代码在 `export_presets.cfg` 的对局数据脚本里）。
 
 想在本地先看 Web 版：装好 Web 导出模板后跑 `./tools/export_web.sh`，产物在 `apps/survivors/public/`（不入库），用任意静态服务器打开。模板用 `python3 tools/fetch_web_templates.py 4.7.2 "$HOME/Library/Application Support/Godot/export_templates/4.7.2.stable"` 装（只下 Web 那 20 MB，不下完整的 1.3 GB）。
 

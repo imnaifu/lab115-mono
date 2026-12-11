@@ -38,7 +38,7 @@ COPY --from=export /site /usr/share/nginx/html
 COPY --from=export /web /usr/share/nginx/html/play
 # Two of the game's files stay at the root as well: the service worker that clears out the old PWA
 # (browsers that installed it look for it where it was) and the link preview picture.
-# The engine is ~40 MB of WebAssembly: compress it once here, and nginx's gzip_static hands
+# The engine is ~40 MB of WebAssembly (engine-<hash>.wasm since 0.8.5): compress it once here, and nginx's gzip_static hands
 # the .gz to every browser instead of recompressing per request; the 官网 is one big page too.
 RUN cp /usr/share/nginx/html/play/index.service.worker.js /usr/share/nginx/html/play/index.png /usr/share/nginx/html/ \
 	&& gzip -k -9 /usr/share/nginx/html/play/*.wasm /usr/share/nginx/html/play/*.pck /usr/share/nginx/html/play/*.js /usr/share/nginx/html/guide/index.html
