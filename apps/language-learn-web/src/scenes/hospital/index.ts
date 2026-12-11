@@ -2,10 +2,10 @@
 // off a hallway (labor, delivery, nursery on the north side; the lobby and the recovery room
 // on the south), the entrance and an ambulance outside. Only the outside walls stand: the
 // rooms are open to each other, so nothing inside hides the learner from the camera, and each
-// room's floor says which room it is. The learner is the mother; six
-// conversations take her through it in order (dialogue.ts), and between them she walks from
-// room to room herself. Two cuts skip time: the hours after the epidural, and the days
-// before going home.
+// room's floor says which room it is. Six tasks, one conversation each (dialogue.ts), done in
+// any order; between them the learner walks from room to room. Nothing says who the learner
+// is: the tasks are just what happens on this floor. Two cuts skip time: the hours after the
+// epidural, and the days before going home.
 
 import * as THREE from 'three';
 import type { ConversationScript, EffectContext } from '../../engine/conversation';
@@ -966,8 +966,8 @@ class NotesCard {
 const hospital: SceneDefinition = {
   content,
   intro: {
-    title: ['Baby', ' Day'],
-    sub: "Welcome a new baby at the hospital. You're the mom-to-be.",
+    title: ['Maple', ' Hospital'],
+    sub: 'Six tasks at a hospital, in English. No lessons: just tap whatever you see.',
     steps: [
       'Tap the ground to walk there (or use WASD on a computer); drag, or swipe with two fingers on a trackpad, to look around',
       'Tap things and people to hear their English names and save cards; underlined words in conversations can be tapped too',

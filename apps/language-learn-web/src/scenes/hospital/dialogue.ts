@@ -1,7 +1,8 @@
 // The hospital's six tasks, one conversation each: check in at the front desk, the labor room,
 // the epidural, the delivery, the newborn checkup in the nursery, questions before going home.
 // They don't depend on each other: any can be done first, and none sends the learner on to
-// another. The learner is the mother. Each run draws a few facts at random (weeks pregnant,
+// another. No one tells the learner who they are (no "you're the mom"): only what the task
+// asks. Each run draws a few facts at random (weeks pregnant,
 // how far apart the contractions are, the pain, a girl or a boy, the weight and length), so
 // answers come from the notes card and from listening, not from remembering which button
 // was right.
@@ -404,7 +405,7 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
         talk(undefined, { en: "You'll go home tomorrow. Do you have any questions?" }, [
           aside('How often should I feed the baby?', { en: 'Every two or three hours, day and night.' }),
           aside("When is the baby's first checkup?", { en: 'In three to five days. Your doctor will see the baby then.' }),
-          right("No, I think I'm ready. Thank you!", { en: "Great. You're going to be a wonderful mom." }),
+          right("No, I think I'm ready. Thank you!", { en: 'Great. Enjoy every moment with your baby.' }),
         ], random),
         {
           kind: 'pick',
@@ -414,7 +415,7 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
           after: { en: "That's it. Drink up!" },
           effect: 'water',
         },
-        talk(undefined, { en: 'Congratulations, Mom. You did an amazing job.' }, [
+        talk(undefined, { en: 'Congratulations! You did an amazing job.' }, [
           right('Thank you for everything, Maya!'),
           wrong('See you next week!', { en: 'Ha ha! Not that soon, I hope.' }),
           wrong('Can I keep the hospital gown?', { en: 'Ha ha, sorry. That stays here.' }),
@@ -423,24 +424,29 @@ export function stageSteps(stage: Stage, run: Run, random: () => number = Math.r
   }
 }
 
-/** The end card of each task: what was done, and nothing about what comes "next" (any task
- *  can be done in any order). */
+/** The end card of each task: its name and what was done in it, and nothing about what comes
+ *  "next" (any task can be done in any order). */
+/** The task's name from the list, ticked: the end card says which task is done. */
+function taskTitle(stage: Stage): string {
+  return `${TASKS.find((task) => task.id === stage)!.title} ✓`;
+}
+
 export function stageDone(stage: Stage, run: Run): { title: string; text: string; leave: string; again: string; onward: true } {
   const baby = babyWords(run.sex);
   const buttons = { leave: 'Back to the hospital', again: 'Do it again', onward: true } as const;
   switch (stage) {
     case 'check-in':
-      return { title: "You're checked in", text: 'At the front desk you said your water broke and how many weeks pregnant you are, handed over your insurance card, signed the form and put on your ID bracelet.', ...buttons };
+      return { title: taskTitle(stage), text: 'At the front desk you said your water broke and how many weeks pregnant you are, handed over your insurance card, signed the form and put on your ID bracelet.', ...buttons };
     case 'labor':
-      return { title: 'Five centimeters dilated', text: `You changed into a hospital gown, said how far apart your contractions are (${NUMBER[run.interval]} minutes apart) and how bad the pain is, and asked for an epidural.`, ...buttons };
+      return { title: taskTitle(stage), text: `You changed into a hospital gown, said how far apart your contractions are (${NUMBER[run.interval]} minutes apart) and how bad the pain is, and asked for an epidural.`, ...buttons };
     case 'epidural':
-      return { title: 'The epidural is in', text: 'You understood the anesthesiologist: sit on the edge of the bed, curl your back, hold still. And you found the call button.', ...buttons };
+      return { title: taskTitle(stage), text: 'You understood the anesthesiologist: sit on the edge of the bed, curl your back, hold still. And you found the call button.', ...buttons };
     case 'delivery':
-      return { title: 'Your baby is here!', text: `${baby.its} You understood push and breathe, all the way to the end.`, ...buttons };
+      return { title: taskTitle(stage), text: `${baby.its} You understood push and breathe, all the way to the end.`, ...buttons };
     case 'nursery':
-      return { title: 'A healthy baby', text: `You weighed the baby (${WEIGHTS[run.weight].en}), measured ${baby.her} (${NUMBER[run.length]} inches), made footprints, changed a diaper and swaddled ${baby.her}.`, ...buttons };
+      return { title: taskTitle(stage), text: `You weighed the baby (${WEIGHTS[run.weight].en}), measured ${baby.her} (${NUMBER[run.length]} inches), made footprints, changed a diaper and swaddled ${baby.her}.`, ...buttons };
     case 'recovery':
-      return { title: 'Ready to go home', text: 'You named your baby, filled out the birth certificate, and asked about feeding and the first checkup.', ...buttons };
+      return { title: taskTitle(stage), text: 'You named your baby, filled out the birth certificate, and asked about feeding and the first checkup.', ...buttons };
   }
 }
 
@@ -533,7 +539,7 @@ export const GLOSSARY: [string, string][] = [
   ['office', 'a room or building where people work'], ['must', 'to have to'], ['ride', 'to travel in a car or on a bike'],
   ['law', 'a rule everyone must follow'], ['special', 'not usual; important'],
   ['practice', 'to do something again and again to get better'], ['buckle', 'to close a belt or a strap'], ['well', 'in a good way'],
-  ['mom', 'mother'], ['amazing', 'very surprising and good'], ['soon', 'in a short time'], ['hope', 'to want something to happen'],
+  ['enjoy', 'to like doing something'], ['moment', 'a very short time'], ['amazing', 'very surprising and good'], ['soon', 'in a short time'], ['hope', 'to want something to happen'],
   ['stays', 'does not leave'], ['apples', 'round fruits with red or green skin'], ['fruit', 'food like apples and bananas'],
   ['stall', 'a small stand where someone sells things'], ['looking', 'looking around: seeing what there is'],
   ['around', 'in different places'], ['sells', 'gives things for money'], ['village', 'a very small town'],
