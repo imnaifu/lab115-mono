@@ -485,9 +485,9 @@ function build(context: BuildContext): BuiltScene {
   const leeCircle = circles.find((circle) => circle.x === positions.lee.x && circle.z === positions.lee.z)!;
 
   // ── The baby ──
-  // The learner's baby has the learner's skin (updated as each task starts, in case they
-  // changed character in between).
-  const baby = props.buildBaby(player.skin);
+  // A person, like everyone here but the learner (an animal): one of the nursery's skins,
+  // picked afresh each visit like the rest of the day's story.
+  const baby = props.buildBaby(newborns[Math.floor(Math.random() * newborns.length)][0]);
   tag(baby.group, 'baby', 0.3);
   const lengthStrip = new THREE.Group();
   const stripTexture = document.createElement('canvas');
@@ -564,7 +564,6 @@ function build(context: BuildContext): BuiltScene {
     laborMonitor.setOn(index >= 2);
     iceCup.visible = index >= 2;
     // The baby sleeps swaddled in the bassinet, except during the birth and the checkup.
-    baby.setSkin(player.skin);
     baby.setLook(task === 'nursery' ? 'towel' : 'swaddle');
     revealed.weight = revealed.length = false;
     scale.show('0.0 lb');

@@ -33,7 +33,8 @@ local COORD_LIMIT = 1000
 local OP_MOVE, OP_LOOK = 1, 2
 local OP_ROOM, OP_MOVES, OP_LOOK_OUT, OP_LEFT = 10, 11, 12, 13
 
-local AVATARS = { fox = true, rabbit = true, bear = true }
+-- The learner's characters, as in the site's src/data/avatars.ts; anything else shows as a fox.
+local AVATARS = { rabbit = true, cat = true, panda = true, fox = true, bear = true, dog = true }
 local OUTFITS = { traveller = true, gown = true }
 -- Same rule as the site's name box (ui/nameField.ts): Latin letters, space, hyphen, apostrophe.
 local NAME_MAX = 20

@@ -45,7 +45,11 @@ export function renderAvatarPortraits(size = 160): Map<AvatarId, AvatarPortrait>
     rig.root.rotation.y = 0.35;
     scene.add(rig.root);
     rig.root.updateMatrixWorld(true);
-    const top = new THREE.Box3().setFromObject(rig.head).max.y;
+    // Framed on the head itself: a rabbit's whole ears would shrink the face, so long ears
+    // show only their lower half (enough to tell a rabbit).
+    const headTop = new THREE.Box3().setFromObject(rig.head.children[0]).max.y;
+    const earTop = new THREE.Box3().setFromObject(rig.head).max.y;
+    const top = Math.min(earTop, headTop + 0.15);
     portraits.set(avatar.id, {
       // Mid-chest to the top of the head.
       face: shoot(rig.chestHeight * 0.92, top, 1.08),

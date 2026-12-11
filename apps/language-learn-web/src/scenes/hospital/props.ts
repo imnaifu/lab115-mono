@@ -618,8 +618,6 @@ export interface Baby {
   group: THREE.Group;
   /** Wrapped in a plain towel just after birth, or swaddled in the striped blanket with a hat. */
   setLook(look: 'towel' | 'swaddle'): void;
-  /** Skin colour: the learner's own (they can change character). */
-  setSkin(skin: string): void;
   cry(seconds: number): void;
 }
 
@@ -650,10 +648,6 @@ export function buildBaby(skin: string, hatColor = '#f2b8c6'): Baby {
   hat.rotation.x = 1.2;
   inner.add(at(hat, 0, 0.12, 0.2));
 
-  const setSkin = (next: string) => {
-    for (const part of [head, hand]) part.material = toon(next);
-  };
-
   let crying = 0;
   let time = 0;
   onFrame((now, delta) => {
@@ -675,7 +669,6 @@ export function buildBaby(skin: string, hatColor = '#f2b8c6'): Baby {
   return {
     group,
     setLook,
-    setSkin,
     cry(seconds) {
       crying = seconds;
     },

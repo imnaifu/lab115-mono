@@ -2,7 +2,7 @@
 // Kept free of three.js so the audio generator (tools/voice) can read the voice list too.
 // What each one looks like is world/looks.ts.
 
-export type AvatarId = 'woman-a' | 'woman-b' | 'woman-c' | 'man-a' | 'man-b' | 'man-c';
+export type AvatarId = 'rabbit' | 'cat' | 'panda' | 'fox' | 'bear' | 'dog';
 
 export interface Avatar {
   id: AvatarId;
@@ -14,19 +14,26 @@ export interface Avatar {
 
 // Only the three voices the learner's lines are already recorded in.
 export const AVATARS: Avatar[] = [
-  { id: 'woman-a', name: 'Woman with red hair', voice: 'af_bella' },
-  { id: 'woman-b', name: 'Woman with black hair', voice: 'af_bella' },
-  { id: 'woman-c', name: 'Woman with a hairband', voice: 'af_bella' },
-  { id: 'man-a', name: 'Man with a beard', voice: 'am_puck' },
-  { id: 'man-b', name: 'Man with a red beard', voice: 'bm_george' },
-  { id: 'man-c', name: 'Man with a moustache', voice: 'am_puck' },
+  { id: 'rabbit', name: 'Rabbit', voice: 'af_bella' },
+  { id: 'cat', name: 'Cat', voice: 'af_bella' },
+  { id: 'panda', name: 'Panda', voice: 'af_bella' },
+  { id: 'fox', name: 'Fox', voice: 'am_puck' },
+  { id: 'bear', name: 'Bear', voice: 'bm_george' },
+  { id: 'dog', name: 'Dog', voice: 'am_puck' },
 ];
 
-export const DEFAULT_AVATAR: AvatarId = 'woman-a';
+export const DEFAULT_AVATAR: AvatarId = 'rabbit';
 
-// The animals the characters used to be, still saved on devices and accounts, and sent by
-// other learners on older pages: each becomes the person with the same voice.
-const FORMER: Record<string, AvatarId> = { fox: 'man-a', rabbit: 'woman-a', bear: 'man-b' };
+// For a day the characters were people; those ids are still saved on some devices and
+// accounts, and sent by learners on older pages. Each becomes the animal in its place.
+const FORMER: Record<string, AvatarId> = {
+  'woman-a': 'rabbit',
+  'woman-b': 'cat',
+  'woman-c': 'panda',
+  'man-a': 'fox',
+  'man-b': 'bear',
+  'man-c': 'dog',
+};
 
 /** Word cards and words tapped in subtitles: everything not said by someone in a scene. */
 export const NARRATOR_VOICE = 'af_heart';

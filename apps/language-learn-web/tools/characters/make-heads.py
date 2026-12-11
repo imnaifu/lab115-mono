@@ -5,7 +5,8 @@ The characters are Kenney's "Blocky Characters" (CC0, https://kenney.nl/assets/b
 Their bodies are plain boxes built in code (src/world/blocky.ts); the clothes are painted at
 runtime. Only the heads come from Kenney's textures: the top-left 512x384 of each 1024x1024
 texture holds the head's six faces. Some are recoloured here (skin, hair) so that a few of
-Kenney's faces make more different people.
+Kenney's faces make more different people. These are the people in the scenes; the
+learner's characters are animals, painted in blocky.ts.
 
 Usage (needs ffmpeg on PATH):
     python3 -I tools/characters/make-heads.py <Kenney pack>/Models/Textures src/world/heads.png
@@ -25,12 +26,6 @@ E_EYES = [(150, 186, 176, 206), (210, 186, 236, 206)]
 # Tile numbers are the `head` of each look in src/world/looks.ts:
 # (texture letter, {source colour: new colour}, areas left as they were).
 HEADS = [
-    ('e', {}),  # woman-a: fair, auburn hair, freckles
-    ('f', {}),  # woman-b: dark skin, black hair
-    ('n', {'#ffffff': '#f3cfa6'}),  # woman-c: Kenney's pale vampire, given ordinary skin
-    ('b', {}),  # man-a: dark skin, beard
-    ('k', {}),  # man-b: fair, brown hair and beard
-    ('m', {}),  # man-c: tan, beard
     ('e', {'#995a41': '#b9bcc4'}, E_EYES),  # Rosie: silver hair
     ('n', {'#ffffff': '#c58a62', '#db4f5e': '#8a5aa8'}),  # Linda: brown skin, purple hairband
     ('f', {'#8d5641': '#d39a72', '#774432': '#b97f5a', '#3c3c44': '#5a3a2c'}),  # Maya

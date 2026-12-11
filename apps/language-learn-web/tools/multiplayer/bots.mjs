@@ -11,7 +11,7 @@ const count = Number(process.argv[3] ?? 3);
 // Where each scene's learners start (scenes/*/index.ts), to circle round.
 const CENTRES = { 'en/village': { x: 1.6, z: 5.2, radius: 2.4 }, 'en/hospital': { x: -6, z: 4.5, radius: 1.4 } };
 const centre = CENTRES[scene] ?? { x: 0, z: 0, radius: 2 };
-const AVATARS = ['woman-a', 'woman-b', 'woman-c', 'man-a', 'man-b', 'man-c'];
+const AVATARS = ['rabbit', 'cat', 'panda', 'fox', 'bear', 'dog'];
 const NAMES = ['Amy', 'Ben', 'Chloe', 'Dan', 'Ella', 'Finn', 'Grace', 'Hugo', 'Ivy', 'Jack'];
 const OP_MOVE = 1;
 const OP_LOOK = 2;

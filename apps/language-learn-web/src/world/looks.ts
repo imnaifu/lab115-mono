@@ -1,9 +1,10 @@
-// Who wears what: the learner's six characters and the people in the scenes, all on the
-// Blocky rig (blocky.ts). Heads are tiles of heads.png; clothes and the little things on
-// them (a badge, a stethoscope, glasses) are painted.
+// Who wears what: the learner's six characters (animals) and the people in the scenes, all
+// on the Blocky rig (blocky.ts). People's heads are tiles of heads.png, the animals' are
+// painted; clothes and the little things on them (a badge, a stethoscope, glasses) are
+// painted too.
 
 import type { AvatarId } from '../data/avatars';
-import type { Look, Outfit, Painter } from './blocky';
+import type { AnimalHead, Look, Outfit, Painter } from './blocky';
 
 export interface Character {
   look: Look;
@@ -151,29 +152,82 @@ const SKIN = {
   deep: '#7f4f38',
 };
 
+// The learner's characters are animals in people's clothes; everyone else in the scenes is a person.
+const RABBIT: AnimalHead = { fur: '#f2ece3', muzzle: '#ffffff', nose: '#e8909f', ears: 'long', earInner: '#f4b9c4' };
+const FOX: AnimalHead = {
+  fur: '#e7813f',
+  muzzle: '#fbf4ea',
+  nose: '#2e2622',
+  ears: 'pointed',
+  earInner: '#fbe9da',
+  // White cheeks and chin, all across the bottom of the face.
+  markings: (paint) => {
+    paint.polygon('head', 'pz', [[-0.02, 0.56], [0.3, 0.62], [0.7, 0.62], [1.02, 0.56], [1.02, 1.02], [-0.02, 1.02]], '#fbf4ea');
+  },
+};
+const BEAR: AnimalHead = { fur: '#9b6b47', muzzle: '#dcb790', nose: '#33251d', ears: 'round', earInner: '#dcb790' };
+const CAT: AnimalHead = {
+  fur: '#a6aab1',
+  muzzle: '#eeece8',
+  nose: '#e8909f',
+  ears: 'pointed',
+  earInner: '#f2b8c2',
+  // Tabby stripes on the forehead.
+  markings: (paint) => {
+    for (const [x, height] of [[0.37, 0.2], [0.47, 0.25], [0.57, 0.2]]) paint.rect('head', 'pz', x, -0.02, 0.06, height, '#80858d');
+  },
+};
+const PANDA_BLACK = '#2c2c31';
+const PANDA: AnimalHead = {
+  fur: '#f6f4f0',
+  muzzle: '#ffffff',
+  nose: PANDA_BLACK,
+  ears: 'round',
+  earColour: PANDA_BLACK,
+  earInner: '#55555c',
+  // Eye patches, drooping outward; the eyes' catch-lights shine out of them.
+  markings: (paint) => {
+    paint.polygon('head', 'pz', [[0.14, 0.38], [0.4, 0.32], [0.42, 0.58], [0.22, 0.66], [0.12, 0.58]], PANDA_BLACK);
+    paint.polygon('head', 'pz', [[0.86, 0.38], [0.6, 0.32], [0.58, 0.58], [0.78, 0.66], [0.88, 0.58]], PANDA_BLACK);
+  },
+};
+const DOG_BROWN = '#a0714c';
+const DOG: AnimalHead = {
+  fur: '#f3e7d3',
+  muzzle: '#ffffff',
+  nose: '#2e2622',
+  ears: 'floppy',
+  earColour: DOG_BROWN,
+  // A brown patch round one eye.
+  markings: (paint) => {
+    paint.polygon('head', 'pz', [[0.57, 0.3], [0.86, 0.27], [0.9, 0.58], [0.6, 0.6]], DOG_BROWN);
+  },
+};
+
 export const AVATAR_CHARACTERS: Record<AvatarId, Character> = {
-  'woman-a': {
-    look: { head: 0, skin: SKIN.fair, longHair: '#995a41' },
+  rabbit: {
+    look: { skin: RABBIT.fur, animal: RABBIT },
     outfit: { top: '#9a7bd6', sleeves: 'short', trousers: '#5c7fb8', shoes: '#6b4a3a' },
   },
-  'woman-b': {
-    look: { head: 1, skin: SKIN.dark },
+  cat: {
+    look: { skin: CAT.fur, animal: CAT },
     outfit: { top: '#f2c14e', sleeves: 'long', trousers: '#3f4f6b', shoes: '#ece6dc' },
   },
-  'woman-c': {
-    look: { head: 2, skin: SKIN.warm },
+  // Black arms and legs, as a panda's are.
+  panda: {
+    look: { skin: PANDA_BLACK, animal: PANDA },
     outfit: { top: '#e86f6f', sleeves: 'short', trousers: '#2f3a4f', shoes: '#2b2b2b' },
   },
-  'man-a': {
-    look: { head: 3, skin: SKIN.dark },
+  fox: {
+    look: { skin: FOX.fur, animal: FOX },
     outfit: { top: '#4f9d8f', sleeves: 'short', trousers: '#4a5a78', shoes: '#5a3d2c' },
   },
-  'man-b': {
-    look: { head: 4, skin: SKIN.fair },
+  bear: {
+    look: { skin: BEAR.fur, animal: BEAR },
     outfit: { top: '#5b8fd6', sleeves: 'long', trousers: '#8a6a4a', shoes: '#3a2e26' },
   },
-  'man-c': {
-    look: { head: 5, skin: SKIN.tan },
+  dog: {
+    look: { skin: DOG.fur, animal: DOG },
     outfit: { top: '#f0a35e', sleeves: 'short', trousers: '#3e4a5c', shoes: '#2a2420' },
   },
 };
@@ -200,12 +254,12 @@ const WHITE_COAT = '#f6f5f1';
 export const PEOPLE: Record<PersonId, Character> = {
   // The fruit seller: a cream blouse under a green apron.
   rosie: {
-    look: { head: 6, skin: SKIN.fair },
+    look: { head: 0, skin: SKIN.fair },
     outfit: { top: '#f1ebdf', sleeves: 'short', trousers: '#55799e', shoes: '#5a3d2c', details: apron('#7fa36f') },
   },
   // At the front desk: a lilac cardigan, glasses and an ID card.
   linda: {
-    look: { head: 7, skin: SKIN.brown },
+    look: { head: 1, skin: SKIN.brown },
     outfit: {
       top: '#b7a4d8',
       sleeves: 'long',
@@ -216,22 +270,22 @@ export const PEOPLE: Record<PersonId, Character> = {
   },
   // The nurse: teal scrubs.
   maya: {
-    look: { head: 8, skin: SKIN.light },
+    look: { head: 2, skin: SKIN.light },
     outfit: { top: '#5aa6a0', sleeves: 'short', trousers: '#5aa6a0', shoes: '#eef1f2', details: all(vNeck('#3f7f7a', SKIN.light), badge('#e0483e')) },
   },
   // The midwife: navy scrubs and a fob watch.
   grace: {
-    look: { head: 9, skin: SKIN.deep, longHair: '#34303a' },
+    look: { head: 3, skin: SKIN.deep, longHair: '#34303a' },
     outfit: { top: '#2f4a78', sleeves: 'short', trousers: '#2f4a78', shoes: '#1f2a3a', details: all(vNeck('#22385c', SKIN.deep), badge('#f2c94c'), fobWatch) },
   },
   // The anaesthetist: blue scrubs and a yellow surgical cap.
   lee: {
-    look: { head: 10, skin: SKIN.fair },
+    look: { head: 4, skin: SKIN.fair },
     outfit: { top: '#7d9fd1', sleeves: 'short', trousers: '#7d9fd1', shoes: '#e5e7ea', details: all(vNeck('#5b7db0', SKIN.fair), badge('#2f5d8a'), scrubCap('#f2c94c')) },
   },
   // The obstetrician: a white coat over a blue shirt and red tie.
   patel: {
-    look: { head: 11, skin: SKIN.dark },
+    look: { head: 5, skin: SKIN.dark },
     outfit: {
       top: WHITE_COAT,
       sleeves: 'long',
@@ -243,7 +297,7 @@ export const PEOPLE: Record<PersonId, Character> = {
   },
   // The paediatrician: a white coat, a bow tie and a star badge (his head has the glasses).
   brown: {
-    look: { head: 12, skin: SKIN.fair },
+    look: { head: 6, skin: SKIN.fair },
     outfit: {
       top: WHITE_COAT,
       sleeves: 'long',

@@ -1,7 +1,8 @@
 // The people in the scenes, the learner and everyone they talk to: Kenney's "Blocky
 // Characters" (CC0, https://kenney.nl/assets/blocky-characters). Six boxes (head, body, two
-// arms, two legs), built here on the pack's texture layout. The heads are Kenney's art
-// (heads.png, made by tools/characters/make-heads.py, some recoloured); the clothes are
+// arms, two legs), built here on the pack's texture layout. People's heads are Kenney's art
+// (heads.png, made by tools/characters/make-heads.py, some recoloured); the learner's
+// characters are animals, their heads painted here with box ears on top. The clothes are
 // painted on the body, arms and legs at runtime, so the same boxes dress as a nurse, a
 // doctor or a fruit seller (looks.ts says who wears what).
 //
@@ -60,13 +61,36 @@ const HEAD_TILE = { width: 512, height: 384, columns: 4 };
 
 /** What a character is, under the clothes. */
 export interface Look {
-  /** Tile in heads.png (the order of HEADS in tools/characters/make-heads.py). */
-  head: number;
+  /** Kenney's head: a tile in heads.png (the order of HEADS in tools/characters/make-heads.py).
+   *  Left out for an animal. */
+  head?: number;
   /** For the hands, the neck and bare legs: the head's skin colour. */
   skin: string;
   /** Hair down the back and over the shoulders, in this colour. */
   longHair?: string;
+  /** An animal's head instead of Kenney's (the learner's characters). */
+  animal?: AnimalHead;
 }
+
+/**
+ * An animal's head on the same box: fur all round, a face painted on the front, and two
+ * box ears on top. Set the look's skin to the fur, so the hands match.
+ */
+export interface AnimalHead {
+  fur: string;
+  /** The snout and chin. */
+  muzzle: string;
+  nose: string;
+  ears: EarShape;
+  /** Inside the ears (not shown on floppy ears, which face the head). */
+  earInner?: string;
+  /** Ears in another colour than the fur (a panda's black ears). */
+  earColour?: string;
+  /** Painted on the fur before the face: cheeks, eye patches, a stripe. */
+  markings?: (paint: Painter) => void;
+}
+
+export type EarShape = 'pointed' | 'long' | 'round' | 'floppy';
 
 export interface Outfit {
   /** Shirt, blouse, scrubs, coat or gown: the body and the top of the arms. */
@@ -243,6 +267,24 @@ function makePainter(canvases: Canvases): Painter {
   return painter;
 }
 
+/**
+ * Fur all round, then on the front: markings, a muzzle across the lower half with the nose
+ * on top of it, and two eyes above. Flat blocks, like Kenney's faces.
+ */
+function paintAnimalFace(animal: AnimalHead, paint: Painter, fill: (faces: FaceName[], colour: string) => void): void {
+  fill(BOX_FACES, animal.fur);
+  animal.markings?.(paint);
+  paint.rect('head', 'pz', 0.27, 0.58, 0.46, 0.3, animal.muzzle);
+  paint.rect('head', 'pz', 0.4, 0.58, 0.2, 0.1, animal.nose);
+  // A short line down from the nose.
+  paint.rect('head', 'pz', 0.48, 0.68, 0.04, 0.08, shade(animal.nose, 0.9));
+  for (const x of [0.22, 0.64]) {
+    paint.rect('head', 'pz', x, 0.38, 0.14, 0.16, '#2a221e');
+    // A catch-light, so the eyes look alive.
+    paint.rect('head', 'pz', x + 0.02, 0.39, 0.05, 0.06, '#ffffff');
+  }
+}
+
 /** Fill whole faces, a little past their edges so mipmaps don't pull in what lies beside them. */
 function paintTextures(look: Look, outfit: Outfit): { head: HTMLCanvasElement; body: HTMLCanvasElement } {
   const canvas = (width: number, height: number) => {
@@ -264,8 +306,10 @@ function paintTextures(look: Look, outfit: Outfit): { head: HTMLCanvasElement; b
     }
   };
 
-  // ── Head: Kenney's, from the sheet ──
-  if (heads) {
+  // ── Head: an animal's, painted; or Kenney's, from the sheet ──
+  if (look.animal) {
+    paintAnimalFace(look.animal, paint, (faces, colour) => fillFaces('head', faces, colour));
+  } else if (heads && look.head !== undefined) {
     const column = look.head % HEAD_TILE.columns;
     const row = Math.floor(look.head / HEAD_TILE.columns);
     canvases.head.drawImage(heads, column * HEAD_TILE.width, row * HEAD_TILE.height, HEAD_TILE.width, HEAD_TILE.height, 0, 0, HEAD_TILE.width, HEAD_TILE.height);
@@ -347,6 +391,86 @@ function materialsFor(look: Look, outfit: Outfit, key?: string): Materials {
   return made;
 }
 
+// Ears, in Kenney's units on the head (0.8 across): an outer box and a thin inner one in
+// front of it. Pointed ears step in at the top, the way Kenney draws a slope.
+interface EarBox {
+  width: number;
+  height: number;
+  /** Centre, above the head's base. */
+  y: number;
+}
+const EARS: Record<EarShape, { x: number; tilt: number; depth: number; boxes: EarBox[]; inner?: EarBox; top: number }> = {
+  pointed: {
+    x: 0.24,
+    tilt: 0,
+    depth: 0.1,
+    boxes: [{ width: 0.26, height: 0.16, y: HEAD_SIZE + 0.08 }, { width: 0.14, height: 0.12, y: HEAD_SIZE + 0.22 }],
+    inner: { width: 0.12, height: 0.12, y: HEAD_SIZE + 0.07 },
+    top: 0.28,
+  },
+  long: {
+    x: 0.18,
+    tilt: 0.12,
+    depth: 0.08,
+    boxes: [{ width: 0.16, height: 0.5, y: HEAD_SIZE + 0.25 }],
+    inner: { width: 0.08, height: 0.38, y: HEAD_SIZE + 0.26 },
+    top: 0.5,
+  },
+  round: {
+    // On the corners, half sunk into the head.
+    x: 0.3,
+    tilt: 0,
+    depth: 0.1,
+    boxes: [{ width: 0.24, height: 0.2, y: HEAD_SIZE + 0.04 }],
+    inner: { width: 0.12, height: 0.1, y: HEAD_SIZE + 0.05 },
+    top: 0.14,
+  },
+  floppy: {
+    // Flat against the sides of the head, hanging from just above it.
+    x: HEAD_SIZE / 2 + 0.06,
+    tilt: 0,
+    depth: 0.32,
+    boxes: [{ width: 0.12, height: 0.44, y: HEAD_SIZE - 0.2 }],
+    top: 0.02,
+  },
+};
+const earGeometries = new Map<string, THREE.BoxGeometry>();
+function earGeometry(width: number, height: number, depth: number): THREE.BoxGeometry {
+  const key = `${width}|${height}|${depth}`;
+  let geometry = earGeometries.get(key);
+  if (!geometry) {
+    geometry = new THREE.BoxGeometry(width, height, depth);
+    earGeometries.set(key, geometry);
+  }
+  return geometry;
+}
+
+/** Two ears on top of the head; returns how far they reach above it. */
+function addEars(head: THREE.Group, animal: AnimalHead): number {
+  const shape = EARS[animal.ears];
+  const outer = toon(animal.earColour ?? animal.fur);
+  const inner = animal.earInner ? toon(animal.earInner) : null;
+  for (const side of [-1, 1]) {
+    const ear = new THREE.Group();
+    ear.position.set(side * shape.x, 0, -0.05);
+    // Leaning out a little at the top.
+    ear.rotation.z = -side * shape.tilt;
+    for (const { width, height, y } of shape.boxes) {
+      const block = new THREE.Mesh(earGeometry(width, height, shape.depth), outer);
+      block.position.y = y;
+      ear.add(block);
+    }
+    if (shape.inner && inner) {
+      const lining = new THREE.Mesh(earGeometry(shape.inner.width, shape.inner.height, 0.02), inner);
+      lining.position.set(0, shape.inner.y, shape.depth / 2 + 0.01);
+      ear.add(lining);
+    }
+    for (const mesh of ear.children) (mesh as THREE.Mesh).castShadow = true;
+    head.add(ear);
+  }
+  return shape.top;
+}
+
 /** Something added under a scaled part that should keep its own size in metres. */
 function unscaled(scale: number, x: number, y: number, z: number): THREE.Group {
   const anchor = new THREE.Group();
@@ -408,8 +532,10 @@ export function buildBlocky(look: Look, outfit: Outfit, height: number, key?: st
   head.add(part('head'));
   torso.add(head);
 
+  const earHeight = look.animal ? addEars(head, look.animal) : 0;
   const headTop = new THREE.Object3D();
-  headTop.position.y = HEAD_SIZE + 0.25;
+  // Above the ears, so a rabbit's don't poke through the name label.
+  headTop.position.y = HEAD_SIZE + earHeight + 0.25;
   head.add(headTop);
   // At the wrist, where a bracelet goes; things handed over sit just below it.
   const rightHand = unscaled(scale, 0, 0.22 - ARM_LENGTH, 0);

@@ -4,7 +4,7 @@
 // breathing, a head that bobs while talking and a few gestures for the dialogue.
 
 import * as THREE from 'three';
-import type { AvatarId } from '../data/avatars';
+import { DEFAULT_AVATAR, type AvatarId } from '../data/avatars';
 import { ease, onFrame, tween } from './anim';
 import { buildBlocky, CARRY_ANGLE, strideLength, type BlockyRig } from './blocky';
 import { AVATAR_CHARACTERS, gownOutfit } from './looks';
@@ -136,11 +136,7 @@ export class Player {
     this.curled = on;
   }
 
-  private avatar: AvatarId = 'woman-a';
-  /** The character's skin colour (their baby in the hospital has the same). */
-  get skin(): string {
-    return AVATAR_CHARACTERS[this.avatar].look.skin;
-  }
+  private avatar: AvatarId = DEFAULT_AVATAR;
   private top = 1;
 
   /** Their own clothes ('traveller'), or a hospital gown. */
