@@ -1,23 +1,33 @@
 class_name BossKits
 extends RefCounted
-## The bosses (.45, the user's design, docs/boss设计.html): four a map, at 2:00, 4:00, 6:00 and
-## 8:00 (the map's BOSSES), each with one attack of one of three kinds, 近战 (melee: the boss moves
-## itself, MeleeAttack), 定点 (placed: red shapes on the ground that go off, PlacedAttack) and 远程
-## (ranged: bullets, RangedAttack). The first three bosses of a map are one kind each; the last,
-## at 8:00, has two attacks of two kinds and takes them in turn, and from 9:00 is in its second
-## phase: its attacks reach further, cover more, fire more (`phase2`, per attack). Nothing is
-## random: a boss walks at the player WALK_SECONDS, attacks, walks again, always in the same order,
-## and aims at where the player is when it starts. Every red shape is shown for long enough to walk
-## out of it at the slowest job's speed (60), with a fifth of a second to spare.
+## The bosses (.45, the user's design, docs/boss设计.html), each with attacks of three kinds, 近战
+## (melee: the boss moves itself, MeleeAttack), 定点 (placed: red shapes on the ground that go off,
+## PlacedAttack) and 远程 (ranged: bullets, RangedAttack). Since 0.8.9 (the user: 每 4:00 倍数的 boss
+## 双技能，2:00 出单技能 boss，4:00 出双，6:00 出单，随机 → 20 个 boss 看下有重复的缩减下，单双均分 →
+## 主要看 boss 机制，不是名字) there are two kinds of boss, eight each: SINGLES with one attack, each
+## of its own shape, and DOUBLES with two of two kinds taken in turn, no two with the same pair. A run
+## has one every 2 minutes from 2:00 (Spawner), a single, then a double, and so on; which one, the
+## day's draw. Until 0.8.9 there were five maps' line-ups of four (three singles, then a double at
+## 8:00), each slot drawn from the five; the four that only repeated another's shape went
+## (末位淘汰 = 巨石应用's slam, 连环会 = AI's aimed bullets, 亚太区优化 = 法务审核's fan, 全员大会 =
+## CEO 演讲's dash + 老板画饼's ring) and their tuned attacks became four singles' second ones.
+## A double's second phase comes when half its health is gone (PHASE_TWO_HEALTH; 9:00 by the clock
+## until 0.8.9): its attacks reach further, cover more, fire more (`phase2`, per attack). Nothing in
+## a fight is random: a boss walks at the player WALK_SECONDS, attacks, walks again, always in the
+## same order, and aims at where the player is when it starts. Every red shape is shown for long
+## enough to walk out of it at the slowest job's speed (60), with a fifth of a second to spare.
 ##
 ## An attack's numbers are its design's; damage is before the map's multiplier (Enemy._hits).
-## `lines` are its bubbles: on arrival, with every ATTACK_LINE_EVERY-th attack (per attack), at
-## 9:00, on killing the player (the result screen) and on going down.
+## `lines` are its bubbles: on arrival, with every ATTACK_LINE_EVERY-th attack (per attack), on
+## its second phase, on killing the player (the result screen) and on going down.
 
-## When each of a map's four bosses comes (Spawner): 2:00, 4:00, 6:00, 8:00.
+## When the first four bosses of a run come (Spawner): 2:00, 4:00, 6:00, 8:00; one every
+## Spawner.ENDLESS_BOSS_EVERY after (and 30 s sooner each under 老板视察, Rules).
 const SLOT_AT := [120.0, 240.0, 360.0, 480.0]
-## The last boss's second phase.
-const PHASE_TWO_AT := 540.0
+## A double's second phase comes once it is down to this share of its health (0.8.9; until then
+## at 9:00 by the clock, which a double at 4:00 would wait five minutes for and one past 9:00 met
+## at once).
+const PHASE_TWO_HEALTH := 0.5
 ## Before its second phase it stands still and can't be hurt for this long, and says so.
 const PHASE_TWO_GUARD := 1.0
 ## Walking between attacks; counted only while it is on screen, so it never attacks from off it.
@@ -27,7 +37,10 @@ const OVERTIME_WALK_SECONDS := 2.0
 const LINE_SECONDS := 2.2
 const ATTACK_LINE_EVERY := 3
 
-## Each slot's numbers, before the map's and the minute's health multipliers (Spawner.hp_scale).
+## Each of the first four bosses' numbers (2:00 a single, 4:00 a double, 6:00 a single, 8:00 a
+## double), before the map's and the minute's health multipliers (Spawner.hp_scale); strength()
+## goes on from there. A boss is as strong as when it comes, whichever it is (0.8.9; before, as its
+## own slot in its map's line-up, so one past 8:00 was anything from the 2:00 slot's to the 8:00's).
 ## Speed 42-44 from .76 (the user: boss 移动速度快一点，这样能更好的打到 boss; 30-32 before): near
 ## the player a boss walks at it, as quick as the quicker crowd, so it no longer drops behind the
 ## crowd, and still under the slowest job's 60.
@@ -37,6 +50,10 @@ const SLOT_STATS := [
 	{"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90},
 	{"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100},
 ]
+## The two kinds of boss (0.8.9), eight each. A single's attack shapes all differ (近战 3, 定点 3,
+## 远程 2); so do the doubles' pairs (近战 + 定点 2, 近战 + 远程 2, 定点 + 远程 4).
+const SINGLES := ["deadline", "monolith", "redundancy", "committee", "pip", "forms", "ai", "gdpr"]
+const DOUBLES := ["pie_boss", "scone_boss", "kaya_boss", "annual_party", "juanwang", "parachute_boss", "ppt", "server_elite"]
 
 ## How each attack's shape is dodged, said at the bottom the first time it comes up in a run
 ## (Hud) and in the 图鉴.
@@ -60,16 +77,23 @@ const HINTS := {
 }
 const KIND_NAMES := {"melee": "近战", "placed": "定点", "ranged": "远程"}
 
+## In the old maps' order (硅谷, 伦敦, 西雅图, 新加坡, 北京); which are singles and doubles: SINGLES,
+## DOUBLES.
 const KITS := {
-	# 硅谷: 近战 → 定点 → 远程; the last 定点 + 远程.
 	"deadline": {
 		"attacks": [{"kind": "melee", "form": "dash", "name": "冲刺", "width": 28.0, "length": 180.0, "warn": 1.0, "damage": 15.0}],
 		"lines": {"arrive": "明天上线，没得商量", "attack": ["冲刺！"], "kill": "项目延期，责任在你", "death": "…那就下个季度吧"},
 	},
 	"server_elite": {
 		# .46: 4 circles of 35 → 3 of 30, the user found it too hard (the bots died most at 4:00).
-		"attacks": [{"kind": "placed", "form": "chain", "name": "级联故障", "count": 3, "every": 0.5, "radius": 30.0, "fuse": 1.2, "damage": 15.0}],
-		"lines": {"arrive": "主库挂了，全员救火", "attack": ["备库也挂了"], "kill": "P0 事故报告里有你", "death": "恢复了，复盘会明天开"},
+		"attacks": [
+			{"kind": "placed", "form": "chain", "name": "级联故障", "count": 3, "every": 0.5, "radius": 30.0, "fuse": 1.2, "damage": 15.0},
+			# A double since 0.8.9: 全员大会's 全员信 (its ring, 12 bullets, 0.8 s of warning), renamed.
+			{"kind": "ranged", "form": "ring", "name": "告警风暴", "warn": 0.8, "count": 12, "rings": 1, "every": 0.5, "speed": 80.0, "damage": 8.0},
+		],
+		"phase2": [{"count": 5}, {"rings": 2}],
+		"lines": {"arrive": "主库挂了，全员救火", "attack": ["备库也挂了", "告警刷屏了"], "phase2": "全站都挂了",
+			"kill": "P0 事故报告里有你", "death": "恢复了，复盘会明天开"},
 	},
 	"ai": {
 		"attacks": [{"kind": "ranged", "form": "aimed", "name": "流式输出", "warn": 0.8, "count": 6, "every": 0.1, "speed": 140.0, "damage": 5.0}],
@@ -86,7 +110,6 @@ const KITS := {
 		"lines": {"arrive": "等公司上市，你就财务自由了", "attack": ["这个饼很大", "人人有期权"], "phase2": "期权要再等四年",
 			"kill": "你不适合创业", "death": "散了吧，下一个项目见"},
 	},
-	# 伦敦: 定点 → 近战 → 远程; the last 近战 + 定点.
 	"committee": {
 		"attacks": [{"kind": "placed", "form": "lead", "name": "盖章", "count": 1, "every": 0.6, "ahead": 1.0, "radius": 40.0, "fuse": 1.2, "damage": 15.0}],
 		"lines": {"arrive": "这个要走审批", "attack": ["找你上级批一下"], "kill": "审批驳回", "death": "审批通过"},
@@ -113,50 +136,29 @@ const KITS := {
 		"lines": {"arrive": "来，喝杯茶，聊聊", "attack": ["我们聊聊你的发展", "先把协议签了"], "phase2": "这不是绩效问题，是文化契合",
 			"kill": "我们会想念你的", "death": "那…下周再约"},
 	},
-	# 西雅图: 近战 → 远程 → 定点; the last 近战 + 远程.
 	"monolith": {
 		"attacks": [{"kind": "melee", "form": "slam", "name": "全量重启", "radius": 60.0, "warn": 1.1, "damage": 15.0}],
 		"lines": {"arrive": "十年没拆过，谁敢动", "attack": ["全量重启"], "kill": "回滚失败", "death": "…终于拆成微服务了"},
-	},
-	"meeting_spam": {
-		# .97 (the user: 连环会这个 boss 子弹太难躲了; picked 甲): turning 70 → 50° a second (a sidestep
-		# shakes one off: it curves round about 97 px, not 70) and gone after 3 s, not 4. Still
-		# faster than any job, so running straight on is still caught.
-		# 0.3.4 (the user: 连环会这个再容易躲一点，现在子弹跟的太紧了; picked 慢一点 + 转得更慢): 85 → 72 a second, a
-		# touch over the fastest job's 66, and 50 → 40° a second, so more time to see them coming and a
-		# wider curve round (about 103 px).
-		# 0.3.12 (the user: boss 技能要改成近战都能躲的，不然太劣势了，比如跟踪的这个去掉): no homing any more. A
-		# job that fights up close had no time to shake off a bullet turning after it from point blank;
-		# now a red line first, then four invites straight down it, as the AI's 流式输出.
-		"attacks": [{"kind": "ranged", "form": "aimed", "name": "连环邀请", "warn": 0.8, "count": 4, "every": 0.15, "speed": 120.0, "damage": 8.0}],
-		"lines": {"arrive": "下一个会马上开始", "attack": ["已向你发送邀请"], "kill": "你已被加入 37 个会议", "death": "会议已取消"},
 	},
 	"pip": {
 		"attacks": [{"kind": "placed", "form": "cross", "name": "打叉", "width": 30.0, "length": 300.0, "fuse": 1.2, "damage": 18.0}],
 		"lines": {"arrive": "我们需要谈谈你的表现", "attack": ["这里不达标"], "kill": "改进计划未通过", "death": "目标达成，计划关闭"},
 	},
-	"all_hands": {
-		"attacks": [
-			{"kind": "melee", "form": "dash", "name": "Day 1 冲刺", "width": 32.0, "length": 200.0, "warn": 1.0, "damage": 20.0},
-			# 0.3.12 (近战都能躲的): 12 a ring (20), 0.8 s of warning (0.6).
-			{"kind": "ranged", "form": "ring", "name": "全员信", "warn": 0.8, "count": 12, "rings": 1, "every": 0.5, "speed": 80.0, "damage": 8.0},
-		],
-		"phase2": [{"width": 48.0, "length": 280.0}, {"rings": 2}],
-		"lines": {"arrive": "今天依然是 Day 1", "attack": ["Bias for Action！", "请大家查收全员信"], "phase2": "明年我们要更节俭",
-			"kill": "感谢你的贡献", "death": "会后 Q&A…取消了"},
-	},
-	# 新加坡: 定点 → 远程 → 近战; the last 定点 + 远程.
 	"forms": {
 		"attacks": [{"kind": "placed", "form": "checker", "name": "填表", "cell": 40.0, "fuse": 1.2, "damage": 15.0}],
 		"lines": {"arrive": "先把这几张表填一下", "attack": ["这格不能空着"], "kill": "材料不全，退回", "death": "审批通过"},
 	},
-	"apac_cut": {
-		"attacks": [{"kind": "ranged", "form": "spread", "name": "区域合并", "warn": 0.8, "count": 7, "step": 12.0, "speed": 120.0, "damage": 8.0}],
-		"lines": {"arrive": "总部决定优化亚太区", "attack": ["合并团队"], "kill": "你的岗位转回国内了", "death": "优化已完成"},
-	},
 	"parachute_boss": {
-		"attacks": [{"kind": "melee", "form": "leap", "name": "空降", "radius": 45.0, "warn": 1.1, "damage": 18.0}],
-		"lines": {"arrive": "我是总部派来的", "attack": ["空降！"], "kill": "我带了自己的团队", "death": "…我回总部了"},
+		"attacks": [
+			{"kind": "melee", "form": "leap", "name": "空降", "radius": 45.0, "warn": 1.1, "damage": 18.0},
+			# A double since 0.8.9: 亚太区优化's 区域合并 (7 bullets 12° apart), renamed.
+			{"kind": "ranged", "form": "spread", "name": "自带团队", "warn": 0.8, "count": 7, "step": 12.0, "speed": 120.0, "damage": 8.0},
+		],
+		# Its landing as HR 约谈's grows (45 → 60, 1.1 s still enough: a leap lands where the player
+		# stood); two more bullets widen the fan, the gaps between them as they were.
+		"phase2": [{"radius": 60.0, "warn": 1.3}, {"count": 9}],
+		"lines": {"arrive": "我是总部派来的", "attack": ["空降！", "这是我带来的团队"], "phase2": "总部又派人来了",
+			"kill": "我带了自己的团队", "death": "…我回总部了"},
 	},
 	"kaya_boss": {
 		"attacks": [
@@ -168,18 +170,27 @@ const KITS := {
 		"lines": {"arrive": "下周一起，新的汇报线生效", "attack": ["你换老板了", "两个团队合并一下"], "phase2": "不行，再调一次",
 			"kill": "新架构里没有你的位置", "death": "…下个季度再调"},
 	},
-	# 北京: 远程 → 定点 → 近战; the last 近战 + 定点.
 	"juanwang": {
-		"attacks": [{"kind": "ranged", "form": "spiral", "name": "卷到飞起", "warn": 0.8, "seconds": 2.0, "every": 0.1, "arms": 1, "speed": 90.0, "damage": 6.0}],
-		"lines": {"arrive": "凌晨两点我还在线", "attack": ["卷起来"], "kill": "你被卷没了", "death": "…今天先卷到这"},
+		"attacks": [
+			{"kind": "ranged", "form": "spiral", "name": "卷到飞起", "warn": 0.8, "seconds": 2.0, "every": 0.1, "arms": 1, "speed": 90.0, "damage": 6.0},
+			# A double since 0.8.9: 末位淘汰's 圈名单 (its slam, 70 round, 1.2 s), renamed.
+			{"kind": "melee", "form": "slam", "name": "冲业绩", "radius": 70.0, "warn": 1.2, "damage": 18.0},
+		],
+		# The slam's circle grows with time to walk out of it (85 round: 1.4 s).
+		"phase2": [{"arms": 2}, {"radius": 85.0, "warn": 1.4}],
+		"lines": {"arrive": "凌晨两点我还在线", "attack": ["卷起来", "今晚通宵冲业绩"], "phase2": "今晚不睡了",
+			"kill": "你被卷没了", "death": "…今天先卷到这"},
 	},
 	"ppt": {
-		"attacks": [{"kind": "placed", "form": "lead", "name": "下一页", "count": 3, "every": 0.6, "ahead": 1.0, "size": Vector2(60.0, 40.0), "fuse": 1.2, "damage": 15.0}],
-		"lines": {"arrive": "请用 PPT 讲讲你的价值", "attack": ["下一页"], "kill": "数据不够，故事没讲圆", "death": "感谢聆听"},
-	},
-	"elimination": {
-		"attacks": [{"kind": "melee", "form": "slam", "name": "圈名单", "radius": 70.0, "warn": 1.2, "damage": 18.0}],
-		"lines": {"arrive": "这次要淘汰 10%", "attack": ["圈名单"], "kill": "你在线下面", "death": "本季度不淘汰了"},
+		"attacks": [
+			{"kind": "placed", "form": "lead", "name": "下一页", "count": 3, "every": 0.6, "ahead": 1.0, "size": Vector2(60.0, 40.0), "fuse": 1.2, "damage": 15.0},
+			# A double since 0.8.9: 连环会's 连环邀请 (4 bullets down a red line), renamed (激光笔 is
+			# the 产品经理's weapon).
+			{"kind": "ranged", "form": "aimed", "name": "重点标红", "warn": 0.8, "count": 4, "every": 0.15, "speed": 120.0, "damage": 8.0},
+		],
+		"phase2": [{"count": 4}, {"count": 6}],
+		"lines": {"arrive": "请用 PPT 讲讲你的价值", "attack": ["下一页", "请看这里"], "phase2": "附录还有 50 页",
+			"kill": "数据不够，故事没讲圆", "death": "感谢聆听"},
 	},
 	"annual_party": {
 		"attacks": [
@@ -216,14 +227,23 @@ static func create_attacks(type_id: String, enemy: Enemy) -> Array[BossAttack]:
 	return attacks
 
 
-## Which slot (0–3) a boss comes in on its map, or -1.
-static func slot_of(type_id: String) -> int:
-	# Every map's, hidden or not: since .99 any map's boss can come to 硅谷 at its slot.
-	for line_up: Array in Maps.boss_line_ups():
-		var index: int = line_up.find(type_id)
-		if index >= 0:
-			return index
-	return -1
+## Whether a boss is a double (two attacks, DOUBLES) rather than a single.
+static func is_double(type_id: String) -> bool:
+	return DOUBLES.has(type_id)
+
+
+## A single's attack kind (melee / placed / ranged): Spawner keeps two singles in a row apart.
+static func kind_of(type_id: String) -> String:
+	return KITS[type_id]["attacks"][0]["kind"]
+
+
+## The `order`-th boss of a run's numbers (0 at 2:00, 1 at 4:00, …): the four SLOT_STATS, then a
+## single as the 6:00 one and a double as the 8:00 one (0.8.9), before the minute's and the map's
+## health multipliers. The 6:00 and 8:00 ones are the strongest of their kind there were; past 8:00
+## a boss was anything from the 2:00 slot's to the 8:00 one's until then, 1800 health on average,
+## 2600 now.
+static func strength(order: int) -> Dictionary:
+	return SLOT_STATS[mini(order, 2 + order % 2)]
 
 
 ## What a boss does, for the 图鉴 and the site: each attack's kind, name and how to dodge it.

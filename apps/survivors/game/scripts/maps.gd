@@ -8,21 +8,15 @@ extends RefCounted
 ## from a map picker (ui/map_list.gd; before it a world map, ui/world_map.gd). .99 hid them (the
 ## user: 先把其他地图都藏起来，只用硅谷一张地图; 地图不用选择) and 0.8.4 deleted them with the picker,
 ## their landmarks and street art (the user: 首次加载处理下，其他地图去掉: about 2.4 MB of the web
-## download). Their bosses and weathers stayed: since .99 硅谷 draws each slot's boss and the run's
-## weather from all five maps' (boss_line_ups, weathers).
+## download). Their weathers stayed: since .99 硅谷 draws the run's weather from all five maps'
+## (weathers). So did their bosses until 0.8.9 drew every boss from two kinds instead (BossKits
+## SINGLES and DOUBLES: the four line-ups of four, 硅谷's BOSSES and OLD_MAP_BOSSES, went with it).
 const ORDER := ["sv"]
 ## Every map built: the same one.
 const ALL := ["sv"]
-## The deleted maps' boss line-ups (one boss for each of BossKits.SLOT_AT), in the order the maps
-## were listed in: 伦敦, 西雅图, 新加坡, 北京. Spawner draws from boss_line_ups() with the day's seed,
-## so the order is kept and a day draws the same bosses as it did before the maps went.
-const OLD_MAP_BOSSES := [
-	["committee", "redundancy", "gdpr", "scone_boss"],
-	["monolith", "meeting_spam", "pip", "all_hands"],
-	["forms", "apac_cut", "parachute_boss", "kaya_boss"],
-	["juanwang", "ppt", "elimination", "annual_party"],
-]
-## The deleted maps' weathers (their MAP_EVENT), in the same order and for the same reason.
+## The deleted maps' weathers (their MAP_EVENT), in the order the maps were listed in (伦敦, 西雅图,
+## 新加坡, 北京): Spawner draws from weathers() with the day's seed, so the order is kept and a day
+## draws the weather it did before the maps went.
 const OLD_MAP_WEATHERS := [
 	{"id": "fog", "at": 300.0, "seconds": 20.0, "text": "起大雾了！看不远，怪也走得慢",
 		"name": "大雾", "hint": "只看得清身边，怪也走得慢"},
@@ -52,11 +46,6 @@ static func difficulty(key: String) -> float:
 ## map).
 static func script_of(_id: String) -> GDScript:
 	return BayArea
-
-
-## Each slot's bosses to draw from: 硅谷's line-up, then the deleted maps' (OLD_MAP_BOSSES).
-static func boss_line_ups() -> Array:
-	return [BayArea.BOSSES] + OLD_MAP_BOSSES
 
 
 ## The weathers a run draws from: 硅谷's, then the deleted maps' (OLD_MAP_WEATHERS).

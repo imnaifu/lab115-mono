@@ -5,18 +5,16 @@ extends RefCounted
 ## 删) with what it kept across runs, the enemies met and killed of each kind; saves still hold
 ## them ("seen", "kills_by_type"), unread.
 
-## The crowd, the same everywhere (.41; .36-.40 each map had its own), then each map's four bosses
-## (.45; until .44 eleven a map).
+## The crowd, the same everywhere (.41; .36-.40 each map had its own), then the bosses by kind
+## (0.8.9: BossKits.SINGLES and DOUBLES; .45–0.8.8 each map's four, .99–0.8.8 shown by the slot
+## they came at; until .44 eleven a map).
 const GROUPS := [
 	# Each with its look-alikes after it (Spawner.LOOKALIKES, 0.8.6).
 	{"name": "小怪", "ids": ["ping", "dingding", "at_here", "small_req", "bug", "sev3_ticket", "mail", "daily_report",
 		"code_review", "meeting", "group_chat", "one_on_one", "kpi", "ghost", "read_no_reply", "night_page", "techdebt",
 		"six_pager", "traffic_flood", "server", "cloud_bill"]},
-	{"name": "硅谷 boss", "ids": ["deadline", "server_elite", "ai", "pie_boss"]},
-	{"name": "伦敦 boss", "ids": ["committee", "redundancy", "gdpr", "scone_boss"]},
-	{"name": "西雅图 boss", "ids": ["monolith", "meeting_spam", "pip", "all_hands"]},
-	{"name": "新加坡 boss", "ids": ["forms", "apac_cut", "parachute_boss", "kaya_boss"]},
-	{"name": "北京 boss", "ids": ["juanwang", "ppt", "elimination", "annual_party"]},
+	{"name": "单技能 boss", "ids": BossKits.SINGLES},
+	{"name": "双技能 boss", "ids": BossKits.DOUBLES},
 ]
 ## A line about each.
 const NOTES := {
@@ -61,42 +59,28 @@ const NOTES := {
 	"tissue_chope": "一包纸巾就能占座，一来就是一圈，只在新加坡出现",
 	# The bosses (.45).
 	"deadline": "说冲就冲，挡在路上的都被撞开",
-	"server_elite": "一台挂了带着一串挂",
+	"server_elite": "一台挂了带着一串挂，告警跟着刷屏",
 	"ai": "一个字一个字往外蹦",
 	"pie_boss": "饼越画越大，期权撒一地",
 	"committee": "一个章盖下来，要等五个人签字",
-	"redundancy": "英式裁员：先约你 15 分钟",
+	"redundancy": "约你 15 分钟，出来就没工作了",
 	"gdpr": "什么都要过一下法务",
 	"scone_boss": "说是聊聊发展，其实是谈话",
 	"monolith": "十年没拆的单体，一重启全站抖",
-	"meeting_spam": "邀请一封接一封追着你",
 	"pip": "直接在你身上画个叉",
-	"all_hands": "台上冲业绩，台下发全员信",
 	"forms": "什么都要先填表",
-	"apac_cut": "一张通知覆盖整个亚太",
-	"parachute_boss": "从总部空降，落地就在你头上",
+	"parachute_boss": "从总部空降，落地就在你头上，还带着自己的团队",
 	"kaya_boss": "每个季度调一次，没人知道自己归谁管",
-	"juanwang": "原地打转，越卷越多",
-	"ppt": "一页接一页，页页拍在你前面",
-	"elimination": "画个圈，圈里的走人",
+	"juanwang": "原地打转，越卷越多，卷完冲上来",
+	"ppt": "一页接一页，页页拍在你前面，重点全部标红",
 	"annual_party": "一讲就是一小时，最后总还有一件事",
 }
 
 
-## The groups as the 图鉴 shows them (.99): the crowd, then every boss by the slot it comes at
-## (2:00 / 4:00 / 6:00 / 8:00), since each run draws its boss at a slot from every map's
-## (Spawner._draw_bosses) and 硅谷 alone is on offer. GROUPS (by map) still sorts them for the
-## career's boss count.
+## The groups as the 图鉴 shows them: the crowd, the singles, the doubles (0.8.9; .99–0.8.8 every
+## boss by the slot it came at, 2:00 / 4:00 / 6:00 / 8:00).
 static func shown_groups() -> Array:
-	var groups: Array = [GROUPS[0]]
-	for slot in BossKits.SLOT_AT.size():
-		var ids: Array = []
-		for line_up: Array in Maps.boss_line_ups():
-			if slot < line_up.size():
-				ids.append(line_up[slot])
-		var at := roundi(BossKits.SLOT_AT[slot])
-		groups.append({"name": "%d:%02d boss" % [at / 60, at % 60], "ids": ids})
-	return groups
+	return GROUPS
 
 
 ## The enemies of shown_groups(), what the 图鉴 counts.

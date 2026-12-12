@@ -1,8 +1,8 @@
 class_name Spawner
 extends RefCounted
 ## Decides what spawns and when: a steady trickle whose mix shifts over the run, plus
-## scripted events at fixed times: enemy rings closing in, the map's weather, and the map's four
-## bosses (BossKits.SLOT_AT).
+## scripted events at fixed times: enemy rings closing in, the map's weather, and a boss every
+## ENDLESS_BOSS_EVERY from 2:00, a single then a double in turn (BossKits, 0.8.9).
 
 ## The most enemies out at once; past it the trickle waits (the scripted rings still come). The
 ## same on every device from 66 (the user: 手机电脑都最多 200); until then a computer allowed 260
@@ -33,9 +33,11 @@ const HP_PER_MINUTE := 0.25
 ## 线性加下去; picked 沿用普通曲线一直延长): 6.0 a second at 10:00, 8.25 at 15:00, 10.5 at 20:00 (0.3.23), health
 ## +25% a minute as ever, MAX_ALIVE unchanged. 0.2.0–0.2.3 jumped to 1.5 times the curve at 10:00
 ## and 0.25 more every 30 seconds. And past the last of the four bosses (BossKits.SLOT_AT) one
-## more comes every ENDLESS_BOSS_EVERY seconds (the user picked 每 2 分钟接着来一个), any map's boss
-## at any slot, drawn evenly, as strong as its own slot times the health of the moment; planned up
-## to ENDLESS_BOSSES_UNTIL (Game.ENDLESS_MAX_SECONDS: a run ends there).
+## more comes every ENDLESS_BOSS_EVERY seconds (the user picked 每 2 分钟接着来一个), up to
+## ENDLESS_BOSSES_UNTIL (Game.ENDLESS_MAX_SECONDS: a run ends there): until 0.8.9 any map's boss at
+## any slot, drawn evenly, as strong as its own slot; since, a single and a double in turn as all
+## the bosses (_draw_bosses), as strong as their place in the run (BossKits.strength). Times the
+## health of the moment, as every enemy.
 const ENDLESS_BOSS_EVERY := 120.0
 const ENDLESS_BOSSES_UNTIL := 3600.0
 ## Every run's since 0.3.29 — 无尽模式's health grows faster later (0.3.0, the user: 20 后更快，30 后再更快, after the balance bot
@@ -159,64 +161,51 @@ const ENEMY_TYPES := {
 	# The hawker centre at lunch (Singapore.RING_SWAPS): a ring of tissue packets, as frail as bugs.
 	"tissue_chope": {"name": "纸巾占座", "art": "tissue_chope", "size": 24.0, "color": Color("faf7f0"),
 		"hp": 10.0, "speed": 34.0, "damage": 6.0, "xp": 1, "radius": 6.0},
-	# The bosses (.45, BossKits: their attacks and lines), four a map in the order they come (each map's
-	# BOSSES), as strong as their slot (BossKits.SLOT_STATS, which the game doesn't read: the numbers
-	# here are the ones that count, and the smoke test checks the two agree; .76 changed only the
-	# slots' speeds, so the bosses kept walking 30-32 until .78): health before the minute's and the map's
-	# multipliers, contact damage before the map's, stars. Until .44 there were 10 to 12 a run, from a
-	# shared schedule with each map's stand-ins, drawing moves and affixes at random.
-	# 硅谷.
+	# The bosses (.45, BossKits: their attacks and lines): the eight singles, then the eight doubles
+	# (BossKits.SINGLES / DOUBLES, 0.8.9). A boss is as strong as when it comes (BossKits.strength,
+	# 0.8.9: Spawner._plan_events puts that on its event, so these numbers are only met by one called
+	# up by hand, the smoke test's --boss): a single as the first single (2:00), a double as the
+	# first double (4:00), the smoke test checks. Health before the minute's and the map's
+	# multipliers, contact damage before the map's. Until 0.8.9 they came in five maps' line-ups of
+	# four, each as strong as its slot; the four that went (末位淘汰, 连环会, 亚太区优化, 全员大会) only
+	# repeated another's attack shapes. 0.8.6 (the user: 大厂梗去重 → go) turned the deleted maps'
+	# local bosses into big-tech ones, ids kept (saves, telemetry): 委员会 → 审批流, GDPR 合规官 →
+	# 法务审核, 老板递司康 → HR 约谈, 老板画咖椰吐司 → N+1 大礼包 (组织架构调整 since 0.8.8: N+1 is
+	# China's severance formula and reads as nothing in English, the user: n+1 就是中国才有的).
 	"deadline": {"name": "Deadline", "art": "deadline", "size": 50.0, "color": Color("ff5d5d"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"server_elite": {"name": "主库宕机", "art": "db_down", "size": 54.0, "color": Color("a9b3c4"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 13.0, "knockback_resist": 1.0, "elite": true},
-	"ai": {"name": "AI 大模型", "art": "ai_boss", "size": 64.0, "color": Color("8c7cf0"),
-		"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90, "radius": 16.0, "knockback_resist": 1.0, "elite": true},
-	"pie_boss": {"name": "老板画饼", "art": "pie_boss", "size": 58.0, "color": Color("f2c46b"),
-		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	# 伦敦.
-	# 0.8.6 (the user: 大厂梗去重 → go): the deleted maps' local bosses became big-tech ones, their
-	# attacks, strength and ids (the daily draw, saves, telemetry) kept: 委员会 → 审批流, GDPR 合规官 →
-	# 法务审核, 老板递司康 → HR 约谈, 老板画咖椰吐司 → N+1 大礼包.
-	"committee": {"name": "审批流", "art": "approval_flow", "size": 60.0, "color": Color("e8504a"),
-		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"redundancy": {"name": "冗余通知", "art": "redundancy", "size": 54.0, "color": Color("d4b483"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"gdpr": {"name": "法务审核", "art": "legal_review", "size": 58.0, "color": Color("c98a4b"),
-		"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"scone_boss": {"name": "HR 约谈", "art": "hr_talk", "size": 58.0, "color": Color("a9b3c4"),
-		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	# 西雅图.
 	"monolith": {"name": "巨石应用", "art": "monolith", "size": 60.0, "color": Color("8a909c"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"meeting_spam": {"name": "连环会", "art": "meeting_spam", "size": 54.0, "color": Color("b8a8f0"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
+	"redundancy": {"name": "冗余通知", "art": "redundancy", "size": 54.0, "color": Color("d4b483"),
+		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
+	"committee": {"name": "审批流", "art": "approval_flow", "size": 60.0, "color": Color("e8504a"),
+		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	"pip": {"name": "PIP 绩效改进", "art": "pip", "size": 54.0, "color": Color("ffc2cf"),
-		"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"all_hands": {"name": "全员大会", "art": "all_hands", "size": 58.0, "color": Color("f2c46b"),
-		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	# 新加坡.
+		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
 	"forms": {"name": "表格", "art": "forms", "size": 60.0, "color": Color("fff7e0"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"apac_cut": {"name": "亚太区优化", "art": "apac_cut", "size": 54.0, "color": Color("ffc2cf"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"parachute_boss": {"name": "空降老板", "art": "parachute_boss", "size": 52.0, "color": Color("d9d1f2"),
-		"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	# 组织架构调整 since 0.8.8 (N+1 大礼包 in 0.8.6–0.8.7: N+1 is China's severance formula and reads as
-	# nothing in English, the user: n+1 就是中国才有的；every big company has a reorg).
-	"kaya_boss": {"name": "组织架构调整", "art": "reorg", "size": 58.0, "color": Color("e8504a"),
-		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	# 北京.
-	"juanwang": {"name": "卷王", "art": "juanwang", "size": 58.0, "color": Color("ffd36b"),
+	"ai": {"name": "AI 大模型", "art": "ai_boss", "size": 64.0, "color": Color("8c7cf0"),
+		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 16.0, "knockback_resist": 1.0, "elite": true},
+	"gdpr": {"name": "法务审核", "art": "legal_review", "size": 58.0, "color": Color("c98a4b"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+	"pie_boss": {"name": "老板画饼", "art": "pie_boss", "size": 58.0, "color": Color("f2c46b"),
+		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+	"scone_boss": {"name": "HR 约谈", "art": "hr_talk", "size": 58.0, "color": Color("a9b3c4"),
+		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+	"kaya_boss": {"name": "组织架构调整", "art": "reorg", "size": 58.0, "color": Color("e8504a"),
+		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+	# CEO 演讲 since 0.8.8 (年会讲话 before: the year-end party speech is an East Asian thing).
+	"annual_party": {"name": "CEO 演讲", "art": "annual_party", "size": 58.0, "color": Color("ff5d5d"),
+		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+	"juanwang": {"name": "卷王", "art": "juanwang", "size": 58.0, "color": Color("ffd36b"),
+		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+	"parachute_boss": {"name": "空降老板", "art": "parachute_boss", "size": 52.0, "color": Color("d9d1f2"),
+		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
 	# 季度汇报 PPT since 0.8.8 (述职 PPT before: 述职 is China's; a quarterly review deck is everyone's).
 	"ppt": {"name": "季度汇报 PPT", "art": "ppt", "size": 54.0, "color": Color("f0a35e"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"elimination": {"name": "末位淘汰", "art": "elimination", "size": 58.0, "color": Color("d64545"),
-		"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	# CEO 演讲 since 0.8.8 (年会讲话 before: the year-end party speech is an East Asian thing).
-	"annual_party": {"name": "CEO 演讲", "art": "annual_party", "size": 58.0, "color": Color("ff5d5d"),
-		"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+	"server_elite": {"name": "主库宕机", "art": "db_down", "size": 54.0, "color": Color("a9b3c4"),
+		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 13.0, "knockback_resist": 1.0, "elite": true},
 }
 
 ## What a regular enemy says as it goes down (0.5.11, the user: 游戏能多一些梗), now and then
@@ -333,17 +322,38 @@ func _draw_weather() -> Dictionary:
 	return pool[_game.spawn_rng.randi() % pool.size()]
 
 
-## The boss at each slot (BossKits.SLOT_AT) this run (.99, the user picked boss 随机): one of every
-## map's boss at that place in its line-up. A slot's bosses are as strong and quick as each other
-## (BossKits.SLOT_STATS, the smoke test checks), so only their attacks differ.
-func _draw_bosses() -> Array[String]:
+## The run's `count` bosses in the order they come (0.8.9, the user: 2:00 出单技能 boss，4:00 出双，
+## 6:00 出单，随机): a single, a double, a single…, drawn with the day's seed. Neither kind comes
+## again till all eight of it have (nor the last of one round first in the next), and two singles
+## in a row are never of the same attack kind (近战 / 定点 / 远程), so a run's singles differ. Until
+## 0.8.9 (.99, the user picked boss 随机) each of the four slots drew from the five maps' line-ups,
+## and every boss past 8:00 from all twenty, repeats and all.
+func _draw_bosses(count: int) -> Array[String]:
 	var bosses: Array[String] = []
-	for slot in BossKits.SLOT_AT.size():
-		var pool: Array[String] = []
-		for line_up: Array in Maps.boss_line_ups():
-			if slot < line_up.size():
-				pool.append(line_up[slot])
-		bosses.append(pool[_game.spawn_rng.randi() % pool.size()])
+	var singles_left: Array = []
+	var doubles_left: Array = []
+	var last_single := ""
+	var last_double := ""
+	for order in count:
+		var double := order % 2 == 1
+		var left: Array = doubles_left if double else singles_left
+		if left.is_empty():
+			left.append_array(BossKits.DOUBLES if double else BossKits.SINGLES)
+		var last := last_double if double else last_single
+		var pool := left.filter(func(id: String) -> bool:
+			return id != last and (double or last == "" or BossKits.kind_of(id) != BossKits.kind_of(last)))
+		# The rule gives way rather than leave nothing to draw (the round's last one or two).
+		if pool.is_empty():
+			pool = left.filter(func(id: String) -> bool: return id != last)
+		if pool.is_empty():
+			pool = left
+		var pick: String = pool[_game.spawn_rng.randi() % pool.size()]
+		left.erase(pick)
+		if double:
+			last_double = pick
+		else:
+			last_single = pick
+		bosses.append(pick)
 	return bosses
 
 
@@ -427,8 +437,8 @@ func seconds_to_next_boss() -> float:
 	return -1.0
 
 
-## The run's bosses, for the run's data: seconds and type, e.g. 120:deadline,240:server_elite. The
-## four of every run only: 无尽模式's later ones (ENDLESS_BOSS_EVERY) are planned an hour ahead.
+## The run's bosses, for the run's data: seconds and type, e.g. 120:deadline,240:pie_boss. The
+## first four only: the later ones (one every ENDLESS_BOSS_EVERY) are planned an hour ahead.
 func boss_rolls() -> String:
 	var parts := PackedStringArray()
 	for event in _events:
@@ -438,7 +448,7 @@ func boss_rolls() -> String:
 
 
 ## The run's schedule: the rings (the map's own in place of 硅谷's, RING_SWAPS), the weather drawn
-## for it and its four bosses drawn slot by slot (.99), the last one's arrival worded as the final test.
+## for it and its bosses (_draw_bosses).
 func _plan_events() -> Array[Dictionary]:
 	var events: Array[Dictionary] = []
 	var rings: Dictionary = Maps.current.RING_SWAPS
@@ -454,25 +464,18 @@ func _plan_events() -> Array[Dictionary]:
 		events.append(event)
 	events.append({"at": weather["at"], "kind": "map_event", "id": weather["id"], "seconds": weather["seconds"],
 		"count": 0, "text": weather["text"]})
-	var bosses := _draw_bosses()
-	# BossKits.SLOT_AT, or the day's rule's (老板视察, Rules, 0.4.5).
-	var boss_times := _game.rules.boss_times()
-	for slot in bosses.size():
-		# 无尽模式 has no last one.
-		var last := slot == bosses.size() - 1 and not _game.endless
-		events.append({"at": boss_times[slot], "kind": "elite", "type": bosses[slot], "count": 1,
-			# 0.3.20 (the user: 不要叫首领，改成互联网词汇): 空降 for a boss, 终面 for the last.
-			"text": "终面：%s" if last else "空降：%s"})
-	# Past the fourth, one every ENDLESS_BOSS_EVERY: 无尽模式's until 0.3.29, every run's since.
-	var pool: Array[String] = []
-	for line_up: Array in Maps.boss_line_ups():
-		for boss: String in line_up:
-			pool.append(boss)
-	var at: float = BossKits.SLOT_AT[-1] + ENDLESS_BOSS_EVERY
-	while at <= ENDLESS_BOSSES_UNTIL:
-		events.append({"at": at, "kind": "elite", "type": pool[_game.spawn_rng.randi() % pool.size()], "count": 1,
-			"text": "空降：%s", "extra": true})
-		at += ENDLESS_BOSS_EVERY
+	# One every ENDLESS_BOSS_EVERY from 2:00 to ENDLESS_BOSSES_UNTIL (past the fourth, 无尽模式's
+	# until 0.3.29 and every run's since), each as strong as its place in the run (BossKits.strength,
+	# 0.8.9), at the day's rule's time (老板视察, Rules, 0.4.5). 0.3.20 (the user: 不要叫首领，改成
+	# 互联网词汇): 空降 for a boss; the 8:00 one came for its 终面 until 0.8.9, when it stopped being
+	# the last of a kind.
+	var count := floori((ENDLESS_BOSSES_UNTIL - BossKits.SLOT_AT[0]) / ENDLESS_BOSS_EVERY) + 1
+	var bosses := _draw_bosses(count)
+	for order in count:
+		events.append({"at": _game.rules.boss_time(order), "kind": "elite", "type": bosses[order], "count": 1,
+			"stats": BossKits.strength(order), "text": "空降：%s",
+			# Past the first four: not in the run's data (boss_rolls).
+			"extra": order >= BossKits.SLOT_AT.size()})
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
 	return events
 
@@ -510,8 +513,9 @@ func _run_event(event: Dictionary) -> void:
 			var direction := Vector2.from_angle(TAU * i / count)
 			_game.spawn_enemy(event["type"], _game.player.position + direction * RING_RADIUS)
 		else:
-			# From where the player is heading, not a random side: nothing about a boss is random.
-			_game.spawn_enemy(event["type"], _game.offscreen_point(_game.player.facing))
+			# From where the player is heading, not a random side: nothing about a boss is random. As
+			# strong as its place in the run (BossKits.strength, 0.8.9).
+			_game.spawn_enemy(event["type"], _game.offscreen_point(_game.player.facing), event.get("stats", {}))
 	if event.has("text"):
 		Sound.play("alarm")
 		var line := tr(event["text"])
@@ -524,7 +528,7 @@ func _run_event(event: Dictionary) -> void:
 			_game.announce(line)
 
 
-## The cut-in for a boss coming (its face, 「XX空降了！」 or for the last 「XX来终面了！」, its arrival
+## The cut-in for a boss coming (its face, 「XX空降了！」 (「XX来终面了！」 for the 8:00 one until 0.8.9), its arrival
 ## line; no hint how to dodge, the user: 不用给提示) or the weather (its picture, its line split at the
 ## first 「！」). False when it isn't one of those or no cut-in could play.
 func _cut_in_for(event: Dictionary, line: String) -> bool:
@@ -532,7 +536,7 @@ func _cut_in_for(event: Dictionary, line: String) -> bool:
 		"elite":
 			var type_id: String = event["type"]
 			var name := tr(ENEMY_TYPES[type_id]["name"])
-			var title := tr("%s来终面了！") % name if (event["text"] as String).begins_with("终面") else tr("%s空降了！") % name
+			var title := tr("%s空降了！") % name
 			var said := ""
 			if BossKits.has(type_id):
 				var arrive: String = BossKits.KITS[type_id]["lines"].get("arrive", "")

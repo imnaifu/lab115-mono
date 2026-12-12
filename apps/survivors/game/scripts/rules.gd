@@ -60,8 +60,9 @@ const CARD_CHOICES := 3
 ## `desk_every` seconds between each coming by the player (MapObjects' PARCEL_EVERY / ROOM_EVERY /
 ## DESK_EVERY otherwise; 0.4.5 `parcels`, `rooms` and `desks`, how many lay about the map from the
 ## start: parcels 15 for 10, rooms 6 for 3, desks 6 for 3), `ring` times each ring's enemies
-## with `ring_magnet` a magnet by the player as one closes in, `boss_at` the four bosses' times
-## (BossKits.SLOT_AT otherwise) with `boss_hp` times their health.
+## with `ring_magnet` a magnet by the player as one closes in, `boss_early` seconds sooner for
+## every boss (0.8.9: until then `boss_at`, the first four's times; the ones past 8:00 came as ever)
+## with `boss_hp` times their health.
 const RULES := {
 	"involution": {"name": "内卷", "art": "juanwang", "text": "怪多 30%，经验也多 30%",
 		"spawn": 1.3, "xp": 1.3},
@@ -73,8 +74,8 @@ const RULES := {
 		"ring": 2, "ring_magnet": true},
 	"all_hands": {"name": "天天开会", "art": "meeting", "text": "会议室从每 3 分钟一间变成每 1.5 分钟一间",
 		"room_every": 90.0},
-	"inspection": {"name": "老板视察", "art": "inspection", "text": "boss 提前到 1:30、3:30、5:30、7:30，血量 −20%",
-		"boss_at": [90.0, 210.0, 330.0, 450.0], "boss_hp": 0.8},
+	"inspection": {"name": "老板视察", "art": "inspection", "text": "每个 boss 都提前 30 秒来，血量 −20%",
+		"boss_early": 30.0, "boss_hp": 0.8},
 	"desks": {"name": "工位翻倍", "art": "monitors", "text": "工位从每 3 分钟一个变成每 1.5 分钟一个",
 		"desk_every": 90.0},
 }
@@ -209,9 +210,10 @@ func spawn_times() -> float:
 	return _rule_value("spawn", 1.0)
 
 
-## The four bosses' times (Spawner): the rule's, or BossKits.SLOT_AT.
-func boss_times() -> Array:
-	return _rule_value("boss_at", BossKits.SLOT_AT)
+## When the `order`-th boss of the run comes (Spawner, 0.8.9): one every Spawner.ENDLESS_BOSS_EVERY
+## from the first of BossKits.SLOT_AT, the day's rule's `boss_early` sooner.
+func boss_time(order: int) -> float:
+	return BossKits.SLOT_AT[0] + order * Spawner.ENDLESS_BOSS_EVERY - _rule_value("boss_early", 0.0)
 
 
 ## Each ring's enemies times this (Spawner).

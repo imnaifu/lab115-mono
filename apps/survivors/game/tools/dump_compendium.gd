@@ -249,14 +249,13 @@ func _enemy_groups() -> Array:
 		var enemies := []
 		for id: String in group["ids"]:
 			var type: Dictionary = Spawner.ENEMY_TYPES[id]
-			var slot := BossKits.slot_of(id)
 			var entry := {"id": id, "name": type["name"], "art": type["art"], "elite": type.get("elite", false),
 				"hp": type["hp"], "speed": type["speed"], "damage": type["damage"], "xp": type["xp"],
 				"ghostly": type.get("ghostly", false), "note": Bestiary.NOTES.get(id, ""),
-				"maps": Array(Bestiary.maps_of(id)), "moves": [], "at": BossKits.SLOT_AT[slot] if slot >= 0 else -1.0,
+				"maps": Array(Bestiary.maps_of(id)), "moves": [], "double": BossKits.is_double(id),
 				"lines": BossKits.KITS[id]["lines"] if BossKits.has(id) else {}}
 			if BossKits.has(id):
-				_add_boss_numbers(entry, id, slot)
+				_add_boss_numbers(entry, id)
 			enemies.append(entry)
 		groups.append({"name": group["name"], "enemies": enemies})
 	return groups
@@ -276,17 +275,12 @@ func _maps() -> Array:
 			var landmark: Dictionary = map.STAMPS[landmark_id]
 			landmarks.append({"id": landmark_id, "name": landmark["name"], "art": landmark["art"], "note": landmark.get("note", ""),
 				"block": [landmark["block"].x, landmark["block"].y]})
-		var bosses := []
-		for slot in (map.BOSSES as Array).size():
-			var boss_id: String = map.BOSSES[slot]
-			bosses.append({"id": boss_id, "name": Spawner.ENEMY_TYPES[boss_id]["name"], "art": Spawner.ENEMY_TYPES[boss_id]["art"],
-				"at": BossKits.SLOT_AT[slot]})
 		maps.append({"id": id, "name": map.NAME, "stars": map.STARS, "max_stars": 3, "difficulty": map.DIFFICULTY,
 			"rank_prefix": map.RANK_PREFIX, "districts": districts, "landmarks": landmarks,
 			"event": {"name": map.MAP_EVENT.get("name", ""), "text": map.MAP_EVENT.get("text", ""), "hint": map.MAP_EVENT.get("hint", ""),
 				"at": map.MAP_EVENT.get("at", 0.0), "seconds": map.MAP_EVENT.get("seconds", 0.0),
 				"detail": _event_detail(map.MAP_EVENT.get("id", ""), map.DIFFICULTY["damage"])},
-			"bosses": bosses, "finale": bosses[-1]["name"], "layout": _layout(map)})
+			"layout": _layout(map)})
 	return maps
 
 
@@ -350,11 +344,9 @@ func _events() -> Array:
 	for event: Dictionary in Spawner.EVENTS:
 		if event.has("text"):
 			events.append({"at": event["at"], "kind": event["kind"], "text": event["text"]})
-	for slot in BossKits.SLOT_AT.size():
-		var text := "boss"
-		if slot == BossKits.SLOT_AT.size() - 1:
-			text = "boss，之后每 %d 分钟再来一个" % roundi(Spawner.ENDLESS_BOSS_EVERY / 60.0)
-		events.append({"at": BossKits.SLOT_AT[slot], "kind": "elite", "text": text})
+	# The first four bosses, a single then a double in turn (0.8.9); the site adds the rest.
+	for order in BossKits.SLOT_AT.size():
+		events.append({"at": BossKits.SLOT_AT[order], "kind": "elite", "text": "双技能 boss" if order % 2 == 1 else "单技能 boss"})
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
 	return events
 
@@ -441,14 +433,17 @@ func _pacing() -> Dictionary:
 		for id: String in wave["mix"]:
 			mix.append({"id": id, "name": Spawner.ENEMY_TYPES[id]["name"], "art": Spawner.ENEMY_TYPES[id]["art"], "weight": wave["mix"][id]})
 		waves.append({"until": wave["until"], "mix": mix})
+	# The bosses' strength by when they come (BossKits.strength, 0.8.9): every one to 12:00, then
+	# every ten minutes (a single at :30 and :50, a double at :20, :40 and :00), as the curve's table.
 	var slots := []
-	for slot in BossKits.SLOT_AT.size():
-		var at: float = BossKits.SLOT_AT[slot]
-		var stats: Dictionary = BossKits.SLOT_STATS[slot]
-		slots.append({"at": at, "hp": stats["hp"], "hp_then": stats["hp"] * Spawner.hp_scale_at(at, 1.0),
-			"damage": stats["damage"], "xp": stats["xp"]})
+	var shown_orders: Array = range(6) + [9, 14, 19, 24, 29]
+	for order: int in shown_orders:
+		var at: float = BossKits.SLOT_AT[0] + order * Spawner.ENDLESS_BOSS_EVERY
+		var stats: Dictionary = BossKits.strength(order)
+		slots.append({"at": at, "double": order % 2 == 1, "hp": stats["hp"], "hp_then": stats["hp"] * Spawner.hp_scale_at(at, 1.0),
+			"damage": stats["damage"], "xp": stats["xp"], "speed": stats["speed"]})
 	return {"minutes": minutes, "waves": waves, "boss_slots": slots, "walk_seconds": BossKits.WALK_SECONDS,
-		"phase_two_at": BossKits.PHASE_TWO_AT,
+		"phase_two_health": BossKits.PHASE_TWO_HEALTH, "singles": BossKits.SINGLES.size(), "doubles": BossKits.DOUBLES.size(),
 		"hp_per_minute": Spawner.HP_PER_MINUTE, "hp_steps": Spawner.ENDLESS_HP_STEPS,
 		"boss_every": Spawner.ENDLESS_BOSS_EVERY, "max_alive": Spawner.MAX_ALIVE}
 
@@ -466,18 +461,14 @@ const PHASE_KEYS := {
 }
 
 
-## A boss's strength on the map in use (BossKits.SLOT_STATS through ENEMY_TYPES): health as it comes in
-## (the minute's and the map's multipliers, Spawner.hp_scale_at), contact damage (the map's), and
-## each attack in numbers, its hits at the map's damage (Enemy._hits).
-func _add_boss_numbers(entry: Dictionary, id: String, slot: int) -> void:
-	# The map on offer's: since .99 every boss is drawn to fight there, whichever map it's from.
+## A boss's attacks on the map in use: each in numbers, its hits at the map's damage (Enemy._hits).
+## Its health and contact damage go by when it comes (BossKits.strength, 0.8.9: the 排期 table);
+## until 0.8.9 by its slot, shown here.
+func _add_boss_numbers(entry: Dictionary, id: String) -> void:
 	var difficulty: Dictionary = Maps.current.DIFFICULTY
-	var at: float = BossKits.SLOT_AT[slot] if slot >= 0 else 0.0
-	entry["hp_then"] = entry["hp"] * Spawner.hp_scale_at(at, difficulty["hp"])
-	entry["contact"] = entry["damage"] * difficulty["damage"]
 	entry["map_damage"] = difficulty["damage"]
 	entry["walk_seconds"] = BossKits.WALK_SECONDS
-	entry["phase_two_at"] = BossKits.PHASE_TWO_AT
+	entry["phase_two_health"] = BossKits.PHASE_TWO_HEALTH
 	var kit: Dictionary = BossKits.KITS[id]
 	var phase_two: Array = kit.get("phase2", [])
 	var moves := BossKits.describe(id)

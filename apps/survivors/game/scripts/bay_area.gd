@@ -39,8 +39,6 @@ const STARS := 1
 const DIFFICULTY := {"hp": 1.375, "damage": 1.0, "spawn": 1.0}
 ## The job grades the run's level reads as (Maps.rank_of): Google-style here, L1, L2…
 const RANK_PREFIX := "L"
-## Its four bosses, at 2:00, 4:00, 6:00 and 8:00 (.45, BossKits): Deadline（近战）、主库宕机（定点）、AI 大模型（远程）、老板画饼（定点 + 远程）.
-const BOSSES := ["deadline", "server_elite", "ai", "pie_boss"]
 ## Regular enemies swapped for the map's own (Game.spawn_enemy, .36); 硅谷 keeps the originals.
 const MOB_SWAPS := {}
 const RING_SWAPS := {}

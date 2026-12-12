@@ -396,14 +396,23 @@ def difficulty_section(data: dict) -> str:
     waves_card = f"""<article class="card"><h3>什么时候出什么小怪</h3><ol class="timeline">{"".join(wave_rows)}</ol>
 <p class="muted">另外还有包围圈：{rings}。</p></article>"""
 
-    slot_rows = "".join(f"<tr><td>{clock(slot['at'])}</td><td>{number(round(slot['hp_then'] * map_hp))}</td>"
-                        f"<td>{number(slot['damage'])}</td><td>{slot['xp']}</td></tr>" for slot in pacing["boss_slots"])
+    # A row a boss to 12:00, then every ten minutes (0.8.9: dump_compendium's boss_slots), the
+    # single and double rows told apart; a gap row where the table skips.
+    slot_rows, last_at = [], None
+    for slot in pacing["boss_slots"]:
+        if last_at is not None and slot["at"] - last_at > pacing["boss_every"]:
+            slot_rows.append('<tr><td>…</td><td></td><td></td><td></td><td></td></tr>')
+        slot_rows.append(f"<tr><td>{clock(slot['at'])}</td><td>{'双技能' if slot['double'] else '单技能'}</td><td>{number(round(slot['hp_then'] * map_hp))}</td>"
+                         f"<td>{number(slot['damage'])}</td><td>{slot['xp']}</td></tr>")
+        last_at = slot["at"]
+    slot_rows = "".join(slot_rows)
     boss_every = number(pacing["boss_every"] / 60)
     bosses_card = f"""<article class="card"><h3>boss 排期</h3>
-<p class="muted">2:00、4:00、6:00、8:00 各来一个 boss，每个时间点每天从 5 个 boss 里抽一个（同一天每局一样）：同一时间点的生命、速度、伤害一样，招式不同（见<a href="#bestiary">怪物图鉴</a>）。8:00 之后每 {boss_every} 分钟再来一个，从所有 boss 里随机抽，一直到倒下。
+<p class="muted">2:00 起每 {boss_every} 分钟来一个 boss，一直到倒下：单技能、双技能轮流，2:00 单、4:00 双、6:00 单、8:00 双……（单技能 {pacing['singles']} 个、双技能 {pacing['doubles']} 个，见<a href="#bestiary">怪物图鉴</a>）。来哪个每天抽一次，同一天每局一样；同一类一轮 {pacing['singles']} 个不重复，接连两个单技能的攻击类别也不一样。
+生命、伤害、经验看出场时间，不看是哪个 boss：8:00 之后单技能和 6:00 那个一样、双技能和 8:00 那个一样，再乘上那一刻的生命倍率。
 boss 朝你走 {number(pacing['walk_seconds'])} 秒（在屏幕里才算），出一招，再走，一直循环。攻击只有三类：近战（它自己冲、扫、跳、砸）、定点（地上出红色区域，到时间炸）、远程（发子弹）。
-前三个各是一类；8:00 那个两类两招轮流出，{clock(pacing['phase_two_at'])} 进二阶段：近战更宽更远、定点范围更大、远程更密。没打死的 boss 不会走，下一个照样到点来，场上的 boss 不限个数。</p>
-<div class="scroll"><table class="nums"><tr><th>时间</th><th>出场生命</th><th>伤害</th><th>经验</th></tr>{slot_rows}</table></div>
+单技能 boss 只有一招；双技能 boss 两类两招轮流出，血掉到一半进二阶段：近战更宽更远、定点范围更大、远程更密。没打死的 boss 不会走，下一个照样到点来，场上的 boss 不限个数。</p>
+<div class="scroll"><table class="nums"><tr><th>时间</th><th>类型</th><th>出场生命</th><th>伤害</th><th>经验</th></tr>{slot_rows}</table></div>
 <p class="muted">出场生命已经乘上那一刻的生命倍率和地图的倍率。伤害是碰到它的伤害，招式的伤害见<a href="#bestiary">怪物图鉴</a>。</p></article>"""
     return section("difficulty", "难度", "一局越往后越难：怪越刷越多、越来越抗打，每两分钟来一个 boss。",
                    # One under the other, each the whole row (0.8.8, the user: 有些可以水平拉满，上下顺序
@@ -484,7 +493,7 @@ def maps_section(data: dict) -> str:
 <p class="muted">{esc(hard)} · 职级 {esc(game_map['rank_prefix'])}1、{esc(game_map['rank_prefix'])}2…</p>
 <p><b>分区</b>：{esc('、'.join(game_map['districts']))}</p>
 <div class="soco-set side">{soco("weather_wind", 38, "狂风")}{soco("weather_rain", 42, "下雨")}</div><p><b>天气</b>（{clock(event['at'])} 起，持续 {number(event['seconds'])} 秒，每天从 {len(data['weathers'])} 种里抽一种）：</p><ul>{weathers}</ul>
-<p><b>boss</b>：2:00、4:00、6:00、8:00 各从 5 个里抽一个（每天换），见<a href="#bestiary">怪物图鉴</a></p>
+<p><b>boss</b>：2:00 起每 2 分钟一个，单技能、双技能轮流（每天换），见<a href="#difficulty">boss 排期</a>和<a href="#bestiary">怪物图鉴</a></p>
 <p>{landmarks_link}<a href="#bestiary">怪物 ›</a></p></article>""")
     # Only 硅谷 is on offer since .99 (Maps.ORDER), so the text speaks of the one map and the
     # 还在装修 line goes when nothing is coming (Maps.COMING_SOON empty).
@@ -493,7 +502,7 @@ def maps_section(data: dict) -> str:
     return section("maps", "地图", "现在只有一张地图：一片空旷的地，没有边，往哪边走都走不到头（0.5.4 起；之前是四边围着栅栏的方形地）；"
                    "整张图是一片园区：草地上立着各家大厂的大 logo 和门牌（中文界面是国内大厂：疼讯、阿狸爸爸、字节跳跳……；英文界面是海外大厂：Goggle、Pear……，都是谐音梗），偶尔有咖啡车、园区单车；"
                    "隔几个街区有一条园区大道，跑着印各家 logo 的班车，两边是广告牌，天上偶尔飞过拖着横幅的小飞机（0.7.0 起没有地标、高速和铁轨）。"
-                   "5:00 来一次天气，天气和 4 个 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
+                   "5:00 来一次天气，天气和 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
                    "园区大道上的班车和外卖电动车不扣血，只会把人和怪推到路边。",
                    # The one map's card the whole row, its drawing a wide band (0.8.8, the user: 网站
                    # 这种排版太细长了，这个可以横着拉满); several maps' cards would sit side by side again.
@@ -528,7 +537,7 @@ def bestiary_section(data: dict) -> str:
         panels.append(f'<div class="panel" data-panel="{index}"><div class="grid wide">{elites}</div></div>')
     total = sum(len(group["enemies"]) for group in groups)
     speeds = [job["speed"] for job in data["jobs"]]
-    return section("bestiary", "怪物图鉴", f"一共 {total} 种。boss 2:00、4:00、6:00、8:00 各从 5 个里抽一个（每天换），之后每 {number(data['pacing']['boss_every'] / 60)} 分钟从所有 boss 里随机来一个，招式固定。"
+    return section("bestiary", "怪物图鉴", f"一共 {total} 种。boss 分单技能和双技能两类，2:00 起每 {number(data['pacing']['boss_every'] / 60)} 分钟来一个，两类轮流（每天换），招式固定；生命和伤害看出场时间，见<a href=\"#difficulty\">boss 排期</a>。"
                    f"boss 的伤害还要减去你的护甲；距离是游戏里的像素，人物每秒走 {span(speeds)}。",
                    f'<h3 class="sub">小怪</h3><div class="grid">{mobs}</div><h3 class="sub">boss</h3><div class="tabs">{"".join(tabs)}</div>{"".join(panels)}',
                    soco("boss_pie_boss", 104, "老板") + soco("boss_ai", 104, "AI") + soco("boss_server_elite", 96, "服务器"))
@@ -543,26 +552,27 @@ def _mob_card(enemy: dict) -> str:
 
 def _boss_card(enemy: dict) -> str:
     """A boss in full (.50, the user wanted the site's design more detailed: how many circles an
-    attack drops): its strength on its own map, each attack in numbers with how to dodge it, what
-    its second phase changes, and everything it says."""
+    attack drops): its kind and when that kind comes (its strength goes by when, 0.8.9: the 排期
+    table), each attack in numbers with how to dodge it, what its second phase changes, and
+    everything it says."""
     moves = enemy["moves"]
     rhythm = (f"走 {number(enemy['walk_seconds'])} 秒出一招，一直循环" if len(moves) == 1
               else f"{len(moves)} 招轮流出（{' → '.join(esc(m['name']) for m in moves)} → …），每招之间走 {number(enemy['walk_seconds'])} 秒")
     move_html = "".join(
         f'<div class="move"><p><b>{esc(m["name"])}</b> <span class="kind">{esc(m["kind"])}</span></p>'
         f'<p>{esc(m["detail"])}</p><p class="muted">躲：{esc(m["hint"])}</p>'
-        + (f'<p class="phase">{clock(enemy["phase_two_at"])} 二阶段：{esc(m["phase2"])}</p>' if m.get("phase2") else "")
+        + (f'<p class="phase">血过半 二阶段：{esc(m["phase2"])}</p>' if m.get("phase2") else "")
         + "</div>" for m in moves)
     lines = enemy["lines"]
     said = [("出场", lines.get("arrive", "")), ("出招", " / ".join(lines.get("attack", []))),
-            (f"{clock(enemy['phase_two_at'])} 二阶段", lines.get("phase2", "")), ("打死你", lines.get("kill", "")), ("被打死", lines.get("death", ""))]
+            ("二阶段", lines.get("phase2", "")), ("打死你", lines.get("kill", "")), ("被打死", lines.get("death", ""))]
     said_html = "".join(f"<li><span class=\"said\">{esc(when)}</span>「{esc(words)}」</li>" for when, words in said if words)
     # Which maps it comes on only while there's more than one (0.7.0: no map's name for the one).
-    where = f'{clock(enemy["at"])} 出场' + (f' · {esc("、".join(enemy["maps"]))}' if len(enemy["maps"]) > 1 else "") if enemy["maps"] else ""
+    where = ("双技能 · 4:00、8:00、12:00…出场" if enemy["double"] else "单技能 · 2:00、6:00、10:00…出场") + (
+        f' · {esc("、".join(enemy["maps"]))}' if len(enemy["maps"]) > 1 else "")
     return f"""<article class="card boss"><div class="head">{art(enemy['art'], 64, enemy['name'])}<div><h3>{esc(enemy['name'])}</h3>
 <p class="muted">{where}</p></div></div><p>{esc(enemy['note'])}</p>
-<p class="stats"><span>出场生命 <b>{number(round(enemy['hp_then']))}</b></span><span>碰到 <b>{number(round(enemy['contact'], 1))}</b></span><span>速度 <b>{number(enemy['speed'])}</b></span><span>经验 <b>{enemy['xp']}</b></span></p>
-<p class="muted">{rhythm}。</p>{move_html}
+<p class="muted">{rhythm}。生命、碰到的伤害、经验看出场时间，见 <a href="#difficulty">boss 排期</a>。</p>{move_html}
 <details><summary>台词</summary><ul class="said">{said_html}</ul></details></article>"""
 
 
@@ -602,7 +612,7 @@ def how_section(data: dict) -> str:
     # The bosses past the fourth aren't among the spawner's events: the fifth at 10:00, one every 2
     # minutes after. Nothing else happens there since 0.4.6 (the crowd stepped up to 1.5 times
     # 0.3.29–0.4.5; the run was won 0.3.29–0.4.0).
-    rows += f'<li><span class="at">{clock(data["ten_minutes"])}</span>之后每 2 分钟再来一个 boss</li>'
+    rows += f'<li><span class="at">{clock(data["ten_minutes"])}</span>之后每 2 分钟一个 boss，单技能、双技能轮流</li>'
     if len(data["jobs"]) == 1:
         board = "<li>排行榜：0.4.0 起重新开榜，按撑了多久排，越久越前，撑过 1 分钟就上榜；每人留最好的一次，结算页写你的名次</li>"
     else:
@@ -616,7 +626,7 @@ def how_section(data: dict) -> str:
 <li>每两分钟来一个 boss，每天随机抽，打掉和升级一样选一张卡</li>
 <li>今日局：每天换一局，同一天每一局的职业、天气、boss 和规则卡都一样，升级卡每局都重新抽</li>
 <li>没有局外成长：同一天大家的开局都一样，比的是这一局怎么选</li>
-<li>没有通关，一直打到倒下，撑得越久越好，撑满 60 分钟自动结束。刷怪每 30 秒涨一档，8:00 起涨得快一倍多，不会突然跳；第 4 个 boss 之后每 2 分钟再来一个（从所有 boss 里随机抽）；怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%；撑过 5 分钟、15 分钟，撑到 20:00、30:00，撑满 60 分钟都有成就</li>
+<li>没有通关，一直打到倒下，撑得越久越好，撑满 60 分钟自动结束。刷怪每 30 秒涨一档，8:00 起涨得快一倍多，不会突然跳；boss 2:00 起每 2 分钟一个，单技能、双技能轮流；怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%；撑过 5 分钟、15 分钟，撑到 20:00、30:00，撑满 60 分钟都有成就</li>
 {board}
 <li>只有一个模式</li></ul>
 <h3>操作</h3><ul><li>手机：按住屏幕任意处拖动（可选陀螺仪）</li><li>电脑：WASD 或方向键</li></ul></article>

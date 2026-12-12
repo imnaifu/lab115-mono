@@ -510,12 +510,17 @@ func apply_orientation() -> void:
 
 # --- Enemies -------------------------------------------------------------------------------
 
-func spawn_enemy(type_name: String, at: Vector2) -> Enemy:
+## `stats` over its type's numbers: a boss's strength by its place in the run (BossKits.strength,
+## 0.8.9: health, speed, contact damage, experience).
+func spawn_enemy(type_name: String, at: Vector2, stats: Dictionary = {}) -> Enemy:
 	# The map's own crowd in place of the regular enemies (the map's MOB_SWAPS, .36): one place, so
 	# waves, rings and bosses' summons all get them.
 	type_name = Maps.current.MOB_SWAPS.get(type_name, type_name)
+	var data: Dictionary = Spawner.ENEMY_TYPES[type_name]
+	if not stats.is_empty():
+		data = data.merged(stats, true)
 	var enemy := Enemy.new()
-	enemy.setup(type_name, Spawner.ENEMY_TYPES[type_name], spawner.hp_scale())
+	enemy.setup(type_name, data, spawner.hp_scale())
 	enemy.game = self
 	rules.on_spawned(enemy)
 	enemy.position = at if enemy.ghostly else city.resolve(at, enemy.radius)

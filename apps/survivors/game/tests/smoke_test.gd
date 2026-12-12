@@ -20,8 +20,9 @@ extends SceneTree
 ## compare the weapons' damage share in the report), --perks=id:level,... (start with those
 ## passives, e.g. --perks=standup:5,cost_cut:5), --boss=type,... (bring those enemy types in
 ## next to the player at the start, e.g. --boss=deadline,pie_boss to watch their attacks),
-## --from=M (start the run at minute M, as 测试模式 does: e.g. --from=8 --boss=pie_boss to see a
-## last boss reach its second phase at 9:00; --seconds still counts from the start),
+## --boss-hp=S (those bosses come in with that share of their health, e.g. --boss-hp=0.49 to see
+## a double go straight into its second phase, BossKits.PHASE_TWO_HEALTH),
+## --from=M (start the run at minute M, as 测试模式 does; --seconds still counts from the start),
 ## --weather (start the map's weather as the run starts, as 测试模式's 天气 button does),
 ## --share (with --shots, also render the end screen's result image into the shots directory, or
 ## with --pause-at the pause screen's run-so-far image),
@@ -88,6 +89,11 @@ var _teleport: Variant = null
 var _all_weapons_level := 0
 var _perks := PackedStringArray()
 var _bosses := PackedStringArray()
+var _boss_hp_share := 1.0
+## The boss attacks seen this run, by shape (Game.boss_move), and the bosses that reached their
+## second phase: the report shows a double's both attacks coming and its phase two.
+var _boss_moves := {}
+var _summoned: Array[Enemy] = []
 var _from_minute := 0
 var _weather := false
 ## Kills by Game.TEN_MINUTES (-1 before): past it the crowd must keep dying (0.3.29).
@@ -152,6 +158,8 @@ func _initialize() -> void:
 			_perks = value.split(",")
 		elif arg.begins_with("--boss="):
 			_bosses = value.split(",")
+		elif arg.begins_with("--boss-hp="):
+			_boss_hp_share = clampf(float(value), 0.01, 1.0)
 		elif arg.begins_with("--from="):
 			_from_minute = int(value)
 		elif arg == "--weather":
@@ -285,9 +293,12 @@ func _process(_delta: float) -> bool:
 				_game.inventory_changed.emit()
 			if _from_minute > 0:
 				_game._fast_forward(_from_minute)
+			_game.boss_move.connect(func(form: String) -> void: _boss_moves[form] = _boss_moves.get(form, 0) + 1)
 			for i in _bosses.size():
 				var side := Vector2.from_angle(TAU * i / _bosses.size()) * 110.0
-				_game.spawn_enemy(_bosses[i], _game.player.position + side)
+				var boss := _game.spawn_enemy(_bosses[i], _game.player.position + side)
+				boss.hp = boss.max_hp * _boss_hp_share
+				_summoned.append(boss)
 			if _weather:
 				_game.test_weather()
 		Game.State.PAUSED:
@@ -593,7 +604,7 @@ func _report() -> int:
 			if _game.kills - _kills_at_clock < 50:
 				problems.append("only %d down in the %.0f s after 10:00" % [_game.kills - _kills_at_clock, _game.elapsed - Game.TEN_MINUTES])
 			# The fifth comes at 10:00 (a run started later skipped it and may meet none).
-			if _from_minute * 60.0 <= Game.TEN_MINUTES and _game.telemetry._bosses_seen < 5 - _game.rules.boss_times().filter(func(at: float) -> bool: return at < _from_minute * 60.0).size():
+			if _from_minute * 60.0 <= Game.TEN_MINUTES and _game.telemetry._bosses_seen < 5 - range(5).filter(func(order: int) -> bool: return _game.rules.boss_time(order) < _from_minute * 60.0).size():
 				problems.append("no boss after the fourth (%d seen)" % _game.telemetry._bosses_seen)
 		print("[smoke] 加班: %d down since 10:00, %d out now, %d bosses seen" % [_game.kills - maxi(_kills_at_clock, 0), _game.enemies.size(), _game.telemetry._bosses_seen])
 	elif _game.past_ten:
@@ -606,24 +617,59 @@ func _report() -> int:
 	# run ended under its cut-in). One more may be on its way, its BOSS_PICK_DELAY not yet up.
 	if _game.boss_picks + _game.queued_boss_picks + 1 < _game.telemetry._bosses_killed:
 		problems.append("%d bosses down but only %d picks" % [_game.telemetry._bosses_killed, _game.boss_picks + _game.queued_boss_picks])
-	# Each map's bosses as strong and as quick as their slot says (.78: .76 changed only the slots;
-	# 0.8.4: 硅谷's and the deleted maps' line-ups, Maps.boss_line_ups).
-	for bosses: Array in Maps.boss_line_ups():
-		for slot in bosses.size():
-			var data: Dictionary = Spawner.ENEMY_TYPES[bosses[slot]]
-			var stats: Dictionary = BossKits.SLOT_STATS[slot]
-			if data["hp"] != stats["hp"] or data["speed"] != stats["speed"]:
-				problems.append("%s isn't as its slot (BossKits.SLOT_STATS)" % bosses[slot])
+	# The two kinds (0.8.9): a single has one attack, a double two of two kinds; every boss's own
+	# numbers are its kind's first one's (a single the 2:00 one's, a double the 4:00 one's), and the
+	# singles' shapes all differ, as do the doubles' pairs.
+	var shapes := {}
+	for kind_ids: Array in [BossKits.SINGLES, BossKits.DOUBLES]:
+		for boss_id: String in kind_ids:
+			var attacks: Array = BossKits.KITS[boss_id]["attacks"]
+			var double := kind_ids == BossKits.DOUBLES
+			if attacks.size() != (2 if double else 1) or (double and attacks[0]["kind"] == attacks[1]["kind"]):
+				problems.append("%s has the wrong attacks for its kind" % boss_id)
+			var shape := "+".join(attacks.map(func(attack: Dictionary) -> String: return attack["form"]))
+			if shapes.has(shape):
+				problems.append("%s attacks as %s does" % [boss_id, shapes[shape]])
+			shapes[shape] = boss_id
+			var data: Dictionary = Spawner.ENEMY_TYPES[boss_id]
+			var stats: Dictionary = BossKits.SLOT_STATS[1 if double else 0]
+			if data["hp"] != stats["hp"] or data["speed"] != stats["speed"] or data["damage"] != stats["damage"] or data["xp"] != stats["xp"]:
+				problems.append("%s isn't as its kind's first (BossKits.SLOT_STATS)" % boss_id)
+	if BossKits.KITS.size() != BossKits.SINGLES.size() + BossKits.DOUBLES.size():
+		problems.append("a boss kit is neither a single nor a double")
 	# The run's draws (.99): the weather one of the maps', each boss one of its slot's.
 	var weathers := Maps.weathers().map(func(weather: Dictionary) -> String: return weather["id"])
 	if not weathers.has(_game.spawner.weather["id"]):
 		problems.append("weather %s isn't any map's" % _game.spawner.weather["id"])
-	for roll: String in _game.spawner.boss_rolls().split(","):
-		var boss_id := roll.get_slice(":", 1)
-		# At the day's rule's times (老板视察, 0.4.5) or BossKits.SLOT_AT.
-		var slot := _game.rules.boss_times().find(float(roll.get_slice(":", 0)))
-		if slot < 0 or BossKits.slot_of(boss_id) != slot:
-			problems.append("boss %s drawn at the wrong time" % roll)
+	# The run's bosses (0.8.9): one every 2 minutes at the day's rule's times (老板视察), a single
+	# then a double in turn, each as strong as its place (BossKits.strength), no repeat of a kind
+	# till all its eight have come, no two singles in a row of the same attack kind.
+	var planned: Array = _game.spawner._events.filter(func(event: Dictionary) -> bool: return event["kind"] == "elite")
+	var order_text := PackedStringArray()
+	for order in planned.size():
+		var event: Dictionary = planned[order]
+		order_text.append(event["type"])
+		if not is_equal_approx(event["at"], _game.rules.boss_time(order)):
+			problems.append("boss %d at %.0f s, not %.0f" % [order, event["at"], _game.rules.boss_time(order)])
+		if BossKits.is_double(event["type"]) != (order % 2 == 1):
+			problems.append("boss %d (%s) is the wrong kind" % [order, event["type"]])
+		if event.get("stats", {}) != BossKits.strength(order):
+			problems.append("boss %d (%s) isn't as strong as its place" % [order, event["type"]])
+		var round_start := order - (order / 2) % 8 * 2
+		for earlier in range(round_start, order, 2):
+			if planned[earlier]["type"] == event["type"]:
+				problems.append("boss %s again before its round of eight was out" % event["type"])
+		if order >= 2 and order % 2 == 0 and BossKits.kind_of(event["type"]) == BossKits.kind_of(planned[order - 2]["type"]):
+			# Allowed only when the round's last singles left no other kind.
+			if (order / 2) % 8 < 6:
+				problems.append("two %s singles in a row (%s, %s)" % [BossKits.kind_of(event["type"]), planned[order - 2]["type"], event["type"]])
+	print("[smoke] boss order=%s" % ",".join(order_text.slice(0, 10)))
+	if not _summoned.is_empty():
+		var phases := PackedStringArray()
+		for boss: Enemy in _summoned:
+			if is_instance_valid(boss):
+				phases.append("%s:%s" % [boss.type_name, "二阶段" if boss.phase_two else "一阶段"])
+		print("[smoke] boss moves=%s summoned=%s" % [_boss_moves, ", ".join(phases)])
 	print("[smoke] weather=%s parcels opened=%d of %d come down rooms won/lost=%d/%d of %d desks %d" % [_game.spawner.weather["id"],
 		_game.map_objects.parcels_opened, _game.map_objects.appeared["parcel"], _game.map_objects.rooms_won, _game.map_objects.rooms_lost,
 		_game.map_objects.appeared["room"], _game.map_objects.appeared["desk"]])

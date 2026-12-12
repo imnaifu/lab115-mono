@@ -5,11 +5,13 @@ extends Node2D
 ## use the grid Game rebuilt this frame.
 ##
 ## Bosses (.45, the user's design; BossKits) have a fixed loop: walk at the player for
-## BossKits.WALK_SECONDS (counted while on screen), then one attack, then walk again; the last
-## boss of a map has two attacks and takes them in turn. Nothing is random. Each attack is one of
+## BossKits.WALK_SECONDS (counted while on screen), then one attack, then walk again; a double
+## (BossKits.DOUBLES; the last of a map's line-up until 0.8.9) has two attacks and takes them in
+## turn. Nothing is random. Each attack is one of
 ## three kinds (MeleeAttack, PlacedAttack, RangedAttack); its red shapes are drawn on the boss's
-## telegraph canvas, above the crowd. At BossKits.PHASE_TWO_AT the last boss stands for a moment,
-## can't be hurt, says its line, and from then on its attacks reach further (BossAttack.boost).
+## telegraph canvas, above the crowd. With half its health gone (BossKits.PHASE_TWO_HEALTH, 0.8.9;
+## 9:00 before) a boss with two attacks stands for a moment, can't be hurt, says its line, and from
+## then on its attacks reach further (BossAttack.boost).
 ## A boss says its lines in a bubble over its head: arriving, attacking, at its second phase.
 ## (Until .44 bosses drew moves and affixes at random each run; the user wanted them simple.)
 
@@ -100,7 +102,7 @@ var slow_scale := 1.0
 var bracing := false
 ## How high a leaping boss is off the ground (MeleeAttack); up there it touches nobody.
 var lift := 0.0
-## The last boss past BossKits.PHASE_TWO_AT.
+## A two-attack boss past half its health (BossKits.PHASE_TWO_HEALTH).
 var phase_two := false
 
 var _knockback := Vector2.ZERO
@@ -260,7 +262,8 @@ func _tick_kit(delta: float) -> void:
 	if not _arrived and _on_screen():
 		_arrived = true
 		say(_lines().get("arrive", ""))
-	if not phase_two and _attacks.size() > 1 and game.elapsed >= BossKits.PHASE_TWO_AT:
+	# Half its health gone (0.8.9; 9:00 by the clock before, when only the 8:00 boss had two attacks).
+	if not phase_two and _attacks.size() > 1 and hp > 0.0 and hp <= max_hp * BossKits.PHASE_TWO_HEALTH:
 		_enter_phase_two()
 
 
@@ -295,7 +298,8 @@ func _use_attacks(delta: float, velocity: Vector2) -> Vector2:
 	return Vector2.ZERO if _attack.busy() else velocity
 
 
-## 9:00: it stops what it is doing, can't be hurt for a moment, and its attacks grow.
+## Half its health gone (9:00 until 0.8.9): it stops what it is doing, can't be hurt for a moment,
+## and its attacks grow.
 func _enter_phase_two() -> void:
 	phase_two = true
 	_guard_left = BossKits.PHASE_TWO_GUARD

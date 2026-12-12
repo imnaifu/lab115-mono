@@ -42,7 +42,6 @@ const KILLER_ROASTS := {
 	"traffic_flood": ["流量来了，人没扛住", "被流量冲走了"],
 	# Each map's own versions of the ones above (.36).
 	"annual_party": ["CEO 演讲听到一半，人先没了"],
-	"all_hands": ["全员大会开到一半，人先倒了"],
 	"zhongtai": ["被大中台压在了下面"],
 	"zhongtai_small": ["被大中台压在了下面"],
 	"monolith": ["被十年的巨石应用砸中"],
@@ -81,7 +80,6 @@ const KILLER_ROASTS := {
 	"fine_notice": ["被罚到破产"],
 	"fine_officer": ["红灯时动了一下，罚没了"],
 	"ep_expiry": ["准证到期，人也到期了"],
-	"apac_cut": ["被亚太区优化了"],
 	"thunderstorm": ["被午后雷暴劈中"],
 }
 ## By how long the run lasted (0.4.1: no win, so no lines about falling short of 10:00 — 倒在了 IPO

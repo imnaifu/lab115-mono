@@ -59,7 +59,8 @@ const LIST := [
 	{"id": "boss_kills_50", "tier": "silver", "art": "elimination", "group": "战斗", "name": "boss 收割机", "text": "累计打掉 50 个 boss", "goal": 50},
 	{"id": "three_thousand", "tier": "gold", "art": "ach_skull_pile", "group": "战斗", "name": "三千人斩", "text": "一局打死 3000 个怪"},
 	{"id": "endless_bosses", "tier": "gold", "art": "investor", "group": "战斗", "name": "加班费", "text": "一局打掉 10 个 boss"},
-	{"id": "bosses_every", "tier": "gold", "art": "ach_magnifier", "group": "战斗", "name": "老板全见过", "text": "20 种 boss 每种都打掉过", "goal": 20},
+	# 16 since 0.8.9 (20 before; four bosses that only repeated another's attacks went, BossKits).
+	{"id": "bosses_every", "tier": "gold", "art": "ach_magnifier", "group": "战斗", "name": "老板全见过", "text": "16 种 boss 每种都打掉过", "goal": 16},
 	{"id": "kills_100k", "tier": "gold", "art": "ach_skull_crown", "group": "战斗", "name": "十万人斩", "text": "累计打死 100000 个怪", "goal": 100000},
 	{"id": "boss_kills_200", "tier": "gold", "art": "ach_crosshair", "group": "战斗", "name": "老板杀手", "text": "累计打掉 200 个 boss", "goal": 200},
 	{"id": "max_weapon", "tier": "bronze", "art": "ach_wrench_star", "group": "武器和技能", "name": "技术专家", "text": "一局有一把武器升到满级"},
@@ -347,7 +348,7 @@ static func progress(id: String) -> Array:
 		"endless_all_jobs":
 			done = (Progress.stat("endless_jobs", []) as Array).size()
 		"all_bosses", "bosses_every":
-			done = (Progress.stat("bosses", []) as Array).size()
+			done = _still_about(PackedStringArray(Progress.stat("bosses", []))).size()
 		"runs_10":
 			done = Progress.stat("runs", 0)
 		"days_7", "days_30":
@@ -510,9 +511,9 @@ func on_boss_killed(type_id: String) -> void:
 	_bosses[type_id] = true
 	_boss_kills += 1
 	_unlock("first_boss")
-	if _all_bosses().size() >= data("all_bosses")["goal"]:
+	if _still_about(_all_bosses()).size() >= data("all_bosses")["goal"]:
 		_unlock("all_bosses")
-	if _all_bosses().size() >= data("bosses_every")["goal"]:
+	if _still_about(_all_bosses()).size() >= data("bosses_every")["goal"]:
 		_unlock("bosses_every")
 	# 趁老板午睡 (0.8.0): down while a 午休 holds everyone still.
 	if _game.nap_left > 0.0:
@@ -681,13 +682,23 @@ static func longest_streak(days: Array) -> int:
 	return best
 
 
-## Boss types killed in any run so far, this one included.
+## Boss types killed in any run so far, this one included. Only the bosses there still are count
+## towards 「boss 克星」 and 「老板全见过」 (_still_about), the four that went in 0.8.9 no longer.
 func _all_bosses() -> PackedStringArray:
 	var all := PackedStringArray(Progress.stat("bosses", []))
 	for type_id: String in _bosses:
 		if not all.has(type_id):
 			all.append(type_id)
 	return all
+
+
+## The bosses among `ids` that a run can still meet (BossKits.SINGLES and DOUBLES).
+static func _still_about(ids: PackedStringArray) -> PackedStringArray:
+	var kept := PackedStringArray()
+	for type_id: String in ids:
+		if BossKits.SINGLES.has(type_id) or BossKits.DOUBLES.has(type_id):
+			kept.append(type_id)
+	return kept
 
 
 func _unlock(id: String) -> void:

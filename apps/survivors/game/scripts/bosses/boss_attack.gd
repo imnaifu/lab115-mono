@@ -89,7 +89,7 @@ func background(delta: float) -> void:
 			_go_off(zone)
 
 
-## The second phase (BossKits.PHASE_TWO_AT): bigger, wider, more.
+## The second phase (BossKits.PHASE_TWO_HEALTH: half the boss's health gone): bigger, wider, more.
 func boost(overrides: Dictionary) -> void:
 	config.merge(overrides, true)
 
