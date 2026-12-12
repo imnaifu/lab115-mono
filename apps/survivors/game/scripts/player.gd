@@ -161,7 +161,7 @@ func _process(delta: float) -> void:
 		direction = input_override
 	else:
 		var keys := Input.get_vector("move_left", "move_right", "move_up", "move_down")
-		direction = (keys + touch_direction + Tilt.direction()).limit_length(1.0)
+		direction = (keys + touch_direction).limit_length(1.0)
 	velocity = direction * move_speed * (Ultimates.BOOST_SPEED if boost_left > 0.0 else 1.0)
 	boost_left = maxf(0.0, boost_left - delta)
 	_immune_note_left -= delta

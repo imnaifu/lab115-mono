@@ -21,7 +21,8 @@ extends RefCounted
 ## - load_abandoned (sent by the page, .30): a page hidden or closed before game_ready, with `ms`
 ##   waited and the download's `progress` in percent (-1 unknown). A phone that only switched
 ##   apps for a moment sends it too: the same `page`'s game_ready shows it came back.
-## - run_start: `job` (Jobs), device, screen, orientation, language, tilt, sound and music, runs played before,
+## - run_start: `job` (Jobs), device, screen, orientation, language, tilt (until 0.8.10, when tilt
+##   steering went; always false in the 60 days before), sound and music, runs played before,
 ##   `from` (the link's ?from=, e.g. "share" for the result image's QR code), and for a page's
 ##   first run `page_ms`, how long after the page opened it started; from .19, `stamps` and
 ##   `achievements`, how many landmarks this device has checked in at and achievements earned
@@ -234,7 +235,6 @@ func start() -> void:
 		"screen": "%dx%d" % [screen.x, screen.y],
 		"orientation": _orientation(),
 		"lang": Lang.current(),
-		"tilt": Tilt.enabled(),
 		"sound": Sound.sfx_enabled(),
 		"music": Sound.music_enabled(),
 		"runs_before": runs_before,

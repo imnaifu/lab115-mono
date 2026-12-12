@@ -7,8 +7,10 @@ extends VBoxContainer
 
 signal photo_pressed
 
-## The lanyard and clip, drawn like the face as the game runs, in the logo's colours.
-const LANYARD_SVG := """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 64">
+## The lanyard and clip, drawn like the face as the game runs, in the logo's colours. The box
+## starts at y −10 (0.8.10; 0 until then): the strap's arc tops out at y 0 and its 16-wide outline
+## at −8, which the box cut off flat (the user: 工牌上面的拉链被截断了).
+const LANYARD_SVG := """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -10 120 74">
 <g fill="none" stroke-linecap="round" stroke-linejoin="round">
 <path d="M44 58 L30 10 Q60 -10 90 10 L76 58" stroke="#2f3542" stroke-width="16"/>
 <path d="M44 58 L30 10 Q60 -10 90 10 L76 58" stroke="#5b9cff" stroke-width="7"/>
@@ -39,7 +41,7 @@ func _init(width: float, photo_size: float) -> void:
 	lanyard.texture = _lanyard_texture()
 	lanyard.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	lanyard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	lanyard.custom_minimum_size = Vector2(width * 0.42, width * 0.42 * 64.0 / 120.0)
+	lanyard.custom_minimum_size = Vector2(width * 0.42, width * 0.42 * 74.0 / 120.0)
 	lanyard.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	lanyard.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(lanyard)

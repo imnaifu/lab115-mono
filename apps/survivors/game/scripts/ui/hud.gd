@@ -78,13 +78,6 @@ const RANKING_ROWS := 3
 ## How the last hit landed (Telemetry.last_hurt_how), for the result's 凶手 line when the killer has
 ## no line of its own to say (a boss says its BossKits "kill" line instead).
 const KILL_CAUSES := {"charge": "被冲过来撞倒", "bullet": "被子弹命中", "heat": "被热晕了"}
-## Settings-screen hint for each Tilt.state().
-const TILT_HINTS := {
-	"asking": "请在弹窗里允许访问动作与方向",
-	"retry": "再点一下屏幕来授权",
-	"denied": "没有权限：请在浏览器设置里允许动作与方向",
-	"unsupported": "这台设备不支持",
-}
 ## The cloud save's state on the settings and the 云存档 page, one per Cloud.Status.
 const CLOUD_STATUS_TEXT := [
 	"这个版本不连云端，进度只存在这台设备上",
@@ -156,7 +149,6 @@ var _boss_more: Label
 var _boss_progress: ProgressBar
 var _kills_label: Label
 var _pause_button: Button
-var _recalibrate_button: Button
 var _weapon_slots: Array[Panel] = []
 var _passive_slots: Array[Panel] = []
 var _toast: PanelContainer
@@ -259,7 +251,6 @@ var _badge_title: Label
 var _badge_tween: Tween
 var _badge_queue: Array = []
 var _badge_current: Array = []
-var _tilt_hint: Label
 var _shown_state := -1
 ## Brightens the XP bar for a moment whenever XP comes in, so picking up a star registers.
 var _xp_flash := 0.0
@@ -380,13 +371,12 @@ func _process(delta: float) -> void:
 	# Only during play: under a dialog it shows through the scrim, behind the dialog's title.
 	_top_bar.visible = state == Game.State.PLAYING
 	_pause_button.visible = state == Game.State.PLAYING
-	_recalibrate_button.visible = state == Game.State.PLAYING and Tilt.enabled()
 	_level_up_overlay.visible = state == Game.State.LEVEL_UP
 	_pause_overlay.visible = state == Game.State.PAUSED
 	_end_overlay.visible = state == Game.State.ENDED
 	_warning.visible = _warning.visible and state == Game.State.PLAYING
 	_move_hint.visible = state == Game.State.PLAYING and not game.has_moved and game.elapsed > MOVE_HINT_AFTER \
-		and game.runs_before < MOVE_HINT_RUNS and not Tilt.enabled() and not _warning.visible
+		and game.runs_before < MOVE_HINT_RUNS and not _warning.visible
 	if _move_hint.visible:
 		_move_hint.modulate.a = 0.75 + 0.25 * sin(_clock * 5.0)
 	if state != Game.State.TITLE and state != Game.State.PAUSED:
@@ -402,11 +392,6 @@ func _process(delta: float) -> void:
 	_collection_overlay.visible = _collection_open
 	_settings_overlay.visible = _settings_open
 	_save_overlay.visible = _save_open
-	if _settings_open and _tilt_hint != null:
-		# Why tilt steering can't work yet only matters while it's switched on.
-		var tilt_state := Tilt.state()
-		_tilt_hint.visible = Tilt.enabled() and TILT_HINTS.has(tilt_state)
-		_tilt_hint.text = TILT_HINTS.get(tilt_state, "")
 	if state != _shown_state:
 		_shown_state = state
 		if state != Game.State.PLAYING:
@@ -719,9 +704,7 @@ func _build_top_bar() -> void:
 	_kills_label = UiKit.label("0", 11, "display")
 	kills_row.add_child(_kills_label)
 	buttons.add_child(kills)
-	# Re-zeroes tilt steering mid-run, without pausing (resuming re-zeroes it anyway).
-	_recalibrate_button = UiKit.round_button("phone_tilt", _recalibrate_tilt)
-	buttons.add_child(_recalibrate_button)
+	# The 校准 button for tilt steering sat here until 0.8.10, when tilt went (the user: 陀螺仪能力去掉吧).
 	_pause_button = UiKit.round_button("pause", game.set_paused.bind(true))
 	buttons.add_child(_pause_button)
 	_top_right = right
@@ -957,11 +940,6 @@ func _update_boss_bar() -> void:
 	_boss_more.text = "+%d" % others if others > 0 else ""
 	_boss_more.visible = others > 0
 	_boss_progress.value = maxf(boss.hp, 0.0) / boss.max_hp
-
-
-func _recalibrate_tilt() -> void:
-	Tilt.calibrate()
-	_show_toast("已按现在的角度重新校准")
 
 
 func _refresh_inventory() -> void:
@@ -2185,16 +2163,9 @@ func _show_pause() -> void:
 	if TestMode.on:
 		actions.add_child(_test_buttons())
 
-	var recalibrate: Label = null
-	if Tilt.enabled():
-		recalibrate = UiKit.label("继续时会按那时拿手机的角度重新校准", 11, "muted")
-		recalibrate.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-
 	if portrait:
 		column.add_child(build)
 		column.add_child(stats)
-		if recalibrate != null:
-			column.add_child(recalibrate)
 		column.add_child(UiKit.filler())
 		column.add_child(actions)
 	else:
@@ -2207,8 +2178,6 @@ func _show_pause() -> void:
 		side.custom_minimum_size = Vector2(250, 0)
 		body.add_child(side)
 		side.add_child(stats)
-		if recalibrate != null:
-			side.add_child(recalibrate)
 		side.add_child(UiKit.filler())
 		side.add_child(actions)
 	_focus(resume)
@@ -2609,13 +2578,8 @@ func _open_settings() -> void:
 		feedback_row.add_child(feedback_note)
 		feedback_row.move_child(feedback_note, feedback_row.get_child_count() - 2)
 		general.append(feedback_row)
+	# The 陀螺仪 switch and its note went in 0.8.10 (the user: 陀螺仪能力去掉吧，设置也是).
 	var switches: Array[Control] = []
-	_tilt_hint = null
-	if Tilt.available():
-		switches.append(_switch_row("陀螺仪", "倾斜手机来走位（iOS 需点一下授权）", Tilt.enabled(), Tilt.set_enabled))
-		_tilt_hint = UiKit.label("", 12, "strong", Art.BOSS_RED)
-		_tilt_hint.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		switches.append(_tilt_hint)
 	switches.append(_switch_row("音效", "连续捡星星时音调逐个升高", Sound.sfx_enabled(), Sound.set_sfx_enabled))
 	switches.append(_switch_row("音乐", "标题和战斗各一首循环曲", Sound.music_enabled(), Sound.set_music_enabled))
 
@@ -2636,21 +2600,6 @@ func _open_settings() -> void:
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		right.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
 		body.add_child(right)
-
-	if Tilt.available():
-		var note := UiKit.panel(UiKit.box(Art.SKY_LIGHT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(12, 8, 12, 8)))
-		var note_row := HBoxContainer.new()
-		note_row.add_theme_constant_override("separation", 8)
-		note_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		note.add_child(note_row)
-		var info := UiKit.icon("ui_info", 16, Art.LINK)
-		info.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-		note_row.add_child(info)
-		var note_text := UiKit.label("开了陀螺仪后，右上角会多一个「校准」按钮：以开局时拿手机的角度为准，倾斜 18° 跑满速。", 12)
-		note_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-		note_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		note_row.add_child(note_text)
-		column.add_child(note)
 
 	column.add_child(UiKit.filler())
 	var done := UiKit.primary_button("完成", _close_settings)
@@ -2762,8 +2711,8 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	# face (the user: 人物头像不要用职业); its photo, and 换头像 under it, open the 换头像 page.
 	var has_name := Leaderboard.has_name()
 	# 210 × 112 in 0.8.0, 160 × 84 (150 × 72 sideways) in 0.8.1 (the user: 个人页工牌有点太大了, then
-	# 工牌再小点).
-	var badge := StaffBadge.new(132.0 if portrait else 124.0, 60.0 if portrait else 52.0)
+	# 工牌再小点), 132 × 60 (124 × 52) in 0.8.2, and smaller again in 0.8.10 (工牌再小一点).
+	var badge := StaffBadge.new(116.0 if portrait else 108.0, 52.0 if portrait else 46.0)
 	badge.set_face(_my_face())
 	badge.set_person(cloud.display_name if has_name else "", "还没有昵称")
 	badge.set_lines(_badge_lines())

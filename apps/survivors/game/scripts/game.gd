@@ -326,7 +326,6 @@ func _ready() -> void:
 	TestMode.check()
 	View25D.check()
 	Lang.setup()
-	Tilt.setup()
 	Cloud.setup()
 	_star_hint_done = Settings.get_value("star_hint_shown", false)
 	runs_before = Settings.get_value("runs_played", 0)
@@ -503,7 +502,6 @@ func apply_orientation() -> void:
 		window.content_scale_aspect = aspect
 	screen_turned = turned
 	player.set_screen_turned(turned)
-	Tilt.set_screen_turned(turned)
 	# After the content scale change has resized the visible rect.
 	hud.call_deferred("fit_screen", turned)
 
@@ -1519,9 +1517,6 @@ func _begin_run() -> void:
 	elif TestMode.start_minute > 0:
 		_fast_forward(TestMode.start_minute)
 	Sound.music("battle")
-	Tilt.calibrate()
-	if Tilt.enabled():
-		announce("倾斜手机就能移动，前后以现在的角度为准")
 
 
 ## Seeds the run's streams from today's seed (Daily), and notes the day.
@@ -1585,8 +1580,6 @@ func set_paused(value: bool) -> void:
 	elif not value and state == State.PAUSED:
 		state = State.PLAYING
 		get_tree().paused = false
-		# The phone may be held differently after a break; re-zero the tilt.
-		Tilt.calibrate()
 
 
 func restart() -> void:
