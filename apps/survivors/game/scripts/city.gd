@@ -15,7 +15,9 @@ extends Node2D
 ##
 ## 硅谷 since 0.7.0 is nothing of the Bay Area's (BayArea): a campus everywhere, with a 园区大道 in
 ## place of the freeways (a FREEWAYS entry with `avenue`: painted as a campus road, billboards
-## beside it), no railway, company stone signs and campus scenery on the lawns.
+## beside it), no railway, campus scenery on the lawns. The companies' stone signs, big logos,
+## roof signs and shuttle colours went in 0.8.11 (the user: 大厂那些标都去掉，分辨率太低了，加一些办公楼，
+## 小房子之类的): a smaller building stands where a big logo did (_place_lawn_building).
 ##
 ## The base of each building, tree trunks and the water are solid: resolve() pushes a body out
 ## of them. Only a building's base blocks, so you can walk behind the rest of it (it fades
@@ -48,8 +50,6 @@ const RUNWAY_HALF := 26.0
 const RUNWAY := Color("8e949e")
 ## The sand between land and water.
 const SAND_EDGE := 12.0
-## The campus signs on the lawn are the rooftop signs this much bigger.
-const CAMPUS_SIGN_SCALE := 1.9
 ## The 园区大道 (0.7.0): a planted strip down the middle and a green bike lane along each side, inside
 ## the same width as a freeway (the cars keep to Traffic.LANE_OFFSET either side of the middle).
 const MEDIAN_HALF := 4.0
@@ -59,14 +59,13 @@ const BIKE_LANE_COLOR := Color("a8d8a0")
 ## Campus scenery (0.7.0) stands at least this far from the block's tree and from each other, so
 ## none hides another.
 const SCENE_CLEARANCE := 70.0
-## A company's headquarters on its own ("hq:<brand>" in a map's LANDMARKS, .77, the user: 不是只要
-## 一个总部的吗): one of the campus district's office towers, HQ_SCALE times the usual size, with
-## the company's sign on top.
-const HQ_STRUCTURE := "soco:midrise_bands"
-const HQ_SCALE := 1.5
-## It stands this far across its block from the west, clear of the check-in ring in front of the
-## mascot on the lawn (at 0.62).
-const HQ_X_SHARE := 0.28
+## A lawn building (0.8.11, _place_lawn_building): how far above the lawn's area its roof may still
+## reach, and the share of its drawing above its feet that counts (the soco-st canvases have air
+## at the top).
+const LAWN_TOP_MARGIN := 40.0
+const LAWN_DRAWN_SHARE := 0.8
+## A company's headquarters ("hq:<brand>" in a map's LANDMARKS, .77) and its campus
+## ("brand_row:<brand>") went in 0.8.11 with the companies' signs; no map had one since 0.7.0.
 
 ## How likely a row of buildings is to have a prop on the sidewalk in front of its west half,
 ## and its east half (.37: more of them, the user wanted each map's character to show on its
@@ -123,11 +122,13 @@ var _fading: Array = []
 var _solid_cells := {}
 var _missing_warned := false
 var _traffic: Traffic
-## The plane towing a banner while one is up (0.7.0, the map's BANNERS), when the next one comes
-## (Game.elapsed) and how many have flown, which says whose banner is next.
+## The plane towing a banner while one is up (0.7.0, the map's BANNERS), how many have flown,
+## which says whose banner is next, and the parcels waiting for one (send_parcel, 0.8.11: each
+## [where its fall starts, what lets it go]). Until 0.8.11 one flew at 0:45 and every 80 seconds,
+## bringing nothing.
 var _plane: BannerPlane
-var _next_plane_at := BannerPlane.FIRST_AT
 var _planes_flown := 0
+var _deliveries: Array = []
 ## The current map's check-in landmark blocks (Maps.current.STAMPS), for _density.
 var _stamp_blocks: Array[Vector2i] = []
 ## Whether the current map is open ground (OPEN_GROUND), and its edge (BOUNDS), or null for a map
@@ -157,8 +158,14 @@ func _process(delta: float) -> void:
 	_fly_plane(delta)
 
 
+## A parcel for the banner plane to bring (MapObjects, 0.8.11): its fall starts at `drop_from`,
+## `on_drop` lets it go. One plane at a time; the next waits for the sky to clear.
+func send_parcel(drop_from: Vector2, on_drop: Callable) -> void:
+	_deliveries.append([drop_from, on_drop])
+
+
 ## The banner plane (BannerPlane): flies only while the run is being played, so it waits out the
-## pauses and the level-up cards with everything else.
+## pauses and the level-up cards with everything else; one for each parcel (send_parcel).
 func _fly_plane(delta: float) -> void:
 	if game.state != Game.State.PLAYING:
 		return
@@ -167,14 +174,18 @@ func _fly_plane(delta: float) -> void:
 			_plane.queue_free()
 			_plane = null
 		return
+	if _deliveries.is_empty():
+		return
+	var delivery: Array = _deliveries.pop_front()
 	var banners: Array = Maps.current.get_script_constant_map().get("BANNERS", [])
-	if banners.is_empty() or game.elapsed < _next_plane_at:
+	if banners.is_empty():
+		# A map with no banners has no plane: the parcel just falls.
+		(delivery[1] as Callable).call()
 		return
 	_plane = BannerPlane.new()
 	game.effect_layer.add_child(_plane)
-	_plane.start(game, tr(banners[_planes_flown % banners.size()]))
+	_plane.start(game, tr(banners[_planes_flown % banners.size()]), delivery[0], delivery[1])
 	_planes_flown += 1
-	_next_plane_at = game.elapsed + BannerPlane.EVERY
 
 
 # --- Collision -----------------------------------------------------------------------------
@@ -595,13 +606,6 @@ func stamp_spot(block: Vector2i) -> Vector2:
 	var lawn_top := origin.y + ROAD_HALF + SIDEWALK + 50.0
 	if Maps.current.LAWN_LANDMARKS.has(block):
 		return Vector2(origin.x + BLOCK.x * 0.62, lawn_top + 90.0)
-	if String(Maps.current.LANDMARKS.get(block, "")).begins_with("brand_row:"):
-		var inner_left := origin.x + _road_reach_at(block.x, block.y) + 14.0
-		if Maps.railway_at(block.x, block.y):
-			inner_left += RAILWAY_OFFSET + RAILWAY_HALF
-		return Vector2(inner_left + 70.0, lawn_top + 40.0)
-	if String(Maps.current.LANDMARKS.get(block, "")).begins_with("hq:"):
-		return Vector2(origin.x + BLOCK.x * HQ_X_SHARE, origin.y + BLOCK.y - ROAD_HALF - SIDEWALK - 2.0)
 	return Vector2(origin.x + BLOCK.x / 2.0, origin.y + BLOCK.y - ROAD_HALF - SIDEWALK - 2.0)
 
 
@@ -652,14 +656,9 @@ func _populate(block: Vector2i) -> Dictionary:
 	var landmark: String = Maps.current.LANDMARKS.get(block, "")
 	if landmark.begins_with("art:"):
 		tallest = _place_landmark(content, landmark.trim_prefix("art:"), Vector2(origin.x + BLOCK.x / 2.0, street_y))
-	elif landmark.begins_with("hq:"):
-		tallest = _place_headquarters(content, landmark.trim_prefix("hq:"), Vector2(origin.x + BLOCK.x * HQ_X_SHARE, street_y))
-	elif landmark.begins_with("brand_row:"):
-		tallest = _place_row(content, rng, district, inner_left, inner_right, street_y, landmark.trim_prefix("brand_row:"), density)
-		_place_campus_sign(content, landmark.trim_prefix("brand_row:"), Vector2(inner_left + 70.0, lawn_top + 40.0))
 	elif not is_park and inner_right > inner_left and not _open_ground:
 		# Open ground (.52) has no rows of ordinary buildings, only its landmarks.
-		tallest = _place_row(content, rng, district, inner_left, inner_right, street_y, "", density)
+		tallest = _place_row(content, rng, district, inner_left, inner_right, street_y, density)
 	var lawn_landmark: String = Maps.current.LAWN_LANDMARKS.get(block, "")
 	if lawn_landmark != "":
 		_place_landmark(content, lawn_landmark, Vector2(origin.x + BLOCK.x * 0.62, lawn_top + 90.0))
@@ -677,10 +676,8 @@ func _populate(block: Vector2i) -> Dictionary:
 		scene_spots = _place_campus_scenes(content, rng, constants, Rect2(lawn_left + 30.0, lawn_top + 30.0,
 			inner_right - lawn_left - 60.0, lawn_bottom - lawn_top - 30.0))
 	if lawn_bottom - lawn_top > 30.0 and inner_right > lawn_left + 60.0:
-		_place_logo(content, rng, constants, Rect2(lawn_left + 30.0, lawn_top + 50.0,
+		_place_lawn_building(content, rng, constants, Rect2(lawn_left + 30.0, lawn_top + 50.0,
 			inner_right - lawn_left - 60.0, lawn_bottom - lawn_top - 50.0), scene_spots)
-	if inner_right > lawn_left + 60.0:
-		_place_monument(content, rng, constants, lawn_left + 30.0, inner_right - 30.0, street_y - 6.0)
 	if lawn_bottom - lawn_top > 30.0 and inner_right > inner_left:
 		for i in rng.randi_range(district["bushes"][0], district["bushes"][1]):
 			var spot := Vector2(rng.randf_range(inner_left, inner_right), rng.randf_range(lawn_top, lawn_bottom))
@@ -706,11 +703,8 @@ func _populate(block: Vector2i) -> Dictionary:
 ## A row of structures along the street, gaps between them, the district's tree in wide gaps,
 ## and a prop on the sidewalk now and then. Returns the tallest height, so the lawn behind
 ## knows where it ends.
-func _place_row(content: Dictionary, rng: RandomNumberGenerator, district: Dictionary, left: float, right: float, street_y: float, forced_brand: String, density: float) -> float:
+func _place_row(content: Dictionary, rng: RandomNumberGenerator, district: Dictionary, left: float, right: float, street_y: float, density: float) -> float:
 	var structures: Array = district["structures"]
-	# A company campus is office blocks wherever it is, not a row of branded family homes.
-	if forced_brand != "":
-		structures = Maps.current.DISTRICTS[Maps.current.CAMPUS_DISTRICT]["structures"]
 	if structures.is_empty():
 		return 0.0
 	var tallest := 0.0
@@ -723,11 +717,8 @@ func _place_row(content: Dictionary, rng: RandomNumberGenerator, district: Dicti
 		var size := _structure_size(spec, texture)
 		if cursor + size.x > right:
 			break
-		var brand := forced_brand
-		var brands: Array = district["brands"]
-		if brand == "" and not brands.is_empty() and spec.begins_with("soco:") and rng.randf() < district["brand_chance"]:
-			brand = brands[rng.randi() % brands.size()]
-		_place_structure(content, spec, texture, size, Vector2(cursor + size.x / 2.0, street_y), brand, [])
+		# No company sign on the roof since 0.8.11 (the district's `brands` and `brand_chance`).
+		_place_structure(content, spec, texture, size, Vector2(cursor + size.x / 2.0, street_y), [])
 		tallest = maxf(tallest, size.y)
 		var gap: float = maxf(MIN_GAP, rng.randf_range(district["gap"][0], district["gap"][1]) * lerpf(SPARSE_GAP_SCALE, DENSE_GAP_SCALE, density))
 		if district["tree"] != "" and gap > 24.0 and rng.randf() < 0.7:
@@ -747,26 +738,6 @@ func _place_row(content: Dictionary, rng: RandomNumberGenerator, district: Dicti
 	return tallest
 
 
-## A company's headquarters: one big office tower with its sign on top (HQ_STRUCTURE). Returns
-## its height, as _place_row does.
-func _place_headquarters(content: Dictionary, brand: String, feet: Vector2) -> float:
-	var texture := _structure_texture(HQ_STRUCTURE)
-	if texture == null:
-		return 0.0
-	var size := _structure_size(HQ_STRUCTURE, texture) * HQ_SCALE
-	_place_structure(content, HQ_STRUCTURE, texture, size, feet, brand, [])
-	return size.y
-
-
-## A big standalone version of a company's sign on the lawn in front of its campus.
-func _place_campus_sign(content: Dictionary, brand: String, feet: Vector2) -> void:
-	var holder := Node2D.new()
-	holder.position = feet
-	var brand_sign := BrandSign.new()
-	brand_sign.brand = Maps.current.BRANDS[brand]
-	brand_sign.scale = Vector2.ONE * CAMPUS_SIGN_SCALE
-	holder.add_child(brand_sign)
-	content["nodes"].append(_place(holder))
 
 
 ## A green overhead-style sign beside the freeway every other block, pointing each way; beside the
@@ -846,28 +817,34 @@ func _place_campus_scenes(content: Dictionary, rng: RandomNumberGenerator, const
 	return spots
 
 
-## A company's big logo (LogoSculpture, 0.8.2) on LOGO_CHANCE of the blocks, somewhere in `area`
-## clear of the block's campus scenery (`spots`, which it joins, so the trees keep clear of it
-## too): one of MONUMENT_BRANDS with an icon or a badge.
-func _place_logo(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, area: Rect2, spots: Array[Vector2]) -> void:
-	var brands: Array = (constants.get("MONUMENT_BRANDS", []) as Array).filter(func(id: String) -> bool:
-		var entry: Dictionary = Maps.current.BRANDS[id]
-		return (entry.has("icon") or entry.has("badge")) and City.shows_brand(id))
-	if brands.is_empty() or rng.randf() >= constants.get("LOGO_CHANCE", 0.0):
+## A smaller building on the lawn behind the row (0.8.11, where a company's big logo stood since
+## 0.8.2; the user: 大厂那些标都去掉，分辨率太低了，加一些办公楼，小房子之类的), on LAWN_BUILDING_CHANCE of
+## the blocks: one of LAWN_BUILDINGS at LAWN_BUILDING_SCALE, somewhere in `area` clear of the
+## lawn's scenery, its feet low enough that it stays on the lawn. On open ground (硅谷) it blocks
+## nothing, like the trees there (.52, the user: 哪里都能走): you walk behind it and it fades.
+## Draws from `rng` as the logo did, chance, kind, then the spot and its retries, so the lawn's
+## bushes and trees after it fall where they did.
+func _place_lawn_building(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, area: Rect2, spots: Array[Vector2]) -> void:
+	var kinds: Array = constants.get("LAWN_BUILDINGS", [])
+	if kinds.is_empty() or rng.randf() >= constants.get("LAWN_BUILDING_CHANCE", 0.0):
 		return
-	var id: String = brands[rng.randi() % brands.size()]
+	var spec: String = kinds[rng.randi() % kinds.size()]
 	var feet := Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
 	for retry in 3:
 		if _clear_of(feet, spots):
 			break
 		feet = Vector2(rng.randf_range(area.position.x, area.end.x), rng.randf_range(area.position.y, area.end.y))
-	if Maps.current.is_water(feet) or not _clear_of(feet, spots):
+	var texture := _structure_texture(spec)
+	if texture == null or Maps.current.is_water(feet) or not _clear_of(feet, spots):
 		return
-	var sculpture := LogoSculpture.new()
-	sculpture.brand = City.brand_entry(id)
-	sculpture.position = feet
+	var size := _structure_size(spec, texture) * float(constants.get("LAWN_BUILDING_SCALE", 1.0))
+	# Kept off the road behind the lawn: its roof may reach the lawn's top edge, not past it.
+	feet.y = maxf(feet.y, area.position.y - LAWN_TOP_MARGIN + size.y * LAWN_DRAWN_SHARE)
+	if feet.y > area.end.y:
+		return
+	feet.x = clampf(feet.x, area.position.x + size.x * 0.3, area.end.x - size.x * 0.3)
 	spots.append(feet)
-	content["nodes"].append(_place(sculpture))
+	_place_structure(content, spec, texture, size, feet, [], not _open_ground)
 
 
 ## The map's BRANDS entry `id` with its name in the run's language (0.8.2: the Chinese companies'
@@ -886,31 +863,11 @@ static func _clear_of(spot: Vector2, spots: Array[Vector2]) -> bool:
 	return true
 
 
-## A company's stone sign (MonumentSign, 0.7.0) on MONUMENT_CHANCE of the blocks, on the lawn just
-## behind the block's south road, between `left` and `right`: one of MONUMENT_BRANDS and a building
-## number. Walked through, like the billboards.
-func _place_monument(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, left: float, right: float, feet_y: float) -> void:
-	var brands: Array = (constants.get("MONUMENT_BRANDS", []) as Array).filter(
-		func(id: String) -> bool: return City.shows_brand(id))
-	if brands.is_empty() or rng.randf() >= constants.get("MONUMENT_CHANCE", 0.0):
-		return
-	var brand: String = brands[rng.randi() % brands.size()]
-	var number := rng.randi_range(1, 42)
-	var feet := Vector2(rng.randf_range(left, right), feet_y)
-	if Maps.current.is_water(feet):
-		return
-	var monument := MonumentSign.new()
-	monument.brand = City.brand_entry(brand)
-	monument.building = tr("%d 号楼") % number
-	monument.position = feet
-	content["nodes"].append(_place(monument))
-
-
 func _place_landmark(content: Dictionary, art: String, feet: Vector2) -> float:
 	var spec := "art:" + art
 	var texture := _structure_texture(spec)
 	var size := _structure_size(spec, texture)
-	_place_structure(content, spec, texture, size, feet, Maps.current.LANDMARK_BRANDS.get(art, ""), Maps.current.SOLID_SPANS.get(art, []))
+	_place_structure(content, spec, texture, size, feet, Maps.current.SOLID_SPANS.get(art, []))
 	return size.y
 
 
@@ -934,9 +891,9 @@ func _structure_size(spec: String, texture: Texture2D) -> Vector2:
 
 
 ## Puts a building or landmark down with its base centre at `feet`, makes its base solid (the
-## whole width, or only the `solid_spans` fractions of it), and tops it with a brand sign if
-## given.
-func _place_structure(content: Dictionary, spec: String, texture: Texture2D, size: Vector2, feet: Vector2, brand: String, solid_spans: Array) -> void:
+## whole width, or only the `solid_spans` fractions of it). (Until 0.8.11 it could top it with a
+## company's sign.)
+func _place_structure(content: Dictionary, spec: String, texture: Texture2D, size: Vector2, feet: Vector2, solid_spans: Array, solid := true) -> void:
 	var holder := Node2D.new()
 	holder.position = feet
 	var sprite := Sprite2D.new()
@@ -945,23 +902,19 @@ func _place_structure(content: Dictionary, spec: String, texture: Texture2D, siz
 	# Anchored at the bottom centre so y-sorting uses the building's base.
 	sprite.offset = Vector2(0, -texture.get_size().y / 2.0)
 	holder.add_child(sprite)
-	if brand != "":
-		var brand_sign := BrandSign.new()
-		brand_sign.brand = Maps.current.BRANDS[brand]
-		brand_sign.position = Vector2(0, -size.y + 1.0)
-		holder.add_child(brand_sign)
 	content["nodes"].append(_place(holder))
 
 	var drawn := Rect2(feet.x - size.x / 2.0, feet.y - size.y, size.x, size.y)
 	var spans: Array = solid_spans if not solid_spans.is_empty() else [[0.0, 1.0]]
 	var inset := ART_INSET if spec.begins_with("art:") else 0.0
-	for span: Array in spans:
+	# Not `solid` (0.8.11's lawn buildings on open ground): drawn and fading, blocking nothing.
+	for span: Array in (spans if solid else []):
 		var from: float = drawn.position.x + size.x * maxf(span[0], inset)
 		var to: float = drawn.position.x + size.x * minf(span[1], 1.0 - inset)
 		var depth := minf(FOOTPRINT_DEPTH, size.y)
-		var solid := Rect2(from, drawn.end.y - depth, to - from, depth)
-		content["solids"].append(solid)
-		_file_solid(solid, true)
+		var footprint := Rect2(from, drawn.end.y - depth, to - from, depth)
+		content["solids"].append(footprint)
+		_file_solid(footprint, true)
 	var entry := [holder, drawn]
 	content["fading"].append(entry)
 	_fading.append(entry)
@@ -1005,9 +958,27 @@ func _fade_buildings(delta: float) -> void:
 	for entry: Array in _fading:
 		var holder: Node2D = entry[0]
 		var drawn: Rect2 = entry[1]
-		var behind := player_at.y < drawn.end.y and player_at.y + Player.SIZE / 2.0 > drawn.position.y \
-			and player_at.x > drawn.position.x and player_at.x < drawn.end.x
+		var behind := _hidden_behind(player_at, drawn)
 		holder.modulate.a = move_toward(holder.modulate.a, BEHIND_ALPHA if behind else 1.0, delta * 4.0)
+
+
+## Whether the player at `player_at` is behind a building drawn over `drawn` (its feet on its
+## bottom edge). In 2D, inside that box; in 2.5D (0.8.11, with buildings on 硅谷's lawns) where
+## the building stands up on the screen: north of its feet and within its picture there, which
+## reaches further back than the box (the ground is foreshortened, the building isn't).
+func _hidden_behind(player_at: Vector2, drawn: Rect2) -> bool:
+	if player_at.y >= drawn.end.y:
+		return false
+	var view := View25D.live
+	if view == null:
+		return player_at.y + Player.SIZE / 2.0 > drawn.position.y \
+			and player_at.x > drawn.position.x and player_at.x < drawn.end.x
+	var feet := Vector2(drawn.get_center().x, drawn.end.y)
+	var base := view.to_screen(feet)
+	var top := view.to_screen(feet, drawn.size.y)
+	var half_width := absf(view.to_screen(feet + Vector2(drawn.size.x / 2.0, 0.0)).x - base.x)
+	var body := view.to_screen(player_at, Player.SIZE / 2.0)
+	return absf(body.x - base.x) < half_width and body.y > top.y and body.y < base.y
 
 
 ## _noise for the moving scenery (Traffic).

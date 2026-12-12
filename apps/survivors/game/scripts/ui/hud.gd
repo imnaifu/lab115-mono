@@ -47,6 +47,10 @@ const BOSS_BAR_WIDTH := 110.0
 const BOSS_BAR_WIDTH_PORTRAIT := 80.0
 ## Level-up cards side by side when there are more than three of them (luck's extra card).
 const LEVEL_UP_CARD_MIN_WIDTH := 112.0
+## A rarer level-up card's edge (0.8.11; UiKit.OUTLINE_HEAVY before), and the rarity it glows from
+## (3, 史诗).
+const RARITY_CARD_EDGE := 4
+const RARITY_GLOW_FROM := 3
 ## The next-boss countdown under the clock shows this many seconds ahead.
 const NEXT_BOSS_WARNING := 20.0
 ## How long the 昵称 dialog waits after the last keystroke before asking the server (.97).
@@ -1850,6 +1854,18 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 ## A level-up choice: a wide row in portrait, a tall card side by side in landscape (`narrow`
 ## when four or five share the row). A recommended card stands out the way the main button
 ## does, on a hard shadow, with 推荐 on its corner. A card rarer than 普通 has a heavy outline in
+## A rarer card's box (0.8.11): `background` (its rarity's tint), a RARITY_CARD_EDGE edge in the
+## rarity's colour, raised on its bottom edge when it's 推荐, and from 史诗 up a glow in that colour.
+func _rarity_card_box(rarity: int, background: Color, recommended: bool, padding: Vector4) -> StyleBoxFlat:
+	var style := UiKit.box(background, Art.RARITY_EDGE[rarity], RARITY_CARD_EDGE, UiKit.RADIUS_CARD, padding)
+	if recommended:
+		style.border_width_bottom = RARITY_CARD_EDGE + UiKit.SHADOW_DROP
+	if rarity >= RARITY_GLOW_FROM:
+		style.shadow_color = Color(Art.RARITY_EDGE[rarity], 0.55)
+		style.shadow_size = 10
+	return style
+
+
 ## its rarity's colour (Art.RARITY_EDGE), a tag with the rarity's name and a line saying what it
 ## adds (Upgrades.rarity_line).
 func _make_card(choice: Dictionary, index: int, portrait: bool, narrow: bool, crowded: bool) -> Button:
@@ -1865,12 +1881,16 @@ func _make_card(choice: Dictionary, index: int, portrait: bool, narrow: bool, cr
 	var padding := Vector4.ONE * inset
 	var normal := UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_CARD, padding)
 	var hover := UiKit.box(Art.PAPER, Art.LINE_STRONG, UiKit.OUTLINE, UiKit.RADIUS_CARD, padding)
-	if recommended:
+	# 0.8.11 (the user: 非普通卡颜色突出一点): a rarer card is filled with its rarity's tint, a
+	# thicker edge in its colour, and 史诗 and 传说 glow in it. The rarity wins over 推荐 now (until
+	# 0.8.10 a recommended card's ink outline hid its rarity); 推荐 keeps its raised bottom edge and
+	# its tag on the right.
+	if rarity > 0:
+		normal = _rarity_card_box(rarity, Art.RARITY_FILL[rarity], recommended, padding)
+		hover = _rarity_card_box(rarity, Art.RARITY_FILL[rarity].lerp(Art.PAPER, 0.5), recommended, padding)
+	elif recommended:
 		normal = UiKit.raised(Art.PAPER, UiKit.RADIUS_CARD, padding)
 		hover = UiKit.raised(Art.PAPER_SOFT, UiKit.RADIUS_CARD, padding)
-	elif rarity > 0:
-		normal = UiKit.box(Art.PAPER, Art.RARITY_EDGE[rarity], UiKit.OUTLINE_HEAVY, UiKit.RADIUS_CARD, padding)
-		hover = UiKit.box(Art.PAPER_SOFT, Art.RARITY_EDGE[rarity], UiKit.OUTLINE_HEAVY, UiKit.RADIUS_CARD, padding)
 	card.add_theme_stylebox_override("normal", normal)
 	card.add_theme_stylebox_override("hover", hover)
 	card.add_theme_stylebox_override("pressed", UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE_HEAVY, UiKit.RADIUS_CARD, padding))
@@ -1983,9 +2003,9 @@ func _make_card(choice: Dictionary, index: int, portrait: bool, narrow: bool, cr
 
 	# The rarity's name on the top-left corner (推荐 takes the right one).
 	if rarity > 0:
-		var rarity_corner := UiKit.tag(Upgrades.RARITIES[rarity]["name"], Art.RARITY_FILL[rarity], Art.RARITY_INK[rarity], UiKit.OUTLINE, 12)
+		var rarity_corner := UiKit.tag(Upgrades.RARITIES[rarity]["name"], Art.RARITY_FILL[rarity], Art.RARITY_INK[rarity], UiKit.OUTLINE, 14)
 		rarity_corner.offset_left = 12
-		rarity_corner.offset_top = -11
+		rarity_corner.offset_top = -13
 		card.add_child(rarity_corner)
 
 	if recommended:

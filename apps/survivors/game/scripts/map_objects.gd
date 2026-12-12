@@ -19,7 +19,11 @@ extends Node2D
 ## often: 奶茶断供, 全员开会, 工位翻倍; Rules.seconds_between), within the screen (_drop_spot), and waits
 ## its WAITS before it goes, blinking its last BLINK_SECONDS; a room's or a desk's clock stops while
 ## the player stands in it. A parcel first falls for PARCEL_DROP_WARN over a ring of PARCEL_DROP_RING
-## on the ground (the parcels' warm yellow, not a boss move's red). .99–0.4.5 all were laid about the
+## on the ground (the parcels' warm yellow, not a boss move's red); since 0.8.11 (the user: 快递跟着
+## 飞机一起，带个降落伞，让飞机扔下来 / 广告飞机取消，快递就用广告那个飞机) the banner plane brings it
+## first (City.send_parcel, state "aloft", nothing shown on the ground yet) and lets it go over its
+## spot, and it comes down under a parachute (parcel_parachute), drifting a little, landing as a
+## plain parcel. Its spot is drawn when it's due, as before, so the day's draws are the same. .99–0.4.5 all were laid about the
 ## map at the start, apart from each other, the landmarks and the start: ten parcels (another turning
 ## up 60 seconds after one was opened, at least 500 from the player), three rooms and three desks,
 ## and a golden desk more in a quarter of the runs. Drawn on the ground (rings and labels), the thing
@@ -51,10 +55,14 @@ const RING_EDGE := 8.0
 const DROP_APART := 20.0
 ## A label kept this far inside the screen's left and right edges (_draw_labels).
 const LABEL_EDGE := 6.0
-const PARCEL_DROP_WARN := 1.5
+## 2.0 since 0.8.11 (a parachute floats down; 1.5 falling before).
+const PARCEL_DROP_WARN := 2.0
 const PARCEL_DROP_RING := 18.0
-## How high above its spot a falling parcel starts.
+## How high above its spot a falling parcel starts, how tall it is with its parachute, and how far
+## it drifts either side as it comes down (0.8.11).
 const PARCEL_FALL_HEIGHT := 160.0
+const PARCEL_CHUTE_SIZE := 52.0
+const PARCEL_SWAY := 6.0
 const BLINK_SECONDS := 10.0
 ## The blinking's on-off cycle, in seconds.
 const BLINK_GAP := 0.3
@@ -262,12 +270,17 @@ func _elites_left(room: Dictionary) -> int:
 
 ## A parcel's fall, its time on the ground and its opening. True once it's gone, opened or left.
 func _tick_parcel(parcel: Dictionary, distance: float, delta: float) -> bool:
+	if parcel["state"] == "aloft":
+		# Still on the plane (City's BannerPlane lets it go: _let_go).
+		return false
 	if parcel["state"] == "falling":
 		parcel["left"] -= delta
 		if parcel["left"] > 0.0:
 			return false
 		parcel["state"] = "down"
 		var sprite: Sprite2D = parcel["sprite"]
+		sprite.texture = Art.texture("parcel")
+		sprite.scale = Vector2.ONE * Art.scale_for("parcel", PARCEL_SIZE)
 		sprite.position = parcel["at"]
 		sprite.z_index = 1
 		Effects.poof(game, parcel["at"], Color("c8a06a"))
@@ -311,7 +324,13 @@ func _come(kind: String) -> void:
 	var golden := kind == "desk" and game.object_rng.randf() < DESK_GOLDEN_CHANCE
 	var thing := _add(kind, golden, _drop_spot(_radius_of(kind)))
 	appeared[kind] += 1
-	if kind != "parcel":
+	if kind == "parcel":
+		# The banner plane brings it (0.8.11); with no city (a test's bare game) it just falls.
+		if game.city != null:
+			game.city.send_parcel(thing["at"] - Vector2(0.0, PARCEL_FALL_HEIGHT), _let_go.bind(thing))
+		else:
+			_let_go(thing)
+	else:
 		Effects.ring(game, thing["at"], _radius_of(kind), GOLD if golden else GLOW_COLORS[kind])
 		Sound.play("click")
 
@@ -326,14 +345,14 @@ static func _radius_of(kind: String) -> float:
 	return PARCEL_SIZE / 2.0
 
 
-## Lays a `kind` down at `at` with its picture, and returns it; a parcel starts its fall there
-## (PARCEL_DROP_WARN).
+## Lays a `kind` down at `at` with its picture, and returns it; a parcel waits on the plane
+## (_come, "aloft") till it's let go over there (_let_go).
 func _add(kind: String, golden: bool, at: Vector2) -> Dictionary:
 	var waits: float = {"parcel": PARCEL_WAITS, "room": ROOM_WAITS, "desk": DESK_WAITS}[kind]
 	var thing := {"kind": kind, "at": at, "held": 0.0, "golden": golden, "state": "idle", "left": 0.0,
 		"elites": [], "expires": waits}
 	if kind == "parcel":
-		thing["state"] = "falling"
+		thing["state"] = "aloft"
 		thing["left"] = PARCEL_DROP_WARN
 	var sprite: Sprite2D
 	var size := PARCEL_SIZE
@@ -360,12 +379,27 @@ func _add(kind: String, golden: bool, at: Vector2) -> Dictionary:
 	thing["glow_phase"] = game.object_rng.randf() * TAU
 	thing["tint"] = sprite.modulate
 	sprite.position = at
-	# Just over the rings drawn on this node; a falling parcel over everyone (20 overall) till it lands.
-	sprite.z_index = 26 if thing["state"] == "falling" else 1
+	# Just over the rings drawn on this node; a parcel in the air over everyone (20 overall) till it lands.
+	sprite.z_index = 26 if thing["state"] == "aloft" else 1
+	if thing["state"] == "aloft":
+		sprite.modulate.a = 0.0
 	add_child(sprite)
 	thing["sprite"] = sprite
 	_things.append(thing)
 	return thing
+
+
+## The plane lets a parcel go over its spot (City.send_parcel): it starts coming down under its
+## parachute, its ring on the ground.
+func _let_go(parcel: Dictionary) -> void:
+	if not _things.has(parcel) or parcel["state"] != "aloft":
+		return
+	parcel["state"] = "falling"
+	parcel["left"] = PARCEL_DROP_WARN
+	var sprite: Sprite2D = parcel["sprite"]
+	sprite.texture = Art.texture("parcel_parachute")
+	sprite.scale = Vector2.ONE * Art.scale_for("parcel_parachute", PARCEL_CHUTE_SIZE)
+	sprite.position = parcel["at"] - Vector2(0.0, PARCEL_FALL_HEIGHT)
 
 
 func _remove(index: int) -> void:
@@ -387,10 +421,18 @@ func _tick_glow(thing: Dictionary) -> void:
 	var tint: Color = thing["tint"]
 	var sprite: Sprite2D = thing["sprite"]
 	sprite.modulate = tint.lerp(Color(tint.r * 1.7, tint.g * 1.7, tint.b * 1.7, tint.a), flash)
+	if thing["kind"] == "parcel" and thing["state"] == "aloft":
+		sprite.modulate.a = 0.0
+		halo.modulate.a = 0.0
+		return
 	if thing["kind"] == "parcel" and thing["state"] == "falling":
-		# Falling faster as it comes (1 at the top to 0 on the ground, squared), no glow yet.
+		# Under its parachute (0.8.11): down at an even pace (1 at the top to 0 on the ground),
+		# drifting either side less as it nears the ground, the box's feet landing on the spot; no
+		# glow yet. (Until 0.8.11 it fell faster as it came, squared.)
 		var height: float = thing["left"] / PARCEL_DROP_WARN
-		sprite.position = thing["at"] - Vector2(0.0, PARCEL_FALL_HEIGHT * height * height)
+		var sway := sin(_glow_clock * 3.0 + phase) * PARCEL_SWAY * height
+		var hang := (PARCEL_CHUTE_SIZE - PARCEL_SIZE) / 2.0
+		sprite.position = thing["at"] + Vector2(sway, -PARCEL_FALL_HEIGHT * height - hang)
 		halo.modulate.a = 0.0
 		return
 	if _blink_off(thing):
@@ -401,7 +443,7 @@ func _tick_glow(thing: Dictionary) -> void:
 ## Whether a thing about to go (its last BLINK_SECONDS) is in the off half of its blink: not while
 ## a parcel falls or a meeting runs.
 func _blink_off(thing: Dictionary) -> bool:
-	if thing["state"] == "falling" or thing["state"] == "on" or thing["expires"] >= BLINK_SECONDS:
+	if thing["state"] in ["aloft", "falling", "on"] or thing["expires"] >= BLINK_SECONDS:
 		return false
 	return fmod(thing["expires"], BLINK_GAP) < BLINK_GAP / 2.0
 
@@ -446,7 +488,8 @@ func _draw() -> void:
 			"parcel":
 				if thing["state"] == "falling":
 					_draw_drop(thing)
-				elif offset.length() <= PARCEL_LABEL_REACH:
+				# Nothing on the ground while it's still on the plane (0.8.11).
+				elif thing["state"] == "down" and offset.length() <= PARCEL_LABEL_REACH:
 					_label(thing["at"], PARCEL_SIZE * 0.5 + 12.0, tr("快递 · 碰一下就开") + "\n" + tr("必有经验，还有奶茶 / 磁铁 / 午休之一"), Color("a8743a"))
 			"room":
 				_draw_room(thing)

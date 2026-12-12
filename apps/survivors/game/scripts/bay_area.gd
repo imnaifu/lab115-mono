@@ -112,10 +112,12 @@ const DISTRICTS := {
 	"campus": {
 		"name": "园区",
 		"ground": Color("dcefc6"),
+		# No company signs on roofs since 0.8.11 (`brands`; OPEN_GROUND builds no rows anyway: the
+		# buildings stand on the lawns, LAWN_BUILDINGS).
 		"structures": ["soco:office", "soco:midrise_bands", "soco:midrise_grid", "soco:commercial",
 			"soco:small_1", "soco:small_2", "soco:small_3", "soco:small_4", "soco:office_block"],
-		"gap": [36.0, 70.0], "brands": ["pear", "goggle", "beta", "envy", "linkedout", "nutflix"],
-		"brand_chance": 0.85, "tree": "plane_tree", "props": [],
+		"gap": [36.0, 70.0], "brands": [],
+		"brand_chance": 0.0, "tree": "plane_tree", "props": [],
 		"bushes": [0, 1], "lawn_trees": [0, 1], "park_chance": 0.2,
 		"decor": [["flower", 11.0], ["flower_pink", 11.0], ["tuft", 12.0], ["tuft", 12.0]],
 	},
@@ -146,8 +148,8 @@ const HEIGHTS := {
 const CAMPUS_SCENES := ["coffee_cart", "bike_campus", "shuttle_stop"]
 const CAMPUS_SCENE_CHANCES := [0.5]
 ## Which companies a run shows, by its language (0.8.8, the user: 中文广告牌和英文能分开吗，中文是国内
-## 大厂，英文是海外大厂): the stone signs, the big logos, the shuttles and the billboards keep to the
-## language's own list (City.shows_brand). Picking one draws the same random numbers either way, so
+## 大厂，英文是海外大厂): the billboards keep to the language's own list (City.shows_brand); until
+## 0.8.11 the stone signs, the big logos and the shuttles did too. Picking one draws the same random numbers either way, so
 ## the same blocks get a sign, a logo or a billboard in both languages; only the company on it
 ## changes. (A billboard is set by its width, which its line sets, so what stands beside it shifts a
 ## little between the languages: so it did before the split, the two languages' lines never being
@@ -158,23 +160,19 @@ const BRANDS_BY_LANGUAGE := {
 	"en": ["pear", "goggle", "beta", "envy", "nutflix", "linkedout", "sailsforce", "microhard", "amazin",
 		"closedai", "tesler", "oober", "deepmine"],
 }
-## A company's stone sign by the road on this share of the blocks (City._place_monument, 0.7.0):
-## the parody big-tech companies of BRANDS, not the bank, the station, the burger bar or the stadium.
-## 0.8.2 (the user: 多一点大厂 logo，多加一些大厂的名字): twice as many, and the Chinese companies
-## and more American ones with them (the ones the other maps had kept their names).
-const MONUMENT_BRANDS := ["pear", "goggle", "beta", "envy", "nutflix", "linkedout", "sailsforce",
-	"microhard", "amazin", "closedai", "tesler", "oober", "deepmine",
-	"tencents", "alipapa", "bytehop", "baidoo", "meituantuan", "pinduoshao", "jingxi", "huawhy",
-	"bigrice", "slowhand", "netodd", "beepbeep"]
-const MONUMENT_CHANCE := 0.6
-## A company's big logo on a plinth on the lawn (LogoSculpture, 0.8.2) on this share of the blocks,
-## one of MONUMENT_BRANDS that has an icon or a badge.
-const LOGO_CHANCE := 0.33
-## The 园区大道's shuttles in the companies' colours (0.8.2): "shuttle_top_<brand>" drawings that
-## tools/build_liveries.py makes from shuttle_top and each brand's icon; Traffic picks one a shuttle.
-const LIVERIES := {"shuttle_top": ["pear", "goggle", "beta", "envy", "nutflix", "sailsforce",
-	"microhard", "amazin", "closedai", "tesler", "tencents", "alipapa", "bytehop", "meituantuan",
-	"pinduoshao", "jingxi", "huawhy"]}
+## The companies' marks went in 0.8.11 (the user: 大厂那些标都去掉，分辨率太低了，加一些办公楼，小房子
+## 之类的): the stone signs by the road (0.7.0, on 60% of the blocks), the big logos on the lawns
+## (0.8.2, a third of them), the signs on the roofs and the shuttles in the companies' colours
+## (0.8.2). Buildings stand on the lawns instead (City._place_lawn_building), the map's only ones
+## (OPEN_GROUND builds no rows): on this share of the blocks, one of LAWN_BUILDINGS (the office
+## towers and small houses the other maps' rows had, and the shops, the convenience store and the
+## supermarket that went with those maps in 0.8.4), LAWN_BUILDING_SCALE of a row building's size,
+## walked through like the trees here.
+const LAWN_BUILDING_CHANCE := 0.5
+const LAWN_BUILDINGS := ["soco:office", "soco:office_block", "soco:midrise_bands", "soco:midrise_grid",
+	"soco:commercial", "soco:small_1", "soco:small_2", "soco:small_3", "soco:small_4", "soco:shop_1",
+	"soco:shop_2", "soco:convenience_store", "soco:supermarket"]
+const LAWN_BUILDING_SCALE := 0.65
 ## The billboards beside the 园区大道, one every other block where the green freeway signs stood
 ## (City._place_billboard, 0.7.0): parody ads, a line and a company, in the run's language. Only the
 ## language's own companies' (BRANDS_BY_LANGUAGE, 0.8.8), so the Chinese companies' lines are read in
@@ -246,41 +244,40 @@ const LANDMARK_BRANDS := {}
 ## Gate's drawing gone with 0.7.0's landmarks.
 const SOLID_SPANS := {}
 
-## Parody companies: a name, an icon and a colour, close enough to recognise and drawn from
-## scratch rather than borrowing anyone's logo.
+## Parody companies: a name and a colour, close enough to recognise. Only the billboards show them
+## since 0.8.11 (their name on the band), and no icons (the user: 大厂那些标都去掉，分辨率太低了):
+## until then each had one drawn from scratch, on the roofs, the stone signs, the big logos and the
+## shuttles, and the bank, the station, the burger bar and the stadium had entries for the
+## landmarks that went in 0.7.0.
 const BRANDS := {
-	"pear": {"text": "Pear", "icon": "icon_pear", "color": Color("6b7280")},
-	"goggle": {"text": "Goggle", "icon": "icon_goggles", "color": Color("3f7fe0")},
-	"beta": {"text": "Beta", "icon": "icon_infinity", "color": Color("3f7fe0")},
-	"envy": {"text": "Envy", "icon": "icon_eye", "color": Color("4c9a2a")},
-	"nutflix": {"text": "NUTFLIX", "icon": "icon_nut", "color": Color("d63a2f")},
+	"pear": {"text": "Pear", "color": Color("6b7280")},
+	"goggle": {"text": "Goggle", "color": Color("3f7fe0")},
+	"beta": {"text": "Beta", "color": Color("3f7fe0")},
+	"envy": {"text": "Envy", "color": Color("4c9a2a")},
+	"nutflix": {"text": "NUTFLIX", "color": Color("d63a2f")},
 	"linkedout": {"text": "Linked", "badge": "out", "color": Color("2f6fb5")},
-	"sailsforce": {"text": "Sailsforce", "icon": "icon_sail", "color": Color("2f9ad6")},
+	"sailsforce": {"text": "Sailsforce", "color": Color("2f9ad6")},
 	# 0.8.2: the American ones the other maps had (Seattle's, London's), the ones the user picked,
 	# and China's big companies (Beijing's names where it had them), each drawn from scratch. The
 	# Chinese names are the run's language's (City.brand_entry: TenCents, AliPapa … in English).
-	"microhard": {"text": "Microhard", "icon": "icon_window", "color": Color("2f6fb0")},
-	"amazin": {"text": "Amazin'", "icon": "icon_box_smile", "color": Color("e08a1e")},
-	"closedai": {"text": "ClosedAI", "icon": "icon_lock", "color": Color("12805f")},
-	"tesler": {"text": "Tesler", "icon": "icon_bolt", "color": Color("cc2b2b")},
-	"oober": {"text": "Oober", "icon": "icon_ride", "color": Color("2f3542")},
-	"deepmine": {"text": "DeepMine", "icon": "icon_pickaxe", "color": Color("2f6fb0")},
-	"tencents": {"text": "疼讯", "icon": "icon_coin", "color": Color("1f6fd6")},
-	"alipapa": {"text": "阿狸爸爸", "icon": "icon_fox", "color": Color("e8650c")},
-	"bytehop": {"text": "字节跳跳", "icon": "icon_note", "color": Color("1f2a44")},
-	"baidoo": {"text": "白度", "icon": "icon_paw", "color": Color("2f5fe0")},
-	"meituantuan": {"text": "美团团", "icon": "icon_kangaroo", "color": Color("b8860b")},
-	"pinduoshao": {"text": "拼多少", "icon": "icon_tag", "color": Color("e02e24")},
-	"jingxi": {"text": "京西", "icon": "icon_cart", "color": Color("e1251b")},
-	"huawhy": {"text": "花为", "icon": "icon_bloom", "color": Color("c7000b")},
-	"bigrice": {"text": "大米", "icon": "icon_rice", "color": Color("ff6a00")},
-	"slowhand": {"text": "慢手", "icon": "icon_snail", "color": Color("ff5000")},
-	"netodd": {"text": "网异", "icon": "icon_web", "color": Color("d63a2f")},
-	"beepbeep": {"text": "嘀嘀", "icon": "icon_taxi", "color": Color("f08a4b")},
-	"sandhill": {"text": "Sand Hill Capital", "icon": "moneybag", "color": Color("8a6a2c")},
-	"station": {"text": "Palo Alto", "color": Color("2f3542")},
-	"outnin": {"text": "Out-N-In", "color": Color("d63a2f")},
-	"levys": {"text": "Levy's Stadium", "color": Color("b8262b")},
+	"microhard": {"text": "Microhard", "color": Color("2f6fb0")},
+	"amazin": {"text": "Amazin'", "color": Color("e08a1e")},
+	"closedai": {"text": "ClosedAI", "color": Color("12805f")},
+	"tesler": {"text": "Tesler", "color": Color("cc2b2b")},
+	"oober": {"text": "Oober", "color": Color("2f3542")},
+	"deepmine": {"text": "DeepMine", "color": Color("2f6fb0")},
+	"tencents": {"text": "疼讯", "color": Color("1f6fd6")},
+	"alipapa": {"text": "阿狸爸爸", "color": Color("e8650c")},
+	"bytehop": {"text": "字节跳跳", "color": Color("1f2a44")},
+	"baidoo": {"text": "白度", "color": Color("2f5fe0")},
+	"meituantuan": {"text": "美团团", "color": Color("b8860b")},
+	"pinduoshao": {"text": "拼多少", "color": Color("e02e24")},
+	"jingxi": {"text": "京西", "color": Color("e1251b")},
+	"huawhy": {"text": "花为", "color": Color("c7000b")},
+	"bigrice": {"text": "大米", "color": Color("ff6a00")},
+	"slowhand": {"text": "慢手", "color": Color("ff5000")},
+	"netodd": {"text": "网异", "color": Color("d63a2f")},
+	"beepbeep": {"text": "嘀嘀", "color": Color("f08a4b")},
 }
 
 ## No street names since 0.8.6 (the user: 街道路牌都去掉，不用这个): City puts up no street signs.

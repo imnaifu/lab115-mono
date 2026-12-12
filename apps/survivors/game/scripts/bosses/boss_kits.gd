@@ -81,8 +81,8 @@ const KIND_NAMES := {"melee": "近战", "placed": "定点", "ranged": "远程"}
 ## DOUBLES.
 const KITS := {
 	"deadline": {
-		"attacks": [{"kind": "melee", "form": "dash", "name": "冲刺", "width": 28.0, "length": 180.0, "warn": 1.0, "damage": 15.0}],
-		"lines": {"arrive": "明天上线，没得商量", "attack": ["冲刺！"], "kill": "项目延期，责任在你", "death": "…那就下个季度吧"},
+		"attacks": [{"kind": "melee", "form": "dash", "name": "催上线", "width": 28.0, "length": 180.0, "warn": 1.0, "damage": 15.0}],
+		"lines": {"arrive": "今天必须上线，没得商量", "attack": ["上线！上线！"], "kill": "进度落后，责任在你", "death": "…那就下个迭代吧"},
 	},
 	"server_elite": {
 		# .46: 4 circles of 35 → 3 of 30, the user found it too hard (the bots died most at 4:00).
@@ -92,12 +92,12 @@ const KITS := {
 			{"kind": "ranged", "form": "ring", "name": "告警风暴", "warn": 0.8, "count": 12, "rings": 1, "every": 0.5, "speed": 80.0, "damage": 8.0},
 		],
 		"phase2": [{"count": 5}, {"rings": 2}],
-		"lines": {"arrive": "主库挂了，全员救火", "attack": ["备库也挂了", "告警刷屏了"], "phase2": "全站都挂了",
+		"lines": {"arrive": "直接上线，出事我负责", "attack": ["先上线再说", "告警先别管"], "phase2": "全站都挂了",
 			"kill": "P0 事故报告里有你", "death": "恢复了，复盘会明天开"},
 	},
 	"ai": {
 		"attacks": [{"kind": "ranged", "form": "aimed", "name": "流式输出", "warn": 0.8, "count": 6, "every": 0.1, "speed": 140.0, "damage": 5.0}],
-		"lines": {"arrive": "我可以替代你", "attack": ["正在生成…"], "kill": "已生成最优解", "death": "正在重新训练…"},
+		"lines": {"arrive": "全员 all in AI", "attack": ["让 AI 来写"], "kill": "你的活 AI 能干", "death": "模型…还在训练"},
 	},
 	"pie_boss": {
 		"attacks": [
@@ -112,7 +112,7 @@ const KITS := {
 	},
 	"committee": {
 		"attacks": [{"kind": "placed", "form": "lead", "name": "盖章", "count": 1, "every": 0.6, "ahead": 1.0, "radius": 40.0, "fuse": 1.2, "damage": 15.0}],
-		"lines": {"arrive": "这个要走审批", "attack": ["找你上级批一下"], "kill": "审批驳回", "death": "审批通过"},
+		"lines": {"arrive": "这个要我签字", "attack": ["先走审批"], "kill": "审批驳回", "death": "审批通过"},
 	},
 	"redundancy": {
 		# 0.3.16 (the user: 冗余通知 boss 的扇形宽度小点，长度长一点，这样可以侧边走位躲): 60° and 120 long
@@ -121,7 +121,7 @@ const KITS := {
 		# sideways clears it, 46 at 60° (every job walks 60–66 a second, and a second's warning
 		# leaves about 0.7 of it after seeing the fan come up).
 		"attacks": [{"kind": "melee", "form": "sweep", "name": "一刀切", "radius": 120.0, "angle": 40.0, "warn": 1.0, "damage": 15.0}],
-		"lines": {"arrive": "Hi，约你 15 分钟聊聊", "attack": ["一刀切"], "kill": "请把工牌留在前台", "death": "这份通知发错人了"},
+		"lines": {"arrive": "今年预算砍一半", "attack": ["一刀切"], "kill": "你这个岗位，省了", "death": "预算…又批下来了"},
 	},
 	"gdpr": {
 		"attacks": [{"kind": "ranged", "form": "spread", "name": "律师函", "warn": 0.8, "count": 5, "step": 15.0, "speed": 110.0, "damage": 8.0}],
@@ -137,16 +137,16 @@ const KITS := {
 			"kill": "我们会想念你的", "death": "那…下周再约"},
 	},
 	"monolith": {
-		"attacks": [{"kind": "melee", "form": "slam", "name": "全量重启", "radius": 60.0, "warn": 1.1, "damage": 15.0}],
-		"lines": {"arrive": "十年没拆过，谁敢动", "attack": ["全量重启"], "kill": "回滚失败", "death": "…终于拆成微服务了"},
+		"attacks": [{"kind": "melee", "form": "slam", "name": "推倒重写", "radius": 60.0, "warn": 1.1, "damage": 15.0}],
+		"lines": {"arrive": "这套架构，推倒重写", "attack": ["推倒重写"], "kill": "回滚失败", "death": "…还是先留着老系统吧"},
 	},
 	"pip": {
-		"attacks": [{"kind": "placed", "form": "cross", "name": "打叉", "width": 30.0, "length": 300.0, "fuse": 1.2, "damage": 18.0}],
-		"lines": {"arrive": "我们需要谈谈你的表现", "attack": ["这里不达标"], "kill": "改进计划未通过", "death": "目标达成，计划关闭"},
+		"attacks": [{"kind": "placed", "form": "cross", "name": "打低绩效", "width": 30.0, "length": 300.0, "fuse": 1.2, "damage": 18.0}],
+		"lines": {"arrive": "我们需要谈谈你的表现", "attack": ["这里不达标"], "kill": "这季度绩效 C", "death": "这次…给你个 B 吧"},
 	},
 	"forms": {
 		"attacks": [{"kind": "placed", "form": "checker", "name": "填表", "cell": 40.0, "fuse": 1.2, "damage": 15.0}],
-		"lines": {"arrive": "先把这几张表填一下", "attack": ["这格不能空着"], "kill": "材料不全，退回", "death": "审批通过"},
+		"lines": {"arrive": "先把这几张表填一下", "attack": ["这格不能空着"], "kill": "材料不全，退回", "death": "表格收齐了"},
 	},
 	"parachute_boss": {
 		"attacks": [

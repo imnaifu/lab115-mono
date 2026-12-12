@@ -67,14 +67,12 @@ scripts/
 ├── city.gd            # 地图：按坐标哈希生成街区、画地面 / 马路 / 高速 / 园区大道 / 铁轨 / 跑道 / 盐田 / 海，楼、树、园区小景、门牌、广告牌，海水的碰撞，放小飞机
 ├── traffic.gd         # 高速上的车（硅谷 `0.7.0` 起是园区大道上的班车和外卖电动车）、铁轨上的火车（硅谷没有）（位置只由时间算出，不存状态）；撞到人和怪往两侧推开，不扣血；火车来前铁轨闪红
 ├── maps.gd            # 地图：`0.8.4` 起只有硅谷；删掉的四张图的 boss 和天气（每局照旧从五张图的里面抽）
-├── bay_area.gd        # 硅谷地图数据（`0.7.0` 起是大厂园区）：分区、树、园区小景、门牌、大 logo、班车涂装、广告牌和横幅的文字、恶搞公司品牌；地标（STAMPS）`0.7.0` 起是空的，街名 `0.8.6` 起没有
+├── bay_area.gd        # 硅谷地图数据（`0.7.0` 起是大厂园区）：分区、树、园区小景、草坪上的楼（`0.8.11` 前是门牌、大 logo、班车涂装）、广告牌和横幅的文字、恶搞公司品牌；地标（STAMPS）`0.7.0` 起是空的，街名 `0.8.6` 起没有
 ├── billboard.gd       # 园区大道边的恶搞广告牌（`0.7.0`）
-├── monument_sign.gd   # 草坪上的公司门牌「Goggle · 12 号楼」（`0.7.0`）
-├── logo_sculpture.gd  # 草坪上的公司大 logo（`0.8.2`）
 ├── daylight.gd        # 一局的天色：下午、金色下午、傍晚、夜里（`0.6.0`）
-├── banner_plane.gd    # 隔一阵飞过屏幕、拖着横幅的小飞机（`0.7.0`）
+├── banner_plane.gd    # 拖着横幅的小飞机（`0.7.0`），`0.8.11` 起只在送快递时飞、飞到落点上空把快递扔下来
 ├── test_mode.gd       # 测试模式（?debug=1）：从第 N 分钟开局、无敌、暂停页的测试按钮
-├── brand_sign.gd / freeway_sign.gd   # 楼顶招牌、高速路牌（文字用游戏字体现画；硅谷 `0.7.0` 起没有高速路牌；路口街名牌 street_sign.gd `0.8.6` 删了）
+├── freeway_sign.gd    # 高速路牌（文字用游戏字体现画；硅谷 `0.7.0` 起没有高速；楼顶招牌 brand_sign.gd、门牌 monument_sign.gd、大 logo logo_sculpture.gd `0.8.11` 删了，路口街名牌 street_sign.gd `0.8.6` 删了）
 ├── art.gd             # 按名字取素材、楼的裁边、配色（界面用的 Sokosoko 色板）、字体
 ├── lang.gd            # 中→英翻译表（代码里的中文就是原文）与语言切换
 ├── settings.gd        # 存设置
@@ -108,7 +106,6 @@ assets/audio/          # sfx/ 音效（按用途命名）、music/ 标题和战�
 assets/soco-st/        # soco-st 的楼（入库；tools/fetch_soco_st.sh 记录来源、可重新下载）
 assets/soco-st/ui/     # soco-st 插画（0.7.1）：奖牌、结算页和战绩图的插画、首页和加载页的写字楼（tools/prepare_soco_st.gd 下载、裁好、缩好）
 assets/soco-st/guide/  # 官网用的 soco-st 插画（WebP，tools/build_site.py 内嵌；.gdignore 让游戏不导入）
-assets/art/shuttle_top_*.svg  # 印着各家 logo 的班车（0.8.2，tools/build_liveries.py 从 shuttle_top.svg 和图标生成，改了 BayArea.LIVERIES 或图标要重跑）
 assets/avatar-parts/   # 拼头像的部件（0.8.0，notion-avatar 的 Noto 风格线稿 SVG；.gdignore，游戏用的是 tools/build_avatar_parts.py 打成的 scripts/avatar_parts.gd）
 ```
 

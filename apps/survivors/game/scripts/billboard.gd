@@ -1,8 +1,8 @@
 class_name Billboard
 extends Node2D
 ## A billboard on two posts beside the 园区大道 (0.7.0, where the freeways' green signs stood; the
-## user: 多加一些大厂特色): a parody ad, the company's icon and name on a coloured band over one line
-## in the run's language. Drawn rather than an SVG so the text uses the game font. Sits with its
+## user: 多加一些大厂特色): a parody ad, the company's name on a coloured band over one line in the
+## run's language (its icon beside the name went in 0.8.11, the user: 大厂那些标都去掉，分辨率太低了). Drawn rather than an SVG so the text uses the game font. Sits with its
 ## posts' feet at the node's origin. View25D photographs it like the other signs.
 
 const FONT_SIZE := 11
@@ -11,12 +11,11 @@ const BAND := 13.0
 const HEIGHT := 38.0
 const POST := 24.0
 const PADDING := 8.0
-const ICON := 10.0
 const MIN_WIDTH := 100.0
 
 ## The ad's line, already in the run's language (City translates it).
 var text := ""
-## The company's entry of the map's BRANDS: name, colour and an optional icon or badge.
+## The company's entry of the map's BRANDS: name, colour and an optional badge.
 var brand: Dictionary = {}
 
 static var _board: StyleBoxFlat
@@ -47,17 +46,9 @@ func _draw() -> void:
 	var band := Rect2(board.position + Vector2(2.0, 2.0), Vector2(board.size.x - 4.0, BAND))
 	draw_rect(band, color)
 	var name_text: String = brand.get("text", "") + brand.get("badge", "")
-	var icon_art: String = brand.get("icon", "")
 	var name_width := font.get_string_size(name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, BRAND_SIZE).x
-	var row_width := name_width + (ICON + 3.0 if icon_art != "" else 0.0)
-	var x := band.position.x + (band.size.x - row_width) / 2.0
+	var x := band.position.x + (band.size.x - name_width) / 2.0
 	var band_baseline := band.position.y + (BAND + font.get_ascent(BRAND_SIZE) - font.get_descent(BRAND_SIZE)) / 2.0
-	if icon_art != "":
-		# On a white chip, so a dark icon still shows on the company's colour.
-		var chip := Rect2(x, band.position.y + (BAND - ICON) / 2.0, ICON, ICON)
-		draw_rect(chip.grow(0.5), Color.WHITE)
-		draw_texture_rect(Art.texture(icon_art), chip, false)
-		x += ICON + 3.0
 	draw_string(font, Vector2(x, band_baseline), name_text, HORIZONTAL_ALIGNMENT_LEFT, -1, BRAND_SIZE, Color.WHITE)
 	# The line, centred in what's left under the band.
 	var below := Rect2(board.position.x, band.end.y, board.size.x, board.end.y - band.end.y)

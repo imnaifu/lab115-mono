@@ -91,8 +91,6 @@ const ENEMY_TYPES := {
 	# in the table, unused.
 	# 北京.
 	# 工作群消息 since 0.8.8 (盯盯消息 before, a DingTalk joke only China gets: the user: 大厂梗找那种通用的).
-	"dingding": {"name": "工作群消息", "art": "dingding", "size": 22.0, "color": Color("5b9cff"),
-		"hp": 5.0, "speed": 38.0, "damage": 5.0, "xp": 1, "radius": 5.0, "wobble": 30.0},
 	# Three of the old local crowd back in every map's mix from .57 (the user: 加更多小怪类型，不用技能，
 	# 只要数值), each with numbers of its own between the seven's: 小需求 quick fodder (a bug's
 	# health and damage, a ping's speed), KPI quick and sturdy mid-run, 流量洪峰 a heavy between 技术债
@@ -100,12 +98,6 @@ const ENEMY_TYPES := {
 	"small_req": {"name": "小需求", "art": "small_req", "size": 24.0, "color": Color("ffd25e"),
 		"hp": 13.0, "speed": 38.0, "damage": 6.0, "xp": 1, "radius": 6.0},
 	# 进度汇报 since 0.8.8 (日报 before: daily reports are a China thing; status updates are everywhere).
-	"daily_report": {"name": "进度汇报", "art": "daily_report", "size": 24.0, "color": Color("fff7e0"),
-		"hp": 18.0, "speed": 34.0, "damage": 8.0, "xp": 2, "radius": 6.0},
-	"group_chat": {"name": "拉个群", "art": "group_chat", "size": 26.0, "color": Color("6cc25a"),
-		"hp": 34.0, "speed": 23.0, "damage": 9.0, "xp": 3, "radius": 6.0},
-	"read_no_reply": {"name": "已读不回", "art": "read_no_reply", "size": 26.0, "color": Color("eef1f6"),
-		"hp": 23.0, "speed": 30.0, "damage": 10.0, "xp": 3, "radius": 6.0, "ghostly": true},
 	"kpi": {"name": "KPI", "art": "kpi", "size": 28.0, "color": Color("ff5d5d"),
 		"hp": 39.0, "speed": 35.0, "damage": 10.0, "xp": 3, "radius": 6.0, "knockback_resist": 0.5},
 	"traffic_flood": {"name": "流量洪峰", "art": "traffic_flood", "size": 38.0, "color": Color("5b9cff"),
@@ -121,8 +113,6 @@ const ENEMY_TYPES := {
 		"hp": 34.0, "speed": 23.0, "damage": 9.0, "xp": 3, "radius": 6.0},
 	"night_page": {"name": "半夜 Page", "art": "night_page", "size": 26.0, "color": Color("eef1f6"),
 		"hp": 23.0, "speed": 30.0, "damage": 10.0, "xp": 3, "radius": 6.0, "ghostly": true},
-	"six_pager": {"name": "六页纸", "art": "six_pager", "size": 28.0, "color": Color("faf7f0"),
-		"hp": 58.0, "speed": 26.0, "damage": 12.0, "xp": 4, "radius": 6.0, "knockback_resist": 0.5},
 	"cloud_bill": {"name": "AWS 账单", "art": "cloud_bill", "size": 38.0, "color": Color("ffd25e"),
 		"hp": 182.0, "speed": 20.0, "damage": 18.0, "xp": 10, "radius": 10.0, "knockback_resist": 0.8},
 	# 伦敦 (.37): its crowd and its queue ring.
@@ -172,39 +162,39 @@ const ENEMY_TYPES := {
 	# local bosses into big-tech ones, ids kept (saves, telemetry): 委员会 → 审批流, GDPR 合规官 →
 	# 法务审核, 老板递司康 → HR 约谈, 老板画咖椰吐司 → N+1 大礼包 (组织架构调整 since 0.8.8: N+1 is
 	# China's severance formula and reads as nothing in English, the user: n+1 就是中国才有的).
-	"deadline": {"name": "Deadline", "art": "deadline", "size": 50.0, "color": Color("ff5d5d"),
+	"deadline": {"name": "小组长", "art": "boss_team_lead", "size": 50.0, "color": Color("ff5d5d"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"monolith": {"name": "巨石应用", "art": "monolith", "size": 60.0, "color": Color("8a909c"),
+	"monolith": {"name": "CTO", "art": "boss_cto", "size": 60.0, "color": Color("8a909c"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"redundancy": {"name": "冗余通知", "art": "redundancy", "size": 54.0, "color": Color("d4b483"),
+	"redundancy": {"name": "CFO", "art": "boss_cfo", "size": 54.0, "color": Color("d4b483"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"committee": {"name": "审批流", "art": "approval_flow", "size": 60.0, "color": Color("e8504a"),
+	"committee": {"name": "部门总监", "art": "boss_director", "size": 60.0, "color": Color("e8504a"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"pip": {"name": "PIP 绩效改进", "art": "pip", "size": 54.0, "color": Color("ffc2cf"),
+	"pip": {"name": "直属主管", "art": "boss_line_manager", "size": 54.0, "color": Color("ffc2cf"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"forms": {"name": "表格", "art": "forms", "size": 60.0, "color": Color("fff7e0"),
+	"forms": {"name": "行政主管", "art": "boss_office_manager", "size": 60.0, "color": Color("fff7e0"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"ai": {"name": "AI 大模型", "art": "ai_boss", "size": 64.0, "color": Color("8c7cf0"),
+	"ai": {"name": "首席 AI 官", "art": "boss_chief_ai", "size": 64.0, "color": Color("8c7cf0"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 16.0, "knockback_resist": 1.0, "elite": true},
-	"gdpr": {"name": "法务审核", "art": "legal_review", "size": 58.0, "color": Color("c98a4b"),
+	"gdpr": {"name": "法务总监", "art": "boss_legal", "size": 58.0, "color": Color("c98a4b"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"pie_boss": {"name": "老板画饼", "art": "pie_boss", "size": 58.0, "color": Color("f2c46b"),
+	"pie_boss": {"name": "老板画饼", "art": "boss_pie", "size": 58.0, "color": Color("f2c46b"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"scone_boss": {"name": "HR 约谈", "art": "hr_talk", "size": 58.0, "color": Color("a9b3c4"),
+	"scone_boss": {"name": "HRBP", "art": "boss_hrbp", "size": 58.0, "color": Color("a9b3c4"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"kaya_boss": {"name": "组织架构调整", "art": "reorg", "size": 58.0, "color": Color("e8504a"),
+	"kaya_boss": {"name": "事业群总裁", "art": "boss_bu_president", "size": 58.0, "color": Color("e8504a"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	# CEO 演讲 since 0.8.8 (年会讲话 before: the year-end party speech is an East Asian thing).
-	"annual_party": {"name": "CEO 演讲", "art": "annual_party", "size": 58.0, "color": Color("ff5d5d"),
+	"annual_party": {"name": "CEO", "art": "boss_ceo", "size": 58.0, "color": Color("ff5d5d"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"juanwang": {"name": "卷王", "art": "juanwang", "size": 58.0, "color": Color("ffd36b"),
+	"juanwang": {"name": "卷王经理", "art": "boss_grind_manager", "size": 58.0, "color": Color("ffd36b"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
-	"parachute_boss": {"name": "空降老板", "art": "parachute_boss", "size": 52.0, "color": Color("d9d1f2"),
+	"parachute_boss": {"name": "空降高管", "art": "parachute_boss", "size": 52.0, "color": Color("d9d1f2"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
 	# 季度汇报 PPT since 0.8.8 (述职 PPT before: 述职 is China's; a quarterly review deck is everyone's).
-	"ppt": {"name": "季度汇报 PPT", "art": "ppt", "size": 54.0, "color": Color("f0a35e"),
+	"ppt": {"name": "战略总监", "art": "boss_strategy", "size": 54.0, "color": Color("f0a35e"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
-	"server_elite": {"name": "主库宕机", "art": "db_down", "size": 54.0, "color": Color("a9b3c4"),
+	"server_elite": {"name": "技术 VP", "art": "boss_vp_eng", "size": 54.0, "color": Color("a9b3c4"),
 		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 13.0, "knockback_resist": 1.0, "elite": true},
 }
 
@@ -223,16 +213,11 @@ const QUIPS := {
 	"kpi": ["超额完成", "明年翻倍"],
 	"traffic_flood": ["已扩容", "限流成功"],
 	# The look-alikes' (LOOKALIKES, 0.8.6).
-	"dingding": ["收到请回复", "在吗？"],
 	"at_here": ["已静音", "请勿 @所有人"],
 	"sev3_ticket": ["已转给别的组", "关单了"],
-	"daily_report": ["同昨日", "今日无事"],
 	"code_review": ["LGTM", "nit: 多了个空格"],
-	"group_chat": ["已退群", "消息免打扰"],
 	"one_on_one": ["最近挺好的", "没什么要聊的"],
-	"read_no_reply": ["…", "在吗？"],
 	"night_page": ["已 ack", "明早再看"],
-	"six_pager": ["附录在第七页", "先读完再说"],
 	"cloud_bill": ["预算超了", "已关机省钱"],
 }
 
@@ -243,13 +228,16 @@ const QUIPS := {
 ## spawns' draws (spawn_rng), and with them the day's run, stay what they were. Same stats, so the
 ## difficulty doesn't move. Not 早高峰打工人 (no exact twin) nor Prime 包裹 (the parcels' picture). The
 ## rings (EVENTS) keep the enemy their banner names.
+## 0.8.11 (the user: 小怪也合并一下, 工作群消息 消息红点 这种太像了) dropped the five that repeated
+## another's idea or outline: 工作群消息 (a red dot again), 拉个群 (one more chat bubble), 已读不回
+## (404 幽灵's outline), 进度汇报 and 六页纸 (paper, like CR 请求); same stats as their own, so the
+## crowd's strength is unchanged; 技术债 walks alone again.
 const LOOKALIKES := {
-	"ping": ["dingding", "at_here"],
+	"ping": ["at_here"],
 	"bug": ["sev3_ticket"],
-	"mail": ["daily_report", "code_review"],
-	"meeting": ["group_chat", "one_on_one"],
-	"ghost": ["read_no_reply", "night_page"],
-	"techdebt": ["six_pager"],
+	"mail": ["code_review"],
+	"meeting": ["one_on_one"],
+	"ghost": ["night_page"],
 	"server": ["cloud_bill"],
 }
 

@@ -82,8 +82,8 @@ func tick(delta: float, view: Rect2) -> void:
 	var area := view.grow(MARGIN)
 	var car_spots: Array = []
 	var vehicles: Array = Maps.current.VEHICLES
-	# A vehicle with liveries (硅谷's shuttles, 0.8.2) comes in one of them: "<art>_<brand>".
-	var liveries: Dictionary = Maps.current.get_script_constant_map().get("LIVERIES", {})
+	# 硅谷's shuttles came in the companies' colours from 0.8.2 until 0.8.11 (the user: 大厂那些标都
+	# 去掉): plain ones again.
 	# The block columns in reach, each with its freeway if it has one (硅谷's come round again every
 	# REPEAT_COLUMNS columns since 0.5.4, Maps.freeway_column).
 	var first_column := floori((area.position.x - City.FREEWAY_HALF) / City.BLOCK.x)
@@ -105,15 +105,8 @@ func tick(delta: float, view: Rect2) -> void:
 					# and so which kind of vehicle it is.
 					var car := Vector2i(column * 2 + (1 if northbound else 0), roundi(at_y - shift))
 					var art: String = vehicles[floori(_city.noise(car.x, car.y, 23) * vehicles.size())]
-					if liveries.has(art):
-						# Only the language's own companies' shuttles (City.shows_brand, 0.8.8); all of
-						# them should a language have none among the liveries.
-						var brands: Array = (liveries[art] as Array).filter(func(id: String) -> bool: return City.shows_brand(id))
-						if brands.is_empty():
-							brands = liveries[art]
-						art += "_" + brands[floori(_city.noise(car.x, car.y, 29) * brands.size())]
 					car_spots.append([spot, northbound, car, art])
-	for art: String in _drawings(vehicles, liveries):
+	for art: String in vehicles:
 		if not _cars.has(art):
 			_cars[art] = [] as Array[Sprite2D]
 		_show(_cars[art], car_spots.filter(func(spot: Array) -> bool: return spot[3] == art), art, _length(art))
@@ -182,18 +175,6 @@ static func _length(art: String) -> float:
 static func _base(art: String) -> String:
 	var top := art.find("_top")
 	return art if top < 0 else art.substr(0, top + 4)
-
-
-## Every drawing the map's vehicles come in: each of `vehicles`, or each of its liveries.
-static func _drawings(vehicles: Array, liveries: Dictionary) -> Array:
-	var drawings := []
-	for art: String in vehicles:
-		if liveries.has(art):
-			for brand: String in liveries[art]:
-				drawings.append(art + "_" + brand)
-		else:
-			drawings.append(art)
-	return drawings
 
 
 ## Pushes the player and enemies overlapping a vehicle centred at `at` (its footprint `half`

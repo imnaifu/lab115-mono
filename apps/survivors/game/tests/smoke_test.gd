@@ -49,6 +49,9 @@ extends SceneTree
 
 ## Overlays pop in with a short animation; screenshots wait this many frames for it to settle.
 const OVERLAY_SETTLE_FRAMES := 20
+## The longest a parcel can ride the banner plane before it's let go (0.8.11): one crossing of the
+## widest screen with the plane, rope and longest banner, at BannerPlane.SPEED, with room to spare.
+const PLANE_RIDE_MOST := 14.0
 ## The result screen's rows pop in one after another, and its board line waits on the server: its
 ## shot waits longer.
 const END_SETTLE_FRAMES := 90
@@ -481,20 +484,25 @@ func _report() -> int:
 		_outcome(), _game.elapsed, _game.level, _game.kills, _upgrades_taken, _peak_enemies,
 		_game.player.hp, _game.player.max_hp])
 	print("[smoke] naps=%d" % _game.naps)
-	# The companies on the signs, logos and billboards built so far: the run's language's own
-	# (City.shows_brand, 0.8.8: 国内大厂 in Chinese, 海外大厂 in English).
+	# The companies on the billboards built so far: the run's language's own (City.shows_brand,
+	# 0.8.8: 国内大厂 in Chinese, 海外大厂 in English; the stone signs and logos went in 0.8.11).
+	# And the buildings on the lawns (0.8.11, City._place_lawn_building).
 	var companies_seen := {}
+	var lawn_buildings := 0
 	var pending: Array[Node] = [_game]
 	while not pending.is_empty():
 		var node: Node = pending.pop_back()
 		# Not the 2.5D view's photo studios (SubViewports with a copy of each sign they photograph).
 		if node is SubViewport:
 			continue
-		if node is Billboard or node is MonumentSign or node is LogoSculpture:
+		if node is Billboard:
 			var company: String = node.brand.get("text", "?")
 			companies_seen[company] = companies_seen.get(company, 0) + 1
+		elif node is Sprite2D and (node as Sprite2D).texture is AtlasTexture \
+				and ((node as Sprite2D).texture as AtlasTexture).atlas.resource_path.begins_with(Art.BUILDING_DIR):
+			lawn_buildings += 1
 		pending.append_array(node.get_children())
-	print("[smoke] companies seen=%s" % [companies_seen])
+	print("[smoke] companies seen=%s lawn buildings=%d" % [companies_seen, lawn_buildings])
 	# 刷新 left against bosses down: each boss adds one (Game.BOSS_REROLLS, 0.8.7), after the
 	# reroll check spent the run's own at the first milestone level-up.
 	print("[smoke] rerolls left=%d bosses killed=%d luck=%.0f" % [_game.player.rerolls, _game.telemetry._bosses_killed,
@@ -603,7 +611,9 @@ func _report() -> int:
 		if _from_minute == 0 and absi(objects.appeared[kind] - due) > 1:
 			problems.append("%d %ss came in %.0f s, %d due" % [objects.appeared[kind], kind, _game.elapsed, due])
 	var parcels_about := objects.things().filter(func(thing: Dictionary) -> bool: return thing["kind"] == "parcel").size()
-	if parcels_about > ceili((MapObjects.PARCEL_DROP_WARN + MapObjects.PARCEL_WAITS) / objects.plans["parcel"]["every"]):
+	# Since 0.8.11 a parcel rides the banner plane first, up to one crossing of the screen and its
+	# banner (about 11 seconds sideways at BannerPlane.SPEED): PLANE_RIDE_MOST at the most.
+	if parcels_about > ceili((PLANE_RIDE_MOST + MapObjects.PARCEL_DROP_WARN + MapObjects.PARCEL_WAITS) / objects.plans["parcel"]["every"]):
 		problems.append("%d parcels about at once" % parcels_about)
 	# 敲钟上市 on fifteen minutes (0.4.6; ten 0.4.1–0.4.5).
 	if _game.elapsed >= Achievements.IPO_SECONDS + Achievements.CHECK_GAP and not Progress.has_achievement("ipo"):

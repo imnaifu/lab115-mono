@@ -288,7 +288,7 @@ def upgrades_section(data: dict) -> str:
         rows.append(f"<tr><td>{rarity_tag(rarity)}</td><td>{percent(rarity['weight'] / 100)}</td><td>×{number(rarity['scale'])}</td>"
                     f"<td>+{percent(rarity['bonus'])}</td><td>+{percent(rarity['bonus'])}</td></tr>")
     rarity_card = f"""<article class="card"><h3>升级卡稀有度</h3>
-<p class="muted">每张武器卡和被动卡都抽一个稀有度，等级照常 +1，越稀有这一步给得越多。</p>
+<p class="muted">每张武器卡和被动卡都抽一个稀有度，等级照常 +1，越稀有这一步给得越多。不是普通的卡整张铺上稀有度的颜色，史诗和传说外面还有一圈光。</p>
 <div class="scroll"><table class="nums"><tr><th></th><th>概率</th><th>数值被动</th><th>武器伤害</th><th>其他被动效果</th></tr>{"".join(rows)}</table></div>
 <p class="muted">概率是运气 0 时的。「数值被动」（冰美式这种加数的）这一级加的量乘这么多，比如传说的冰美式 +6% 变 +11%；「武器伤害」是这一把武器永久多的伤害，同一把能叠；「其他被动效果」（股票期权这种有自己玩法的）是这个被动的效果永久多这么多（背锅侠的反伤倍数、降本增效和开源项目的几率、股票期权每分钟加的伤害，站会是间隔缩短），同一个能叠。</p></article>"""
 
@@ -351,7 +351,7 @@ def objects_section(data: dict) -> str:
 <p class="muted">{body}</p></div></div></article>"""
 
     cards = [
-        card("parcel", "快递", f"{clock(objects['parcel_first'])} 起每 {number(objects['parcel_every'])} 秒在你身边空降一个，落地后留 {number(objects['parcel_waits'])} 秒，最后几秒会闪，没开就没了。碰一下就开：一定有一把经验（{objects['parcel_xp']} 点，每过一分钟多 {objects['parcel_xp_per_minute']} 点），"
+        card("parcel", "快递", f"{clock(objects['parcel_first'])} 起每 {number(objects['parcel_every'])} 秒来一架拖着横幅的小飞机，飞到你身边上空扔下一个，挂着降落伞飘下来，地上先出黄圈；落地后留 {number(objects['parcel_waits'])} 秒，最后几秒会闪，没开就没了。碰一下就开：一定有一把经验（{objects['parcel_xp']} 点，每过一分钟多 {objects['parcel_xp_per_minute']} 点），"
              f"再加一样：{loot}。"),
         card("meeting_room", "紧急会议室", f"{clock(objects['room_first'])} 起每 {number(objects['room_every'] / 60)} 分钟在你身边出现一间，等你 {number(objects['room_waits'])} 秒（人在圈里不算），最后几秒会闪，不进就没了。站进圈里就开会：四周围上来 {objects['room_elites']} 个金色精英（当时的小怪，生命 ×{number(objects['room_elite_health'])}），"
              f"{number(objects['room_seconds'])} 秒内全打掉就选一张卡（和打掉 boss 一样）；没打完，精英留下，什么都不给。"),
@@ -500,8 +500,8 @@ def maps_section(data: dict) -> str:
     soon = "、".join(COMING_SOON_NAMES.get(city, city) for city in data["coming_soon"])
     soon_line = f'<p class="muted soon">还在装修：{esc(soon)}</p>' if soon else ""
     return section("maps", "地图", "现在只有一张地图：一片空旷的地，没有边，往哪边走都走不到头（0.5.4 起；之前是四边围着栅栏的方形地）；"
-                   "整张图是一片园区：草地上立着各家大厂的大 logo 和门牌（中文界面是国内大厂：疼讯、阿狸爸爸、字节跳跳……；英文界面是海外大厂：Goggle、Pear……，都是谐音梗），偶尔有咖啡车、园区单车；"
-                   "隔几个街区有一条园区大道，跑着印各家 logo 的班车，两边是广告牌，天上偶尔飞过拖着横幅的小飞机（0.7.0 起没有地标、高速和铁轨）。"
+                   "整张图是一片园区：草地上散着写字楼、小房子、小店、便利店和超市（不挡路，走到后面会变透明），偶尔有咖啡车、园区单车；"
+                   "隔几个街区有一条园区大道，跑着班车，两边是广告牌（中文界面是国内大厂：疼讯、阿狸爸爸、字节跳跳……；英文界面是海外大厂：Goggle、Pear……，都是谐音梗），送快递的小飞机拖着横幅从天上飞过（0.7.0 起没有地标、高速和铁轨）。"
                    "5:00 来一次天气，天气和 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
                    "园区大道上的班车和外卖电动车不扣血，只会把人和怪推到路边。",
                    # The one map's card the whole row, its drawing a wide band (0.8.8, the user: 网站

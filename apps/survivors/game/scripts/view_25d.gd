@@ -102,7 +102,7 @@ const GROUND_SCALE_MAX_HANDHELD := 1.5
 const CULL_SIDE := 400.0
 const CULL_FAR := 60.0
 const CULL_NEAR := 450.0
-## Drawn signs (brand, freeway, billboard, stone sign, logo) are photographed once into a texture to
+## Drawn signs (freeway, billboard; the brand and stone signs and the logos until 0.8.11) are photographed once into a texture to
 ## stand up (_photograph):
 ## the most texture pixels per world pixel (a phone's screen has about 3 per world pixel).
 const SIGN_SCALE := 3.0
@@ -508,8 +508,7 @@ func _scan(node: Node) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is Sprite2D:
 		_consider(node as Sprite2D)
-	elif (node is BrandSign or node is FreewaySign or node is Billboard or node is MonumentSign \
-			or node is LogoSculpture) and game.entity_layer.is_ancestor_of(node):
+	elif (node is FreewaySign or node is Billboard) and game.entity_layer.is_ancestor_of(node):
 		_stand_up(node as Node2D)
 	# A top_level item escapes the game's BIT_WORLD (its parent on the canvas is the canvas
 	# itself), so it would show flat on the main viewport too: keep it to the ground, unless it
@@ -558,8 +557,7 @@ func _consider(sprite: Sprite2D) -> void:
 	card.root = root as Node2D
 	card.kind = kind
 	var parent := sprite.get_parent()
-	card.casts = kind == Kind.SCENERY or parent is FreewaySign or parent is Billboard \
-			or parent is MonumentSign or parent is LogoSculpture
+	card.casts = kind == Kind.SCENERY or parent is FreewaySign or parent is Billboard
 	card.mirror = _spare.pop_back() if not _spare.is_empty() else _new_mirror()
 	# Bound to the id, not the card: a card holding a callable that holds the card never frees.
 	card.on_exit = _release.bind(sprite.get_instance_id())
@@ -693,7 +691,7 @@ func _ground_y(card: Card, size: Vector2, from_root: Vector2) -> float:
 			var main: Sprite2D = body if body is Sprite2D else card.sprite
 			return _bottom(main, root)
 		Kind.SCENERY:
-			# The building's art, not the sign on its roof, says where the feet are.
+			# The building's art says where the feet are (and not the sign on its roof, until 0.8.11).
 			var main: Sprite2D = root as Sprite2D if root is Sprite2D else _first_sprite(root)
 			return _bottom(main if main != null else card.sprite, root)
 	# Flying: the middle of the drawing at least BODY_HEIGHT up.
@@ -904,17 +902,13 @@ func _sign_scale() -> float:
 	return clampf(ceilf(pixels_across / world_across * 1.25 * 2.0) / 2.0, 1.5, SIGN_SCALE)
 
 
-## Every brand and freeway sign the map can put up, its billboards (0.7.0, in the run's language,
-## as City puts them up) and its companies' big logos (0.8.2), photographed as the game loads (0.5.12), so a run takes no photographs of
-## them: a few dozen, against the companies' stone signs with their building numbers on a map with
-## no edge (those are taken as they come).
+## Every freeway sign the map can put up and its billboards (0.7.0, in the run's language, as City
+## puts them up), photographed as the game loads (0.5.12), so a run takes no photographs of them.
+## (The companies' roof signs and big logos were photographed here too, and their stone signs as
+## they came, until those went in 0.8.11.)
 func _photograph_map_signs() -> void:
 	var constants: Dictionary = Maps.current.get_script_constant_map()
 	var samples: Array[Node2D] = []
-	for brand: Dictionary in constants.get("BRANDS", {}).values():
-		var brand_sign := BrandSign.new()
-		brand_sign.brand = brand
-		samples.append(brand_sign)
 	for freeway: Dictionary in constants.get("FREEWAYS", {}).values():
 		for north: bool in [true, false]:
 			var freeway_sign := FreewaySign.new()
@@ -932,13 +926,6 @@ func _photograph_map_signs() -> void:
 		billboard.text = TranslationServer.translate(ad["text"])
 		billboard.brand = City.brand_entry(ad["brand"])
 		samples.append(billboard)
-	# The companies' big logos (0.8.2), one each.
-	for id: String in constants.get("MONUMENT_BRANDS", []):
-		var entry: Dictionary = City.brand_entry(id)
-		if (entry.has("icon") or entry.has("badge")) and City.shows_brand(id):
-			var sculpture := LogoSculpture.new()
-			sculpture.brand = entry
-			samples.append(sculpture)
 	for sample in samples:
 		_sign_kept[_sign_key(sample)] = _photograph(sample)
 		sample.free()
