@@ -298,6 +298,13 @@ func _layout(map: Script) -> Dictionary:
 	var constants: Dictionary = map.get_script_constant_map()
 	var endless := not constants.has("BOUNDS")
 	var bounds: Rect2 = constants["OVERVIEW"] if endless else constants["BOUNDS"]
+	# A map with no edge is drawn as a band round the same centre, twice as wide and two thirds as
+	# tall as its OVERVIEW square (0.8.8): the 官网 shows it the whole width of the page (the user:
+	# 这个可以横着拉满), and a square that wide would be as tall as the screen. Done here, not in
+	# OVERVIEW, so the game's files (and so its package) stay as they are.
+	if endless:
+		bounds = Rect2(bounds.get_center() - Vector2(bounds.size.x, bounds.size.y / 3.0),
+			Vector2(bounds.size.x * 2.0, bounds.size.y * 2.0 / 3.0))
 	var block_size: Vector2 = map.BLOCK_SIZE
 	var blocks := []
 	for row in range(floori(bounds.position.y / block_size.y), ceili(bounds.end.y / block_size.y)):

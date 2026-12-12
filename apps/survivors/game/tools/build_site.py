@@ -324,7 +324,7 @@ def drops_section(data: dict) -> str:
     boss_card = card("icon_trophy", "打掉 boss", "boss 倒下后送一次刷新，再弹出选卡，和升级一样：一样多张、一样的稀有度和运气、一样能刷新，选一张带走；"
                      "但不算升级，不涨职级，专属武器也不会因为它到点。会议室打完也给一次选卡，不送刷新。")
     return section("drops", "掉落", "打怪会掉东西，走近就捡；打掉 boss 给一次选卡。地上还有快递、会议室这些，见<a href=\"#objects\">地图上的东西</a>。",
-                   f'<div class="grid">{"".join(small)}</div><div class="grid wide">{boss_card}</div>')
+                   f'<div class="grid">{"".join(small)}</div><div class="grid rows">{boss_card}</div>')
 
 
 def rules_section(data: dict) -> str:
@@ -359,14 +359,19 @@ def objects_section(data: dict) -> str:
              f"三选一拿一项属性：伤害、冷却、生命、护甲、移速、拾取、回血里随机三项（不出运气），数值是同名被动一级的 {percent(objects['desk_share'])}，稀有度照升级卡的规则抽，不占被动格；"
              f"金色工位三张都是史诗或传说（传说 {percent(objects['golden_desk_legendary'])}）。"),
     ]
+    # One under the other, each the whole row (0.8.8, the user: 网站这种排版太细长了 → 有些可以水平拉满，
+    # 上下顺序排列): side by side they were 200 wide and 500 tall.
     return section("objects", "地图上的东西", "开局地图上什么都没有，快递、会议室、工位都是到点在你身边冒出来，就在屏幕里，过一会儿不用就没了。今日规则里有几条会让其中一样来得更勤。",
-                   f'<div class="grid">{"".join(cards)}</div>', soco("section_objects", 96, "快递"))
+                   f'<div class="grid rows">{"".join(cards)}</div>', soco("section_objects", 96, "快递"))
 
 
 def difficulty_section(data: dict) -> str:
     pacing = data["pacing"]
-    minute_rows = "".join(f"<tr><td>{minute['minute']}:00</td><td>{number(round(minute['rate'], 1))}</td><td>×{number(round(minute['hp'], 2))}</td></tr>"
-                          for minute in pacing["minutes"])
+    # A column a minute, so the table runs across a whole row (0.8.8; it was a row a minute in a
+    # narrow card); it scrolls sideways on a phone.
+    minute_rows = ("<tr><th>时间</th>" + "".join(f"<td>{minute['minute']}:00</td>" for minute in pacing["minutes"]) + "</tr>"
+                   + "<tr><th>每秒刷怪</th>" + "".join(f"<td>{number(round(minute['rate'], 1))}</td>" for minute in pacing["minutes"]) + "</tr>"
+                   + "<tr><th>怪物生命</th>" + "".join(f"<td>×{number(round(minute['hp'], 2))}</td>" for minute in pacing["minutes"]) + "</tr>")
     # The map's own health multiplier (硅谷 ×1.25 since .99) on top of the minute's in the table.
     map_hp = data["maps"][0]["difficulty"]["hp"]
     map_hp_note = f"；表里是每分钟的倍率，地图本身还要再 ×{number(map_hp)}" if map_hp != 1.0 else ""
@@ -376,7 +381,7 @@ def difficulty_section(data: dict) -> str:
         growth += extra
         hp_growth += ("每分钟 +" if index == 0 else f"、{int(minute)}:00 起每分钟 +") + percent(growth)
     curve_card = f"""<article class="card"><h3>怪越来越多、越来越抗打</h3>
-<div class="scroll"><table class="nums"><tr><th>时间</th><th>每秒刷怪</th><th>怪物生命</th></tr>{minute_rows}</table></div>
+<div class="scroll"><table class="nums">{minute_rows}</table></div>
 <p class="muted">每秒刷怪每 30 秒多 0.225 只、8:00 起每 30 秒多 0.5 只，一档一档往上涨（表里是那一分钟开头那一档，10:00 以后隔得更开）。怪物生命{hp_growth}，boss 也一样{map_hp_note}。场上到了 {pacing['max_alive']} 只就先停刷。</p></article>"""
 
     start, wave_rows = 0.0, []
@@ -401,7 +406,9 @@ boss 朝你走 {number(pacing['walk_seconds'])} 秒（在屏幕里才算），�
 <div class="scroll"><table class="nums"><tr><th>时间</th><th>出场生命</th><th>伤害</th><th>经验</th></tr>{slot_rows}</table></div>
 <p class="muted">出场生命已经乘上那一刻的生命倍率和地图的倍率。伤害是碰到它的伤害，招式的伤害见<a href="#bestiary">怪物图鉴</a>。</p></article>"""
     return section("difficulty", "难度", "一局越往后越难：怪越刷越多、越来越抗打，每两分钟来一个 boss。",
-                   f'<div class="grid wide">{curve_card}{waves_card}{bosses_card}</div>', soco("boss_deadline", 96))
+                   # One under the other, each the whole row (0.8.8, the user: 有些可以水平拉满，上下顺序
+                   # 排列): side by side each was 1500 tall, the outer two mostly empty.
+                   f'<div class="grid rows">{curve_card}{waves_card}{bosses_card}</div>', soco("boss_deadline", 96))
 
 
 def map_plan(game_map: dict) -> str:
@@ -488,7 +495,9 @@ def maps_section(data: dict) -> str:
                    "隔几个街区有一条园区大道，跑着印各家 logo 的班车，两边是广告牌，天上偶尔飞过拖着横幅的小飞机（0.7.0 起没有地标、高速和铁轨）。"
                    "5:00 来一次天气，天气和 4 个 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
                    "园区大道上的班车和外卖电动车不扣血，只会把人和怪推到路边。",
-                   f'<div class="grid wide">{"".join(cards)}</div>{soon_line}')
+                   # The one map's card the whole row, its drawing a wide band (0.8.8, the user: 网站
+                   # 这种排版太细长了，这个可以横着拉满); several maps' cards would sit side by side again.
+                   f'<div class="grid {"rows" if one_map else "wide"}">{"".join(cards)}</div>{soon_line}')
 
 
 def landmarks_section(data: dict) -> str:
@@ -654,6 +663,7 @@ img.soco{width:auto;display:block}
 .grid.wide{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 .grid.how{grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
 .grid.stamps{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
+.grid.rows{grid-template-columns:1fr}
 .card{background:var(--paper);border:2px solid var(--line);border-radius:16px;padding:14px;min-width:0}
 .card h3{margin:0;font-size:17px}.card h4{margin:6px 0 2px;font-size:15px}
 .card p{margin:6px 0}.card ul,.card ol{margin:6px 0;padding-left:20px}.card li{margin:2px 0}
