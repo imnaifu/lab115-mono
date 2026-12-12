@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders the app icons the web export points at (assets/icons/icon_*.png; the 180 one is the
-## page's apple-touch-icon): the logo (assets/art/logo.svg, 0.5.8) full-bleed, as it is drawn,
-## its lanyard running off the top. Until 0.5.8 it was the programmer on the lawn colour kept
+## page's apple-touch-icon): the logo (assets/art/logo.svg, 0.5.8) full-bleed, as it is drawn: since
+## 0.8.11 the home page's badge whole on the yellow, its lanyard a loop (until then it ran off the top). Until 0.5.8 it was the programmer on the lawn colour kept
 ## inside the middle 70% for launchers that crop to a circle; PWA is off since, and iOS only
 ## rounds the corners, which the badge stays clear of.
 ##

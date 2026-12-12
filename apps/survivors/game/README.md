@@ -99,7 +99,7 @@ tests/balance_bot.gd   # 会玩的机器人（挑卡、躲红圈、捡星星）�
 tests/cloud_test.gd    # 云存档对着 Nakama 服务器的测试：两台设备用存档码合并、换码、删除、连不上
 addons/com.heroiclabs.nakama/   # Nakama 的 Godot 客户端（Apache-2.0，固定在 heroiclabs/nakama-godot 的 6dc7b39，只留 api / client / socket / utils，去掉了 Satori、C# 工具和 autoload 辅助脚本）
 tools/                 # 导出 Web 版、下载 Web 导出模板、渲染启动图和 PWA 图标、重新下载 soco-st 素材、裁剪字体、生成战绩图的二维码；godot_xvfb.sh 在 Docker 的虚拟屏上跑 Godot 截图（不在本机开窗口）
-assets/icons/          # PWA 图标（tools/render_icons.gd 从主角 SVG 生成；PWA 目前关着，留着以后用）
+assets/icons/          # App 图标，180 那张是网页的 apple-touch-icon（tools/render_icons.gd 从 assets/art/logo.svg 生成，改了 logo 要重跑；PWA 目前关着）
 assets/art/            # 自绘 SVG（主角、敌人、武器、道具、场景、图标）
 assets/fonts/          # Nunito + 思源黑体，只留游戏用到的字，思源黑体另收 GB2312 全部字给玩家的昵称（tools/subset_fonts.py 生成，glyphs.txt 是字表；OFL，许可证同目录）
 assets/audio/          # sfx/ 音效（按用途命名）、music/ 标题和战斗两首循环音乐（.import 里开了 loop）

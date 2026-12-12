@@ -1,10 +1,11 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <!-- 硅谷幸存者's logo (0.5.8, the user picked 工牌 of three): still wearing the badge = not laid off yet. The photo is the game's programmer (coder.svg). -->
-<!-- The app icon: full-bleed brand yellow, the lanyard running off the top. -->
+<!-- The app icon and favicon: brand yellow with the home page's badge (logo_badge.svg) whole on it, lanyard loop and all (0.8.11, the user: 网页 favicon 和首页的还有个人的工牌都不一样; until then the straps ran off the top). -->
 <rect width="512" height="512" fill="#f7c948"/>
+<g transform="translate(256 258) scale(0.86) translate(-256 -254)">
 <g fill="none" stroke-linejoin="round" stroke-linecap="round">
-<path d="M170 -10 L236 150 L276 150 L342 -10" stroke="#2f3542" stroke-width="44"/>
-<path d="M170 -10 L236 150 L276 150 L342 -10" stroke="#5b9cff" stroke-width="20"/>
+<path d="M236 152 L204 62 Q256 4 308 62 L276 152" stroke="#2f3542" stroke-width="44"/>
+<path d="M236 152 L204 62 Q256 4 308 62 L276 152" stroke="#5b9cff" stroke-width="20"/>
 </g>
 <defs><clipPath id="photo"><rect x="190" y="232" width="132" height="132" rx="18"/></clipPath></defs>
 <g transform="rotate(-7 256 330)" stroke="#2f3542" stroke-width="14" stroke-linejoin="round" stroke-linecap="round">
@@ -33,5 +34,6 @@
 </g></g>
 <rect x="190" y="232" width="132" height="132" rx="18" fill="none"/>
 <path d="M186 410 L326 410 M210 442 L302 442" fill="none"/>
+</g>
 </g>
 </svg>

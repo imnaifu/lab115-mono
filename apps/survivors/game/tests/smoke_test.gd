@@ -32,7 +32,7 @@ extends SceneTree
 ## to look at the evolutions),
 ## --collection=0|2 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人; 1 was 打卡
 ## until 0.4.0 and is 成就 again now; 3 个人 · 战绩 and 4 个人 · 图鉴 until 0.4.4, when 个人 became one
-## page; one 收藏 page with 打卡 / 成就 / 图鉴 / 战绩 tabs until .96),
+## page; one 收藏 page with 打卡 / 成就 / 图鉴 / 战绩 tabs until .96; 5 the 入职 page, 0.8.11),
 ## --board (with --shots, also screenshot the title's 排行榜 page, .89),
 ## --sample-totals (fill the save's totals, in memory only, with long numbers, e.g. with
 ## --collection=2 to see the 个人 page's cells hold them, 0.8.10),
@@ -249,6 +249,9 @@ func _process(_delta: float) -> bool:
 					if _collection_frames == 0:
 						if _collection_tab < 2:
 							_game.hud._open_awards(_collection_tab)
+						elif _collection_tab == 5:
+							# The 入职 page, its 工牌 at its biggest (0.8.11).
+							_game.hud._open_avatar_page("join")
 						else:
 							_game.hud._open_profile()
 					_collection_frames += 1
@@ -256,6 +259,7 @@ func _process(_delta: float) -> bool:
 						return false
 					_save_shot("collection")
 					_game.hud._collection_open = false
+					_game.hud._avatar_open = false
 					_collection_tab = -1
 				if _board_page:
 					# With a server (--cloud), the board once signed in: it can't be read before.

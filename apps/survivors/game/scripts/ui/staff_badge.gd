@@ -7,16 +7,24 @@ extends VBoxContainer
 
 signal photo_pressed
 
-## The lanyard and clip, drawn like the face as the game runs, in the logo's colours. The box
-## starts at y −10 (0.8.10; 0 until then): the strap's arc tops out at y 0 and its 16-wide outline
-## at −8, which the box cut off flat (the user: 工牌上面的拉链被截断了).
-const LANYARD_SVG := """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 -10 120 74">
+## The lanyard and clip, drawn like the face as the game runs, in the logo's colours. Since 0.8.11
+## (the user: 网页 favicon 和首页的还有个人的工牌都不一样) the logo's own (logo_badge.svg) in its
+## units, where the card is 248 across: the loop as wide as there, a little lower, the clip 60 × 44
+## hanging over the card's top (LANYARD_OVERLAP). Until then a small flat loop and a
+## clip that stopped short of the card; the box keeps the outline's top inside (0.8.10, the user:
+## 工牌上面的拉链被截断了).
+const LANYARD_SVG := """<svg xmlns="http://www.w3.org/2000/svg" viewBox="176 10 160 160">
 <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-<path d="M44 58 L30 10 Q60 -10 90 10 L76 58" stroke="#2f3542" stroke-width="16"/>
-<path d="M44 58 L30 10 Q60 -10 90 10 L76 58" stroke="#5b9cff" stroke-width="7"/>
+<path d="M236 140 L206 74 Q256 18 306 74 L276 140" stroke="#2f3542" stroke-width="22"/>
+<path d="M236 140 L206 74 Q256 18 306 74 L276 140" stroke="#5b9cff" stroke-width="10"/>
 </g>
-<rect x="45" y="42" width="30" height="20" rx="6" fill="#dfe4ea" stroke="#2f3542" stroke-width="4"/>
+<rect x="226" y="118" width="60" height="44" rx="11" fill="#dfe4ea" stroke="#2f3542" stroke-width="7"/>
 </svg>"""
+## The lanyard picture's width and height as shares of the card's width (its viewBox over 248).
+const LANYARD_SHARE := 160.0 / 248.0
+## How much of the lanyard picture's height lies over the card: the 8 empty units under the clip
+## and 11 of the clip's 44, which cover the top of the band as on the logo.
+const LANYARD_OVERLAP := 0.12
 const BORDER := 3
 
 static var _lanyard: Texture2D
@@ -41,10 +49,13 @@ func _init(width: float, photo_size: float) -> void:
 	lanyard.texture = _lanyard_texture()
 	lanyard.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	lanyard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	lanyard.custom_minimum_size = Vector2(width * 0.42, width * 0.42 * 74.0 / 120.0)
+	lanyard.custom_minimum_size = Vector2.ONE * width * LANYARD_SHARE
 	lanyard.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	lanyard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Drawn over the card so the clip covers the band's top, as on the logo.
+	lanyard.z_index = 1
 	add_child(lanyard)
+	add_theme_constant_override("separation", -roundi(width * LANYARD_SHARE * LANYARD_OVERLAP))
 
 	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, BORDER, UiKit.RADIUS_LG))
 	card.custom_minimum_size.x = width
