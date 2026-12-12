@@ -34,6 +34,8 @@ extends SceneTree
 ## until 0.4.0 and is 成就 again now; 3 个人 · 战绩 and 4 个人 · 图鉴 until 0.4.4, when 个人 became one
 ## page; one 收藏 page with 打卡 / 成就 / 图鉴 / 战绩 tabs until .96),
 ## --board (with --shots, also screenshot the title's 排行榜 page, .89),
+## --sample-totals (fill the save's totals, in memory only, with long numbers, e.g. with
+## --collection=2 to see the 个人 page's cells hold them, 0.8.10),
 ## --luck=N
 ## (start with that much luck, to see rarer cards), --card=ID (take that 规则卡, Rules.CARDS, 0.4.5:
 ## it is put among the day's three; the bot takes a random one of them otherwise; none for no card
@@ -127,6 +129,14 @@ func _initialize() -> void:
 	# when none was picked, and a test run shouldn't change with the machine it runs on.
 	Settings.overrides["language"] = "zh"
 	Progress.to_disk = false
+	if OS.get_cmdline_user_args().has("--sample-totals"):
+		# Long ones: 3 digits of days, 100+ hours, a 5-digit total (个人, 0.8.10).
+		Progress.set_stat("days", range(20000, 20123))
+		Progress.set_stat("worked", 123 * 3600 + 45 * 60)
+		Progress.set_stat("longest", 59 * 60 + 59)
+		Progress.set_stat("kills", 98765)
+		Progress.set_stat("most_kills", 4321)
+		Progress.set_stat("runs", 456)
 	for arg in OS.get_cmdline_user_args():
 		var value := arg.get_slice("=", 1)
 		if arg.begins_with("--seconds="):
@@ -563,14 +573,22 @@ func _report() -> int:
 	# 拆快递, 会议之王 and 午休达人 count over all runs (0.4.7): the run's share goes into the saved
 	# totals when it ends (finished here when the test ran out of time rather than the run), and the
 	# 成就 page shows how far along each is.
-	var total_keys := ["parcels_opened", "rooms_won", "naps"]
+	# And 个人's 总上班时长 and 单局最多击杀 (0.8.10): the run's whole seconds added, its kills kept if
+	# the most; and today among the 上班天数.
+	var total_keys := ["parcels_opened", "rooms_won", "naps", "worked"]
 	if not _game.achievements._finished:
 		var totals_before := total_keys.map(func(key: String) -> int: return int(Progress.stat(key, 0)))
-		var run_counts := [_game.map_objects.parcels_opened, _game.map_objects.rooms_won, _game.naps]
+		var run_counts := [_game.map_objects.parcels_opened, _game.map_objects.rooms_won, _game.naps, floori(_game.elapsed)]
+		var most_before := int(Progress.stat("most_kills", 0))
 		_game.achievements.finish()
 		for i in total_keys.size():
 			if int(Progress.stat(total_keys[i], 0)) != totals_before[i] + run_counts[i]:
 				problems.append("%s total %d, not %d + %d" % [total_keys[i], int(Progress.stat(total_keys[i], 0)), totals_before[i], run_counts[i]])
+		if int(Progress.stat("most_kills", 0)) != maxi(most_before, _game.kills):
+			problems.append("most kills %d, not the larger of %d and %d" % [int(Progress.stat("most_kills", 0)), most_before, _game.kills])
+		if not Achievements.days_worked().has(Daily.today()):
+			problems.append("today isn't among the days worked")
+		print("[smoke] 个人 days=%d worked=%d s most kills=%d" % [Achievements.days_worked().size(), Achievements.worked_seconds(), Achievements.most_kills()])
 	for id: String in ["parcels_10", "rooms_all", "naps_3"]:
 		if Achievements.progress(id)[1] == 0:
 			problems.append("%s isn't counted across runs" % id)

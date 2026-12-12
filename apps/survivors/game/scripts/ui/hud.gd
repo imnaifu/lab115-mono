@@ -2735,8 +2735,8 @@ func _open_collection(tab: int = -1) -> void:
 	_focus(back)
 
 
-## The 个人 page (.96; its 生涯 tab until 0.4.4): face, 昵称 and how long they've been at it; three
-## totals kept across runs; and the cloud save (moved here from 设置, the user: 云存档放个人). The
+## The 个人 page (.96; its 生涯 tab until 0.4.4): face, 昵称 and how long they've been at it; five
+## totals kept across runs (three until 0.8.10); and the cloud save (moved here from 设置, the user: 云存档放个人). The
 ## trophy strip, 局数, each job's and each map's longest went in 0.4.4 (the user: 能删就删): the
 ## title screen has 成就, the 昵称 card says how many runs, the job is the day's, there is one map.
 func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
@@ -2780,19 +2780,35 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 			_ask_name(func(_answer: Dictionary) -> void: _open_profile()), 36.0, 13))
 
 	beside.add_child(UiKit.label("生涯数据", 13, "strong", Art.INK_MUTED))
-	# Upright the column beside the 工牌 is about 180 wide: the three totals one under another.
-	var grid := GridContainer.new()
-	grid.columns = 1 if portrait else 3
-	grid.add_theme_constant_override("h_separation", 8)
-	grid.add_theme_constant_override("v_separation", 8)
+	# Five since 0.8.10 (the user picked 上班天数, 总上班时长 and 单局最多击杀, and took 打掉 boss off):
+	# upright the time ones beside the 工牌, one under another (that column is about 180 wide), and
+	# the kills ones a row under the 工牌 at full width, round it; sideways all five in the right
+	# column's grid of three, so the kills line up under the first two.
+	var time_grid := GridContainer.new()
+	time_grid.columns = 1 if portrait else 3
+	time_grid.add_theme_constant_override("h_separation", 8)
+	time_grid.add_theme_constant_override("v_separation", 8)
+	var days := Achievements.days_worked().size()
+	var worked := Achievements.worked_seconds()
 	var longest := Achievements.longest_seconds()
 	for stat: Array in [
-		["累计击杀", str(int(Progress.stat("kills", 0)))],
-		["打掉 boss", str(int(Progress.stat("boss_kills", 0)))],
+		["上班天数", str(days) if days > 0 else "-"],
+		["总上班时长", _duration_text(worked) if worked > 0 else "-"],
 		["最长存活", _clock_text(longest) if longest > 0 else "-"],
 	]:
-		grid.add_child(_stat_cell(stat[0], stat[1]))
-	beside.add_child(grid)
+		time_grid.add_child(_stat_cell(stat[0], stat[1]))
+	beside.add_child(time_grid)
+	var kills_row := HBoxContainer.new()
+	kills_row.add_theme_constant_override("separation", 8)
+	for stat: Array in [
+		["累计击杀", str(int(Progress.stat("kills", 0)))],
+		["单局最多击杀", str(Achievements.most_kills())],
+	]:
+		(kills_row if portrait else time_grid).add_child(_stat_cell(stat[0], stat[1]))
+	if portrait:
+		rest_side.add_child(kills_row)
+	else:
+		kills_row.free()
 
 	if cloud != null and cloud.status != Cloud.Status.OFF:
 		rest_side.add_child(UiKit.label("云存档", 13, "strong", Art.INK_MUTED))
@@ -2802,6 +2818,15 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		manage.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 		var rows: Array[Control] = [_setting_row("云存档", "Cloud Save", manage, CLOUD_STATUS_TEXT[cloud.status])]
 		rest_side.add_child(_settings_card(rows))
+
+
+## A total time in hours and minutes (个人's 总上班时长, 0.8.10): 「12 小时 34 分」, under an hour
+## 「34 分」. Said by hand: the number cells aren't translated (_stat_cell).
+func _duration_text(total_seconds: int) -> String:
+	var minutes := floori(total_seconds / 60.0)
+	if minutes < 60:
+		return tr("%d 分") % minutes
+	return tr("%d 小时 %d 分") % [floori(minutes / 60.0), minutes % 60]
 
 
 ## A number with its caption under it, on a soft card (the 个人 page's totals).

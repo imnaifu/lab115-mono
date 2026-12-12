@@ -352,9 +352,9 @@ static func progress(id: String) -> Array:
 		"runs_10":
 			done = Progress.stat("runs", 0)
 		"days_7", "days_30":
-			done = (Progress.stat("days", []) as Array).size()
+			done = days_worked().size()
 		"streak_5":
-			done = longest_streak(Progress.stat("days", []))
+			done = longest_streak(days_worked())
 		"kills_1k":
 			done = Progress.stat("kills", 0)
 		"skills_100":
@@ -624,12 +624,19 @@ func finish() -> void:
 	# The longest run (0.4.4, for 个人's 最长存活 once 战绩 went), whole seconds; a count, so two
 	# devices' saves merge to the larger.
 	Progress.set_stat("longest", maxi(int(Progress.stat("longest", 0)), floori(_game.elapsed)))
+	# 0.8.10's, for 个人's 总上班时长 and 单局最多击杀 (worked_seconds, most_kills): the time worked,
+	# whole seconds, and the most kills in a run; counts, so two devices' saves merge to the larger.
+	Progress.set_stat("worked", int(Progress.stat("worked", 0)) + floori(_game.elapsed))
+	Progress.set_stat("most_kills", maxi(int(Progress.stat("most_kills", 0)), _game.kills))
 	if Progress.stat("runs", 0) >= data("runs_200")["goal"]:
 		_unlock("runs_200")
 	if Progress.stat("runs", 0) >= data("runs_10")["goal"]:
 		_unlock("runs_10")
 	# 0.8.0's totals: the days played (UTC, as the 今日局's), skills, the sets, the times hit and corners.
-	var days := _union("days", {Daily.today(): true})
+	# With the 战绩's days from before 0.4.4 (days_worked, 0.8.10), so 上班天数 and these agree.
+	var days := days_worked()
+	if not days.has(Daily.today()):
+		days.append(Daily.today())
 	Progress.set_stat("days", days)
 	if days.size() >= data("days_7")["goal"]:
 		_unlock("days_7")
@@ -657,6 +664,37 @@ static func longest_seconds() -> int:
 	for summary: Dictionary in Progress.runs().values():
 		longest = maxi(longest, int(summary.get("seconds", 0)))
 	return longest
+
+
+## The days worked (个人's 上班天数, 0.8.10), UTC as Daily.today(): the ones saved since 0.8.0
+## (`days`) and those of the 战绩 a save from before 0.4.4 still keeps (Progress.runs, `at`). The
+## days between (0.4.4–0.7.x) were never kept.
+static func days_worked() -> Array:
+	var days: Array = (Progress.stat("days", []) as Array).duplicate()
+	for summary: Dictionary in Progress.runs().values():
+		var at := int(summary.get("at", 0))
+		var day := floori(at / float(Daily.DAY_SECONDS))
+		if at > 0 and not days.has(day):
+			days.append(day)
+	return days
+
+
+## The time worked over all runs, whole seconds (个人's 总上班时长, 0.8.10): counted since 0.8.10
+## (`worked`) plus the 战绩 a save from before 0.4.4 keeps; the runs in between were never kept.
+static func worked_seconds() -> int:
+	var total := int(Progress.stat("worked", 0))
+	for summary: Dictionary in Progress.runs().values():
+		total += int(summary.get("seconds", 0))
+	return total
+
+
+## The most kills in one run (个人's 单局最多击杀, 0.8.10): kept since 0.8.10 (`most_kills`), and
+## the 战绩 a save from before 0.4.4 keeps.
+static func most_kills() -> int:
+	var most := int(Progress.stat("most_kills", 0))
+	for summary: Dictionary in Progress.runs().values():
+		most = maxi(most, int(summary.get("kills", 0)))
+	return most
 
 
 ## A saved set (`key`, an array) with this run's members (`more`'s keys) added, as an array.
