@@ -253,6 +253,24 @@ export function tag<T extends THREE.Object3D>(object: T, wordId: string, anchorY
   return object;
 }
 
+/** How much bigger than life small things are drawn: see `enlarge`. */
+export const SMALL_THING = 1.8;
+
+/**
+ * Draw a small thing bigger than life. At true size a muffin or a pen is ten centimetres: a few
+ * pixels next to the big-headed people, too small to see or tap. The scale goes on an inner
+ * group, so tweens that set the object's own scale (popping in, bouncing, being held) still
+ * work; the word label's height follows it (game.ts reads `propScale`). Base stays on y = 0.
+ */
+export function enlarge<T extends THREE.Object3D>(object: T, factor = SMALL_THING): T {
+  const inner = new THREE.Group();
+  inner.scale.setScalar(factor);
+  for (const child of [...object.children]) inner.add(child);
+  object.add(inner);
+  object.userData.propScale = ((object.userData.propScale as number | undefined) ?? 1) * factor;
+  return object;
+}
+
 /** Seeded random so the village looks the same on every visit. */
 export function seededRandom(seed: number): () => number {
   let state = seed >>> 0;

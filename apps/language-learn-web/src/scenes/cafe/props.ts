@@ -2,7 +2,7 @@
 // front) with its base on y = 0 unless said otherwise; the scene turns, places and tags them.
 
 import * as THREE from 'three';
-import { at, box, cylinder, mesh, sphere, textTexture, toon } from '../../world/toon';
+import { at, box, cylinder, enlarge, mesh, sphere, textTexture, toon } from '../../world/toon';
 import type { Pastry } from './dialogue';
 
 const STEEL = '#c3c9cf';
@@ -123,7 +123,7 @@ export function milkPitcher(): THREE.Group {
   handle.rotation.y = Math.PI / 2;
   handle.rotation.x = Math.PI / 2;
   group.add(at(handle, 0, 0.07, -0.06));
-  return group;
+  return enlarge(group);
 }
 
 export function cashRegister(): THREE.Group {
@@ -162,6 +162,7 @@ export function cardReader(): CardReader {
   for (let i = 0; i < 9; i++) body.add(at(box(0.016, 0.01, 0.004, '#575a62'), -0.022 + (i % 3) * 0.022, -0.025 - Math.floor(i / 3) * 0.016, 0.016));
   body.rotation.x = -0.5;
   group.add(at(body, 0, 0.1, 0));
+  enlarge(group);
   return {
     group,
     setPaid(paid) {
@@ -184,12 +185,12 @@ export function tipJar(): THREE.Group {
     ctx.textBaseline = 'middle';
     ctx.fillText('TIPS', w / 2, h / 2 + 2);
   }, 128), 0, 0.08, 0.061));
-  return group;
+  return enlarge(group);
 }
 
 /** The receipt that comes out of the register: a strip of paper with the order number. */
 export function receipt(number: number): THREE.Mesh {
-  const paper = face(0.08, 0.14, (ctx, w, h) => {
+  const paper = face(0.14, 0.24, (ctx, w, h) => {
     ctx.fillStyle = '#fbf8f1';
     ctx.fillRect(0, 0, w, h);
     ctx.fillStyle = '#8d8a84';
@@ -235,7 +236,7 @@ export function makePastry(id: Pastry): THREE.Group {
     group.add(at(cylinder(0.05, 0.05, 0.014, '#d9a35f', 16), 0, 0.007, 0));
     for (const [x, z] of [[0.02, 0.01], [-0.02, 0.02], [-0.01, -0.025], [0.025, -0.02], [0, 0]]) group.add(at(box(0.01, 0.006, 0.01, '#4a2e22'), x, 0.016, z));
   }
-  return group;
+  return enlarge(group);
 }
 
 export interface PastryCase {
@@ -272,7 +273,7 @@ export function pastryCase(width = 1.4): PastryCase {
     const items: THREE.Group[] = [];
     for (let i = 0; i < 3; i++) {
       const pastry = makePastry(id);
-      pastry.position.set(centreX - 0.16 + i * 0.16, shelfY, 0.06);
+      pastry.position.set(centreX - 0.21 + i * 0.21, shelfY, 0.06);
       pastry.rotation.y = i * 0.7;
       group.add(pastry);
       items.push(pastry);
@@ -290,13 +291,13 @@ export function mug(colour = '#f4efe6', drink: string | null = null): THREE.Grou
   const handle = mesh(new THREE.TorusGeometry(0.025, 0.008, 6, 12), toon(colour));
   group.add(at(handle, 0.045, 0.048, 0));
   if (drink) group.add(at(cylinder(0.036, 0.036, 0.004, drink, 14), 0, 0.085, 0));
-  return group;
+  return enlarge(group);
 }
 
 export function plate(): THREE.Group {
   const group = new THREE.Group();
   group.add(at(cylinder(0.11, 0.08, 0.015, '#f7f4ee', 20), 0, 0.0075, 0));
-  return group;
+  return enlarge(group);
 }
 
 export interface PaperCup {
@@ -333,6 +334,7 @@ export function paperCup(kind: 'hot' | 'iced', drink = LATTE, height = 0.14): Pa
   straw.rotation.z = 0.12;
   group.add(lid, sleeve, straw);
   lid.visible = sleeve.visible = straw.visible = false;
+  enlarge(group);
   return {
     group,
     setLid: (on) => (lid.visible = on),
@@ -347,7 +349,7 @@ export const DRINK_COLOUR: Record<string, string> = { latte: LATTE, cappuccino: 
 export function lidStack(): THREE.Group {
   const group = new THREE.Group();
   for (let i = 0; i < 8; i++) group.add(at(cylinder(0.05, 0.05, 0.012, '#ffffff', 16), 0, 0.006 + i * 0.012, 0));
-  return group;
+  return enlarge(group);
 }
 
 export function sleeveStack(): THREE.Group {
@@ -357,7 +359,7 @@ export function sleeveStack(): THREE.Group {
     band.rotation.y = (i % 3) * 0.08;
     group.add(at(band, 0, 0.003 + i * 0.006, 0));
   }
-  return group;
+  return enlarge(group);
 }
 
 export function strawHolder(): THREE.Group {
@@ -370,7 +372,7 @@ export function strawHolder(): THREE.Group {
     straw.rotation.x = Math.sin(angle) * 0.12;
     group.add(at(straw, Math.cos(angle) * 0.018, 0.13, Math.sin(angle) * 0.018));
   }
-  return group;
+  return enlarge(group);
 }
 
 export function napkinDispenser(): THREE.Group {
@@ -378,7 +380,7 @@ export function napkinDispenser(): THREE.Group {
   group.add(at(box(0.16, 0.1, 0.1, STEEL), 0, 0.05, 0));
   group.add(at(box(0.12, 0.04, 0.005, '#ffffff'), 0, 0.07, 0.052));
   group.add(at(box(0.13, 0.012, 0.09, '#ffffff'), 0, 0.106, 0));
-  return group;
+  return enlarge(group);
 }
 
 export function sugarJar(): THREE.Group {
@@ -386,7 +388,7 @@ export function sugarJar(): THREE.Group {
   group.add(at(cylinder(0.04, 0.04, 0.07, '#ffffff', 14), 0, 0.035, 0));
   group.add(at(mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.1, 14, 1, true), glass('#eef6f8', 0.35), { castShadow: false }), 0, 0.05, 0));
   group.add(at(cylinder(0.048, 0.048, 0.015, STEEL, 14), 0, 0.105, 0));
-  return group;
+  return enlarge(group);
 }
 
 /** A cup of wooden stirrers (or spoons), standing up. */
@@ -406,7 +408,7 @@ export function stickCup(kind: 'stirrer' | 'spoon'): THREE.Group {
     stick.rotation.x = Math.sin(angle) * 0.15;
     group.add(at(stick, Math.cos(angle) * 0.012, 0.12, Math.sin(angle) * 0.012));
   }
-  return group;
+  return enlarge(group);
 }
 
 export function recyclingBin(): THREE.Group {
@@ -619,7 +621,7 @@ export function book(colour = '#4f86c6'): THREE.Group {
   const group = new THREE.Group();
   group.add(at(box(0.16, 0.035, 0.22, colour), 0, 0.0175, 0));
   group.add(at(box(0.15, 0.028, 0.21, '#f6f1e4'), -0.006, 0.0175, 0));
-  return group;
+  return enlarge(group, 1.4);
 }
 
 /** An open laptop, the screen toward −z (its user sits on that side). */

@@ -35,7 +35,7 @@ import {
 import type { NpcBody } from '../../world/npc';
 import { CARRY_ANGLE, limbWidth } from '../../world/blocky';
 import { LEARNER_HEIGHT, type BoxCollider, type CircleCollider, type Ground } from '../../world/player';
-import { at, box, cylinder, mesh, tag, toon } from '../../world/toon';
+import { at, box, cylinder, enlarge, mesh, tag, toon } from '../../world/toon';
 import { content } from './content';
 import { createRun, isStage, NAMES, PEOPLE, STAGES, stageDone, stageSteps, WEIGHTS, type Run, type Stage } from './dialogue';
 import { buildStaff, type StaffId } from './people';
@@ -249,24 +249,29 @@ function build(context: BuildContext): BuiltScene {
     place(bush, x, 7.55, 0, 0.45).position.y = 0.3;
   }
 
+  // Small things are drawn bigger than life (toon.ts `enlarge`): the tiniest (pens, the
+  // bracelet, call buttons) by SMALL_THING, hand-sized ones by 1.4. Here rather than in props.ts
+  // because some of the same pieces (the hat) are also worn by the babies at their own size.
+
   // ── Lobby ──
   const desk = props.frontDesk(2.8);
   place(tag(desk.group, 'front-desk', 1.2), -0.9, 4.6, -Math.PI / 2, [1.42, 0.45]);
   tag(desk.computer, 'computer', 0.5);
-  tag(desk.sanitizer, 'hand-sanitizer', 0.3);
+  tag(enlarge(desk.sanitizer, 1.4), 'hand-sanitizer', 0.3);
   const counter = (along: number) => world(desk.group, desk.counter(along));
   const form = props.clipboardForm();
+  enlarge(form.group, 1.4);
   const formHome = counter(0.15);
   scene.add(tag(at(form.group, formHome.x, formHome.y, formHome.z), 'form', 0.3));
   form.group.rotation.y = -Math.PI / 2 + 0.15;
-  const penProp = tag(props.pen(), 'pen', 0.25);
+  const penProp = tag(enlarge(props.pen()), 'pen', 0.25);
   const penHome = counter(0.55);
   scene.add(at(penProp, penHome.x, penHome.y, penHome.z));
   penProp.rotation.y = 0.4;
-  const deskBracelet = tag(props.idBracelet(), 'id-bracelet', 0.25);
+  const deskBracelet = tag(enlarge(props.idBracelet()), 'id-bracelet', 0.25);
   const braceletHome = counter(-0.4);
   scene.add(at(deskBracelet, braceletHome.x, braceletHome.y, braceletHome.z));
-  const card = tag(props.insuranceCard(), 'insurance-card', 0.25);
+  const card = tag(enlarge(props.insuranceCard()), 'insurance-card', 0.25);
   scene.add(card);
   // The bracelet she wears, on her wrist.
   const wornBracelet = wristBracelet();
@@ -296,7 +301,7 @@ function build(context: BuildContext): BuiltScene {
   place(tag(laborBed.group, 'hospital-bed', 1.0), -6.7, -5.6, 0, [0.5, 1.02]);
   tag(laborBed.pillow, 'pillow', 0.25);
   tag(laborBed.blanket, 'blanket', 0.25);
-  tag(laborBed.callButton, 'call-button', 0.25);
+  tag(enlarge(laborBed.callButton), 'call-button', 0.25);
   const gown = new THREE.Group();
   gown.add(at(box(0.36, 0.06, 0.28, '#a9cbe3'), 0, 0.03, 0));
   for (let i = 0; i < 6; i++) gown.add(at(mesh(new THREE.CircleGeometry(0.014, 8), toon('#6f9cc0'), { castShadow: false }).rotateX(-Math.PI / 2), -0.12 + (i % 3) * 0.12, 0.062, -0.07 + Math.floor(i / 3) * 0.14));
@@ -309,11 +314,11 @@ function build(context: BuildContext): BuiltScene {
   place(tag(curtain(2.4, '#bcd9d2'), 'curtain', 2.4), -8.45, -5.4, Math.PI / 2, [0.12, 1.2]);
   place(tag(props.birthingBall(), 'birthing-ball', 0.8), -4.1, -2.2, 0, 0.34);
   place(tag(sink('#d9cfc0'), 'sink', 1.2), WEST + 0.27, -2.2, Math.PI / 2, [0.27, 0.36]);
-  hang(3, tag(props.glovesBox(), 'gloves', 0.25), WEST + 0.09, 1.45, -3.0, Math.PI / 2);
+  hang(3, tag(enlarge(props.glovesBox(), 1.4), 'gloves', 0.25), WEST + 0.09, 1.45, -3.0, Math.PI / 2);
   place(tag(trashCan('#e1e5e8'), 'trash-can', 0.6), WEST + 0.3, -3.6, 0, 0.22);
   place(tag(chair('#d08c6a', '#8a7a6a'), 'chair', 1.0), -3.95, -3.3, -Math.PI / 2, [0.28, 0.28]);
   const overbed = place(table(0.75, 0.42, 0.85, '#efe8dc', '#b9c0c6'), -7.85, -4.25, 0, [0.38, 0.22]);
-  const iceCup = tag(props.iceChipsCup(), 'ice-chips', 0.3);
+  const iceCup = tag(enlarge(props.iceChipsCup(), 1.4), 'ice-chips', 0.3);
   scene.add(at(iceCup, -7.65, 0.85, -4.2));
   overbed.updateWorldMatrix(true, true);
   const epiduralCart = place(tag(props.coveredCart('#8fb3e0'), 'tray', 1.1), -4.45, -5.75, 0, [0.33, 0.25]);
@@ -331,7 +336,7 @@ function build(context: BuildContext): BuiltScene {
   place(tag(deliveryBed.group, 'delivery-bed', 1.0), 0, -5.5, 0, [0.5, 0.98]);
   tag(deliveryBed.pillow, 'pillow', 0.25);
   tag(deliveryBed.blanket, 'blanket', 0.25);
-  tag(deliveryBed.callButton, 'call-button', 0.25);
+  tag(enlarge(deliveryBed.callButton), 'call-button', 0.25);
   place(tag(props.surgicalLight(), 'surgical-light', 2.4), 1.55, -6.55, -0.95, 0.32);
   const warmer = props.babyWarmer();
   place(tag(warmer.group, 'baby-warmer', 2.2), 2.75, -3.3, -Math.PI / 2, [0.36, 0.3]);
@@ -343,7 +348,7 @@ function build(context: BuildContext): BuiltScene {
   place(tag(deliveryMonitor.group, 'monitor', 1.8), -1.4, -6.45, 0.2, 0.3);
   tag(deliveryMonitor.cuff, 'blood-pressure', 0.3);
   place(tag(sink('#d9cfc0'), 'sink', 1.2), LABOR_EAST + 0.27, -2.2, Math.PI / 2, [0.27, 0.36]);
-  hang(1, tag(props.glovesBox(), 'gloves', 0.25), 2.5, 1.45, NORTH + 0.09, 0);
+  hang(1, tag(enlarge(props.glovesBox(), 1.4), 'gloves', 0.25), 2.5, 1.45, NORTH + 0.09, 0);
   place(tag(trashCan('#e1e5e8'), 'trash-can', 0.6), 2.9, -6.55, 0, 0.22);
 
   // ── Nursery ──
@@ -351,20 +356,21 @@ function build(context: BuildContext): BuiltScene {
   const top = 0.9;
   const scale = props.babyScale();
   place(tag(scale.group, 'scale', 0.4), 5.65, NORTH + 0.42, 0).position.y = top;
-  const tape = props.measuringTape();
+  const tape = enlarge(props.measuringTape(), 1.4);
   place(tag(tape, 'measuring-tape', 0.2), 6.45, NORTH + 0.35, 0.3).position.y = top;
   const tapeHome = tape.position.clone();
-  const inkPad = props.inkPad();
+  const inkPad = enlarge(props.inkPad());
   place(tag(inkPad, 'ink-pad', 0.2), 6.85, NORTH + 0.5, 0).position.y = top;
   const footprints = props.footprintCard();
+  enlarge(footprints.group, 1.4);
   place(tag(footprints.group, 'footprint', 0.2), 7.2, NORTH + 0.42, -0.1).position.y = top;
-  const thermometerProp = props.thermometer();
+  const thermometerProp = enlarge(props.thermometer());
   place(tag(thermometerProp, 'thermometer', 0.2), 7.65, NORTH + 0.5, 0.4).position.y = top;
   const thermometerHome = thermometerProp.position.clone();
   place(tag(props.stethoscope(), 'stethoscope', 0.2), 7.85, NORTH + 0.32, 0).position.y = top;
-  const babyBlanket = props.babyBlanket();
+  const babyBlanket = enlarge(props.babyBlanket(), 1.4);
   place(tag(babyBlanket, 'baby-blanket', 0.2), 8.0, NORTH + 0.4, 0.2).position.y = top + 0.0;
-  const hatProp = props.babyHat('#f2b8c6');
+  const hatProp = enlarge(props.babyHat('#f2b8c6'));
   place(tag(hatProp, 'hat', 0.2), 8.02, NORTH + 0.42, 0).position.y = top + 0.05;
   hang(2, tag(picture(0.9, 0.55, (ctx, w, hgt) => {
     ctx.fillStyle = '#fdf4e3';
@@ -379,12 +385,12 @@ function build(context: BuildContext): BuiltScene {
   }), 'sign', 0.4), 7.9, 1.75, NORTH + 0.1, 0);
   const changing = props.changingTable();
   place(tag(changing, 'changing-table', 1.1), EAST - 0.32, -4.1, -Math.PI / 2, [0.5, 0.3]);
-  const stack = tag(props.diaperStack(), 'diaper', 0.3);
+  const stack = tag(enlarge(props.diaperStack(), 1.4), 'diaper', 0.3);
   scene.add(at(stack, EAST - 0.3, 0.92, -4.35));
-  const looseDiaper = tag(props.diaper(), 'diaper', 0.2);
+  const looseDiaper = tag(enlarge(props.diaper(), 1.4), 'diaper', 0.2);
   scene.add(at(looseDiaper, EAST - 0.35, 0.92, -3.95));
   const looseDiaperHome = looseDiaper.position.clone();
-  scene.add(at(tag(props.wipes(), 'wipes', 0.2), EAST - 0.32, 0.92, -3.65));
+  scene.add(at(tag(enlarge(props.wipes(), 1.4), 'wipes', 0.2), EAST - 0.32, 0.92, -3.65));
   // Other families' newborns, asleep along the hallway side of the nursery.
   const newborns: [skin: string, hat: string][] = [['#f6d1a5', '#8fc3e6'], ['#8d5641', '#f2b8c6'], ['#cc8860', '#f6d36b']];
   newborns.forEach(([skin, hat], index) => {
@@ -402,8 +408,8 @@ function build(context: BuildContext): BuiltScene {
   place(tag(props.rockingChair(), 'rocking-chair', 1.2), 4.25, -2.5, 2.4, 0.4);
   const sideTable = place(table(0.5, 0.4, 0.62, '#e9dcc6', '#c9b18a'), 4.05, -4.2, 0, [0.27, 0.22]);
   sideTable.updateWorldMatrix(true, true);
-  scene.add(at(tag(props.babyBottle(), 'bottle', 0.3), 3.95, 0.62, -4.25));
-  scene.add(at(tag(props.pacifier(), 'pacifier', 0.2), 4.2, 0.62, -4.1));
+  scene.add(at(tag(enlarge(props.babyBottle(), 1.4), 'bottle', 0.3), 3.95, 0.62, -4.25));
+  scene.add(at(tag(enlarge(props.pacifier(), 2.4), 'pacifier', 0.2), 4.2, 0.62, -4.1));
   place(tag(sink('#e9dcc6'), 'sink', 1.2), DELIVERY_EAST + 0.27, -5.6, Math.PI / 2, [0.27, 0.36]);
   place(tag(trashCan('#e1e5e8'), 'trash-can', 0.6), DELIVERY_EAST + 0.3, -6.6, 0, 0.22);
 
@@ -412,10 +418,10 @@ function build(context: BuildContext): BuiltScene {
   place(tag(recoveryBed.group, 'hospital-bed', 1.0), 8.75, 4.6, -Math.PI / 2, [0.5, 1.02]);
   tag(recoveryBed.pillow, 'pillow', 0.25);
   tag(recoveryBed.blanket, 'blanket', 0.25);
-  tag(recoveryBed.callButton, 'call-button', 0.25);
+  tag(enlarge(recoveryBed.callButton), 'call-button', 0.25);
   place(cabinet(0.6, 0.7, 0.45, '#e6d3b8', '#b9a07c'), EAST - 0.3, 3.0, -Math.PI / 2, [0.25, 0.32]);
   scene.add(at(tag(props.flowers(), 'flower', 0.6), EAST - 0.3, 0.7, 2.85));
-  const pitcher = tag(props.waterPitcher(), 'water-pitcher', 0.35);
+  const pitcher = tag(enlarge(props.waterPitcher(), 1.4), 'water-pitcher', 0.35);
   scene.add(at(pitcher, EAST - 0.32, 0.7, 3.2));
 
   const sex = () => run.sex;
@@ -430,10 +436,10 @@ function build(context: BuildContext): BuiltScene {
   certificate.group.scale.setScalar(1.5);
   certificate.group.rotation.y = -Math.PI / 2;
   scene.add(at(tag(certificate.group, 'birth-certificate', 0.25), 6.6, 0.8, 5.45));
-  const pen2 = tag(props.pen(), 'pen', 0.25);
+  const pen2 = tag(enlarge(props.pen()), 'pen', 0.25);
   scene.add(at(pen2, 6.82, 0.8, 5.62));
   pen2.rotation.y = 0.5;
-  scene.add(at(tag(props.breastPump(), 'breast-pump', 0.25), 7.0, 0.8, 5.35));
+  scene.add(at(tag(enlarge(props.breastPump(), 1.4), 'breast-pump', 0.25), 7.0, 0.8, 5.35));
   const pen2Home = pen2.position.clone();
   // Just a thing to learn the word for: nobody carries the baby home in it any more.
   place(tag(props.carSeat().group, 'car-seat', 0.7), 4.7, 5.5, Math.PI / 2 + 0.3, 0.38);
@@ -877,7 +883,7 @@ function build(context: BuildContext): BuiltScene {
       back: 4.4,
       up: 2.5,
       side: 0.8,
-      distance: 14,
+      distance: 9,
       minPolarAngle: 0.2,
       maxPolarAngle: 1.32,
       fov: { landscape: 46, portrait: 62 },

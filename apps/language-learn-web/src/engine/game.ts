@@ -836,8 +836,9 @@ export class Game {
       target = this.labelAnchor;
       offset = atHit ?? 0.35;
     } else {
-      // The tag's anchor height is in the object's local units; account for its scale.
-      offset *= hit.object.getWorldScale(new THREE.Vector3()).y;
+      // The tag's anchor height is in the object's local units; account for its scale, and for
+      // the inner scale of a small thing drawn bigger than life (toon.ts `enlarge`).
+      offset *= hit.object.getWorldScale(new THREE.Vector3()).y * ((hit.object.userData.propScale as number | undefined) ?? 1);
     }
     const remove = this.labels.pin(label, target, offset);
     this.removeWordLabel = remove;

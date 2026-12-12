@@ -65,7 +65,7 @@ cd server && npm test                        # API 的端到端测试（用本�
 | `tools/voice/` | 录音脚本（`npm run voice`），依赖单独安装，不进网站构建 |
 | `tools/characters/` | 生成 `src/world/heads.png`（`python3 -I tools/characters/make-heads.py`，要 ffmpeg）；Kenney 原贴图和授权放在 `kenney-blocky/`，不进网站构建 |
 | `src/world/renderer.ts` | 离屏渲染 → 泛光（仅高画质）→ 细描边 + 调色 → 草最后单独画（不描边） |
-| `src/world/toon.ts` | 材质：两阶柔和明暗、世界坐标的笔触纹理、边缘光 |
+| `src/world/toon.ts` | 材质：两阶柔和明暗、世界坐标的笔触纹理、边缘光；`enlarge` 把小东西（松饼、笔、杯子）画得比真实大，镜头离得远也看得清 |
 | `src/world/blocky.ts` | 所有角色的身体：Kenney「Blocky Characters」（CC0，kenney.nl/assets/blocky-characters）的六个方块，按它的贴图排布在代码里搭；场景里的人用 Kenney 的头（`heads.png`），主角是动物：方块头上画毛色、嘴套、鼻子、眼睛，头顶加方块耳朵（尖、长、圆、垂）；衣服在运行时画到身体、手臂和腿上 |
 | `src/world/heads.png` | 场景里每个人的头，每格一个；由 `tools/characters/make-heads.py` 从 Kenney 的贴图生成（有几个改了肤色、发色） |
 | `src/world/looks.ts` | 谁长什么样、穿什么：主角的 6 种动物、病号服，Rosie、咖啡馆的 Sam / Jo / Alex 和医院里的人；画在衣服上的细节（V 领、胸牌、眼镜、白大褂、领带、领结、听诊器、手术帽、挂表、围裙） |

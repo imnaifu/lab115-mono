@@ -68,6 +68,10 @@ const ground: Ground = {
 
 const v = (x: number, z: number, y = 0) => new THREE.Vector3(x, y, z);
 
+/** Where a cup sits relative to the right hand that holds it (yours, and other learners'):
+ *  out to the side and below the fist, so the blocky arm doesn't hide it from the front or back. */
+const HELD_CUP = { x: -0.12, y: -0.2, z: 0.04 };
+
 // Where people are, and where the learner stands to talk to them.
 const SPOTS = {
   sam: { at: v(-3.7, -2.45), talk: v(-3.7, -0.75) },
@@ -257,7 +261,7 @@ function build(context: BuildContext): BuiltScene {
   onTop(tag(pickupPost, 'sign', 0.8), 2.45, 1.05, COUNTER_FRONT - 0.12);
   // Napkins by the register too, and a stack of cups by the espresso machine.
   onTop(tag(props.napkinDispenser(), 'napkin', 0.2), -5.4, 1.0, COUNTER_FRONT - 0.15);
-  for (let i = 0; i < 3; i++) onTop(tag(props.paperCup('hot').group, 'cup', 0.2), -0.35 + i * 0.002, backTop + i * 0.03, BACK_Z + 0.12);
+  for (let i = 0; i < 3; i++) onTop(tag(props.paperCup('hot').group, 'cup', 0.2), -0.35 + i * 0.002, backTop + i * 0.054, BACK_Z + 0.12);
 
   // ── Lids, sleeves, straws, napkins…: on a counter carrying on east from the pickup counter
   // to the window, so they are in view while Jo asks you to go and get one. ──
@@ -266,13 +270,13 @@ function build(context: BuildContext): BuiltScene {
   const sideTop = 0.95;
   const extras = new Map<Extra, THREE.Object3D>();
   const sideItems: [string, THREE.Object3D, number][] = [
-    ['lid', props.lidStack(), 3.75],
-    ['sleeve', props.sleeveStack(), 4.05],
-    ['straw', props.strawHolder(), 4.35],
-    ['napkin', props.napkinDispenser(), 4.68],
-    ['sugar', props.sugarJar(), 4.98],
-    ['stirrer', props.stickCup('stirrer'), 5.22],
-    ['spoon', props.stickCup('spoon'), 5.45],
+    ['lid', props.lidStack(), 3.8],
+    ['sleeve', props.sleeveStack(), 4.1],
+    ['straw', props.strawHolder(), 4.4],
+    ['napkin', props.napkinDispenser(), 4.72],
+    ['sugar', props.sugarJar(), 5.05],
+    ['stirrer', props.stickCup('stirrer'), 5.3],
+    ['spoon', props.stickCup('spoon'), 5.55],
   ];
   for (const [id, object, x] of sideItems) {
     onTop(tag(object, id, 0.3), x, sideTop, SIDE_Z + 0.05);
@@ -354,6 +358,8 @@ function build(context: BuildContext): BuiltScene {
   let heldCup: props.PaperCup | null = null;
   /** The cup Jo has just put on the pickup counter. */
   let counterCup: props.PaperCup | null = null;
+  /** What is in the cup on the pickup counter. */
+  let counterDrink: Drink | null = null;
   let calls = 0;
   /** Where the learner gets down to, after sitting. */
   let getDownTo: { at: THREE.Vector3; facing: number } | null = null;
@@ -374,7 +380,7 @@ function build(context: BuildContext): BuiltScene {
   const holdCup = (cup: props.PaperCup | null) => {
     heldCup = cup;
     if (cup) {
-      cup.group.position.set(0, -0.09, 0.05);
+      cup.group.position.set(HELD_CUP.x, HELD_CUP.y, HELD_CUP.z);
       cup.group.rotation.set(0, 0, 0);
       cup.group.scale.setScalar(1);
     }
@@ -387,6 +393,7 @@ function build(context: BuildContext): BuiltScene {
     jacket.visible = task === 'find-seat' && run.seatTaken;
     calls = 0;
     counterCup = null;
+    counterDrink = null;
     if (task) holdCup(null);
     card.update(task, run);
   };
@@ -429,7 +436,7 @@ function build(context: BuildContext): BuiltScene {
       scene.add(object);
       await tween(0.25, (t) => object.scale.setScalar(Math.max(0.01, t)));
     };
-    const money = () => box(0.15, 0.006, 0.07, '#8fbf7f');
+    const money = () => box(0.26, 0.008, 0.12, '#8fbf7f');
     return {
       'set-cup': async ({ track }) => {
         const cup = track(run.here ? props.mug() : props.paperCup(run.drink.temp, props.DRINK_COLOUR[run.drink.id]).group);
@@ -439,9 +446,9 @@ function build(context: BuildContext): BuiltScene {
       'tap-card': async ({ current, track }) => {
         await player.reach();
         if (!current()) return;
-        const bankCard = track(box(0.085, 0.004, 0.054, '#4f86c6'));
+        const bankCard = track(box(0.15, 0.006, 0.095, '#4f86c6'));
         bankCard.position.copy(hand());
-        await fly(bankCard, world(reader.group, v(0, 0.06, 0.14)), 0.25, 0.5);
+        await fly(bankCard, world(reader.group, v(0, 0.11, 0.25)), 0.25, 0.5);
         if (!current()) return;
         reader.setPaid(true);
         bounce(reader.group);
@@ -459,7 +466,7 @@ function build(context: BuildContext): BuiltScene {
         bounce(register);
         const flights: Promise<void>[] = [];
         for (let i = 0; i < 3; i++) {
-          const coin = track(cylinder(0.018, 0.018, 0.005, '#e2b84f', 10));
+          const coin = track(cylinder(0.032, 0.032, 0.008, '#e2b84f', 10));
           coin.position.copy(world(register, v(0, 0.14, 0.18)));
           scene.add(coin);
           flights.push(wait(i * 120).then(() => arc(coin, hand(), 0.3, 0.5)).then(() => void (coin.visible = false)));
@@ -491,7 +498,7 @@ function build(context: BuildContext): BuiltScene {
         if (run.here) {
           const dish = track(props.plate());
           await pop(dish, PASTRY_SPOT);
-          takenPastry.position.y = PASTRY_SPOT.y + 0.015;
+          takenPastry.position.y = PASTRY_SPOT.y + 0.027;
           bounce(takenPastry);
           return;
         }
@@ -510,6 +517,7 @@ function build(context: BuildContext): BuiltScene {
         const cup = cupFor(drink);
         track(cup.group);
         counterCup = cup;
+        counterDrink = drink;
         jo.nod();
         await pop(cup.group, PICKUP_SPOTS[(calls - 1) % PICKUP_SPOTS.length]);
       },
@@ -525,6 +533,7 @@ function build(context: BuildContext): BuiltScene {
         const cup = cupFor(run.wrongDrink);
         track(cup.group);
         counterCup = cup;
+        counterDrink = run.wrongDrink;
         jo.nod();
         await pop(cup.group, PICKUP_SPOTS[1]);
       },
@@ -540,6 +549,7 @@ function build(context: BuildContext): BuiltScene {
         const cup = cupFor(run.fixDrink);
         track(cup.group);
         counterCup = cup;
+        counterDrink = run.fixDrink;
         await pop(cup.group, PICKUP_SPOTS[1]);
       },
       'hand-drink': async ({ current }) => {
@@ -549,17 +559,19 @@ function build(context: BuildContext): BuiltScene {
         if (!current()) return;
         await fly(cup.group, hand(), 0.25, 0.5);
         if (!current()) return;
-        // Not tracked any more: it stays in the hand after the task.
-        cup.group.removeFromParent();
-        if (run.drink.temp === 'hot' || activeTask === 'fix-order') cup.setLid(true);
-        holdCup(cup);
+        // The cup that flew is tracked, so it goes when the conversation ends; the one that
+        // stays in the hand after the task is a fresh copy of it, untracked.
+        cup.group.visible = false;
+        const kept = cupFor(counterDrink ?? run.drink);
+        if (run.drink.temp === 'hot' || activeTask === 'fix-order') kept.setLid(true);
+        holdCup(kept);
         counterCup = null;
       },
       'take-extra': async ({ current, track }) => {
         const source = extras.get(run.extra);
         if (!source) return;
-        const piece = track(run.extra === 'napkin' ? box(0.12, 0.01, 0.12, '#ffffff') : run.extra === 'straw' ? cylinder(0.005, 0.005, 0.2, '#5aa56b', 6) : run.extra === 'sleeve' ? box(0.14, 0.01, 0.06, '#b88a5a') : cylinder(0.05, 0.05, 0.012, '#ffffff', 16));
-        piece.position.copy(world(source, v(0, 0.15, 0)));
+        const piece = track(run.extra === 'napkin' ? box(0.22, 0.015, 0.22, '#ffffff') : run.extra === 'straw' ? cylinder(0.009, 0.009, 0.36, '#5aa56b', 6) : run.extra === 'sleeve' ? box(0.25, 0.015, 0.11, '#b88a5a') : cylinder(0.09, 0.09, 0.02, '#ffffff', 16));
+        piece.position.copy(world(source, v(0, 0, 0.3)));
         scene.add(piece);
         await fly(piece, hand(), 0.35, 0.6);
         if (!current()) return;
@@ -644,7 +656,7 @@ function build(context: BuildContext): BuiltScene {
       back: 4.4,
       up: 2.5,
       side: 0.8,
-      distance: 14,
+      distance: 9,
       minPolarAngle: 0.2,
       maxPolarAngle: 1.32,
       fov: { landscape: 46, portrait: 62 },
@@ -662,7 +674,7 @@ function build(context: BuildContext): BuiltScene {
       const cup = props.paperCup('hot');
       cup.setLid(true);
       cup.setSleeve(true);
-      cup.group.position.set(0, -0.09, 0.05);
+      cup.group.position.set(HELD_CUP.x, HELD_CUP.y, HELD_CUP.z);
       return cup.group;
     },
   };
