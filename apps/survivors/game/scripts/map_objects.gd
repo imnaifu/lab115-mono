@@ -282,7 +282,9 @@ func _tick_parcel(parcel: Dictionary, distance: float, delta: float) -> bool:
 		sprite.texture = Art.texture("parcel")
 		sprite.scale = Vector2.ONE * Art.scale_for("parcel", PARCEL_SIZE)
 		sprite.position = parcel["at"]
-		sprite.z_index = 1
+		# In 2.5D every standing sprite keeps the view's own z (View25D.CARD_Z), in the air or down.
+		if View25D.live == null:
+			sprite.z_index = 1
 		Effects.poof(game, parcel["at"], Color("c8a06a"))
 		Sound.play("click")
 	if distance <= PARCEL_REACH:

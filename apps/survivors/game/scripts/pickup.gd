@@ -22,7 +22,10 @@ const STAR_SIZES := {"star_blue": 13.0, "star_green": 15.0, "star_gold": 18.0}
 const HALO_SCALE := 2.2
 const HALO_COLORS := {Kind.XP: Color("fff3a8"), Kind.HEAL: Color("ffd25e"), Kind.MAGNET: Color("ffd25e"),
 	Kind.NAP: Color("ffd25e")}
-## Each pickup swells and shrinks a little, and every few seconds flashes brighter.
+## Each pickup flashes brighter every few seconds. The rare ones (boba, magnet, nap) also bob and
+## swell and shrink a little; stars lie still since 0.8.13 (the user: 星星不浮动，只闪 这个可以):
+## a sprite that moves every frame has its 2.5D card placed again every frame (View25D._update),
+## and late in a run there are up to Game.MAX_PICKUPS of them.
 const PULSE := 0.08
 const TWINKLE_EVERY := 2.5
 ## The bouncing arrow and spreading ring on the first star a device ever sees (point_at).
@@ -91,8 +94,9 @@ func attract() -> void:
 ## Moves toward the player once inside their pickup radius. Returns true when collected.
 func tick(delta: float, player: Player) -> bool:
 	_bob_phase += delta * 3.0
-	_sprite.position.y = sin(_bob_phase) * 1.2
-	_sprite.scale = Vector2.ONE * _base_scale * (1.0 + PULSE * sin(_bob_phase * 2.0))
+	if kind != Kind.XP:
+		_sprite.position.y = sin(_bob_phase) * 1.2
+		_sprite.scale = Vector2.ONE * _base_scale * (1.0 + PULSE * sin(_bob_phase * 2.0))
 	# A short bright flash once per TWINKLE_EVERY seconds, staggered by the random start phase.
 	var twinkle := fmod(_bob_phase / 3.0, TWINKLE_EVERY)
 	var flash := clampf(1.0 - absf(twinkle - 0.15) / 0.15, 0.0, 1.0)
