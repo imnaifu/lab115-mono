@@ -1,6 +1,6 @@
 {
   "name": "rednote-post-exporter",
-  "version": "1.6.2",
+  "version": "1.6.3",
   "description": "Export RedNote post data to CSV",
   "type": "module",
   "scripts": {

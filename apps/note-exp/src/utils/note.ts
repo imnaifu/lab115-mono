@@ -93,7 +93,8 @@ export function parseNoteToPostData(
   const note = raw.note_card;
 
   const title = note.display_title ?? "";
-  const authorName = note.user?.nickname ?? "";
+  // Album (board/note) entries spell it nick_name; the other lists say nickname.
+  const authorName = note.user?.nickname || note.user?.nick_name || "";
   const userId = note.user?.user_id ?? "";
 
   const authorUrl = userId ? `${baseOrigin}/user/profile/${userId}` : "";

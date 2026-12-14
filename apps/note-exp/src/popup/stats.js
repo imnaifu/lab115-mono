@@ -32,7 +32,9 @@ export function pageKind(url) {
   if (path === "/" || path === "/explore" || path === "/explore/") page = "home";
   else if (/^\/(explore|discovery\/item)\/[^/]+/.test(path)) page = "note";
   else if (path.startsWith("/search_result")) page = "search";
-  // Collections are a tab of a profile page, so they count as profile here.
-  else if (path.startsWith("/user/profile/")) page = "profile";
+  // Collections are a tab of a profile page, so they count as profile here,
+  // and so do the albums (/board/<id>) inside them: the privacy page names
+  // only home, search, profile, post and other.
+  else if (path.startsWith("/user/profile/") || path.startsWith("/board/")) page = "profile";
   return { site, page };
 }

@@ -41,6 +41,9 @@
   // another profile in the same tab (no reload) must still pick up that
   // profile's first screen.
   const clearedProfileNoteIds = new Set<string>();
+  // The same for the notes of a collection album (专辑, /board/<id>) page, see
+  // captureBoardStore.
+  const clearedBoardNoteIds = new Set<string>();
 
   // Raw single-post items captured from the note-detail (feed) endpoint —
   // both image (图文) and video notes. We store raw items (mirroring
@@ -92,6 +95,8 @@
   // - profile:  /api/sns/web/v1/user_posted (a user's posted notes)
   // - collects: /api/sns/web/v2/note/collect/page (a profile's 收藏 tab;
   //             same data.notes shape as user_posted)
+  // - albums:   /api/sns/web/v1/board/note (a collection album, /board/<id>;
+  //             data.notes again, 30 per page, with the full interact_info)
   // - featured videos: /api/sns/web/v1/common/dual_feed (the 精选视频 page,
   //             /red_video; flat cards under data.data, see dualFeedToListItem)
   // Host differs per endpoint/version but all are under xiaohongshu.com /
@@ -103,6 +108,7 @@
     "/api/sns/web/v1/homefeed",
     "/api/sns/web/v1/user_posted",
     "/api/sns/web/v2/note/collect/page",
+    "/api/sns/web/v1/board/note",
     DUAL_FEED_PATH,
   ];
 
@@ -424,6 +430,61 @@
     }
   }
 
+  /**
+   * The notes the page's board store holds for the album in the URL
+   * (/board/<id>, also /board/<id>/<noteId> with a note open over it); empty
+   * on any other page. The store keeps every page board/note returned, keyed
+   * by album id, as { cursor, hasMore, notes } with camelCase notes.
+   */
+  function boardStoreNotes(): any[] {
+    const match = window.location.pathname.match(/^\/board\/([^/]+)/);
+    if (!match) return [];
+    const unref = (val: any) =>
+      val && typeof val === "object" && val.__v_isRef ? val._value : val;
+    const feedsMap = unref((window as any).__INITIAL_STATE__?.board?.boardFeedsMap);
+    const notes = unref(unref(feedsMap?.[match[1]])?.notes);
+    return Array.isArray(notes) ? notes : [];
+  }
+
+  function boardNoteId(rawNote: any): string {
+    const unref = (val: any) =>
+      val && typeof val === "object" && val.__v_isRef ? val._value : val;
+    const id = unref(rawNote?.noteId);
+    return typeof id === "string" ? id : "";
+  }
+
+  /**
+   * Seeds cachedListItems from the album's notes in the page's store. The
+   * board/note hook alone misses notes that loaded before the hook was in
+   * place (the extension installed or updated with the album already open)
+   * and, if the album's first screen is server-rendered the way a profile's
+   * is, that first screen on a directly opened album link (not checked on a
+   * real page yet).
+   */
+  function captureBoardStore() {
+    try {
+      const freshItems: any[] = [];
+      for (const rawNote of boardStoreNotes()) {
+        // Cheap guard: the panel polls this every 500 ms, so skip the heavy
+        // serialization below for notes already captured or cleared.
+        const id = boardNoteId(rawNote);
+        if (!id || seenNoteIds.has(id) || clearedBoardNoteIds.has(id)) continue;
+        const plainNote = JSON.parse(
+          JSON.stringify(rawNote, (_key, val) =>
+            val && typeof val === "object" && val.__v_isRef ? val._value : val
+          )
+        );
+        // Back to the API's snake_case so toListItem / the popup parser read
+        // it like an intercepted board/note entry.
+        const item = toListItem(camelToSnakeDeep(plainNote));
+        if (item) freshItems.push(item);
+      }
+      if (freshItems.length) appendListItems(freshItems);
+    } catch {
+      // __INITIAL_STATE__ shape changed or unreadable — fail quietly.
+    }
+  }
+
   function hookXHR() {
     const originalOpen = XMLHttpRequest.prototype.open;
     const originalSend = XMLHttpRequest.prototype.send;
@@ -532,6 +593,8 @@
         captureInitialStateHomeFeed();
         // Same for a profile's first screen of notes.
         captureInitialStateProfile();
+        // And an album's notes the board/note hook may have missed.
+        captureBoardStore();
         sendToContentScript({
           type: "DATA_RESPONSE",
           data: cachedListItems,
@@ -564,6 +627,15 @@
           for (const rawItem of profileStoreNotes()) {
             const id = profileNoteId(rawItem);
             if (id) clearedProfileNoteIds.add(id);
+          }
+        } catch {
+          // store unreadable — nothing to remember
+        }
+        // And the album notes the board store still holds (see captureBoardStore).
+        try {
+          for (const rawNote of boardStoreNotes()) {
+            const id = boardNoteId(rawNote);
+            if (id) clearedBoardNoteIds.add(id);
           }
         } catch {
           // store unreadable — nothing to remember
