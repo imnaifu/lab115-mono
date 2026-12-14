@@ -108,10 +108,19 @@ const RELOCATE_PAST_SPAWN := 30.0
 ## without this, one rounding a corner flipped between the two every frame and stood still.
 const DETOUR_HOLD_SECONDS := 0.6
 ## Pickups on the ground at most: past it a new star takes in the one farthest from the player
-## (_drop_xp). 500 since .86 (the user: 星星上限 500，最远的删掉; 400 before, and then a kill's XP
+## (_drop_xp). 200 since 0.8.12 (the user: 1 改成 300 → 改成 200, for the frame rate: every star is a node and
+## a 2.5D card); 500 since .86 (the user: 星星上限 500，最远的删掉; 400 before, and then a kill's XP
 ## went into some star already down anywhere on the map, so late in a run stars stopped dropping
 ## where things died).
-const MAX_PICKUPS := 500
+const MAX_PICKUPS := 200
+## With this many pickups down, a new star's XP goes into a star lying within STAR_MERGE_RADIUS
+## instead (_drop_xp, 0.8.12; the user: 经验星合并 ok → 改成 48 pixel): a player who lets stars lie
+## had hundreds on the ground late in a run (about 200 by 15:00 for the bot), each one a node and a
+## 2.5D card re-placed every frame as it bobs. Under it nothing merges, so early on the ground looks
+## as before. Bot runs at 24 and 40 pixels merged 17-60% of the drops yet left as many lying (they
+## pile up where the player doesn't go, further apart than that), so MAX_PICKUPS came down too.
+const STAR_MERGE_FROM := 60
+const STAR_MERGE_RADIUS := 48.0
 ## What a 珍珠奶茶 heals. Since .99 it comes only in the parcels on the ground (MapObjects; the
 ## user: 奶茶放到快递里面，boss 不用了). .48–.98 only bosses dropped one, one each (the user's call:
 ## 奶茶改成只有 boss 掉落，回血改成 20); until then 1.2% of regular kills did too, about 9 a run in
@@ -1110,9 +1119,24 @@ func _cell_of(point: Vector2) -> Vector2i:
 
 # --- Pickups & XP --------------------------------------------------------------------------
 
-## The new star where the enemy died. With MAX_PICKUPS already down, the star farthest from the
+## The new star where the enemy died, or with STAR_MERGE_FROM pickups down the star close by that
+## took its XP in. With MAX_PICKUPS already down, the star farthest from the
 ## player goes and its XP comes into the new one: nothing is lost, the ones near keep coming.
 func _drop_xp(at: Vector2, value: int) -> Pickup:
+	if pickups.size() >= STAR_MERGE_FROM:
+		var nearest: Pickup = null
+		var nearest_sq := STAR_MERGE_RADIUS * STAR_MERGE_RADIUS
+		for pickup in pickups:
+			# One already flying in is about to be collected: its trail shouldn't change colour.
+			if pickup.kind != Pickup.Kind.XP or pickup.attracted():
+				continue
+			var distance_sq := pickup.position.distance_squared_to(at)
+			if distance_sq < nearest_sq:
+				nearest_sq = distance_sq
+				nearest = pickup
+		if nearest != null:
+			nearest.add_value(value)
+			return nearest
 	if pickups.size() >= MAX_PICKUPS:
 		var farthest: Pickup = null
 		var farthest_sq := -1.0
