@@ -23,7 +23,19 @@ for entry in \
 	shop_2=building_28317_color.png \
 	office_block=officebuilding_28335_color.png \
 	convenience_store=conveniencestore_20339_color.png \
-	supermarket=super_20316_color.png
+	supermarket=super_20316_color.png \
+	hospital=hospital_20166_color.png \
+	clinic=clinic_20183_color.png \
+	dentist=dentalclinic_20231_color.png \
+	drugstore=drugstore-_20067_color.png \
+	post_office=postoffice_28472_color.png \
+	police_box=policebox_28465_color.png \
+	school=school_20271_color.png \
+	preschool=preschool_20152_color.png \
+	gym=gym_28520_color.png \
+	hotel=building_28325_color.png \
+	apartment=largeapartment_28380_color.png \
+	department_store=department_20300_color.png
 do
 	name="${entry%%=*}"
 	target="assets/soco-st/$name.png"

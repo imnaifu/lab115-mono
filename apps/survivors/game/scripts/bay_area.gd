@@ -176,7 +176,14 @@ const BRANDS_BY_LANGUAGE := {
 const LAWN_BUILDING_CHANCE := 0.5
 const LAWN_BUILDINGS := ["soco:office", "soco:office_block", "soco:midrise_bands", "soco:midrise_grid",
 	"soco:commercial", "soco:small_1", "soco:small_2", "soco:small_3", "soco:small_4", "soco:shop_1",
-	"soco:shop_2", "soco:convenience_store", "soco:supermarket"]
+	"soco:shop_2", "soco:convenience_store", "soco:supermarket",
+	# 0.8.19 (the user: 多加一些建筑，医院银行啥的乱七八糟的, then 银行可以去掉 / 公民馆去掉，市政厅这种也是
+	# 去掉，留一些日常上班常见的): twelve more from the same illustrator, what one passes on the way
+	# to work. Tried and taken out again: the bank (the site's only one is drawn at an angle), the
+	# city hall, public hall, court, police station, fire station, museum and factory.
+	"soco:hospital", "soco:clinic", "soco:dentist", "soco:drugstore", "soco:post_office",
+	"soco:police_box", "soco:school", "soco:preschool", "soco:gym", "soco:hotel",
+	"soco:apartment", "soco:department_store"]
 const LAWN_BUILDING_SCALE := 0.65
 ## The lawn buildings that are offices (not the shops, the store or the supermarket): each carries
 ## a company's sign on its roof (0.8.14, BrandSign; the user: 能做一下高清大厂 logo 加到楼顶吗), one

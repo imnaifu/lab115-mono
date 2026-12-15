@@ -110,7 +110,8 @@ const NAP_SIZE := 30.0
 ## A parcel's stars: this much XP plus this much a minute into the run.
 const PARCEL_XP := 4
 const PARCEL_XP_PER_MINUTE := 2
-const ROOM_RADIUS := 60.0
+# 50 since 0.8.19, like the desk's and the 茶水间's (the user: 紧急会议也是; 60 before).
+const ROOM_RADIUS := 50.0
 const ROOM_ENTER := 1.0
 const ROOM_ELITES := 10
 const ROOM_SECONDS := 30.0
@@ -118,7 +119,8 @@ const ROOM_ELITE_HEALTH := 3.0
 ## The elites come in from a ring this far round the player.
 const ROOM_CLOSE_IN := 230.0
 const ROOM_SIZE := 44.0
-const DESK_RADIUS := 70.0
+# 50 since 0.8.19, the 茶水间's (the user: 工位的圈小一点，和茶水间一样; 70 before).
+const DESK_RADIUS := 50.0
 const DESK_CHARGE := 8.0
 const DESK_SIZE := 34.0
 const GOLD := Color(1.0, 0.8, 0.25)

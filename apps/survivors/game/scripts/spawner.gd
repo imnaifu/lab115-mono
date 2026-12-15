@@ -71,7 +71,7 @@ const ENEMY_TYPES := {
 		"hp": 18.0, "speed": 34.0, "damage": 8.0, "xp": 2, "radius": 6.0},
 	"meeting": {"name": "会议邀请", "art": "meeting", "size": 26.0, "color": Color("5b9cff"),
 		"hp": 34.0, "speed": 23.0, "damage": 9.0, "xp": 3, "radius": 6.0},
-	"ghost": {"name": "404 幽灵", "art": "ghost404", "size": 26.0, "color": Color("eef1f6"),
+	"ghost": {"name": "404 幽灵", "art": "ghost404", "lettered": true, "size": 26.0, "color": Color("eef1f6"),
 		"hp": 23.0, "speed": 30.0, "damage": 10.0, "xp": 3, "radius": 6.0, "ghostly": true},
 	# 屎山代码 since 0.8.15 (技术债 before) and DDoS 攻击 (流量洪峰 before), the user's own picks (屎山代码呢 →
 	# 技术改成屎，流量这个改成 ddos 攻击). Ids and numbers stay.
@@ -79,7 +79,7 @@ const ENEMY_TYPES := {
 		"hp": 58.0, "speed": 26.0, "damage": 12.0, "xp": 4, "radius": 6.0, "knockback_resist": 0.5},
 	# 周报 since 0.8.15 (宕机服务器 before; the user: 流量洪峰、宕机服务器看着挺奇怪 → 周报替换宕机服务器吧):
 	# everyone in the office writes one, only on-call meets a crashed server. The id and the numbers stay.
-	"server": {"name": "周报", "art": "weekly_report", "size": 38.0, "color": Color("fff7e0"),
+	"server": {"name": "周报", "art": "weekly_report", "lettered": true, "size": 38.0, "color": Color("fff7e0"),
 		"hp": 182.0, "speed": 20.0, "damage": 18.0, "xp": 10, "radius": 10.0, "knockback_resist": 0.8},
 	# 西二旗's rush hour (Beijing.RING_SWAPS): a crowd of commuters in place of the Bug outbreak,
 	# a little quicker than bugs and as frail.
@@ -103,13 +103,13 @@ const ENEMY_TYPES := {
 		"hp": 13.0, "speed": 38.0, "damage": 6.0, "xp": 1, "radius": 6.0},
 	# 进度汇报 since 0.8.8 (日报 before: daily reports are a China thing; status updates are everywhere).
 	# OKR since 0.8.17 (the user: kpi 小怪改成 okr 吧; KPI until then: the id and the picture's file keep it).
-	"kpi": {"name": "OKR", "art": "kpi", "size": 28.0, "color": Color("ff5d5d"),
+	"kpi": {"name": "OKR", "art": "kpi", "lettered": true, "size": 28.0, "color": Color("ff5d5d"),
 		"hp": 39.0, "speed": 35.0, "damage": 10.0, "xp": 3, "radius": 6.0, "knockback_resist": 0.5},
 	# 线上故障 (0.8.17, the user: 加个名字类似叫 outage 的小怪，7:30 后出现): quick for its weight, from
 	# 7:30. Its health is the 7:30 mix's average (69), so adding it leaves the health coming in as it was.
-	"outage": {"name": "线上故障", "art": "outage", "size": 32.0, "color": Color("ff5d5d"),
+	"outage": {"name": "线上故障", "art": "outage", "lettered": true, "size": 32.0, "color": Color("ff5d5d"),
 		"hp": 70.0, "speed": 40.0, "damage": 14.0, "xp": 5, "radius": 8.0, "knockback_resist": 0.5},
-	"traffic_flood": {"name": "DDoS 攻击", "art": "ddos", "size": 38.0, "color": Color("4a3f6b"),
+	"traffic_flood": {"name": "DDoS 攻击", "art": "ddos", "lettered": true, "size": 38.0, "color": Color("4a3f6b"),
 		"hp": 117.0, "speed": 26.0, "damage": 15.0, "xp": 6, "radius": 9.0, "knockback_resist": 0.6},
 	# 伦敦 (.37): its crowd and its queue ring.
 	"pigeon": {"name": "鸽子", "art": "pigeon", "size": 22.0, "color": Color("a9b3c4"),

@@ -117,6 +117,8 @@ var _share_saved := false
 ## The 成就 / 个人 tab to screenshot at the title, or -1; and frames it has been open.
 var _collection_tab := -1
 var _corner_at := -1.0
+## --rush=SECONDS: the 茶水间's lift given at that time, to see its trail in the shots (0.8.19).
+var _rush_at := -1.0
 var _corner_frames := 0
 var _collection_frames := 0
 var _board_page := false
@@ -210,6 +212,8 @@ func _initialize() -> void:
 			_board_total = value == "total"
 		elif arg.begins_with("--corner="):
 			_corner_at = float(value)
+		elif arg.begins_with("--rush="):
+			_rush_at = float(value)
 		elif arg.begins_with("--collection="):
 			_collection_tab = int(value)
 		elif arg == "--save-page":
@@ -404,6 +408,9 @@ func _process(_delta: float) -> bool:
 
 	# --corner=SECONDS: the screensaver's corner blast at that time of the run (as if a logo had hit
 	# the screen's top left corner), with a shot of each of the next few frames (0.8.17).
+	if _rush_at >= 0.0 and _game.state == Game.State.PLAYING and _game.elapsed >= _rush_at:
+		_rush_at = -1.0
+		_game.player.rush(MapObjects.PANTRY_SPEED, MapObjects.PANTRY_SECONDS)
 	if _corner_at >= 0.0 and _game.state == Game.State.PLAYING and _game.elapsed >= _corner_at:
 		if _corner_frames == 0:
 			var half := _game.view_half()

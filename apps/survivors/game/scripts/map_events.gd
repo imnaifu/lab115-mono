@@ -351,7 +351,9 @@ func _draw_hot_patches() -> void:
 			continue
 		var age := _hot_age[i]
 		var radius := _hot_radius[i]
-		_ground.draw_set_transform(_hot_patches[i], 0.0, Vector2(1.0, 0.62))
+		# Round, as wide as what burns (0.8.19, the user: 天气的圈还是椭圆的): drawn 0.62 as tall until
+		# then, a leftover of the tilted look, while the burning was always a circle.
+		_ground.draw_set_transform(_hot_patches[i])
 		if age < HEAT_WARM:
 			var warm := age / HEAT_WARM
 			_ground.draw_circle(Vector2.ZERO, radius * warm, Color(HEAT_ORANGE, 0.18))
@@ -374,7 +376,8 @@ func _draw_puddles() -> void:
 		if reach <= 1.0:
 			continue
 		var at := _puddles[i]
-		_ground.draw_set_transform(at, 0.0, Vector2(1.0, 0.62))
+		# Round like the hot ground since 0.8.19 (0.62 as tall before; the slowing was always a circle).
+		_ground.draw_set_transform(at)
 		_ground.draw_circle(Vector2.ZERO, reach, Color(PUDDLE, 0.55))
 		_ground.draw_arc(Vector2.ZERO, reach, 0.0, TAU, 32, Color(PUDDLE.darkened(0.25), 0.8), 1.5, true)
 		# Rings spreading where drops land.

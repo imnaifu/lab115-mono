@@ -85,6 +85,9 @@ var is_elite := false
 ## Ghosts drift through the crowd instead of being pushed apart by it.
 var ghostly := false
 var knockback_resist := 0.0
+## Whether the picture has words on it (the type's "lettered": OKR, WEEK, DDoS, 404, P0): such a
+## one never turns to face left, or its words would read backwards (0.8.19).
+var _lettered := false
 var dead := false
 ## A boss past OKR's time (Rules, 0.4.5): it hurts the player more until it goes down.
 var okr_late := false
@@ -165,6 +168,7 @@ func setup(type_id: String, data: Dictionary, hp_scale: float) -> void:
 	ghostly = data.get("ghostly", false)
 	knockback_resist = data.get("knockback_resist", 0.0)
 	_wobble = data.get("wobble", 0.0)
+	_lettered = data.get("lettered", false)
 	_phase = randf() * TAU
 	if ghostly:
 		_base_modulate = Color(1, 1, 1, 0.8)
@@ -237,7 +241,7 @@ func tick(delta: float, direction: Vector2, separation: Vector2) -> void:
 	_sprite.rotation = _spin_angle(delta) + _lean
 	# About the feet rather than the middle (the turn would swing them the other way).
 	_sprite.position += Vector2(sin(_lean) * _size / 2.0, 0.0)
-	if absf(direction.x) > 0.2:
+	if absf(direction.x) > 0.2 and not _lettered:
 		_sprite.flip_h = direction.x < 0.0
 
 	if _flash_left > 0.0:

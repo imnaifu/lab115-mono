@@ -91,6 +91,14 @@ var boost_left := 0.0
 ## The 茶水间's lift (0.8.17, MapObjects.PANTRY_*): `rush_speed` times as fast while `rush_left` lasts.
 var rush_left := 0.0
 var rush_speed := 1.0
+## What the lift looks like (0.8.19, the user: 茶水间移动速度快的时候加些特效之类的): fading copies of
+## the player left behind every RUSH_GHOST_GAP while moving, dust at the heels, and a light tint.
+const RUSH_GHOST_GAP := 0.07
+const RUSH_GHOST_SECONDS := 0.4
+const RUSH_DUST_GAP := 0.16
+const RUSH_COLOR := Color("7fd6e0")
+var _rush_ghost_left := 0.0
+var _rush_dust_left := 0.0
 ## A hit the 大招 stops says 免疫 over the player (.93: the user couldn't tell it was doing
 ## anything), at most once every IMMUNE_NOTE_EVERY: touching a crowd tries to hurt every frame.
 const IMMUNE_NOTE_EVERY := 0.4
@@ -168,6 +176,8 @@ func _process(delta: float) -> void:
 	velocity = direction * move_speed * (Ultimates.BOOST_SPEED if boost_left > 0.0 else 1.0) * (rush_speed if rush_left > 0.0 else 1.0)
 	boost_left = maxf(0.0, boost_left - delta)
 	rush_left = maxf(0.0, rush_left - delta)
+	if rush_left > 0.0 and direction != Vector2.ZERO:
+		_tick_rush_trail(direction, delta)
 	_immune_note_left -= delta
 	position = game.city.resolve(position + (velocity + _shove + _drift) * delta, BODY_RADIUS)
 	_drift = Vector2.ZERO
@@ -218,6 +228,10 @@ func _process(delta: float) -> void:
 	# Gold while 今天必须上线 lasts, flickering in its last second.
 	if boost_left > 0.0 and (boost_left > 1.0 or fmod(boost_left, 0.2) < 0.1):
 		_sprite.modulate = Color(1.0, 0.85, 0.35)
+	# Light blue while the 茶水间's lift lasts, flickering in its last two seconds (the hurt flash
+	# and the gold above still show through).
+	elif rush_left > 0.0 and _invuln_left <= 0.0 and (rush_left > 2.0 or fmod(rush_left, 0.3) < 0.15):
+		_sprite.modulate = Color(0.75, 0.95, 1.0)
 
 	if _shake_left > 0.0:
 		_shake_left -= delta
@@ -308,6 +322,32 @@ func add_weapon(weapon: Weapon) -> void:
 	weapon.player = self
 	weapons.append(weapon)
 	add_child(weapon)
+
+
+## The lift's trail: a copy of the sprite as it is now, fading where it stood, and now and then a
+## puff of dust behind the heels.
+func _tick_rush_trail(direction: Vector2, delta: float) -> void:
+	_rush_ghost_left -= delta
+	if _rush_ghost_left <= 0.0:
+		_rush_ghost_left = RUSH_GHOST_GAP
+		var ghost := Sprite2D.new()
+		ghost.texture = _sprite.texture
+		ghost.scale = _sprite.scale
+		ghost.flip_h = _sprite.flip_h
+		ghost.offset = _sprite.offset
+		ghost.centered = _sprite.centered
+		ghost.modulate = Color(RUSH_COLOR, 0.7)
+		# Under the player: in the map's own layer, drawn before whatever stands on it.
+		ghost.z_index = -1
+		get_parent().add_child(ghost)
+		ghost.global_position = _sprite.global_position
+		var fade := ghost.create_tween()
+		fade.tween_property(ghost, "modulate:a", 0.0, RUSH_GHOST_SECONDS)
+		fade.tween_callback(ghost.queue_free)
+	_rush_dust_left -= delta
+	if _rush_dust_left <= 0.0:
+		_rush_dust_left = RUSH_DUST_GAP
+		Effects.dust(game, position + Vector2(0.0, SIZE * 0.35) - direction * 6.0, -direction)
 
 
 ## Faster by `times` for `seconds` (the 茶水间): a second one starts the time over, it doesn't add up.
