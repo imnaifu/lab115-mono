@@ -18,7 +18,7 @@ import sys
 
 sys.dont_write_bytecode = True  # importing strings.py must not leave __pycache__ in the repo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from strings import BYE, FEEDBACK, KOFI, LANGS, S, STORE, SUPPORT  # noqa: E402
+from strings import BYE, EDGE_STORE, FEEDBACK, KOFI, LANGS, S, STORE, SUPPORT  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PUB = os.path.join(HERE, "public")
@@ -113,6 +113,20 @@ MENU_JS = """<script>
     });
   </script>"""
 
+# On Edge, every install link (marked by edge_attrs) points at Edge Add-ons and
+# says so; other browsers, and anyone without JS, keep the Chrome Web Store
+# link. The click is still the `add_to_chrome` event, with store=edge, so the
+# existing numbers stay comparable. Empty until EDGE_STORE is set.
+# It starts on a new line of its own, so it can follow a page's last script.
+STORE_JS = f"""
+  <script>
+    if (/ Edg\\//.test(navigator.userAgent)) document.querySelectorAll("a[data-edge-label]").forEach(function (a) {{
+      a.href = "{EDGE_STORE}"; a.textContent = a.dataset.edgeLabel; a.setAttribute("data-umami-event-store", "edge");
+    }});
+  </script>""" if EDGE_STORE else ""
+# Every page with a header has an install button in it, and ends with MENU_JS.
+MENU_JS += STORE_JS
+
 
 # ------------------------------------------------------------------ helpers
 def url(code, page):
@@ -154,10 +168,16 @@ def stats_tag(exclude_search=False):
             f' data-domains="rednote.lab115.com"{extra}></script>')
 
 
-def store_link(label, where, cls="sk-btn sk-btn--primary"):
+def edge_attrs(edge_label):
+    """Marks an install link for STORE_JS, with its label on Edge; nothing until EDGE_STORE is set."""
+    return f' data-edge-label="{edge_label}"' if EDGE_STORE else ""
+
+
+def store_link(code, where, cls="sk-btn sk-btn--primary"):
     """An "Add to Chrome" button; Umami counts its clicks by where they came from."""
+    t = S[code]
     return (f'<a class="{cls}" href="{STORE}" rel="noopener" data-umami-event="add_to_chrome"'
-            f' data-umami-event-where="{where}">{label}</a>')
+            f' data-umami-event-where="{where}"{edge_attrs(t["add_edge"])}>{t["add"]}</a>')
 
 
 def lang_menu(code, page):
@@ -181,7 +201,7 @@ def header(code, page):
     <nav aria-label="{t["nav_label"]}"><ul class="sk-nav">{nav}</ul></nav>
     <div class="hdr-actions">
       {lang_menu(code, page)}
-      {store_link(t["add"], "header", "sk-btn sk-btn--primary sk-btn--sm")}
+      {store_link(code, "header", "sk-btn sk-btn--primary sk-btn--sm")}
     </div>
   </header>'''
 
@@ -284,7 +304,7 @@ def home_body(code):
         panels += f'''<div class="pv-panel" role="tabpanel" id="pv-{key}" aria-labelledby="tab-{key}">
           <div class="pv-shot"><img src="/img/{code}-{shot}.webp?{V}" width="712" height="745"{loading} alt="{alt}"></div>
           <div class="pv-copy"><h3>{h}</h3><p>{p}</p><ul class="points">{points}</ul>
-            {store_link(t["add"], "preview")}</div>
+            {store_link(code, "preview")}</div>
         </div>'''
     steps = "".join(
         f'<li class="art-card"><div class="sk-card__well" style="background:var(--{bg})">{art(a)}</div><span class="step-no">{i + 1}</span><h3>{h}</h3><p>{p}</p></li>'
@@ -304,7 +324,7 @@ def home_body(code):
       <h1 class="sk-hero__title" id="hero-title">{t["hero_title"]}</h1>
       <p class="sk-hero__sub">{t["hero_sub"]}</p>
       <div class="cta">
-        {store_link(t["add"], "hero")}
+        {store_link(code, "hero")}
         <a class="sk-btn sk-btn--secondary" href="#how">{t["hero_how"]}</a>
       </div>
       <div class="sk-tags">{tags}</div>
@@ -354,7 +374,7 @@ def home_body(code):
         <img src="/img/icon.svg?{V}" alt="" width="72" height="72">
         <div class="sk-h2-wrap"><h2 class="sk-h2" id="closing-title">{t["close_h"]}</h2></div>
         <p>{t["close_p"]}</p>
-        {store_link(t["add"], "closing")}
+        {store_link(code, "closing")}
         <p class="closing-tip">{SUPPORT[code]["closing"][0]} <a href="{url(code, "support")}?from=home">♡ {SUPPORT[code]["closing"][1]}</a></p>
       </div>
     </section>
@@ -549,7 +569,7 @@ def bye_page(code):
         <button type="submit" class="sk-btn sk-btn--primary">{b["send"]}</button>
       </form>
       <p class="bye-thanks" role="status" hidden>{b["thanks"]}</p>
-      <p class="bye-back">{b["back"]} <a href="{STORE}" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="bye">{b["reinstall"]}</a></p>
+      <p class="bye-back">{b["back"]} <a href="{STORE}" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="bye"{edge_attrs(b["reinstall_edge"])}>{b["reinstall"]}</a></p>
     </article>
   </main>
   <script>
@@ -584,7 +604,7 @@ def bye_page(code):
         thanks.hidden = false;
       }});
     }})();
-  </script>
+  </script>{STORE_JS}
 </body>
 </html>
 '''

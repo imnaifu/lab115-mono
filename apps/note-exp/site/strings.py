@@ -5,6 +5,11 @@
 # language's "privacy" block (English is the authoritative version).
 
 STORE = "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm"
+# The Microsoft Edge Add-ons page. Empty until the item passes review and the
+# page exists; while empty the site has no Edge button at all. Once set,
+# visitors on Edge get this link (and the "add_edge" label) on every install
+# button, see STORE_JS in build.py.
+EDGE_STORE = ""
 # Tips go through Ko-fi (paid out to PayPal); the extension links to /support/,
 # not here, so the payment provider can change without an extension release.
 KOFI = "https://ko-fi.com/lab115"
@@ -29,6 +34,7 @@ S["en"] = {
     "brand": "RedNote Exporter", "nav_label": "Page", "lang_label": "Language",
     "nav": [("#features", "Features"), ("#preview", "Preview"), ("#how", "How it works"), ("#faq", "FAQ")],
     "add": "Add to Chrome",
+    "add_edge": "Add to Edge",
     "hero_title": "RedNote, saved in <mark>one&nbsp;click</mark>",
     "hero_sub": "Download a post's images &amp; video · Export note lists to CSV<br>Free · No sign-up · Notes never leave your browser",
     "hero_how": "See how it works",
@@ -86,7 +92,7 @@ S["en"] = {
     "privacy_title": "Privacy Policy - RedNote Exporter",
     "privacy_description": "RedNote Exporter keeps your notes, images and videos in your browser. It only sends anonymous usage counts.",
     "privacy": """<h1>Privacy Policy</h1>
-      <p class="updated">For the Chrome extension “RedNote Exporter” · Last updated: December 9, 2026</p>
+      <p class="updated">For the browser extension “RedNote Exporter” (Chrome and Microsoft Edge) · Last updated: December 15, 2026</p>
 
       <div class="summary">
         <p><strong>In short:</strong> the notes, images and videos you capture or download never leave your browser. The extension sends anonymous usage counts (which features are used, and how often) to our own statistics server so we know what to improve. They never include note content, links or your account.</p>
@@ -104,7 +110,7 @@ S["en"] = {
       <p>To learn which features people actually use, the extension reports a few anonymous events to our self-hosted statistics server (Umami, at stats.lab115.com):</p>
       <ul>
         <li><strong>When:</strong> the extension is installed or updated, when its welcome page opens (after installation, or from the menu) and you press one of its buttons, and when you open its side panel, switch tabs, export a note list, download a post, clear the list, open the original post, change the interface language, click a “Send feedback”, “Buy me a coffee” or “Rate” link, and when it asks you to rate it.</li>
-        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com (on the welcome page: which of the two you chose to open, and whether you opened the page from the menu); counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Send feedback” or “Buy me a coffee” link was clicked (the top of the side panel, the rating request, the menu, or the screen after a download or export); when it asks you for a rating, which time it is asking, whether a download or an export came just before, and whether you chose “Rate it” or “Later”; the interface and browser language; the extension version; and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
+        <li><strong>What an event contains:</strong> the kind of page you are on (home feed, search, profile, a post or other) and whether it is xiaohongshu.com or rednote.com (on the welcome page: which of the two you chose to open, and whether you opened the page from the menu); counts such as how many notes were exported, or how many images, videos, Live Photos and text files were downloaded and how many failed to start; whether a video was the original upload or the web player's stream; where a “Send feedback” or “Buy me a coffee” link was clicked (the top of the side panel, the rating request, the menu, or the screen after a download or export); when it asks you for a rating, which time it is asking, whether a download or an export came just before, and whether you chose “Rate it” or “Later”; the interface and browser language; the extension version; which store it was installed from (the Chrome Web Store or Microsoft Edge Add-ons); and a random install ID created when the extension is installed, used to count users and see whether they come back.</li>
         <li><strong>What it never contains:</strong> note IDs, links, titles or text, author names, search words, file names, your RedNote account, cookies, or anything about other websites you visit.</li>
         <li><strong>Network details:</strong> like any web request, a report reaches the server with your IP address and browser user agent. The server uses them to work out the approximate country and the browser and operating system, and does not store the IP address.</li>
         <li><strong>No off switch:</strong> since version 1.5.0 the statistics are sent whenever the extension is installed and cannot be turned off; switching them off in an earlier version no longer applies. Removing the extension stops them.</li>
@@ -112,13 +118,13 @@ S["en"] = {
       <p>The statistics stay on our own server, are used only to improve the extension, and are never sold or shared.</p>
 
       <h2>When you uninstall</h2>
-      <p>After the extension is removed, Chrome opens a short page on this website asking why. Its address carries the extension version and the install ID, so an answer can be matched to the features that install used. Answering is optional.</p>
+      <p>After the extension is removed, the browser opens a short page on this website asking why. Its address carries the extension version and the install ID, so an answer can be matched to the features that install used. Answering is optional.</p>
 
       <h2>Feedback</h2>
       <p>The extension’s ⋯ menu links to a feedback page on this website. When you press Send there, what you entered — the kind of feedback, your message and, only if you fill it in, your contact details — goes to the same self-hosted Umami server. If you opened the page from the extension, the extension version and install ID go with it, so we can tell which version it is about. Contact details are used only to reply to you. To have your feedback deleted, email <a href="mailto:help@lab115.com">help@lab115.com</a>.</p>
 
       <h2>This website</h2>
-      <p>rednote.lab115.com counts visits with the same self-hosted Umami: pages viewed, the referring site, approximate country, browser and device type, and clicks on the “Add to Chrome” and Ko-fi buttons. It sets no cookies and uses no third-party analytics.</p>
+      <p>rednote.lab115.com counts visits with the same self-hosted Umami: pages viewed, the referring site, approximate country, browser and device type, and clicks on the install and Ko-fi buttons. It sets no cookies and uses no third-party analytics.</p>
 
       <h2>Where data is kept</h2>
       <ul>
@@ -140,7 +146,7 @@ S["en"] = {
         <li><code>downloads</code> — saves the images and video you select to your Downloads folder, grouped into one sub-folder named after the post title.</li>
         <li><code>storage</code> — remembers the random install ID, and the count of successful downloads and exports with whether it has asked you for a rating.</li>
         <li><code>scripting</code> — if a xiaohongshu.com or rednote.com tab was already open when the extension was installed or updated, puts the extension's page script into that tab so it works without a reload. It is used on those two sites only.</li>
-        <li><code>sidePanel</code> — clicking the extension’s toolbar icon opens it in Chrome’s side panel, which stays open while you browse and scroll.</li>
+        <li><code>sidePanel</code> — clicking the extension’s toolbar icon opens it in the browser’s side panel, which stays open while you browse and scroll.</li>
         <li><strong>Access to xiaohongshu.com and rednote.com</strong> (including the edith and so subdomains) — lets the extension run on those pages and read the note data they load. It does not run on any other site.</li>
       </ul>
 
@@ -168,6 +174,7 @@ S["zh"] = {
     "brand": "小红书导出工具", "nav_label": "页面导航", "lang_label": "语言",
     "nav": [("#features", "功能"), ("#preview", "预览"), ("#how", "用法"), ("#faq", "常见问题")],
     "add": "添加到 Chrome",
+    "add_edge": "添加到 Edge",
     "hero_title": "小红书笔记，<mark>一键</mark>带走",
     "hero_sub": "图片视频一键下载 · 笔记列表导出 CSV<br>免费 · 无需登录 · 笔记不离开你的浏览器",
     "hero_how": "看看怎么用",
@@ -225,7 +232,7 @@ S["zh"] = {
     "privacy_title": "隐私政策 - 小红书导出工具 RedNote Exporter",
     "privacy_description": "小红书导出工具（RedNote Exporter）采集和下载的笔记、图片、视频只在你的浏览器里，只发送匿名的使用次数。",
     "privacy": """<h1>隐私政策</h1>
-      <p class="updated">适用于 Chrome 扩展「小红书导出工具（RedNote Exporter）」 · 最后更新：2026 年 12 月 9 日</p>
+      <p class="updated">适用于 Chrome 和 Microsoft Edge 扩展「小红书导出工具（RedNote Exporter）」 · 最后更新：2026 年 12 月 15 日</p>
 
       <div class="summary">
         <p><strong>简单说：</strong>你采集和下载的笔记、图片、视频都只在你的浏览器里，不会离开你的电脑。扩展会把匿名的使用次数（用了哪些功能、用了多少次）发到我们自建的统计服务器，用来决定先改进什么。这些数据不含笔记内容、链接和账号信息。</p>
@@ -243,7 +250,7 @@ S["zh"] = {
       <p>为了了解大家实际在用哪些功能，扩展会向我们自建的统计服务器（Umami，地址 stats.lab115.com）发送少量匿名事件：</p>
       <ul>
         <li><strong>什么时候发：</strong>安装或更新扩展时；打开欢迎页（安装后自动打开，或从菜单打开）、在欢迎页上点按钮时；打开扩展侧边栏、切换标签页、导出笔记列表、下载单帖、清空列表、打开原帖、切换界面语言、点击「意见反馈」「请作者喝杯咖啡」或「去评价」时，以及扩展请你去商店评价时。</li>
-        <li><strong>包含什么：</strong>当前页面的类型（首页推荐、搜索、用户主页、单篇笔记或其他）以及是 xiaohongshu.com 还是 rednote.com（在欢迎页上则是你选了打开哪一个，以及这个页面是不是从菜单打开的）；数量，例如导出了几条笔记，下载了几张图片、几个视频、几张实况图、几个文本文件，有几个没能开始下载；视频是原片还是网页播放用的视频流；「意见反馈」「请作者喝杯咖啡」链接是在哪里点的（侧边栏顶部、评价请求、菜单，或下载、导出完成后的页面）；请你评价时是第几次问、之前刚完成的是下载还是导出、你选了「去评价」还是「以后再说」；界面语言和浏览器语言；扩展版本；以及安装时随机生成的安装 ID，用来统计有多少人在用、有没有人回来继续用。</li>
+        <li><strong>包含什么：</strong>当前页面的类型（首页推荐、搜索、用户主页、单篇笔记或其他）以及是 xiaohongshu.com 还是 rednote.com（在欢迎页上则是你选了打开哪一个，以及这个页面是不是从菜单打开的）；数量，例如导出了几条笔记，下载了几张图片、几个视频、几张实况图、几个文本文件，有几个没能开始下载；视频是原片还是网页播放用的视频流；「意见反馈」「请作者喝杯咖啡」链接是在哪里点的（侧边栏顶部、评价请求、菜单，或下载、导出完成后的页面）；请你评价时是第几次问、之前刚完成的是下载还是导出、你选了「去评价」还是「以后再说」；界面语言和浏览器语言；扩展版本；是从哪个商店安装的（Chrome 应用商店或 Microsoft Edge 加载项）；以及安装时随机生成的安装 ID，用来统计有多少人在用、有没有人回来继续用。</li>
         <li><strong>绝不包含：</strong>笔记 ID、链接、标题和正文，作者名，搜索词，文件名，你的小红书账号，Cookie，以及你访问其他网站的任何信息。</li>
         <li><strong>网络信息：</strong>和所有网络请求一样，统计服务器会收到你的 IP 地址和浏览器标识。服务器只用它们推断大致的国家和浏览器、操作系统类型，不保存 IP 地址。</li>
         <li><strong>不能关闭：</strong>从 1.5.0 版起，只要装着扩展就会发送这些统计，不能关闭；在旧版本里关掉的设置也不再生效。卸载扩展后就不再发送。</li>
@@ -251,13 +258,13 @@ S["zh"] = {
       <p>统计数据只保存在我们自己的服务器上，只用于改进扩展，不出售也不分享。</p>
 
       <h2>卸载扩展时</h2>
-      <p>扩展被卸载后，Chrome 会打开本网站上的一个简短页面，问你卸载的原因。页面地址里带有扩展版本号和安装 ID，用来把卸载原因和这个安装用过的功能对上。填不填都可以。</p>
+      <p>扩展被卸载后，浏览器会打开本网站上的一个简短页面，问你卸载的原因。页面地址里带有扩展版本号和安装 ID，用来把卸载原因和这个安装用过的功能对上。填不填都可以。</p>
 
       <h2>意见反馈</h2>
       <p>扩展的 ⋯ 菜单里有一个链接，打开本网站上的反馈页。你在那里点「发送」后，填写的内容——反馈类型、反馈内容，以及你选填的联系方式——会发到同一个自建的 Umami 服务器；如果是从扩展里打开的，还会带上扩展版本号和安装 ID，方便我们知道是哪个版本的问题。联系方式只用来回复你。想删除你发过的反馈，请发邮件到 <a href="mailto:help@lab115.com">help@lab115.com</a>。</p>
 
       <h2>本网站</h2>
-      <p>rednote.lab115.com 用同一个自建的 Umami 统计访问情况：浏览了哪些页面、从哪个网站过来、大致国家、浏览器和设备类型，以及「添加到 Chrome」和 Ko-fi 按钮的点击。网站不设置 Cookie，也不使用第三方统计工具。</p>
+      <p>rednote.lab115.com 用同一个自建的 Umami 统计访问情况：浏览了哪些页面、从哪个网站过来、大致国家、浏览器和设备类型，以及安装按钮和 Ko-fi 按钮的点击。网站不设置 Cookie，也不使用第三方统计工具。</p>
 
       <h2>数据存在哪里</h2>
       <ul>
@@ -307,6 +314,7 @@ S["zh-tw"] = {
     "brand": "小紅書匯出工具", "nav_label": "頁面導覽", "lang_label": "語言",
     "nav": [("#features", "功能"), ("#preview", "預覽"), ("#how", "用法"), ("#faq", "常見問題")],
     "add": "加到 Chrome",
+    "add_edge": "加到 Edge",
     "hero_title": "小紅書筆記，<mark>一鍵</mark>帶走",
     "hero_sub": "圖片影片一鍵下載 · 筆記列表匯出 CSV<br>免費 · 不需登入 · 筆記不離開你的瀏覽器",
     "hero_how": "看看怎麼用",
@@ -364,7 +372,7 @@ S["zh-tw"] = {
     "privacy_title": "隱私權政策 - 小紅書匯出工具 RedNote Exporter",
     "privacy_description": "小紅書匯出工具（RedNote Exporter）收集和下載的筆記、圖片、影片只在你的瀏覽器裡，只傳送匿名的使用次數。",
     "privacy": """<h1>隱私權政策</h1>
-      <p class="updated">適用於 Chrome 擴充功能「小紅書匯出工具（RedNote Exporter）」 · 最後更新：2026 年 12 月 9 日</p>
+      <p class="updated">適用於 Chrome 和 Microsoft Edge 擴充功能「小紅書匯出工具（RedNote Exporter）」 · 最後更新：2026 年 12 月 15 日</p>
       <p class="updated">本頁為翻譯版本，內容如有出入，以<a href="/privacy/" hreflang="en" lang="en">英文版</a>為準。</p>
 
       <div class="summary">
@@ -383,7 +391,7 @@ S["zh-tw"] = {
       <p>為了了解大家實際在用哪些功能，擴充功能會向我們自建的統計伺服器（Umami，位址 stats.lab115.com）傳送少量匿名事件：</p>
       <ul>
         <li><strong>什麼時候傳：</strong>安裝或更新擴充功能時；開啟歡迎頁（安裝後自動開啟，或從選單開啟）、在歡迎頁上點按鈕時；開啟擴充功能側邊欄、切換分頁、匯出筆記列表、下載單篇筆記、清空列表、開啟原文、切換介面語言、點擊「意見回饋」「請作者喝杯咖啡」或「去評價」時，以及擴充功能請你去商店評價時。</li>
-        <li><strong>包含什麼：</strong>目前頁面的類型（首頁推薦、搜尋、使用者主頁、單篇筆記或其他）以及是 xiaohongshu.com 還是 rednote.com（在歡迎頁上則是你選了開啟哪一個，以及這個頁面是不是從選單開啟的）；數量，例如匯出了幾則筆記，下載了幾張圖片、幾部影片、幾張實況照片、幾個文字檔，有幾個沒能開始下載；影片是原檔還是網頁播放用的影片串流；「意見回饋」「請作者喝杯咖啡」連結是在哪裡點的（側邊欄頂部、評價請求、選單，或下載、匯出完成後的畫面）；請你評價時是第幾次問、之前剛完成的是下載還是匯出、你選了「去評價」還是「以後再說」；介面語言和瀏覽器語言；擴充功能版本；以及安裝時隨機產生的安裝 ID，用來統計有多少人在用、有沒有人回來繼續用。</li>
+        <li><strong>包含什麼：</strong>目前頁面的類型（首頁推薦、搜尋、使用者主頁、單篇筆記或其他）以及是 xiaohongshu.com 還是 rednote.com（在歡迎頁上則是你選了開啟哪一個，以及這個頁面是不是從選單開啟的）；數量，例如匯出了幾則筆記，下載了幾張圖片、幾部影片、幾張實況照片、幾個文字檔，有幾個沒能開始下載；影片是原檔還是網頁播放用的影片串流；「意見回饋」「請作者喝杯咖啡」連結是在哪裡點的（側邊欄頂部、評價請求、選單，或下載、匯出完成後的畫面）；請你評價時是第幾次問、之前剛完成的是下載還是匯出、你選了「去評價」還是「以後再說」；介面語言和瀏覽器語言；擴充功能版本；是從哪個商店安裝的（Chrome 線上應用程式商店或 Microsoft Edge 附加元件）；以及安裝時隨機產生的安裝 ID，用來統計有多少人在用、有沒有人回來繼續用。</li>
         <li><strong>絕不包含：</strong>筆記 ID、連結、標題和內文，作者名稱，搜尋關鍵字，檔名，你的小紅書帳號，Cookie，以及你造訪其他網站的任何資訊。</li>
         <li><strong>網路資訊：</strong>和所有網路請求一樣，統計伺服器會收到你的 IP 位址和瀏覽器識別資訊。伺服器只用它們推斷大致的國家和瀏覽器、作業系統類型，不儲存 IP 位址。</li>
         <li><strong>無法關閉：</strong>從 1.5.0 版起，只要裝著擴充功能就會傳送這些統計，無法關閉；在舊版本裡關掉的設定也不再生效。移除擴充功能後就不再傳送。</li>
@@ -391,13 +399,13 @@ S["zh-tw"] = {
       <p>統計資料只保存在我們自己的伺服器上，只用於改進擴充功能，不出售也不分享。</p>
 
       <h2>移除擴充功能時</h2>
-      <p>擴充功能被移除後，Chrome 會開啟本網站上的一個簡短頁面，詢問移除的原因。頁面網址帶有擴充功能版本和安裝 ID，用來把原因和這個安裝用過的功能對應起來。填不填都可以。</p>
+      <p>擴充功能被移除後，瀏覽器會開啟本網站上的一個簡短頁面，詢問移除的原因。頁面網址帶有擴充功能版本和安裝 ID，用來把原因和這個安裝用過的功能對應起來。填不填都可以。</p>
 
       <h2>意見回饋</h2>
       <p>擴充功能的 ⋯ 選單裡有一個連結，開啟本網站上的回饋頁。你在那裡點「送出」後，填寫的內容——回饋類型、回饋內容，以及你選填的聯絡方式——會傳到同一個自建的 Umami 伺服器；如果是從擴充功能裡開啟的，還會帶上擴充功能版本和安裝 ID，方便我們知道是哪個版本的問題。聯絡方式只用來回覆你。想刪除你送出的回饋，請寄信到 <a href="mailto:help@lab115.com">help@lab115.com</a>。</p>
 
       <h2>本網站</h2>
-      <p>rednote.lab115.com 用同一個自建的 Umami 統計造訪情況：瀏覽了哪些頁面、從哪個網站過來、大致國家、瀏覽器和裝置類型，以及「加到 Chrome」和 Ko-fi 按鈕的點擊。網站不設定 Cookie，也不使用第三方統計工具。</p>
+      <p>rednote.lab115.com 用同一個自建的 Umami 統計造訪情況：瀏覽了哪些頁面、從哪個網站過來、大致國家、瀏覽器和裝置類型，以及安裝按鈕和 Ko-fi 按鈕的點擊。網站不設定 Cookie，也不使用第三方統計工具。</p>
 
       <h2>資料存在哪裡</h2>
       <ul>
@@ -447,6 +455,7 @@ S["ko"] = {
     "brand": "RedNote Exporter", "nav_label": "페이지", "lang_label": "언어",
     "nav": [("#features", "기능"), ("#preview", "미리보기"), ("#how", "사용법"), ("#faq", "FAQ")],
     "add": "Chrome에 추가",
+    "add_edge": "Edge에 추가",
     "hero_title": "샤오홍슈 노트, <mark>한 번에</mark> 저장",
     "hero_sub": "게시물 이미지·동영상 다운로드 · 노트 목록 CSV 내보내기<br>무료 · 가입 불필요 · 노트는 브라우저 밖으로 나가지 않음",
     "hero_how": "사용법 보기",
@@ -504,7 +513,7 @@ S["ko"] = {
     "privacy_title": "개인정보처리방침 - RedNote Exporter",
     "privacy_description": "RedNote Exporter는 노트, 이미지, 동영상을 브라우저 안에만 두며, 익명 사용 횟수만 보냅니다.",
     "privacy": """<h1>개인정보처리방침</h1>
-      <p class="updated">Chrome 확장 프로그램 「RedNote Exporter」 · 최종 업데이트: 2026년 12월 9일</p>
+      <p class="updated">Chrome·Microsoft Edge 확장 프로그램 「RedNote Exporter」 · 최종 업데이트: 2026년 12월 15일</p>
       <p class="updated">이 페이지는 번역본입니다. 내용이 다를 경우 <a href="/privacy/" hreflang="en" lang="en">영어 원문</a>이 우선합니다.</p>
 
       <div class="summary">
@@ -523,7 +532,7 @@ S["ko"] = {
       <p>사용자들이 실제로 어떤 기능을 쓰는지 알기 위해, 확장 프로그램은 저희가 직접 운영하는 통계 서버(Umami, stats.lab115.com)로 몇 가지 익명 이벤트를 보냅니다.</p>
       <ul>
         <li><strong>보내는 시점:</strong> 확장 프로그램을 설치하거나 업데이트할 때, 환영 페이지가 열리고(설치 직후 자동으로, 또는 메뉴에서) 그 페이지의 버튼을 누를 때, 그리고 측면 패널을 열거나, 탭을 바꾸거나, 노트 목록을 내보내거나, 게시물을 다운로드하거나, 목록을 비우거나, 원본 게시물을 열거나, 인터페이스 언어를 바꾸거나, 「의견 보내기」, 「커피 한 잔 사주기」, 「평가하기」를 누를 때, 그리고 확장 프로그램이 스토어 평가를 요청할 때.</li>
-        <li><strong>포함되는 정보:</strong> 현재 페이지의 종류(홈 피드, 검색, 프로필, 게시물, 기타)와 xiaohongshu.com인지 rednote.com인지(환영 페이지에서는 둘 중 어느 쪽을 열기로 했는지, 그리고 그 페이지를 메뉴에서 열었는지); 내보낸 노트 수, 다운로드한 이미지·동영상·라이브 포토·텍스트 파일 수와 다운로드를 시작하지 못한 수 같은 개수; 동영상이 원본이었는지, 웹 플레이어용 스트림이었는지; 「의견 보내기」·「커피 한 잔 사주기」 링크를 어디서 눌렀는지(측면 패널 상단, 평가 요청, 메뉴, 또는 다운로드·내보내기 완료 화면); 평가를 몇 번째로 요청했는지, 바로 전에 다운로드와 내보내기 중 무엇을 했는지, 「평가하기」·「나중에」 중 무엇을 골랐는지; 인터페이스 언어와 브라우저 언어; 확장 프로그램 버전; 그리고 설치할 때 무작위로 만들어지는 설치 ID(사용자 수와 재방문 여부를 세는 데 사용).</li>
+        <li><strong>포함되는 정보:</strong> 현재 페이지의 종류(홈 피드, 검색, 프로필, 게시물, 기타)와 xiaohongshu.com인지 rednote.com인지(환영 페이지에서는 둘 중 어느 쪽을 열기로 했는지, 그리고 그 페이지를 메뉴에서 열었는지); 내보낸 노트 수, 다운로드한 이미지·동영상·라이브 포토·텍스트 파일 수와 다운로드를 시작하지 못한 수 같은 개수; 동영상이 원본이었는지, 웹 플레이어용 스트림이었는지; 「의견 보내기」·「커피 한 잔 사주기」 링크를 어디서 눌렀는지(측면 패널 상단, 평가 요청, 메뉴, 또는 다운로드·내보내기 완료 화면); 평가를 몇 번째로 요청했는지, 바로 전에 다운로드와 내보내기 중 무엇을 했는지, 「평가하기」·「나중에」 중 무엇을 골랐는지; 인터페이스 언어와 브라우저 언어; 확장 프로그램 버전; 어느 스토어에서 설치했는지(Chrome 웹 스토어 또는 Microsoft Edge 추가 기능); 그리고 설치할 때 무작위로 만들어지는 설치 ID(사용자 수와 재방문 여부를 세는 데 사용).</li>
         <li><strong>절대 포함하지 않는 정보:</strong> 노트 ID, 링크, 제목, 본문, 작성자 이름, 검색어, 파일 이름, 샤오홍슈 계정, 쿠키, 그리고 다른 웹사이트 방문에 관한 어떤 정보도.</li>
         <li><strong>네트워크 정보:</strong> 모든 웹 요청과 마찬가지로 통계 서버는 IP 주소와 브라우저 정보(User-Agent)를 받습니다. 서버는 이를 대략적인 국가와 브라우저·운영체제 종류를 파악하는 데만 쓰고, IP 주소는 저장하지 않습니다.</li>
         <li><strong>끌 수 없음:</strong> 1.5.0 버전부터는 확장 프로그램이 설치되어 있는 동안 항상 통계를 보내며 끌 수 없습니다. 이전 버전에서 끈 설정도 더 이상 적용되지 않습니다. 확장 프로그램을 제거하면 더 이상 보내지 않습니다.</li>
@@ -531,13 +540,13 @@ S["ko"] = {
       <p>통계는 저희 서버에만 보관되며, 확장 프로그램을 개선하는 데만 쓰이고, 판매하거나 공유하지 않습니다.</p>
 
       <h2>제거할 때</h2>
-      <p>확장 프로그램을 제거하면 Chrome이 이 웹사이트의 짧은 페이지를 열어 제거 이유를 묻습니다. 페이지 주소에는 확장 프로그램 버전과 설치 ID가 담겨 있어 답변을 그 설치에서 쓴 기능과 연결할 수 있습니다. 답변은 선택 사항입니다.</p>
+      <p>확장 프로그램을 제거하면 브라우저가 이 웹사이트의 짧은 페이지를 열어 제거 이유를 묻습니다. 페이지 주소에는 확장 프로그램 버전과 설치 ID가 담겨 있어 답변을 그 설치에서 쓴 기능과 연결할 수 있습니다. 답변은 선택 사항입니다.</p>
 
       <h2>의견 보내기</h2>
       <p>확장 프로그램의 ⋯ 메뉴에는 이 웹사이트의 의견 보내기 페이지로 가는 링크가 있습니다. 그 페이지에서 「보내기」를 누르면 입력한 내용(의견 종류, 내용, 그리고 직접 적은 경우에만 연락처)이 같은 자체 운영 Umami 서버로 전송됩니다. 확장 프로그램에서 페이지를 열었다면 어느 버전에 관한 의견인지 알 수 있도록 확장 프로그램 버전과 설치 ID도 함께 전송됩니다. 연락처는 답장하는 데만 사용합니다. 보낸 의견을 삭제하려면 <a href="mailto:help@lab115.com">help@lab115.com</a>으로 메일을 보내 주세요.</p>
 
       <h2>이 웹사이트</h2>
-      <p>rednote.lab115.com은 같은 자체 운영 Umami로 방문을 집계합니다: 본 페이지, 유입 사이트, 대략적인 국가, 브라우저와 기기 종류, 「Chrome에 추가」 버튼과 Ko-fi 버튼 클릭. 쿠키를 쓰지 않으며 제3자 분석 도구도 쓰지 않습니다.</p>
+      <p>rednote.lab115.com은 같은 자체 운영 Umami로 방문을 집계합니다: 본 페이지, 유입 사이트, 대략적인 국가, 브라우저와 기기 종류, 설치 버튼과 Ko-fi 버튼 클릭. 쿠키를 쓰지 않으며 제3자 분석 도구도 쓰지 않습니다.</p>
 
       <h2>데이터 보관 위치</h2>
       <ul>
@@ -559,7 +568,7 @@ S["ko"] = {
         <li><code>downloads</code> — 선택한 이미지와 동영상을 다운로드 폴더에 저장하며, 게시물 제목으로 이름 붙인 하위 폴더 하나에 모읍니다.</li>
         <li><code>storage</code> — 무작위 설치 ID와, 다운로드·내보내기 성공 횟수 및 평가를 요청했는지 여부를 기억합니다.</li>
         <li><code>scripting</code> — 확장 프로그램을 설치하거나 업데이트할 때 이미 열려 있던 샤오홍슈(xiaohongshu.com / rednote.com) 탭에 확장 프로그램의 페이지 스크립트를 넣어, 새로고침하지 않아도 바로 쓸 수 있게 합니다. 이 두 사이트에서만 사용합니다.</li>
-        <li><code>sidePanel</code> — 툴바의 확장 프로그램 아이콘을 누르면 Chrome 측면 패널에서 열리며, 페이지를 둘러보거나 스크롤하는 동안에도 계속 열려 있습니다.</li>
+        <li><code>sidePanel</code> — 툴바의 확장 프로그램 아이콘을 누르면 브라우저의 측면 패널에서 열리며, 페이지를 둘러보거나 스크롤하는 동안에도 계속 열려 있습니다.</li>
         <li><strong>xiaohongshu.com 및 rednote.com 접근</strong>(edith, so 하위 도메인 포함) — 해당 페이지에서 실행되어 페이지가 불러온 노트 데이터를 읽습니다. 다른 사이트에서는 실행되지 않습니다.</li>
       </ul>
 
@@ -587,6 +596,7 @@ S["ja"] = {
     "brand": "RedNote Exporter", "nav_label": "ページ", "lang_label": "言語",
     "nav": [("#features", "機能"), ("#preview", "画面"), ("#how", "使い方"), ("#faq", "よくある質問")],
     "add": "Chrome に追加",
+    "add_edge": "Edge に追加",
     "hero_title": "小紅書のノートを、<mark>ワンクリック</mark>で保存",
     "hero_sub": "投稿の画像・動画をダウンロード · ノート一覧を CSV 出力<br>無料 · 登録不要 · ノートはブラウザの外に出ません",
     "hero_how": "使い方を見る",
@@ -644,7 +654,7 @@ S["ja"] = {
     "privacy_title": "プライバシーポリシー - RedNote Exporter",
     "privacy_description": "RedNote Exporter はノート、画像、動画をブラウザ内にとどめ、匿名の利用回数だけを送信します。",
     "privacy": """<h1>プライバシーポリシー</h1>
-      <p class="updated">Chrome 拡張機能「RedNote Exporter」 · 最終更新：2026 年 12 月 9 日</p>
+      <p class="updated">Chrome・Microsoft Edge 拡張機能「RedNote Exporter」 · 最終更新：2026 年 12 月 15 日</p>
       <p class="updated">このページは翻訳版です。内容に相違がある場合は<a href="/privacy/" hreflang="en" lang="en">英語版</a>が優先します。</p>
 
       <div class="summary">
@@ -663,7 +673,7 @@ S["ja"] = {
       <p>実際にどの機能が使われているかを知るため、拡張機能は私たちが自前で運用する統計サーバー（Umami、stats.lab115.com）にいくつかの匿名イベントを送ります。</p>
       <ul>
         <li><strong>送るタイミング：</strong>拡張機能のインストール時と更新時、ようこそページが開いたとき（インストール直後、またはメニューから）とそのボタンを押したとき、そしてサイドパネルを開いたとき、タブを切り替えたとき、ノート一覧を出力したとき、投稿をダウンロードしたとき、一覧をクリアしたとき、元の投稿を開いたとき、表示言語を変えたとき、「フィードバック」「コーヒーをおごる」「評価する」を押したとき、そして拡張機能がストアでの評価をお願いしたとき。</li>
-        <li><strong>含まれるもの：</strong>今いるページの種類（ホームフィード、検索、プロフィール、投稿、その他）と、xiaohongshu.com か rednote.com か（ようこそページでは、どちらを開くことにしたかと、そのページをメニューから開いたかどうか）。出力したノートの件数、ダウンロードした画像・動画・Live Photos・テキストファイルの数と開始できなかった数などの件数。動画が元ファイルだったか、Web プレーヤー用のストリームだったか。「フィードバック」「コーヒーをおごる」リンクをどこで押したか（サイドパネル上部、評価のお願い、メニュー、またはダウンロード・出力の完了画面）。評価のお願いが何回目か、直前にしたのがダウンロードか出力か、「評価する」と「あとで」のどちらを選んだか。表示言語とブラウザの言語。拡張機能のバージョン。インストール時にランダムに作られるインストール ID（利用者数と再利用の有無を数えるため）。</li>
+        <li><strong>含まれるもの：</strong>今いるページの種類（ホームフィード、検索、プロフィール、投稿、その他）と、xiaohongshu.com か rednote.com か（ようこそページでは、どちらを開くことにしたかと、そのページをメニューから開いたかどうか）。出力したノートの件数、ダウンロードした画像・動画・Live Photos・テキストファイルの数と開始できなかった数などの件数。動画が元ファイルだったか、Web プレーヤー用のストリームだったか。「フィードバック」「コーヒーをおごる」リンクをどこで押したか（サイドパネル上部、評価のお願い、メニュー、またはダウンロード・出力の完了画面）。評価のお願いが何回目か、直前にしたのがダウンロードか出力か、「評価する」と「あとで」のどちらを選んだか。表示言語とブラウザの言語。拡張機能のバージョン。どのストアからインストールしたか（Chrome ウェブストアまたは Microsoft Edge アドオン）。インストール時にランダムに作られるインストール ID（利用者数と再利用の有無を数えるため）。</li>
         <li><strong>決して含まないもの：</strong>ノートの ID、リンク、タイトルや本文、投稿者名、検索語、ファイル名、小紅書のアカウント、Cookie、ほかのウェブサイトの閲覧に関する情報。</li>
         <li><strong>通信に伴う情報：</strong>あらゆるウェブリクエストと同じく、統計サーバーには IP アドレスとブラウザの識別情報（User-Agent）が届きます。サーバーはこれらをおおよその国、ブラウザと OS の種類の判定にだけ使い、IP アドレスは保存しません。</li>
         <li><strong>オフにはできません：</strong>バージョン 1.5.0 以降、拡張機能がインストールされている間は常に統計を送信し、オフにすることはできません。以前のバージョンでオフにした設定も適用されなくなります。拡張機能を削除すると送信は止まります。</li>
@@ -671,13 +681,13 @@ S["ja"] = {
       <p>統計は私たちのサーバーにだけ保存され、拡張機能の改善にのみ使い、販売や共有はしません。</p>
 
       <h2>アンインストールしたとき</h2>
-      <p>拡張機能を削除すると、Chrome がこのサイトの短いページを開き、削除の理由をお聞きします。ページのアドレスには拡張機能のバージョンとインストール ID が含まれ、回答をそのインストールで使われた機能と結び付けられます。回答は任意です。</p>
+      <p>拡張機能を削除すると、ブラウザがこのサイトの短いページを開き、削除の理由をお聞きします。ページのアドレスには拡張機能のバージョンとインストール ID が含まれ、回答をそのインストールで使われた機能と結び付けられます。回答は任意です。</p>
 
       <h2>フィードバック</h2>
       <p>拡張機能の ⋯ メニューには、このサイトのフィードバックページへのリンクがあります。そのページで「送信」を押すと、入力した内容（フィードバックの種類、本文、そして記入した場合のみ連絡先）が同じ自前運用の Umami サーバーに送られます。拡張機能からページを開いた場合は、どのバージョンについてか分かるよう、拡張機能のバージョンとインストール ID も一緒に送られます。連絡先は返信にのみ使います。送ったフィードバックの削除は <a href="mailto:help@lab115.com">help@lab115.com</a> までメールでご連絡ください。</p>
 
       <h2>このウェブサイト</h2>
-      <p>rednote.lab115.com は同じ自前の Umami でアクセスを集計しています：閲覧されたページ、参照元サイト、おおよその国、ブラウザと端末の種類、「Chrome に追加」ボタンと Ko-fi ボタンのクリック。Cookie は使わず、第三者の分析ツールも使いません。</p>
+      <p>rednote.lab115.com は同じ自前の Umami でアクセスを集計しています：閲覧されたページ、参照元サイト、おおよその国、ブラウザと端末の種類、インストールボタンと Ko-fi ボタンのクリック。Cookie は使わず、第三者の分析ツールも使いません。</p>
 
       <h2>データの保存場所</h2>
       <ul>
@@ -699,7 +709,7 @@ S["ja"] = {
         <li><code>downloads</code> — 選択した画像と動画をダウンロードフォルダに保存し、投稿タイトルの名前を付けたサブフォルダにまとめます。</li>
         <li><code>storage</code> — ランダムなインストール ID と、ダウンロード・出力の成功回数、評価をお願いしたかどうかを記憶します。</li>
         <li><code>scripting</code> — 拡張機能のインストールや更新の時点で小紅書（xiaohongshu.com / rednote.com）のタブがすでに開いていた場合、そのタブに拡張機能のページスクリプトを追加し、再読み込みしなくても使えるようにします。この 2 つのサイトでのみ使います。</li>
-        <li><code>sidePanel</code> — ツールバーの拡張機能アイコンを押すと Chrome のサイドパネルで開きます。ページを見たりスクロールしたりする間も開いたままです。</li>
+        <li><code>sidePanel</code> — ツールバーの拡張機能アイコンを押すと ブラウザのサイドパネルで開きます。ページを見たりスクロールしたりする間も開いたままです。</li>
         <li><strong>xiaohongshu.com と rednote.com へのアクセス</strong>（edith と so のサブドメインを含む）— それらのページで動作し、ページが読み込んだノートデータを読み取ります。ほかのサイトでは動作しません。</li>
       </ul>
 
@@ -727,6 +737,7 @@ S["vi"] = {
     "brand": "RedNote Exporter", "nav_label": "Trang", "lang_label": "Ngôn ngữ",
     "nav": [("#features", "Tính năng"), ("#preview", "Giao diện"), ("#how", "Cách dùng"), ("#faq", "Hỏi đáp")],
     "add": "Thêm vào Chrome",
+    "add_edge": "Thêm vào Edge",
     "hero_title": "Lưu Xiaohongshu chỉ với <mark>một&nbsp;cú&nbsp;nhấp</mark>",
     "hero_sub": "Tải ảnh &amp; video của bài viết · Xuất danh sách ghi chú ra CSV<br>Miễn phí · Không cần đăng ký · Ghi chú không rời khỏi trình duyệt",
     "hero_how": "Xem cách dùng",
@@ -784,7 +795,7 @@ S["vi"] = {
     "privacy_title": "Chính sách quyền riêng tư - RedNote Exporter",
     "privacy_description": "RedNote Exporter giữ ghi chú, ảnh và video trong trình duyệt của bạn. Nó chỉ gửi số lần sử dụng ẩn danh.",
     "privacy": """<h1>Chính sách quyền riêng tư</h1>
-      <p class="updated">Dành cho tiện ích Chrome “RedNote Exporter” · Cập nhật lần cuối: 9 tháng 12, 2026</p>
+      <p class="updated">Dành cho tiện ích “RedNote Exporter” trên Chrome và Microsoft Edge · Cập nhật lần cuối: 15 tháng 12, 2026</p>
       <p class="updated">Đây là bản dịch. Nếu có khác biệt, <a href="/privacy/" hreflang="en" lang="en">bản tiếng Anh</a> là bản có hiệu lực.</p>
 
       <div class="summary">
@@ -803,7 +814,7 @@ S["vi"] = {
       <p>Để biết mọi người thực sự dùng những tính năng nào, tiện ích gửi một vài sự kiện ẩn danh đến máy chủ thống kê do chúng tôi tự vận hành (Umami, tại stats.lab115.com):</p>
       <ul>
         <li><strong>Khi nào:</strong> khi cài đặt hoặc cập nhật tiện ích, khi trang chào mừng mở ra (tự động sau khi cài, hoặc từ menu) và bạn nhấn một nút trên đó, và khi bạn mở bảng điều khiển bên của tiện ích, chuyển tab, xuất danh sách ghi chú, tải một bài viết, xóa danh sách, mở bài gốc, đổi ngôn ngữ giao diện, nhấn “Gửi góp ý”, “Mời tác giả một ly cà phê” hoặc “Đánh giá”, và khi tiện ích mời bạn đánh giá trên cửa hàng.</li>
-        <li><strong>Một sự kiện gồm:</strong> loại trang bạn đang xem (trang chủ, tìm kiếm, trang cá nhân, một bài viết hoặc khác) và đó là xiaohongshu.com hay rednote.com (ở trang chào mừng: bạn chọn mở trang nào, và bạn có mở trang đó từ menu hay không); các con số như đã xuất bao nhiêu ghi chú, đã tải bao nhiêu ảnh, video, Live Photo và tệp văn bản và bao nhiêu tệp không bắt đầu tải được; video là bản gốc hay luồng của trình phát web; liên kết “Gửi góp ý” hoặc “Mời tác giả một ly cà phê” được nhấn ở đâu (phần trên cùng của bảng điều khiển bên, lời mời đánh giá, menu, hoặc màn hình sau khi tải hoặc xuất xong); lời mời đánh giá là lần thứ mấy, ngay trước đó bạn vừa tải hay vừa xuất, và bạn chọn “Đánh giá” hay “Để sau”; ngôn ngữ giao diện và ngôn ngữ trình duyệt; phiên bản tiện ích; và một mã cài đặt ngẫu nhiên tạo ra khi cài, dùng để đếm số người dùng và xem họ có quay lại không.</li>
+        <li><strong>Một sự kiện gồm:</strong> loại trang bạn đang xem (trang chủ, tìm kiếm, trang cá nhân, một bài viết hoặc khác) và đó là xiaohongshu.com hay rednote.com (ở trang chào mừng: bạn chọn mở trang nào, và bạn có mở trang đó từ menu hay không); các con số như đã xuất bao nhiêu ghi chú, đã tải bao nhiêu ảnh, video, Live Photo và tệp văn bản và bao nhiêu tệp không bắt đầu tải được; video là bản gốc hay luồng của trình phát web; liên kết “Gửi góp ý” hoặc “Mời tác giả một ly cà phê” được nhấn ở đâu (phần trên cùng của bảng điều khiển bên, lời mời đánh giá, menu, hoặc màn hình sau khi tải hoặc xuất xong); lời mời đánh giá là lần thứ mấy, ngay trước đó bạn vừa tải hay vừa xuất, và bạn chọn “Đánh giá” hay “Để sau”; ngôn ngữ giao diện và ngôn ngữ trình duyệt; phiên bản tiện ích; tiện ích được cài từ cửa hàng nào (Cửa hàng Chrome trực tuyến hay Microsoft Edge Add-ons); và một mã cài đặt ngẫu nhiên tạo ra khi cài, dùng để đếm số người dùng và xem họ có quay lại không.</li>
         <li><strong>Không bao giờ gồm:</strong> mã ghi chú, liên kết, tiêu đề hay nội dung, tên tác giả, từ khóa tìm kiếm, tên tệp, tài khoản Xiaohongshu của bạn, cookie, hay bất cứ điều gì về các trang web khác bạn truy cập.</li>
         <li><strong>Thông tin mạng:</strong> như mọi yêu cầu web, máy chủ thống kê nhận được địa chỉ IP và thông tin trình duyệt (user agent) của bạn. Máy chủ chỉ dùng chúng để suy ra quốc gia gần đúng, loại trình duyệt và hệ điều hành, và không lưu địa chỉ IP.</li>
         <li><strong>Không thể tắt:</strong> từ phiên bản 1.5.0, thống kê luôn được gửi khi tiện ích còn được cài đặt và không thể tắt; lựa chọn tắt ở phiên bản trước không còn hiệu lực. Gỡ tiện ích thì thống kê sẽ dừng.</li>
@@ -811,13 +822,13 @@ S["vi"] = {
       <p>Dữ liệu thống kê chỉ nằm trên máy chủ của chúng tôi, chỉ dùng để cải thiện tiện ích, và không bao giờ được bán hay chia sẻ.</p>
 
       <h2>Khi bạn gỡ cài đặt</h2>
-      <p>Sau khi tiện ích bị gỡ, Chrome mở một trang ngắn trên website này để hỏi lý do. Địa chỉ trang có phiên bản tiện ích và mã cài đặt, để câu trả lời có thể gắn với những tính năng mà lượt cài đặt đó đã dùng. Bạn không bắt buộc phải trả lời.</p>
+      <p>Sau khi tiện ích bị gỡ, trình duyệt mở một trang ngắn trên website này để hỏi lý do. Địa chỉ trang có phiên bản tiện ích và mã cài đặt, để câu trả lời có thể gắn với những tính năng mà lượt cài đặt đó đã dùng. Bạn không bắt buộc phải trả lời.</p>
 
       <h2>Góp ý</h2>
       <p>Menu ⋯ của tiện ích có liên kết tới trang góp ý trên website này. Khi bạn nhấn “Gửi” ở đó, nội dung bạn nhập — loại góp ý, nội dung và, chỉ khi bạn điền, thông tin liên hệ — được gửi tới cùng máy chủ Umami do chúng tôi tự vận hành. Nếu bạn mở trang từ tiện ích, phiên bản tiện ích và mã cài đặt cũng được gửi kèm để biết góp ý thuộc phiên bản nào. Thông tin liên hệ chỉ dùng để trả lời bạn. Muốn xóa góp ý đã gửi, hãy email tới <a href="mailto:help@lab115.com">help@lab115.com</a>.</p>
 
       <h2>Website này</h2>
-      <p>rednote.lab115.com đếm lượt truy cập bằng cùng hệ thống Umami tự vận hành: các trang được xem, trang giới thiệu, quốc gia gần đúng, loại trình duyệt và thiết bị, và số lần nhấn nút “Thêm vào Chrome” và nút Ko-fi. Website không đặt cookie và không dùng công cụ phân tích của bên thứ ba.</p>
+      <p>rednote.lab115.com đếm lượt truy cập bằng cùng hệ thống Umami tự vận hành: các trang được xem, trang giới thiệu, quốc gia gần đúng, loại trình duyệt và thiết bị, và số lần nhấn nút cài đặt và nút Ko-fi. Website không đặt cookie và không dùng công cụ phân tích của bên thứ ba.</p>
 
       <h2>Dữ liệu được lưu ở đâu</h2>
       <ul>
@@ -839,7 +850,7 @@ S["vi"] = {
         <li><code>downloads</code> — lưu ảnh và video bạn chọn vào thư mục Tải xuống, gom vào một thư mục con đặt tên theo tiêu đề bài.</li>
         <li><code>storage</code> — ghi nhớ mã cài đặt ngẫu nhiên, cùng số lần tải và xuất thành công và việc đã mời bạn đánh giá hay chưa.</li>
         <li><code>scripting</code> — khi cài đặt hoặc cập nhật tiện ích, nếu trang Xiaohongshu (xiaohongshu.com / rednote.com) đã được mở sẵn, tiện ích sẽ thêm tập lệnh của mình vào các trang đó để dùng được ngay mà không cần tải lại. Chỉ dùng trên hai trang web này.</li>
-        <li><code>sidePanel</code> — khi bạn nhấn biểu tượng tiện ích trên thanh công cụ, tiện ích mở trong bảng điều khiển bên của Chrome và vẫn mở trong lúc bạn duyệt và cuộn trang.</li>
+        <li><code>sidePanel</code> — khi bạn nhấn biểu tượng tiện ích trên thanh công cụ, tiện ích mở trong bảng điều khiển bên của trình duyệt và vẫn mở trong lúc bạn duyệt và cuộn trang.</li>
         <li><strong>Truy cập xiaohongshu.com và rednote.com</strong> (bao gồm tên miền phụ edith và so) — cho phép tiện ích chạy trên các trang đó và đọc dữ liệu ghi chú chúng tải về. Tiện ích không chạy trên trang web nào khác.</li>
       </ul>
 
@@ -865,7 +876,7 @@ BYE = {
                     ("hard_to_use", "Hard to use or confusing"), ("privacy", "Worried about privacy"),
                     ("one_time", "I only needed it once"), ("found_other", "Switched to another tool"), ("other", "Something else")],
         "more": "Anything else we should know? (optional)", "send": "Send",
-        "thanks": "Thanks — we read every answer.", "back": "Changed your mind?", "reinstall": "Add it back to Chrome",
+        "thanks": "Thanks — we read every answer.", "back": "Changed your mind?", "reinstall": "Add it back to Chrome", "reinstall_edge": "Add it back to Edge",
     },
     "zh": {
         "title": "已卸载小红书导出工具", "h1": "很遗憾你要走了",
@@ -874,7 +885,7 @@ BYE = {
                     ("hard_to_use", "不好用，看不懂"), ("privacy", "担心隐私"),
                     ("one_time", "只是临时用一下"), ("found_other", "换了别的工具"), ("other", "其他原因")],
         "more": "还有什么想告诉我们的？（选填）", "send": "提交",
-        "thanks": "谢谢，每条反馈我们都会看。", "back": "改变主意了？", "reinstall": "重新添加到 Chrome",
+        "thanks": "谢谢，每条反馈我们都会看。", "back": "改变主意了？", "reinstall": "重新添加到 Chrome", "reinstall_edge": "重新添加到 Edge",
     },
     "zh-tw": {
         "title": "已移除小紅書匯出工具", "h1": "很遺憾你要離開了",
@@ -883,7 +894,7 @@ BYE = {
                     ("hard_to_use", "不好用，看不懂"), ("privacy", "擔心隱私"),
                     ("one_time", "只是臨時用一下"), ("found_other", "換了別的工具"), ("other", "其他原因")],
         "more": "還有什麼想告訴我們的？（選填）", "send": "送出",
-        "thanks": "謝謝，每則回饋我們都會看。", "back": "改變主意了？", "reinstall": "重新加到 Chrome",
+        "thanks": "謝謝，每則回饋我們都會看。", "back": "改變主意了？", "reinstall": "重新加到 Chrome", "reinstall_edge": "重新加到 Edge",
     },
     "ko": {
         "title": "RedNote Exporter 제거됨", "h1": "떠나신다니 아쉽습니다",
@@ -892,7 +903,7 @@ BYE = {
                     ("hard_to_use", "쓰기 어렵거나 헷갈림"), ("privacy", "개인정보가 걱정됨"),
                     ("one_time", "한 번만 필요했음"), ("found_other", "다른 도구로 바꿈"), ("other", "기타")],
         "more": "더 알려 주실 내용이 있나요? (선택)", "send": "보내기",
-        "thanks": "감사합니다. 모든 답변을 읽고 있습니다.", "back": "마음이 바뀌셨나요?", "reinstall": "Chrome에 다시 추가",
+        "thanks": "감사합니다. 모든 답변을 읽고 있습니다.", "back": "마음이 바뀌셨나요?", "reinstall": "Chrome에 다시 추가", "reinstall_edge": "Edge에 다시 추가",
     },
     "ja": {
         "title": "RedNote Exporter を削除しました", "h1": "ご利用ありがとうございました",
@@ -901,7 +912,7 @@ BYE = {
                     ("hard_to_use", "使いにくい・わかりにくい"), ("privacy", "プライバシーが心配"),
                     ("one_time", "一度だけ使いたかった"), ("found_other", "別のツールに乗り換えた"), ("other", "その他")],
         "more": "ほかに伝えたいことはありますか？（任意）", "send": "送信",
-        "thanks": "ありがとうございます。いただいた回答はすべて読んでいます。", "back": "気が変わりましたか？", "reinstall": "Chrome にもう一度追加",
+        "thanks": "ありがとうございます。いただいた回答はすべて読んでいます。", "back": "気が変わりましたか？", "reinstall": "Chrome にもう一度追加", "reinstall_edge": "Edge にもう一度追加",
     },
     "vi": {
         "title": "Đã gỡ RedNote Exporter", "h1": "Tiếc là bạn rời đi",
@@ -910,7 +921,7 @@ BYE = {
                     ("hard_to_use", "Khó dùng hoặc khó hiểu"), ("privacy", "Lo ngại về quyền riêng tư"),
                     ("one_time", "Tôi chỉ cần dùng một lần"), ("found_other", "Đã chuyển sang công cụ khác"), ("other", "Lý do khác")],
         "more": "Bạn còn muốn nói gì thêm không? (không bắt buộc)", "send": "Gửi",
-        "thanks": "Cảm ơn bạn, chúng tôi đọc mọi câu trả lời.", "back": "Bạn đổi ý?", "reinstall": "Thêm lại vào Chrome",
+        "thanks": "Cảm ơn bạn, chúng tôi đọc mọi câu trả lời.", "back": "Bạn đổi ý?", "reinstall": "Thêm lại vào Chrome", "reinstall_edge": "Thêm lại vào Edge",
     },
 }
 

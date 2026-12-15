@@ -1,4 +1,5 @@
 import { track } from "./stats.js";
+import { installStore } from "../utils/store";
 
 // Asking for a Chrome Web Store rating. Only people the extension has already
 // worked for are asked, at most twice, never for a reward, and the feedback
@@ -29,13 +30,19 @@ const REASK_SUCCESSES = 5;
 const MAX_ASKS = 2;
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-const REVIEWS = "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm/reviews";
+// A rating can only be left in the store the copy came from, so each store's
+// copy links to its own page. Edge Add-ons has no separate reviews tab: the
+// ratings sit on the item's page.
+const REVIEWS = {
+  cws: "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm/reviews",
+  edge: "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl",
+};
 // Store UI language per panel language.
 const STORE_HL = { zh_CN: "zh-CN", zh_TW: "zh-TW", en: "en", ko: "ko", ja: "ja", vi: "vi" };
 
-/** The store's reviews tab, in the panel's language. */
+/** Where to rate this copy: its own store's page, in the panel's language. */
 export function reviewsUrl(lang) {
-  return `${REVIEWS}?hl=${STORE_HL[lang] || "en"}`;
+  return `${REVIEWS[installStore()]}?hl=${STORE_HL[lang] || "en"}`;
 }
 
 function normalize(stored) {

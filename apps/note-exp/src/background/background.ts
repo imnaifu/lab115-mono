@@ -109,6 +109,13 @@ function getInstallId(): Promise<string> {
 
 type StatsData = Record<string, string | number>;
 
+// The same test as installStore() in utils/store.ts, repeated here on purpose:
+// importing a module the side panel also imports makes the build split it into
+// a shared chunk, and this worker is a classic script (the manifest has no
+// "type": "module"), so an import statement would stop it from loading at all.
+const EDGE_ADDONS_ID = "ffhlobpakaflkanhpponcdbkhhjodbcl";
+const INSTALL_STORE = chrome.runtime.id === EDGE_ADDONS_ID ? "edge" : "cws";
+
 async function track(name: string, data: StatsData = {}): Promise<void> {
   try {
     const install = await getInstallId();
@@ -126,7 +133,9 @@ async function track(name: string, data: StatsData = {}): Promise<void> {
           name,
           // Umami's distinct id: ties one install's sessions together.
           id: install,
-          data: { ...data, version, install },
+          // `store` tells Edge Add-ons installs from Chrome Web Store ones;
+          // the browser Umami reads from the user agent can't (see utils/store).
+          data: { ...data, version, install, store: INSTALL_STORE },
         },
       }),
     });

@@ -1,13 +1,15 @@
 {
   "name": "rednote-post-exporter",
-  "version": "1.6.3",
+  "version": "1.6.4",
   "description": "Export RedNote post data to CSV",
   "type": "module",
   "scripts": {
     "dev": "vite build --watch --mode development",
     "build": "vite build",
     "preview": "vite preview",
-    "package": "node scripts/package.mjs"
+    "package": "node scripts/package.mjs",
+    "edge:upload": "node scripts/edge.mjs upload",
+    "edge:publish": "node scripts/edge.mjs publish"
   },
   "dependencies": {
     "react": "^18.3.1",

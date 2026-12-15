@@ -24,4 +24,4 @@ execSync(`zip -r ../"${zipName}" . -x "*.DS_Store"`, {
   stdio: "inherit",
 });
 
-console.log(`\n✓ Created ${zipName} — upload this to the Chrome Web Store.`);
+console.log(`\n✓ Created ${zipName} — upload this to the Chrome Web Store, and to Edge Add-ons with "npm run edge:upload".`);
