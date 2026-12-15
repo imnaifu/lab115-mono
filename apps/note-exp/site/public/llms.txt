@@ -1,0 +1,58 @@
+# RedNote Exporter
+
+> Download every image and video from a RedNote (Xiaohongshu) post in one click, and export the home feed, search results or a profile's notes to CSV. A free browser extension for Chrome and Chromium-based browsers, made by LAB115. It works on xiaohongshu.com and rednote.com, needs no account, and processes everything in the user's own browser.
+
+## What it does
+
+- Downloads the images, Live Photos (still image plus motion clip), video and text of the RedNote (Xiaohongshu, 小红书) post that is open, into one folder named after the post title. One post at a time.
+- Saves the original uploaded video when the page offers it (rednote.com currently does); otherwise the stream the site's web player uses (what xiaohongshu.com usually offers), which can be lower resolution.
+- Collects the notes on a home feed, search results page, profile or Collections page as the user scrolls, and exports them to a CSV file that opens in Excel, Numbers or Google Sheets: title, author, publish time, like, collect, comment and share counts, and links.
+- Interface in English, 简体中文, 繁體中文, 한국어, 日本語 and Tiếng Việt.
+
+## Install
+
+- [Chrome Web Store](https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm)
+
+## Guides
+
+- [How to download a RedNote (Xiaohongshu) video to your computer](https://rednote.lab115.com/guide/save-video/) (English)
+- [小红书视频怎么保存到电脑](https://rednote.lab115.com/zh/guide/save-video/) (简体中文)
+- [小紅書影片怎麼下載到電腦](https://rednote.lab115.com/zh-tw/guide/save-video/) (繁體中文)
+- [샤오홍슈(RedNote) 동영상을 PC에 저장하는 방법](https://rednote.lab115.com/ko/guide/save-video/) (한국어)
+- [小紅書（RED）の動画をパソコンに保存する方法](https://rednote.lab115.com/ja/guide/save-video/) (日本語)
+- [Cách tải video Xiaohongshu (RedNote) về máy tính](https://rednote.lab115.com/vi/guide/save-video/) (Tiếng Việt)
+- [How to save all images from a RedNote (Xiaohongshu) post](https://rednote.lab115.com/guide/save-images/) (English)
+- [小红书图片怎么一次保存整篇笔记](https://rednote.lab115.com/zh/guide/save-images/) (简体中文)
+- [小紅書圖片怎麼一次下載整篇筆記](https://rednote.lab115.com/zh-tw/guide/save-images/) (繁體中文)
+- [샤오홍슈(RedNote) 게시물의 사진을 한 번에 저장하는 방법](https://rednote.lab115.com/ko/guide/save-images/) (한국어)
+- [小紅書（RED）の投稿の画像をまとめて保存する方法](https://rednote.lab115.com/ja/guide/save-images/) (日本語)
+- [Cách lưu toàn bộ ảnh của một bài Xiaohongshu (RedNote)](https://rednote.lab115.com/vi/guide/save-images/) (Tiếng Việt)
+- [How to export RedNote (Xiaohongshu) notes to Excel (CSV)](https://rednote.lab115.com/guide/export-csv/) (English)
+- [小红书笔记怎么导出 Excel（CSV）](https://rednote.lab115.com/zh/guide/export-csv/) (简体中文)
+- [小紅書筆記怎麼匯出 Excel（CSV）](https://rednote.lab115.com/zh-tw/guide/export-csv/) (繁體中文)
+- [rednote.com vs xiaohongshu.com: saving posts from either site](https://rednote.lab115.com/guide/rednote-vs-xiaohongshu/) (English)
+- [rednote.com과 xiaohongshu.com, 어디서든 게시물 저장하기](https://rednote.lab115.com/ko/guide/rednote-vs-xiaohongshu/) (한국어)
+- [rednote.com と xiaohongshu.com、どちらからでも投稿を保存する](https://rednote.lab115.com/ja/guide/rednote-vs-xiaohongshu/) (日本語)
+- [rednote.com và xiaohongshu.com: lưu bài viết từ trang nào cũng được](https://rednote.lab115.com/vi/guide/rednote-vs-xiaohongshu/) (Tiếng Việt)
+
+## Questions
+
+- Is it free? Yes. There are no paid features and no account to create.
+- Are the videos always watermark-free? The extension downloads the original upload whenever it is available. When it isn't, it falls back to the video stream the site's web player uses. We haven't seen a watermark on that stream, but its resolution can be lower than the original's, for example 720p.
+- Why are some CSV columns empty? Every note gets its publish time, but only search results return the full collect, comment and share counts; the home feed and profile pages return the like count only. Columns RedNote didn't return are left empty rather than filled with 0, so a blank cell means “not provided”, not a count of zero.
+- Where are the captured notes kept? Only in the current tab. Closing the tab or clicking Clear discards them. Exported CSVs and downloaded files go to your own Downloads folder and are never uploaded anywhere.
+- Which sites and browsers are supported? Both xiaohongshu.com and rednote.com. It is built for Chrome; Chromium-based browsers such as Edge and Brave can usually install it from the Chrome Web Store too.
+
+## Pages
+
+- [English](https://rednote.lab115.com/)
+- [简体中文](https://rednote.lab115.com/zh/)
+- [繁體中文](https://rednote.lab115.com/zh-tw/)
+- [한국어](https://rednote.lab115.com/ko/)
+- [日本語](https://rednote.lab115.com/ja/)
+- [Tiếng Việt](https://rednote.lab115.com/vi/)
+- [Privacy policy](https://rednote.lab115.com/privacy/)
+
+## Contact
+
+- help@lab115.com

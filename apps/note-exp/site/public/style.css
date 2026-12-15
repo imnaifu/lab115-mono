@@ -220,6 +220,26 @@ html:not(.js) .pv-panel + .pv-panel { margin-top: var(--space-7); }
 .prose .summary { background: var(--brand-soft); border-radius: var(--radius-md); padding: var(--space-4) var(--space-5); margin-top: var(--space-5); }
 .prose .summary p { margin: 0; }
 
+/* ── How-to guides (build.py guide_page) ────────────────────────────────── */
+.guide .sk-crumbs { margin-bottom: var(--space-4); }
+.guide .lead { font-size: 17px; line-height: 28px; color: var(--ink-muted); }
+.guide .guide-cta { margin-top: var(--space-5); }
+/* the install buttons are links inside .prose, which would turn their text link-blue */
+.guide a.sk-btn--primary { color: var(--on-brand); }
+.guide-steps { padding-left: 1.4em; margin: 0; }
+.guide-steps li { margin-top: var(--space-4); }
+.guide-steps li::marker { font-weight: 700; }
+.guide-steps li p { margin-top: var(--space-1); }
+.guide-shot { margin: var(--space-6) auto 0; max-width: 420px; }
+.guide-shot img { display: block; width: 100%; height: auto; border: 1px solid var(--line); border-radius: var(--radius-lg); }
+.guide .guide-close { display: grid; gap: var(--space-3); justify-items: start; margin-top: var(--space-6); }
+/* the guides listed under the home page's FAQ */
+.guide-list { max-width: 760px; margin: var(--space-6) auto 0; }
+.guide-list h3 { font: 700 17px/26px var(--font-sans); margin: 0; }
+.guide-list ul { padding-left: 1.3em; margin: var(--space-2) 0 0; }
+.guide-list li { margin-top: var(--space-2); }
+.guide-list a { color: var(--link); }
+
 /* ── 404 ─────────────────────────────────────────────────────────────────── */
 
 .notfound { min-height: 100vh; display: grid; place-items: center; background: var(--paper-soft); }

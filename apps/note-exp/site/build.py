@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Builds rednote.lab115.com's static pages from strings.py.
 
-Every page is generated — home and privacy policy in each language, the 404
-page and sitemap.xml — so a wording change goes in strings.py and a layout
-change goes here; never hand-edit the HTML in public/.
+Every page is generated — home and privacy policy in each language, the
+how-to guides (guides.py), the 404 page and sitemap.xml — so a wording change
+goes in strings.py or guides.py and a layout change goes here; never hand-edit
+the HTML in public/.
 
     python3 site/build.py            # pages (+ uninstall pages) + sitemap
     python3 site/build.py --images   # also re-cut preview shots and og images
@@ -19,6 +20,7 @@ import sys
 sys.dont_write_bytecode = True  # importing strings.py must not leave __pycache__ in the repo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from strings import BYE, EDGE_STORE, FEEDBACK, KOFI, LANGS, S, STORE, SUPPORT  # noqa: E402
+from guides import GUIDES, ORDER as GUIDE_ORDER, UI as GUIDE_UI  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PUB = os.path.join(HERE, "public")
@@ -26,7 +28,7 @@ SHOTS = os.path.join(HERE, "..", "branding", "v2", "out")
 ORIGIN = "https://rednote.lab115.com"
 # Cache-busting query for every static asset: nginx and Cloudflare keep images
 # and CSS for a day, so bump this whenever a file keeps its name but changes.
-V = "v=14"
+V = "v=15"
 PREVIEWS = ["01-post-download", "02-one-folder", "03-note-list", "04-csv"]
 
 # ----------------------------------------------------------------- artwork
@@ -130,13 +132,33 @@ MENU_JS += STORE_JS
 
 # ------------------------------------------------------------------ helpers
 def url(code, page):
+    """A page's path in one language. `page` is "home", "privacy", … or "guide/<slug>"."""
+    if page.startswith("guide/"):
+        # A guide not written in this language: its language-menu entry leads
+        # to that language's home page rather than to a 404.
+        return S[code]["path"] + (page + "/" if code in GUIDES[page[len("guide/"):]] else "")
     return S[code]["path"] + {"privacy": "privacy/", "support": "support/", "feedback": "feedback/"}.get(page, "")
 
 
+def page_langs(page):
+    """The languages a page exists in: all of them, except for a guide written in only some."""
+    if page.startswith("guide/"):
+        return [c for c in LANGS if c in GUIDES[page[len("guide/"):]]]
+    return LANGS
+
+
 def alternates(page):
-    links = [f'<link rel="alternate" hreflang="{S[c]["hreflang"]}" href="{ORIGIN}{url(c, page)}">' for c in LANGS]
+    # Only real versions are alternates: a language the page falls back to
+    # home in must not be announced as a translation of it.
+    links = [f'<link rel="alternate" hreflang="{S[c]["hreflang"]}" href="{ORIGIN}{url(c, page)}">' for c in page_langs(page)]
     links.append(f'<link rel="alternate" hreflang="x-default" href="{ORIGIN}{url("en", page)}">')
     return "\n  ".join(links)
+
+
+def guide_links(code, skip=None):
+    """<li> links to this language's guides, in GUIDE_ORDER, without the one being read."""
+    return "".join(f'<li><a href="{url(code, "guide/" + slug)}">{GUIDES[slug][code]["h1"]}</a></li>'
+                   for slug in GUIDE_ORDER if code in GUIDES[slug] and slug != skip)
 
 
 def plain(text):
@@ -366,6 +388,10 @@ def home_body(code):
       <div class="sk-container">
         {heading(t["faq_h"], "FAQ", "faq-title")}
         <div class="faq">{faqs}</div>
+        <div class="guide-list">
+          <h3>{GUIDE_UI[code]["guides"]}</h3>
+          <ul>{guide_links(code)}</ul>
+        </div>
       </div>
     </section>
 
@@ -443,6 +469,93 @@ def privacy_page(code):
   </main>
 
   {footer(code, "privacy")}
+  {MENU_JS}
+</body>
+</html>
+'''
+
+
+def guide_page(code, slug):
+    # One how-to guide (guides.py). The screenshot is one of the home page's
+    # previews, so guides need no images of their own.
+    t, ui, g = S[code], GUIDE_UI[code], GUIDES[slug][code]
+    page = "guide/" + slug
+    here = ORIGIN + url(code, page)
+    shot = f'/img/{code}-{PREVIEWS[g["shot"]]}.webp?{V}'
+    steps = "".join(f"<li><strong>{title}</strong><p>{text}</p></li>" for title, text in g["steps"])
+    notes = "".join(f"<li>{note}</li>" for note in g["notes"])
+    more = guide_links(code, skip=slug)
+    more_block = f'<h2>{ui["more"]}</h2>\n      <ul>{more}</ul>' if more else ""
+    ld = json.dumps({
+        "@context": "https://schema.org",
+        "@type": "HowTo",
+        "name": plain(g["h1"]),
+        "description": plain(g["description"]),
+        "inLanguage": t["hreflang"],
+        "image": f"{ORIGIN}{shot}",
+        "tool": {"@type": "HowToTool", "name": plain(t["app_name"])},
+        "step": [{"@type": "HowToStep", "position": i, "name": plain(title), "text": plain(text)}
+                 for i, (title, text) in enumerate(g["steps"], 1)],
+    }, ensure_ascii=False, indent=2)
+    return f'''<!doctype html>
+<!--
+  Guide "{slug}" ({t["label"]}). Generated by site/build.py from site/guides.py:
+  edit those and rebuild, never this file.
+-->
+<html lang="{t["hreflang"]}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{g["title"]} - {t["brand"]}</title>
+  <meta name="description" content="{g["description"]}">
+  <link rel="canonical" href="{here}">
+  {alternates(page)}
+  {icons(with_touch=False)}
+  <meta name="theme-color" content="#ffffff">
+
+  <meta property="og:type" content="article">
+  <meta property="og:site_name" content="{t["og_site_name"]}">
+  <meta property="og:title" content="{g["title"]}">
+  <meta property="og:description" content="{g["description"]}">
+  <meta property="og:url" content="{here}">
+  <meta property="og:image" content="{ORIGIN}/img/og-{code}.jpg?{V}">
+  <meta property="og:locale" content="{t["og_locale"]}">
+  <meta name="twitter:card" content="summary_large_image">
+
+  {CSS}
+  {stats_tag()}
+
+  <script type="application/ld+json">
+{ld}
+  </script>
+</head>
+<body>
+  {header(code, page)}
+
+  <main class="sk-container">
+    <article class="prose guide">
+      <ol class="sk-crumbs"><li><a href="{t["path"]}">{ui["home"]}</a></li><li>{ui["guides"]}</li></ol>
+      <h1>{g["h1"]}</h1>
+      <p class="lead">{g["lead"]}</p>
+      <p class="guide-cta">{store_link(code, "guide")}</p>
+
+      <h2>{ui["steps"]}</h2>
+      <ol class="guide-steps">{steps}</ol>
+      <figure class="guide-shot"><img src="{shot}" alt="{t["pv"][g["shot"]][2]}" width="712" height="745" loading="lazy"></figure>
+
+      <h2>{ui["notes"]}</h2>
+      <ul>{notes}</ul>
+
+      <div class="summary guide-close">
+        <p>{t["close_p"]}</p>
+        <p>{store_link(code, "guide_end")}</p>
+      </div>
+
+      {more_block}
+    </article>
+  </main>
+
+  {footer(code, page)}
   {MENU_JS}
 </body>
 </html>
@@ -741,10 +854,62 @@ def sitemap():
         alts += f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{ORIGIN}{url("en", page)}"/>'
         for code in LANGS:
             entries += f'\n  <url>\n    <loc>{ORIGIN}{url(code, page)}</loc>{alts}\n  </url>'
+    for slug in GUIDE_ORDER:
+        page = "guide/" + slug
+        alts = "".join(f'\n    <xhtml:link rel="alternate" hreflang="{S[c]["hreflang"]}" href="{ORIGIN}{url(c, page)}"/>' for c in page_langs(page))
+        alts += f'\n    <xhtml:link rel="alternate" hreflang="x-default" href="{ORIGIN}{url("en", page)}"/>'
+        for code in page_langs(page):
+            entries += f'\n  <url>\n    <loc>{ORIGIN}{url(code, page)}</loc>{alts}\n  </url>'
     return f'''<?xml version="1.0" encoding="UTF-8"?>
 <!-- Generated by site/build.py: every page, each listed with all its language versions. English is the default (root). -->
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">{entries}
 </urlset>
+'''
+
+
+def llms_txt():
+    # /llms.txt: a plain-Markdown summary of the site for AI assistants that
+    # read it (llmstxt.org). English, like the default pages, with every
+    # guide's own-language title so a question in that language finds its
+    # page. The facts repeat the home page FAQ and guides.py: change them
+    # there and here together.
+    en = S["en"]
+    homes = "\n".join(f'- [{S[c]["label"]}]({ORIGIN}{S[c]["path"]})' for c in LANGS)
+    guides = ""
+    for slug in GUIDE_ORDER:
+        for code in page_langs("guide/" + slug):
+            guides += f'- [{plain(GUIDES[slug][code]["h1"])}]({ORIGIN}{url(code, "guide/" + slug)}) ({S[code]["label"]})\n'
+    faqs = "\n".join(f"- {plain(q)} {plain(a)}" for q, a in en["faqs"])
+    return f'''# RedNote Exporter
+
+> {plain(en["app_description"])} A free browser extension for Chrome and Chromium-based browsers, made by LAB115. It works on xiaohongshu.com and rednote.com, needs no account, and processes everything in the user's own browser.
+
+## What it does
+
+- Downloads the images, Live Photos (still image plus motion clip), video and text of the RedNote (Xiaohongshu, 小红书) post that is open, into one folder named after the post title. One post at a time.
+- Saves the original uploaded video when the page offers it (rednote.com currently does); otherwise the stream the site's web player uses (what xiaohongshu.com usually offers), which can be lower resolution.
+- Collects the notes on a home feed, search results page, profile or Collections page as the user scrolls, and exports them to a CSV file that opens in Excel, Numbers or Google Sheets: title, author, publish time, like, collect, comment and share counts, and links.
+- Interface in English, 简体中文, 繁體中文, 한국어, 日本語 and Tiếng Việt.
+
+## Install
+
+- [Chrome Web Store]({STORE})
+
+## Guides
+
+{guides}
+## Questions
+
+{faqs}
+
+## Pages
+
+{homes}
+- [Privacy policy]({ORIGIN}{url("en", "privacy")})
+
+## Contact
+
+- help@lab115.com
 '''
 
 
@@ -777,9 +942,17 @@ def main():
         write(os.path.join(prefix, "support", "index.html"), support_page(code))
         write(os.path.join(prefix, "bye", "index.html"), bye_page(code))
         write(os.path.join(prefix, "feedback", "index.html"), feedback_page(code))
+    guide_count = 0
+    for slug in GUIDE_ORDER:
+        # x-default points at the English version, so every guide needs one.
+        assert "en" in GUIDES[slug], f"guide {slug} has no English version"
+        for code in page_langs("guide/" + slug):
+            write(os.path.join(S[code]["path"].strip("/"), "guide", slug, "index.html"), guide_page(code, slug))
+            guide_count += 1
     write("404.html", notfound_page())
     write("sitemap.xml", sitemap())
-    print(f"built {len(LANGS) * 3} pages + {len(LANGS)} uninstall + {len(LANGS)} feedback pages + 404 + sitemap")
+    write("llms.txt", llms_txt())
+    print(f"built {len(LANGS) * 3} pages + {guide_count} guides + {len(LANGS)} uninstall + {len(LANGS)} feedback pages + 404 + sitemap")
 
 
 if __name__ == "__main__":

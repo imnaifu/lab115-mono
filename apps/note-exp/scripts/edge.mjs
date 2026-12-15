@@ -9,7 +9,7 @@
  * goes to review and then to every user. The API cannot change the listing
  * (descriptions, images, the privacy form); that stays in Partner Center.
  *
- * Credentials: ~/.config/secrets/edge.env with EDGE_CLIENT_ID, EDGE_API_KEY and
+ * Credentials: ~/.config/secrets/microsoft.env with EDGE_CLIENT_ID, EDGE_API_KEY and
  * EDGE_PRODUCT_ID (Partner Center → Edge → Publish API). The API key expires
  * and has to be made again there; an expired one shows up here as HTTP 401.
  */
@@ -18,7 +18,7 @@ import { homedir } from "node:os";
 import { join } from "node:path";
 
 const API_ROOT = "https://api.addons.microsoftedge.microsoft.com/v1/products";
-const SECRETS_FILE = join(homedir(), ".config/secrets/edge.env");
+const SECRETS_FILE = join(homedir(), ".config/secrets/microsoft.env");
 const POLL_INTERVAL_MS = 5000;
 // An upload is checked within a minute or two; give up after ten.
 const POLL_LIMIT = 120;
