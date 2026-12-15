@@ -19,7 +19,7 @@ import sys
 
 sys.dont_write_bytecode = True  # importing strings.py must not leave __pycache__ in the repo
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from strings import BYE, EDGE_STORE, FEEDBACK, KOFI, LANGS, S, STORE, SUPPORT  # noqa: E402
+from strings import BYE, EDGE_STORE, FEEDBACK, GITHUB, KOFI, LANGS, S, STORE, SUPPORT  # noqa: E402
 from guides import GUIDES, ORDER as GUIDE_ORDER, UI as GUIDE_UI  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -240,7 +240,7 @@ def footer(code, page):
     <div class="sk-footer__cols">
       <div><a class="sk-logo" href="{t["path"]}">{LOGO}{t["brand"]}</a><p class="foot-desc">{t["foot_desc"]}</p><p class="foot-made"><a href="{m_href}">{m_label}</a></p></div>
       <div><h4>{p_title}</h4><ul><li><a href="{prefix}#features">{f1}</a></li><li><a href="{prefix}#preview">{f2}</a></li><li><a href="{prefix}#how">{f3}</a></li></ul></div>
-      <div><h4>{h_title}</h4><ul><li><a href="{prefix}#faq">{faq}</a></li><li><a href="{url(code, "privacy")}">{privacy}</a></li><li><a href="{url(code, "support")}">{SUPPORT[code]["foot"]}</a></li><li><a href="{url(code, "feedback")}?from=footer">{FEEDBACK[code]["h1"]}</a></li><li><a href="mailto:help@lab115.com">{mail}</a></li></ul></div>
+      <div><h4>{h_title}</h4><ul><li><a href="{prefix}#faq">{faq}</a></li><li><a href="{url(code, "privacy")}">{privacy}</a></li><li><a href="{url(code, "support")}">{SUPPORT[code]["foot"]}</a></li><li><a href="{url(code, "feedback")}?from=footer">{FEEDBACK[code]["h1"]}</a></li><li><a href="mailto:help@lab115.com">{mail}</a></li><li><a href="{GITHUB}" rel="noopener">GitHub</a></li></ul></div>
       <div><h4>{t["lang_label"]}</h4><ul>{langs}</ul></div>
     </div>
     <div class="sk-footer__base"><span>{t["disclaimer"]}</span><span>© 2026 LAB115</span></div>
@@ -267,7 +267,7 @@ def home_head(code):
         "inLanguage": t["hreflang"],
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
         "installUrl": STORE,
-        "sameAs": [STORE],
+        "sameAs": [STORE, GITHUB],
         "publisher": {"@type": "Organization", "name": "LAB115", "url": "https://lab115.com"},
     }
     faq = {
@@ -894,6 +894,7 @@ def llms_txt():
 ## Install
 
 - [Chrome Web Store]({STORE})
+- [GitHub]({GITHUB}) (README and issue tracker)
 
 ## Guides
 

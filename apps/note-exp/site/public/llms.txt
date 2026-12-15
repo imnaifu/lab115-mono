@@ -12,6 +12,7 @@
 ## Install
 
 - [Chrome Web Store](https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm)
+- [GitHub](https://github.com/lab115com/rednote-exporter) (README and issue tracker)
 
 ## Guides
 

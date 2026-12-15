@@ -10,6 +10,10 @@ STORE = "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnool
 # visitors on Edge get this link (and the "add_edge" label) on every install
 # button, see STORE_JS in build.py.
 EDGE_STORE = ""
+# The public GitHub page (README and issues only, no source). Linked from the
+# footer, llms.txt and the structured data, so search engines and AI
+# assistants treat the two as the same product.
+GITHUB = "https://github.com/lab115com/rednote-exporter"
 # Tips go through Ko-fi (paid out to PayPal); the extension links to /support/,
 # not here, so the payment provider can change without an extension release.
 KOFI = "https://ko-fi.com/lab115"
