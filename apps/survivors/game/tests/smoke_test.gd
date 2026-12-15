@@ -33,6 +33,8 @@ extends SceneTree
 ## low-health bar; they can't die), --job=coder|pm|designer|ops|data_scientist (play as that job; not saved), --evolve (start with every weapon the job can carry evolved,
 ## to look at the evolutions),
 ## --company=<id> (0.9.0): the player's company (a Companies id), as if picked.
+## --avatar=CODE (0.9.2): the player's face (a 头像码, e.g. n1:3.5.12.2.7.0.33.0.0.0.2.1), in memory
+## only, for the pages that show it (the title's 个人 chip).
 ## --collection=6 (0.9.0): the 入职 page with the list of companies over it.
 ## --collection=0|2|3 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人, 3 历史战绩; 1 was 打卡
 ## until 0.4.0 and is 成就 again now; 3 个人 · 战绩 and 4 个人 · 图鉴 until 0.4.4, when 个人 became one
@@ -232,6 +234,9 @@ func _initialize() -> void:
 			_collection_tab = int(value)
 		elif arg == "--save-page":
 			_save_page = true
+		elif arg.begins_with("--avatar="):
+			# The player's face (a 头像码), in memory only, for the pages that show it.
+			Progress.set_profile("avatar", "1:%s" % value)
 		elif arg.begins_with("--company="):
 			# The player's company (0.9.0, Companies), for the pages and the 战绩图 that show it.
 			Companies.save_mine(value)

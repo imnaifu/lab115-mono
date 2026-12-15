@@ -1360,7 +1360,17 @@ func _profile_chip() -> Button:
 	if face_shown:
 		content.offset_left = 6
 		content.add_theme_constant_override("separation", 6)
-		content.add_child(_face_icon(Avatar.mine(), 30.0))
+		# Cropped to a circle here (0.9.2, the user: 首页那里头像是方的，但是个人那个框是圆的; picked
+		# over squaring the chip, which wouldn't match the round 设置 button beside it): a panel
+		# that draws a disc and shows its child only where it drew. Square, as an ID photo, on the
+		# 工牌 and the boards still.
+		var disc := UiKit.panel(UiKit.box(Color.WHITE, Color.TRANSPARENT, 0, UiKit.PILL))
+		disc.clip_children = CanvasItem.CLIP_CHILDREN_ONLY
+		disc.custom_minimum_size = Vector2(30, 30)
+		disc.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		disc.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		disc.add_child(_face_icon(Avatar.mine(), 30.0))
+		content.add_child(disc)
 	var label := UiKit.label(shown_name + "  ›", 14, "strong", Art.INK)
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER

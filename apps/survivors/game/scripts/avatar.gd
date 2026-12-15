@@ -210,9 +210,14 @@ static func _drain() -> void:
 	var started := Time.get_ticks_usec()
 	while not _queue.is_empty() and Time.get_ticks_usec() - started < FRAME_BUDGET_USEC:
 		var job: Array = _queue.pop_front()
+		# Checked before it is given a type (0.9.2): a freed one assigned to a typed variable is a
+		# script error in a debug build, which ended this frame's drawing (a page rebuilt while its
+		# faces were still queued, as the title screen is).
+		if not is_instance_valid(job[0]):
+			continue
 		var rect: TextureRect = job[0]
-		# Gone, or asked for another face since (a board row redrawn).
-		if not is_instance_valid(rect) or rect.get_meta("avatar_key", "") != job[5]:
+		# Asked for another face since (a board row redrawn).
+		if rect.get_meta("avatar_key", "") != job[5]:
 			continue
 		rect.texture = texture(job[1], job[2], job[3], job[4])
 	if _queue.is_empty():
