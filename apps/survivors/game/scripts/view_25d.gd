@@ -1,7 +1,10 @@
 class_name View25D
 extends Node
-## The 2.5D view (0.5.0): the game seen from a camera tilted down at it. On for everyone; ?view=2d
-## in the page's address (or --view=2d on the command line) shows the old flat view. Play itself
+## The 2.5D view (0.5.0): the game seen from a camera tilted down at it. Off since 0.8.16 (the user,
+## shown the two side by side: 2d 了怎么圈圈还是椭圆的 → 现在也没有立体感 → 没差别，改成平面吧): the
+## game is the flat view from straight above, where a circle on the ground is a circle; ?view=25d
+## in the page's address (or --view=25d on the command line) still shows this one (0.5.0–0.8.15 it
+## was on for everyone and ?view=2d showed the flat view). Play itself
 ## stays in Game's 2D world (positions, collisions, hits); this only changes how it's drawn.
 ##
 ## Since 0.8.13 with no perspective (the user: 去掉透视，改成正交视角 → 改 1 用 B), so it is all
@@ -29,7 +32,7 @@ extends Node
 ## What's on screen is a box round the player, deeper than the screen is tall by the squash:
 ## Game asks here (sees, exit_distance, view_half, inner_half).
 
-static var on := true
+static var on := false
 ## The view in the tree, else null: what UPRIGHT_GROUP's members check to leave their upright parts
 ## out of their flat drawing.
 static var live: View25D
@@ -188,7 +191,7 @@ static func check() -> void:
 		return
 	_checked = true
 	var args := OS.get_cmdline_user_args()
-	on = not args.has("--view=2d")
+	on = args.has("--view=25d")
 	metering = args.has("--meter")
 	for arg in args:
 		if arg.begins_with("--pitch="):
@@ -198,7 +201,7 @@ static func check() -> void:
 	if OS.has_feature("web"):
 		var query: Variant = JavaScriptBridge.eval("location.search", true)
 		if query is String:
-			on = on and not (query as String).contains("view=2d")
+			on = on or (query as String).contains("view=25d")
 			metering = metering or (query as String).contains("meter=1")
 
 

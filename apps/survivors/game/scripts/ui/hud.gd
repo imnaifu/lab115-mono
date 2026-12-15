@@ -1852,14 +1852,13 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 
 
 ## A level-up choice: a wide row in portrait, a tall card side by side in landscape (`narrow`
-## when four or five share the row). A recommended card stands out the way the main button
-## does, on a hard shadow, with 推荐 on its corner. A card rarer than 普通 has a heavy outline in
+## when four or five share the row). A recommended card has 推荐 on its corner and nothing else
+## (0.8.16, the user: 推荐只有推荐两个字，剩下的 UI 一样; it stood on a hard shadow until then, which
+## read as one more kind of border beside the rarity's). A card rarer than 普通 has a heavy outline in
 ## A rarer card's box (0.8.11): `background` (its rarity's tint), a RARITY_CARD_EDGE edge in the
-## rarity's colour, raised on its bottom edge when it's 推荐, and from 史诗 up a glow in that colour.
-func _rarity_card_box(rarity: int, background: Color, recommended: bool, padding: Vector4) -> StyleBoxFlat:
+## rarity's colour, and from 史诗 up a glow in that colour.
+func _rarity_card_box(rarity: int, background: Color, padding: Vector4) -> StyleBoxFlat:
 	var style := UiKit.box(background, Art.RARITY_EDGE[rarity], RARITY_CARD_EDGE, UiKit.RADIUS_CARD, padding)
-	if recommended:
-		style.border_width_bottom = RARITY_CARD_EDGE + UiKit.SHADOW_DROP
 	if rarity >= RARITY_GLOW_FROM:
 		style.shadow_color = Color(Art.RARITY_EDGE[rarity], 0.55)
 		style.shadow_size = 10
@@ -1883,14 +1882,10 @@ func _make_card(choice: Dictionary, index: int, portrait: bool, narrow: bool, cr
 	var hover := UiKit.box(Art.PAPER, Art.LINE_STRONG, UiKit.OUTLINE, UiKit.RADIUS_CARD, padding)
 	# 0.8.11 (the user: 非普通卡颜色突出一点): a rarer card is filled with its rarity's tint, a
 	# thicker edge in its colour, and 史诗 and 传说 glow in it. The rarity wins over 推荐 now (until
-	# 0.8.10 a recommended card's ink outline hid its rarity); 推荐 keeps its raised bottom edge and
-	# its tag on the right.
+	# 0.8.10 a recommended card's ink outline hid its rarity); 推荐 is only its tag on the right.
 	if rarity > 0:
-		normal = _rarity_card_box(rarity, Art.RARITY_FILL[rarity], recommended, padding)
-		hover = _rarity_card_box(rarity, Art.RARITY_FILL[rarity].lerp(Art.PAPER, 0.5), recommended, padding)
-	elif recommended:
-		normal = UiKit.raised(Art.PAPER, UiKit.RADIUS_CARD, padding)
-		hover = UiKit.raised(Art.PAPER_SOFT, UiKit.RADIUS_CARD, padding)
+		normal = _rarity_card_box(rarity, Art.RARITY_FILL[rarity], padding)
+		hover = _rarity_card_box(rarity, Art.RARITY_FILL[rarity].lerp(Art.PAPER, 0.5), padding)
 	card.add_theme_stylebox_override("normal", normal)
 	card.add_theme_stylebox_override("hover", hover)
 	card.add_theme_stylebox_override("pressed", UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE_HEAVY, UiKit.RADIUS_CARD, padding))
@@ -1901,7 +1896,7 @@ func _make_card(choice: Dictionary, index: int, portrait: bool, narrow: bool, cr
 	card.resized.connect(func() -> void: card.pivot_offset = card.size / 2.0)
 
 	# A Button doesn't lay out its children, so the content sits in a margin of its own, clear of
-	# the outline (and of the shadow under a recommended card).
+	# the outline.
 	var content := MarginContainer.new()
 	content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1909,7 +1904,7 @@ func _make_card(choice: Dictionary, index: int, portrait: bool, narrow: bool, cr
 	content.add_theme_constant_override("margin_left", int(edge))
 	content.add_theme_constant_override("margin_right", int(edge))
 	content.add_theme_constant_override("margin_top", int(edge))
-	content.add_theme_constant_override("margin_bottom", int(edge + (UiKit.SHADOW_DROP if recommended else 0)))
+	content.add_theme_constant_override("margin_bottom", int(edge))
 	card.add_child(content)
 
 	var fill := Art.MINT_LIGHT if kind in ["passive", "desk"] else Art.PINK_LIGHT if kind == "heal" \
