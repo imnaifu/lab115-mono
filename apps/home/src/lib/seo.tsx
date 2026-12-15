@@ -43,9 +43,10 @@ export function JsonLd({ data }: { data: object }) {
  * repeated inline, so a crawler reading both pages sees one publisher instead of
  * two that happen to match.
  *
- * `sameAs` carries the properties this brand owns. The page no longer links to
- * them — it shows only the wordmark — so this is now the one place the site says
- * that daily.lab115.com and the extension are also us.
+ * `sameAs` carries the properties this brand owns — the same list the page
+ * shows below its first screen, so a crawler is told in structured data what a
+ * reader is told in panels: daily.lab115.com, the extension and the game are
+ * also us.
  */
 export function organization() {
   return {

@@ -142,8 +142,10 @@ export default async function RootLayout({
 }) {
   const lang = await langFromHeader();
 
+  // `scroll-smooth`: the arrow on the first screen jumps to #products, and it
+  // should glide there — unless the reader asked for less motion.
   return (
-    <html lang={lang} className={nunito.variable}>
+    <html lang={lang} className={`${nunito.variable} motion-safe:scroll-smooth`}>
       <body className="bg-paper font-sans text-ink antialiased">
         {children}
       </body>
