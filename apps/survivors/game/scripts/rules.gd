@@ -267,7 +267,10 @@ func on_spawned(enemy: Enemy) -> void:
 		enemy.hp = enemy.max_hp
 		if CARDS.has(card) and CARDS[card].has("okr_seconds"):
 			# Pausable: the clock stops with the game (a level-up, the pause screen).
-			_game.get_tree().create_timer(CARDS[card]["okr_seconds"], false).timeout.connect(_okr_late.bind(enemy))
+			# The boss's id, not the boss: one killed and freed before the clock runs out can't be
+			# passed as an Enemy any more, and the call failed with an engine error before reaching
+			# _okr_late's own check.
+			_game.get_tree().create_timer(CARDS[card]["okr_seconds"], false).timeout.connect(_okr_late.bind(enemy.get_instance_id()))
 		return
 	enemy.speed *= _rule_value("mob_speed", 1.0)
 	enemy.max_hp *= _rule_value("mob_hp", 1.0)
@@ -275,8 +278,9 @@ func on_spawned(enemy: Enemy) -> void:
 
 
 ## OKR's time up on a boss still standing: it hurts more from now on, and the player is told.
-func _okr_late(boss: Enemy) -> void:
-	if not is_instance_valid(boss) or boss.dead:
+func _okr_late(boss_id: int) -> void:
+	var boss := instance_from_id(boss_id) as Enemy
+	if boss == null or boss.dead:
 		return
 	boss.okr_late = true
 	var boss_name := TranslationServer.translate(Spawner.ENEMY_TYPES[boss.type_name]["name"])

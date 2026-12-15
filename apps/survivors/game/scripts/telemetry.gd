@@ -130,7 +130,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.8.19"
+const VERSION := "0.8.20"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.
@@ -193,7 +193,8 @@ func on_title_shown() -> void:
 	if _ready_sent or not OS.has_feature("web"):
 		return
 	_ready_sent = true
-	# The page reloads a tab brought back after a release into the new version (see there).
+	# The page reloads a tab brought back after a release into the new version, and since 0.8.20
+	# checks right here too: a page loaded as an older release reloads once (see there).
 	_call("setVersion(%s)" % JSON.stringify(VERSION))
 	_send("game_ready", {
 		"version": VERSION,
