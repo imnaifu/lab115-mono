@@ -79,9 +79,17 @@ kept COMPANY_CACHE_MS so a busy page isn't a walk through the day board each tim
 company (a client before 0.9.0, a player who picked none) counts for none.
 
   survivors_submit      mode "daily", + company   -> + {company, company_rank, company_avg_ms,
-                                                       company_players, companies}
+                                                       company_players, companies, staff_rank}
   survivors_board       {map, mode: "company", day} -> {companies: [{id, rank, avg_ms, players,
                         top_name, top_ms}], mine, champion: {id, avg_ms, players} | nil, day}
+
+厂内榜 from 0.10.0 (the user: 支持个公司内排名？): one company's own players on today's day board,
+any company's, from the same walk through the day board that makes the company board (so as old
+as it, COMPANY_CACHE_MS at most): the longest COMPANY_STAFF, and the player's own place when they
+count for that company and are further down. A run's answer says the player's place in theirs.
+
+  survivors_board       {map, mode: "company_staff", company} -> {company, rank, avg_ms, players,
+                        records: [{rank, user, name, ms, me, avatar}], me: {...} | nil}
 
 Names are the account's display name. From .97 (the user: 去掉改昵称逻辑，新建昵称需要全局唯一，输入的
 时候校验) a player picks one once and keeps it, and no two players share one, ignoring case and
@@ -172,6 +180,9 @@ local COMPANY_CACHE_MS = 60000
 -- that the board should be kept as runs come in instead of made from the day board.
 local COMPANY_PAGE = 100
 local COMPANY_PAGES = 30
+-- How many of a company's players its own list shows (厂内榜, 0.10.0; the user took the 20
+-- suggested).
+local COMPANY_STAFF = 20
 
 local function mode_of(asked)
   return MODES[asked] and asked or "normal"
@@ -405,19 +416,47 @@ local function day_of(milliseconds)
   return math.floor(milliseconds / DAY_MS)
 end
 
+-- A player's place among their company's players on the day board (厂内榜, 0.10.0), from the
+-- company's `staff` as company_board keeps it: their place on its list when they're on it, else
+-- one more than the scores longer than their `ms` (and past the list, which ties could otherwise
+-- put them inside). 0 without a company's staff.
+local function staff_rank(staff, user_id, ms)
+  if staff == nil then
+    return 0
+  end
+  local top = staff.top or {}
+  for index, member in ipairs(top) do
+    if member.user == user_id then
+      return index
+    end
+  end
+  local ahead = 0
+  for _, score in ipairs(staff.scores or {}) do
+    if score > ms then
+      ahead = ahead + 1
+    end
+  end
+  return math.max(ahead, #top) + 1
+end
+
 -- The companies' standing on `map`'s day board (0.9.0), today's or with `yesterday` the day
 -- before's: {day, at, ranked, rows = {{id, rank, avg_ms, players, top_name, top_ms}}}, ranked
 -- ones first (the longest average first, then the most players), then those short of
 -- COMPANY_MIN_PLAYERS with rank 0. The kept one when it's of that day and, for today's, no older
 -- than COMPANY_CACHE_MS, unless `fresh`; a day that's over never changes, so its kept one stays.
+-- And since 0.10.0 each company's own players (厂内榜), `staff[company] = {top = {{user, ms}},
+-- scores = {ms}}`: the longest COMPANY_STAFF of them, and every one's score (longest first) so a
+-- player further down can still be told their place.
 local function company_board(map, yesterday, fresh)
   local today = day_of(nk.time())
   local day = yesterday and today - 1 or today
   local cache_key = { collection = "company_board", key = map .. (yesterday and "_yesterday" or "_today"), user_id = SYSTEM_USER }
   if not fresh then
     local kept = nk.storage_read({ cache_key })[1]
-    if kept ~= nil and kept.value.day == day and (yesterday or nk.time() - (kept.value.at or 0) < COMPANY_CACHE_MS) then
+    -- One kept by 0.9.0 has no staff: today's is made again, a day that's over needs none.
+    if kept ~= nil and kept.value.day == day and (yesterday or (kept.value.staff ~= nil and nk.time() - (kept.value.at or 0) < COMPANY_CACHE_MS)) then
       kept.value.rows = kept.value.rows or {}
+      kept.value.staff = kept.value.staff or {}
       return kept.value
     end
   end
@@ -433,11 +472,16 @@ local function company_board(map, yesterday, fresh)
         local sum = sums[company]
         if sum == nil then
           -- The board comes longest first, so a company's first record is its longest.
-          sum = { id = company, total = 0, players = 0, top_user = record.owner_id, top_ms = record.score }
+          sum = { id = company, total = 0, players = 0, top_user = record.owner_id, top_ms = record.score,
+            top = {}, scores = {} }
           sums[company] = sum
         end
         sum.total = sum.total + record.score
         sum.players = sum.players + 1
+        if #sum.top < COMPANY_STAFF then
+          table.insert(sum.top, { user = record.owner_id, ms = record.score })
+        end
+        table.insert(sum.scores, record.score)
       end
     end
     cursor = next_cursor
@@ -447,7 +491,9 @@ local function company_board(map, yesterday, fresh)
   end
   local rows = {}
   local top_users = {}
+  local staff = {}
   for _, sum in pairs(sums) do
+    staff[sum.id] = { top = sum.top, scores = sum.scores }
     table.insert(rows, { id = sum.id, avg_ms = math.floor(sum.total / sum.players), players = sum.players,
       top_user = sum.top_user, top_ms = sum.top_ms, rank = 0 })
     table.insert(top_users, sum.top_user)
@@ -481,7 +527,7 @@ local function company_board(map, yesterday, fresh)
       ranked = ranked + 1
     end
   end
-  local standings = { day = day, at = nk.time(), ranked = ranked, rows = rows }
+  local standings = { day = day, at = nk.time(), ranked = ranked, rows = rows, staff = staff }
   -- Kept for the next reader; a failed write only means the next one makes it again.
   pcall(nk.storage_write, { { collection = cache_key.collection, key = cache_key.key, user_id = SYSTEM_USER,
     value = standings, permission_read = 0, permission_write = 0 } })
@@ -564,6 +610,8 @@ local function submit_daily(context, entry)
           answer.company_rank, answer.company_avg_ms, answer.company_players = row.rank, row.avg_ms, row.players
         end
       end
+      -- And the player's place among their own company's players (厂内榜, 0.10.0).
+      answer.staff_rank = staff_rank(standings.staff[company], context.user_id, day_best)
     else
       nk.logger_warn("company board: " .. tostring(standings))
     end
@@ -647,12 +695,69 @@ local function company_answer(context, asked)
   return reply(answer)
 end
 
+-- survivors_board with mode "company_staff" (厂内榜, 0.10.0, the user: 支持个公司内排名？): one
+-- company's players on today's day board, the longest first: {company, rank, avg_ms, players (the
+-- company's standing), records = {{rank, user, name, ms, me, avatar}} (the first COMPANY_STAFF),
+-- me (the player's own line when they count for this company and aren't among those)}. Any
+-- company's, not only the player's own. From the kept company board, so up to COMPANY_CACHE_MS old.
+local function staff_answer(context, asked)
+  local map, company = asked.map, asked.company
+  if not MAPS[map] or not COMPANIES[company] then
+    return reply({ error = "invalid" })
+  end
+  local standings = company_board(map, false, false)
+  local answer = { company = company, rank = 0, avg_ms = 0, players = 0 }
+  for _, row in ipairs(standings.rows) do
+    if row.id == company then
+      answer.rank, answer.avg_ms, answer.players = row.rank, row.avg_ms, row.players
+    end
+  end
+  local staff = standings.staff[company]
+  local top = staff and staff.top or {}
+  local ids = {}
+  for _, member in ipairs(top) do
+    table.insert(ids, member.user)
+  end
+  local names = {}
+  local avatars = {}
+  if #ids > 0 then
+    for _, user in ipairs(nk.users_get_id(ids)) do
+      names[user.user_id] = user.display_name or ""
+      avatars[user.user_id] = user.avatar_url or ""
+    end
+  end
+  local records = {}
+  for index, member in ipairs(top) do
+    local name = names[member.user] or ""
+    table.insert(records, { rank = index, user = member.user, name = name ~= "" and name or HIDDEN_NAME, ms = member.ms,
+      me = member.user == context.user_id, avatar = avatars[member.user] or "" })
+  end
+  -- An empty Lua table encodes as {}, not []: the client reads a missing `records` as none.
+  if #records > 0 then
+    answer.records = records
+  end
+  local today_best = nk.storage_read({ { collection = "daily_best", key = map .. "_" .. day_of(nk.time()), user_id = context.user_id } })[1]
+  if staff ~= nil and today_best ~= nil and today_best.value.company == company then
+    local place = staff_rank(staff, context.user_id, tonumber(today_best.value.ms) or 0)
+    if place > #top then
+      local name = display_name(context.user_id)
+      local ok, account = pcall(nk.account_get_id, context.user_id)
+      answer.me = { rank = place, user = context.user_id, name = name ~= "" and name or HIDDEN_NAME,
+        ms = tonumber(today_best.value.ms) or 0, me = true, avatar = ok and account and account.user.avatar_url or "" }
+    end
+  end
+  return reply(answer)
+end
+
 local function board(context, payload)
   local asked = decode(payload)
   local map, mode = asked.map, mode_of(asked.mode)
   -- The companies' board (0.9.0), made from the day board.
   if asked.mode == "company" then
     return company_answer(context, asked)
+  end
+  if asked.mode == "company_staff" then
+    return staff_answer(context, asked)
   end
   -- A job's board (0.3.7) when one is asked for; anything else is the whole board.
   local job = JOBS[asked.job] and asked.job or nil
