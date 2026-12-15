@@ -88,7 +88,7 @@ const LIST := [
 	{"id": "parcels_10", "tier": "silver", "art": "parcel", "group": "地图", "name": "拆快递", "text": "累计开 300 个快递", "goal": 300},
 	{"id": "rooms_all", "tier": "silver", "art": "meeting_room", "group": "地图", "name": "会议之王", "text": "累计打赢 25 间紧急会议室", "goal": 25},
 	{"id": "naps_3", "tier": "silver", "art": "nap", "group": "地图", "name": "午休达人", "text": "累计捡到 100 次午休", "goal": 100},
-	{"id": "weathers_all", "tier": "silver", "art": "thunderstorm", "group": "地图", "name": "风雨无阻", "text": "5 种天气都撑过去", "goal": 5},
+	{"id": "weathers_all", "tier": "silver", "art": "thunderstorm", "group": "地图", "name": "风雨无阻", "text": "5 种突发事件都撑过去", "goal": 5},
 	{"id": "layoff_dodge", "tier": "silver", "art": "layoff_box", "group": "地图", "name": "躲过裁员", "text": "大裁员时一个纸箱都没砸中你"},
 	{"id": "cards_all", "tier": "silver", "art": "card", "group": "规则", "name": "规则卡全收集", "text": "11 张规则卡每张都用过", "goal": 11},
 	{"id": "cards_ipo", "tier": "gold", "art": "reroll", "group": "规则", "name": "什么规则都行", "text": "11 张规则卡每张都撑过 15 分钟", "goal": 11},

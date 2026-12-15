@@ -1,0 +1,127 @@
+class_name RunHistory
+extends RefCounted
+## 历史战绩 (0.8.17, the user: 个人里面支持查看历史局的信息; 66–0.4.3 it was 个人's 战绩 tab, gone in
+## 0.4.4): a summary of each run kept in the save (Progress.runs, the newest Progress.RUNS_KEPT,
+## synced with the cloud save like the rest), listed newest first on 个人's 历史战绩 page. Runs
+## played 0.4.4–0.8.16 were never kept on the device, so they can't be shown.
+
+## Runs shorter than this aren't kept (a start abandoned at once isn't a run worth listing).
+const MIN_SECONDS := 30.0
+## How a run ended, as listed: its words and the pill's colour and text colour.
+const RESULTS := {
+	# Runs kept from before 0.4.1, the last version with a win (past 10:00, then down).
+	"win": ["通关", Color("4caf6a"), Color.WHITE],
+	"died": ["被裁", Art.BOSS_RED, Color.WHITE],
+	"quit": ["下班", Art.PAPER_SUNK, Art.INK_MUTED],
+	# A run that lasted the full hour (Game.full_hour).
+	"full": ["撑满", Color("4caf6a"), Color.WHITE],
+}
+
+
+## Keeps the run `game` is playing, which ended as `result` (died / full, or quit when it was given
+## up from the pause screen). Nothing in 测试模式, whose runs leave no trace.
+static func record(game: Game, result: String) -> void:
+	if TestMode.on or game.elapsed < MIN_SECONDS:
+		return
+	var player := game.player
+	var total := 0.0
+	for amount: float in game.damage_by_source.values():
+		total += amount
+	# Every weapon and passive that dealt damage, in percent of all of it, the biggest first (map
+	# events and the like left out: they aren't the player's).
+	var sources := []
+	for source: String in game.damage_by_source:
+		if Upgrades.WEAPONS.has(source) or Upgrades.PASSIVES.has(source):
+			sources.append([source, roundi(100.0 * game.damage_by_source[source] / maxf(total, 1.0))])
+	sources.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
+	# What was carried, each with its level, so the page can show the build.
+	var weapons := []
+	var evolved := []
+	for weapon in player.weapons:
+		weapons.append([weapon.id, weapon.level])
+		if weapon.evolved:
+			evolved.append(weapon.id)
+	var passives := []
+	for passive_id: String in game.upgrades.passive_levels:
+		passives.append([passive_id, int(game.upgrades.passive_levels[passive_id])])
+	Progress.add_run(game.run_id, {
+		"at": int(Time.get_unix_time_from_system()),
+		"day": game.run_day,
+		"job": player.job,
+		"map": Maps.current_id,
+		"result": result,
+		"seconds": roundi(game.elapsed),
+		"level": game.level,
+		"kills": game.kills,
+		"killer": game.telemetry.last_hurt_by,
+		"card": game.rules.card,
+		"rule": game.rules.rule,
+		"damage": sources,
+		"weapons": weapons,
+		"passives": passives,
+		"evolved": evolved,
+		# Which of the 战绩图's pictures the run got (ShareCard.picture_of).
+		"turn": game.runs_before,
+		"version": Telemetry.VERSION,
+	})
+
+
+## Every run kept, newest first, each a summary with its `id` added.
+static func entries() -> Array:
+	var runs := Progress.runs()
+	var list := []
+	for id: String in runs:
+		var entry: Dictionary = (runs[id] as Dictionary).duplicate()
+		entry["id"] = id
+		list.append(entry)
+	list.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
+		return int(a.get("at", 0)) > int(b.get("at", 0)) if int(a.get("at", 0)) != int(b.get("at", 0)) else str(a["id"]) > str(b["id"]))
+	return list
+
+
+## What the 战绩图 says about a kept run (ShareCard.build_from), as ShareCard.facts_of gives for
+## the run on screen. A run kept before 0.8.17 has no day or rules: the day it ended stands in.
+static func card_facts(entry: Dictionary) -> Dictionary:
+	var seconds := int(entry.get("seconds", 0))
+	var survived: bool = str(entry.get("result", "")) in ["full", "win"]
+	# A run given up has no culprit, whoever touched the player last.
+	var killer := str(entry.get("killer", "")) if str(entry.get("result", "")) == "died" else ""
+	var best := ""
+	var best_percent := 0
+	for source: Array in entry.get("damage", []):
+		if Upgrades.WEAPONS.has(source[0]):
+			best = source[0]
+			best_percent = int(source[1])
+			break
+	var day := int(entry.get("day", -1))
+	if day < 0:
+		day = floori(int(entry.get("at", 0)) / float(Daily.DAY_SECONDS))
+	return {
+		"survived": survived, "day": day, "seconds": seconds, "job": str(entry.get("job", "")),
+		"level": int(entry.get("level", 1)), "card": str(entry.get("card", "")), "rule": str(entry.get("rule", "")),
+		"kills": int(entry.get("kills", 0)), "best": best, "best_evolved": (entry.get("evolved", []) as Array).has(best),
+		"best_percent": best_percent, "killer": killer,
+		"picture": ShareCard.picture_of(seconds, survived, killer, int(entry.get("turn", 0))),
+		"roast": ShareCard._roast(seconds, survived, killer),
+	}
+
+
+## When a run ended, in this device's time: 11-01 23:22.
+static func date_text(entry: Dictionary) -> String:
+	var bias_seconds := int(Time.get_time_zone_from_system().get("bias", 0)) * 60
+	var moment := Time.get_datetime_dict_from_unix_time(int(entry.get("at", 0)) + bias_seconds)
+	return "%02d-%02d %02d:%02d" % [moment["month"], moment["day"], moment["hour"], moment["minute"]]
+
+
+## A weapon's or passive's name (a weapon's evolved or not), in the player's language.
+static func source_name(source: String, evolved: Array) -> String:
+	if Upgrades.WEAPONS.has(source):
+		return TranslationServer.translate(Upgrades.weapon_name(source, evolved.has(source)))
+	return TranslationServer.translate(Upgrades.PASSIVES[source]["name"]) if Upgrades.PASSIVES.has(source) else source
+
+
+## Its picture's name, or "" for something no longer in the game.
+static func source_art(source: String) -> String:
+	if Upgrades.WEAPONS.has(source):
+		return Upgrades.WEAPONS[source]["art"]
+	return Upgrades.PASSIVES[source]["art"] if Upgrades.PASSIVES.has(source) else ""

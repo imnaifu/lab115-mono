@@ -176,6 +176,18 @@ static func ring(game: Game, at: Vector2, radius: float, color: Color) -> void:
 	game.effect_layer.add_child(blast)
 
 
+## The screensaver's corner blast (0.8.17, the user: 这个动画效果明显一点): three thick waves running
+## from the corner at `at` right across the screen (`reach`, its diagonal), over the small ring
+## there. The blast itself lands at once on everything on the screen (the HUD's flash shows that);
+## the waves say where it came from.
+static func corner_wave(game: Game, at: Vector2, reach: float, color: Color) -> void:
+	var wave := CornerWave.new()
+	wave.position = at
+	wave.reach = reach
+	wave.color = color
+	game.effect_layer.add_child(wave)
+
+
 ## A bomb going off at `at` (.46: a boss's 定点 shape, BossAttack.impacts; the user wanted a bombing
 ## where only a red flash and a ring had been): an Explosion over everything, inside `radius` so it
 ## shows what it reached, and a Scorch left on the ground under it.
@@ -484,6 +496,38 @@ class BlastRing:
 		var wave := minf(progress / 0.4, 1.0)
 		if wave < 1.0:
 			draw_arc(Vector2.ZERO, radius * (0.4 + 0.6 * wave), 0.0, TAU, 40, Color(color, 0.5 * (1.0 - wave)), 2.0, true)
+
+
+## Effects.corner_wave: waves a little behind one another, each thinning and fading as it runs out.
+class CornerWave:
+	extends Node2D
+
+	const SECONDS := 0.55
+	const WAVES := 3
+	## How far behind the one before each wave starts, as a share of SECONDS.
+	const LAG := 0.18
+
+	var reach := 400.0
+	var color := Color.WHITE
+	var _age := 0.0
+
+	func _process(delta: float) -> void:
+		_age += delta
+		if _age >= SECONDS:
+			queue_free()
+			return
+		queue_redraw()
+
+	func _draw() -> void:
+		for i in WAVES:
+			var progress := (_age / SECONDS - LAG * i) / (1.0 - LAG * (WAVES - 1))
+			if progress <= 0.0 or progress >= 1.0:
+				continue
+			# Fast out of the corner, slowing as it crosses the screen.
+			var eased := 1.0 - (1.0 - progress) * (1.0 - progress)
+			var fade := 1.0 - progress
+			draw_arc(Vector2.ZERO, reach * eased, 0.0, TAU, 96, Color(Color.WHITE, 0.55 * fade), 14.0 * fade + 4.0, true)
+			draw_arc(Vector2.ZERO, reach * eased, 0.0, TAU, 96, Color(color, 0.95 * fade), 8.0 * fade + 2.0, true)
 
 
 ## A bomb going off (Effects.explosion): a white flash filling it, a fireball swelling and cooling

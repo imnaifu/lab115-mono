@@ -46,7 +46,9 @@ const CARDS := {
 		"might": -0.1, "vest_at": 300.0, "vest_might": 0.4},
 	"job_hop": {"name": "跳槽", "art": "headhunter", "text": "刷新 +3，经验 −15%",
 		"rerolls": 3, "xp": 0.85},
-	"okr": {"name": "OKR", "art": "kpi", "text": "boss 出场 60 秒内打掉多选一次；超过 60 秒它打你 ×1.5",
+	# DDL since 0.8.17 (OKR until then, with the KPI enemy's picture: the enemy is OKR now, the user:
+	# 规则里面 okr 重复了，换一下); its id and keys keep the old name.
+	"okr": {"name": "DDL", "art": "deadline", "text": "boss 出场 60 秒内打掉多选一次；超过 60 秒它打你 ×1.5",
 		"okr_seconds": 60.0, "okr_late_damage": 1.5},
 }
 ## The order the 官网 lists them in, and the pool card_ids draws from.
@@ -56,7 +58,7 @@ const CARD_CHOICES := 3
 
 ## The 今日规则: `name`, `art`, `text` (one line, on home and the pause screen), and what it changes:
 ## `spawn` times the crowd's spawns, `xp` times every star, `mob_speed` / `mob_hp` times a regular
-## enemy's speed and health, `no_heal` no 珍珠奶茶 in the parcels, `parcel_every` / `room_every` /
+## enemy's speed and health, `no_heal` no 外卖 (the 珍珠奶茶's, the parcels' until 0.8.17), `parcel_every` / `room_every` /
 ## `desk_every` seconds between each coming by the player (MapObjects' PARCEL_EVERY / ROOM_EVERY /
 ## DESK_EVERY otherwise; 0.4.5 `parcels`, `rooms` and `desks`, how many lay about the map from the
 ## start: parcels 15 for 10, rooms 6 for 3, desks 6 for 3), `ring` times each ring's enemies
@@ -68,8 +70,10 @@ const RULES := {
 		"spawn": 1.3, "xp": 1.3},
 	"scope_change": {"name": "需求变更", "art": "scope_change", "text": "小怪移速 +15%，血量 −20%",
 		"mob_speed": 1.15, "mob_hp": 0.8},
-	"no_boba": {"name": "奶茶断供", "art": "boba", "text": "快递里没有奶茶，空降从每 30 秒一个变成每 20 秒一个",
-		"no_heal": true, "parcel_every": 20.0},
+	# The 外卖 doesn't come (0.8.17: it holds the 珍珠奶茶 now) and the parcels come every 40 s where
+	# they come every 60 (until then: none in the parcels, which came every 20 s for 30).
+	"no_boba": {"name": "奶茶断供", "art": "boba", "text": "今天不送外卖，快递从每分钟一个变成每 40 秒一个",
+		"no_heal": true, "parcel_every": 40.0},
 	"double_ring": {"name": "合围加倍", "art": "at_here", "text": "合围的怪翻倍，每次合围身边掉一个磁铁",
 		"ring": 2, "ring_magnet": true},
 	"all_hands": {"name": "天天开会", "art": "meeting", "text": "会议室从每 3 分钟一间变成每 1.5 分钟一间",
@@ -227,7 +231,7 @@ func seconds_between(kind: String, base: float) -> float:
 	return _rule_value(kind + "_every", base)
 
 
-## Whether the parcels may hold a 珍珠奶茶 (MapObjects).
+## Whether the 外卖 comes with its 珍珠奶茶 (MapObjects; the parcels' until 0.8.17).
 func parcels_heal() -> bool:
 	return not _rule_value("no_heal", false)
 

@@ -10,7 +10,7 @@ extends RefCounted
 ## they came at; until .44 eleven a map).
 const GROUPS := [
 	{"name": "小怪", "ids": ["ping", "small_req", "bug", "mail", "meeting", "kpi", "ghost", "techdebt", "traffic_flood",
-		"server"]},
+		"server", "outage"]},
 	{"name": "单技能 boss", "ids": BossKits.SINGLES},
 	{"name": "双技能 boss", "ids": BossKits.DOUBLES},
 ]
@@ -23,6 +23,7 @@ const NOTES := {
 	"ghost": "页面找不到，它却能穿墙找到你",
 	"techdebt": "没人敢动，皮厚推不动",
 	"server": "每周五准时出现，又厚又慢",
+	"outage": "半夜两点准时响，来得比谁都快",
 	"commuter": "西二旗站外排到马路上，只在北京的早高峰出现",
 	"parcel": "当日达，一来就是一圈，只在西雅图出现",
 	"small_req": "「就改一个小需求」，改了一整周",

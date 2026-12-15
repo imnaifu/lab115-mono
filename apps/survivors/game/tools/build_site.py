@@ -267,14 +267,15 @@ def upgrades_section(data: dict) -> str:
     # The whole curve (.72, the user: 升一级要的经验全都列出来放到网站上): each level, what the next one
     # takes and the total from level 1. The steps are read off the curve, not written in.
     # A straight line from 0.3.22, its steps alternating round the average (8.5 since 0.3.28: 8, 9, 8, 9…).
-    step = (xp[-1] - xp[4]) / (len(xp) - 5)
+    # From the first level since 0.8.17 (the first four were cheaper until then).
+    step = (xp[-1] - xp[0]) / (len(xp) - 1)
     total = 0
     xp_rows = []
     for level, amount in enumerate(xp, start=1):
         total += amount
         xp_rows.append(f"<tr><td>L{level} → L{level + 1}</td><td>{amount}</td><td>{total:,}</td></tr>")
     xp_card = f"""<article class="card"><h3>经验和职级</h3><ul>
-<li>升一级要的经验：前 4 级 {" / ".join(str(amount) for amount in xp[:4])}，之后一直线性增长，每级平均多要 {number(round(step, 1))}（全表见下）</li>
+<li>升一级要的经验：第一级 {xp[0]}，之后一直线性增长，每级平均多要 {number(round(step, 1))}（全表见下）</li>
 <li>从头升到 {"、".join(f"L{level} 一共要 {amount}" for level, amount in reach.items())}</li>
 <li>等级就是职级：{ranks}</li>
 <li>每次升级三选一，运气好多一张；专属武器第 {job_levels} 级必出</li>
@@ -317,13 +318,12 @@ def drops_section(data: dict) -> str:
 
     small = [
         card("star_blue", "经验星星", f"每只怪都掉，走近才会吸过来，攒够就升级。地上超过 {drops['max_pickups']} 个时，新掉的经验并进已有的星星。"),
-        card("boba", "珍珠奶茶", f"只在地上的快递里开出来，boss 和普通怪都不掉。捡到回 {number(drops['heal_amount'])} 生命。"),
+        card("boba", "珍珠奶茶", f"只在地上的外卖里，boss 和普通怪都不掉。捡到回 {number(drops['heal_amount'])} 生命。"),
         card("magnet", "磁铁", f"升到 {drops['magnet_from_level']} 级以后，普通怪有 {percent(drops['magnet_chance'])} 的几率掉。捡到时屏幕里的星星一起飞过来（屏幕外的不算）。"),
-        card("nap", "午休", f"升到 {drops['nap_from_level']} 级以后，普通怪有 {percent(drops['nap_chance'])} 的几率掉。捡到时全图的怪原地定住 {number(drops['nap_seconds'])} 秒，boss 也一样，这期间新来的怪也定住；定住的怪贴身照样扣血，boss 已经落地的圈照样会炸。"),
     ]
     boss_card = card("icon_trophy", "打掉 boss", "boss 倒下后送一次刷新，再弹出选卡，和升级一样：一样多张、一样的稀有度和运气、一样能刷新，选一张带走；"
                      "但不算升级，不涨职级，专属武器也不会因为它到点。会议室打完也给一次选卡，不送刷新。")
-    return section("drops", "掉落", "打怪会掉东西，走近就捡；打掉 boss 给一次选卡。地上还有快递、会议室这些，见<a href=\"#objects\">地图上的东西</a>。",
+    return section("drops", "掉落", "打怪会掉东西，走近就捡；打掉 boss 给一次选卡。地上还有快递、外卖、会议室这些，见<a href=\"#objects\">地图上的东西</a>。",
                    f'<div class="grid">{"".join(small)}</div><div class="grid rows">{boss_card}</div>')
 
 
@@ -342,17 +342,16 @@ def rules_section(data: dict) -> str:
 def objects_section(data: dict) -> str:
     """The things laid about the map at random each run (.99, MapObjects), with their numbers."""
     objects = data["map_objects"]
-    loot_names = {"heal": "珍珠奶茶", "magnet": "磁铁", "nap": "午休"}
-    loot_total = sum(entry[1] for entry in objects["parcel_loot"])
-    loot = "、".join(f"{loot_names[entry[0]]} {percent(entry[1] / loot_total)}" for entry in objects["parcel_loot"])
 
     def card(art_name: str, title: str, body: str) -> str:
         return f"""<article class="card"><div class="head">{art(art_name, 48, title)}<div><h3>{esc(title)}</h3>
 <p class="muted">{body}</p></div></div></article>"""
 
     cards = [
-        card("parcel", "快递", f"{clock(objects['parcel_first'])} 起每 {number(objects['parcel_every'])} 秒来一架拖着横幅的小飞机，飞到你身边上空扔下一个，挂着降落伞飘下来，地上先出黄圈；落地后留 {number(objects['parcel_waits'])} 秒，最后几秒会闪，没开就没了。碰一下就开：一定有一把经验（{objects['parcel_xp']} 点，每过一分钟多 {objects['parcel_xp_per_minute']} 点），"
-             f"再加一样：{loot}。"),
+        card("parcel", "快递", f"{clock(objects['parcel_first'])} 起每 {number(objects['parcel_every'])} 秒来一架拖着横幅的小飞机，飞到你身边上空扔下一个，挂着降落伞飘下来，地上先出黄圈；落地后留 {number(objects['parcel_waits'])} 秒，最后几秒会闪，没开就没了。碰一下就开：一块磁铁，把屏幕里的经验都吸过来。"),
+        card("nap", "午休", f"{clock(objects['nap_first'])} 起每 {number(objects['nap_every'] / 60)} 分钟在你身边出现一个，留 {number(objects['nap_waits'])} 秒。碰一下：全图的怪（boss 也算，这期间新来的也算）原地停 {number(objects['nap_seconds'])} 秒；定住的怪贴身照样扣血，boss 已经落地的圈照样会炸。"),
+        card("takeout", "外卖", f"{clock(objects['takeout_first'])} 起每 {number(objects['takeout_every'])} 秒在你身边放下一袋，和快递错开半分钟；留 {number(objects['takeout_waits'])} 秒，最后几秒会闪。碰一下就拿：一杯珍珠奶茶，回 {number(data['drops']['heal_amount'])} 生命。今日规则「奶茶断供」那天不送。"),
+        card("pantry", "茶水间", f"{clock(objects['pantry_first'])} 起每 {number(objects['pantry_every'] / 60)} 分钟在你身边出现一个，等你 {number(objects['pantry_waits'])} 秒（人在圈里不算）。在圈里累计站满 {number(objects['pantry_charge'])} 秒（出圈会往回退），移速 +{percent(objects['pantry_speed'] - 1)}，持续 {number(objects['pantry_seconds'])} 秒。"),
         card("meeting_room", "紧急会议室", f"{clock(objects['room_first'])} 起每 {number(objects['room_every'] / 60)} 分钟在你身边出现一间，等你 {number(objects['room_waits'])} 秒（人在圈里不算），最后几秒会闪，不进就没了。站进圈里就开会：四周围上来 {objects['room_elites']} 个金色精英（当时的小怪，生命 ×{number(objects['room_elite_health'])}），"
              f"{number(objects['room_seconds'])} 秒内全打掉就选一张卡（和打掉 boss 一样）；没打完，精英留下，什么都不给。"),
         card("monitors", "工位", f"{clock(objects['desk_first'])} 起每 {number(objects['desk_every'] / 60)} 分钟在你身边出现一个，等你 {number(objects['desk_waits'])} 秒（人在圈里不算），每个有 {percent(objects['desk_golden_chance'])} 是金色的。在圈里累计站满 {number(objects['desk_charge'])} 秒（出圈会往回退），"
@@ -361,7 +360,7 @@ def objects_section(data: dict) -> str:
     ]
     # One under the other, each the whole row (0.8.8, the user: 网站这种排版太细长了 → 有些可以水平拉满，
     # 上下顺序排列): side by side they were 200 wide and 500 tall.
-    return section("objects", "地图上的东西", "开局地图上什么都没有，快递、会议室、工位都是到点在你身边冒出来，就在屏幕里，过一会儿不用就没了。今日规则里有几条会让其中一样来得更勤。",
+    return section("objects", "地图上的东西", "开局地图上什么都没有，快递、外卖、茶水间、午休、会议室、工位都是到点在你身边冒出来，就在屏幕里，过一会儿不用就没了。今日规则里有几条会让其中一样来得更勤。",
                    f'<div class="grid rows">{"".join(cards)}</div>', soco("section_objects", 96, "快递"))
 
 
@@ -492,17 +491,17 @@ def maps_section(data: dict) -> str:
 {map_plan(game_map)}
 <p class="muted">{esc(hard)} · 职级 {esc(game_map['rank_prefix'])}1、{esc(game_map['rank_prefix'])}2…</p>
 <p><b>分区</b>：{esc('、'.join(game_map['districts']))}</p>
-<div class="soco-set side">{soco("weather_wind", 38, "狂风")}{soco("weather_rain", 42, "下雨")}</div><p><b>天气</b>（{clock(event['at'])} 起，持续 {number(event['seconds'])} 秒，每天从 {len(data['weathers'])} 种里抽一种）：</p><ul>{weathers}</ul>
+<div class="soco-set side">{soco("weather_wind", 38, "下班高峰")}{soco("weather_rain", 42, "茶水间漏水")}</div><p><b>突发事件</b>（{clock(event['at'])} 起，持续 {number(event['seconds'])} 秒，每天从 {len(data['weathers'])} 种里抽一种）：</p><ul>{weathers}</ul>
 <p><b>boss</b>：2:00 起每 2 分钟一个，单技能、双技能轮流（每天换），见<a href="#difficulty">boss 排期</a>和<a href="#bestiary">怪物图鉴</a></p>
 <p>{landmarks_link}<a href="#bestiary">怪物 ›</a></p></article>""")
     # Only 硅谷 is on offer since .99 (Maps.ORDER), so the text speaks of the one map and the
     # 还在装修 line goes when nothing is coming (Maps.COMING_SOON empty).
     soon = "、".join(COMING_SOON_NAMES.get(city, city) for city in data["coming_soon"])
     soon_line = f'<p class="muted soon">还在装修：{esc(soon)}</p>' if soon else ""
-    return section("maps", "地图", "现在只有一张地图：一片空旷的地，没有边，往哪边走都走不到头（0.5.4 起；之前是四边围着栅栏的方形地）；"
-                   "整张图是一片园区：草地上散着写字楼、小房子、小店、便利店和超市（不挡路，走到后面会变透明），偶尔有咖啡车、园区单车；"
-                   "隔几个街区有一条园区大道，跑着班车，两边是广告牌（中文界面是国内大厂：疼讯、阿狸爸爸、字节跳跳……；英文界面是海外大厂：Goggle、Pear……，都是谐音梗），送快递的小飞机拖着横幅从天上飞过（0.7.0 起没有地标、高速和铁轨）。"
-                   "5:00 来一次天气，天气和 boss 每天换；快递、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
+    return section("maps", "地图", "现在只有一张地图：一片空旷的地，没有边，往哪边走都走不到头；"
+                   "整张图是一片园区：草地上散着写字楼、小房子、小店、便利店和超市（楼、树和咖啡车这些都挡路，要绕着走；走到楼后面它会变透明），偶尔有咖啡车、园区单车；"
+                   "隔几个街区有一条园区大道，跑着班车，两边是广告牌（中文界面是国内大厂：疼讯、阿狸爸爸、字节跳跳……；英文界面是海外大厂：Goggle、Pear……，都是谐音梗），送快递的小飞机拖着横幅从天上飞过。"
+                   "5:00 来一次突发事件，突发事件和 boss 每天换；快递、外卖、茶水间、午休、会议室、工位<a href=\"#objects\">到点在你身边冒出来</a>。"
                    "园区大道上的班车和外卖电动车不扣血，只会把人和怪推到路边。",
                    # The one map's card the whole row, its drawing a wide band (0.8.8, the user: 网站
                    # 这种排版太细长了，这个可以横着拉满); several maps' cards would sit side by side again.
@@ -601,7 +600,7 @@ def faq_section(data: dict) -> str:
         ("不想要云存档了？", "「个人 → 云存档」里可以删除云存档，存档码当场作废，本机的进度保留。"),
         ("分享战绩有奖励吗？", "没有。结算页能生成战绩图，转发不给任何奖励。"),
         # 今日局 (0.4.3, Daily).
-        ("为什么不能选职业？", "每局都是今日局：同一天所有人用同一个职业，遇到同样的天气和 boss，比谁撑得久。每 5 天每个职业都会轮到一次。"),
+        ("为什么不能选职业？", "每局都是今日局：同一天所有人用同一个职业，遇到同样的突发事件和 boss，比谁撑得久。每 5 天每个职业都会轮到一次。"),
     ]
     rows = "".join(f"<details><summary>{esc(question)}</summary><p>{esc(answer)}</p></details>" for question, answer in items)
     return section("faq", "问答", "", f'<div class="faq">{rows}</div>', soco("section_faq", 64))
@@ -614,9 +613,9 @@ def how_section(data: dict) -> str:
     # 0.3.29–0.4.5; the run was won 0.3.29–0.4.0).
     rows += f'<li><span class="at">{clock(data["ten_minutes"])}</span>之后每 2 分钟一个 boss，单技能、双技能轮流</li>'
     if len(data["jobs"]) == 1:
-        board = "<li>排行榜：0.4.0 起重新开榜，按撑了多久排，越久越前，撑过 1 分钟就上榜；每人留最好的一次，结算页写你的名次</li>"
+        board = "<li>排行榜：按撑了多久排，越久越前，撑过 1 分钟就上榜；每人留最好的一次，结算页写你的名次</li>"
     else:
-        board = "<li>排行榜（0.4.3 起）：今日榜每天清零，按撑了多久排，每人留当天最好的一次；总榜把每人每天最好的一次加起来，天天玩的排得高；撑过 2 分钟才上榜。结算页写你在两个榜的名次；排行榜页还能看昨天的今日榜（0.5.3）</li>"
+        board = "<li>排行榜：今日榜每天清零，按撑了多久排，每人留当天最好的一次；总榜把每人每天最好的一次加起来，天天玩的排得高；撑过 2 分钟才上榜。结算页写你在两个榜的名次；排行榜页还能看昨天的今日榜</li>"
     return section("how", "怎么玩", "", f"""<div class="grid wide how">
 <article class="card"><h3>撑得越久越好</h3><ul>
 <li>武器全自动攻击，你只管走位</li>
@@ -624,13 +623,13 @@ def how_section(data: dict) -> str:
 <li>升级时三选一：拿武器还是拿被动</li>
 <li>开局前从 3 张<a href="#rules">规则卡</a>里选一张，这局一直有效；每天还有一条<a href="#daily-rules">今日规则</a></li>
 <li>每两分钟来一个 boss，每天随机抽，打掉和升级一样选一张卡</li>
-<li>今日局：每天换一局，同一天每一局的职业、天气、boss 和规则卡都一样，升级卡每局都重新抽</li>
+<li>今日局：每天换一局，同一天每一局的职业、突发事件、boss 和规则卡都一样，升级卡每局都重新抽</li>
 <li>没有局外成长：同一天大家的开局都一样，比的是这一局怎么选</li>
 <li>没有通关，一直打到倒下，撑得越久越好，撑满 60 分钟自动结束。刷怪每 30 秒涨一档，8:00 起涨得快一倍多，不会突然跳；boss 2:00 起每 2 分钟一个，单技能、双技能轮流；怪的生命 10:00 前每分钟 +25%、之后每分钟 +50%、20:00 起每分钟 +75%、30:00 起每分钟 +125%；撑过 5 分钟、15 分钟，撑到 20:00、30:00，撑满 60 分钟都有成就</li>
 {board}
 <li>只有一个模式</li></ul>
 <h3>操作</h3><ul><li>手机：按住屏幕任意处拖动</li><li>电脑：WASD 或方向键</li></ul></article>
-<article class="card"><h3>一局的节奏</h3><p class="muted">每局都一样（5:00 的天气和每个 boss 是谁每天换）：</p><ol class="timeline">{rows}</ol></article>
+<article class="card"><h3>一局的节奏</h3><p class="muted">每局都一样（5:00 的突发事件和每个 boss 是谁每天换）：</p><ol class="timeline">{rows}</ol></article>
 </div>""")
 
 

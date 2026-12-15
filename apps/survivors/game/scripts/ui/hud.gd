@@ -47,9 +47,10 @@ const BOSS_BAR_WIDTH := 110.0
 const BOSS_BAR_WIDTH_PORTRAIT := 80.0
 ## Level-up cards side by side when there are more than three of them (luck's extra card).
 const LEVEL_UP_CARD_MIN_WIDTH := 112.0
-## A rarer level-up card's edge (0.8.11; UiKit.OUTLINE_HEAVY before), and the rarity it glows from
-## (3, 史诗).
-const RARITY_CARD_EDGE := 4
+## A rarer level-up card's edge, and the rarity it glows from (3, 史诗). As wide as an ordinary
+## card's since 0.8.17 (the user: 优秀的卡的框的宽度和普通一样的吗 → 宽度一致; 4 in 0.8.11–0.8.16,
+## UiKit.OUTLINE_HEAVY before): the rarity shows in the edge's colour, the fill and the tag.
+const RARITY_CARD_EDGE := UiKit.OUTLINE
 const RARITY_GLOW_FROM := 3
 ## The next-boss countdown under the clock shows this many seconds ahead.
 const NEXT_BOSS_WARNING := 20.0
@@ -77,8 +78,6 @@ const MOVE_HINT_RUNS := 3
 const WARNING_SECONDS := 3.5
 ## Space kept around a screen that has to shrink to fit.
 const FIT_MARGIN := 8.0
-## The result's 伤害排行 rows: the top 3 since 0.5.3 (6 until then; the user: 这个页面太多东西了).
-const RANKING_ROWS := 3
 ## How the last hit landed (Telemetry.last_hurt_how), for the result's 凶手 line when the killer has
 ## no line of its own to say (a boss says its BossKits "kill" line instead).
 const KILL_CAUSES := {"charge": "被冲过来撞倒", "bullet": "被子弹命中", "heat": "被热晕了"}
@@ -208,11 +207,11 @@ var _board_holder: Control
 var _board_open := false
 var _collection_tab := 0
 ## Which page the collection overlay is (.96): "awards" (成就, from the home screen's tile; with 打卡
-## too until 0.4.0) or "profile" (个人: 生涯, 战绩 and 图鉴, from its chip). One page, 收藏, until .96.
+## too until 0.4.0), "profile" (个人, from its chip) or "history" (历史战绩, from 个人, 0.8.17). One page, 收藏, until .96.
 var _collection_kind := "awards"
 ## The page's scrolling list, whose position a redraw of the same tab keeps.
 var _collection_scroll: ScrollContainer
-## 战绩 opened to show their details (run ids), on the collection page's 战绩 tab.
+## 历史战绩 opened to show their details (run ids).
 var _history_open := {}
 ## The 云存档 page (from the settings), and its scrolling list.
 var _save_overlay: Control
@@ -886,21 +885,22 @@ func _on_ultimate_charged() -> void:
 func _play_corner_cut_in() -> void:
 	_cut_in = SkillCutIn.new()
 	_root.add_child(_cut_in)
-	_cut_in.play_with(Upgrades.WEAPONS["screensaver"]["art"], tr("撞角了！"), tr("等了一整个屏保的时间"), _root.size, Game.CORNER_FREEZE)
+	_cut_in.play_with(Upgrades.WEAPONS["screensaver"]["art"], tr("屏保撞角！"), tr("屏幕里的怪全挨一下"), _root.size, Game.CORNER_FREEZE)
 
 
 ## Every corner the screensaver hits (0.3.26): the whole screen flashes white, its blast being the
 ## whole screen. Under the HUD's dialogs, which a hit while one is open doesn't happen under anyway.
 func _flash_corner() -> void:
 	var flash := ColorRect.new()
-	flash.color = Color(Color.WHITE, 0.5)
+	# Brand yellow and longer since 0.8.17 (white at 0.5 for 0.3 s until then: it read as a glitch).
+	flash.color = Color(Art.BRAND.lerp(Color.WHITE, 0.4), 0.5)
 	flash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	flash.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_root.add_child(flash)
 	_root.move_child(flash, 0)
 	# Real time: the corner's cut-in (Game.freeze) may stop the game meanwhile.
 	var fade := flash.create_tween().set_ignore_time_scale()
-	fade.tween_property(flash, "color:a", 0.0, 0.3)
+	fade.tween_property(flash, "color:a", 0.0, 0.45)
 	fade.tween_callback(flash.queue_free)
 
 
@@ -1460,7 +1460,7 @@ func _test_buttons() -> Control:
 	flow.add_theme_constant_override("h_separation", 6)
 	flow.add_theme_constant_override("v_separation", 6)
 	var actions := [
-		["天气", game.test_weather],
+		["突发事件", game.test_weather],
 		["下个 boss", game.spawner.bring_boss],
 		["升一级", game.test_level_up],
 	]
@@ -2454,14 +2454,21 @@ func _bosses_out() -> int:
 
 ## Weapons (and the perks that deal damage) by their share of all damage dealt this run, each with
 ## its damage per second while the player had it (Game.dps_of, .46, the user: 伤害排行加个每秒伤害),
-## or null when nothing dealt any.
+## or null when nothing dealt any. Every one of them since 0.8.17 (the user: 给出每个武器和被动的伤害，
+## 不只是前几个; the top 3 0.5.3–0.8.16, 6 before): each weapon carried, one that hit nothing too (at
+## 0%), and each passive that dealt some. Not a weapon that can't deal any (外包团队).
 func _damage_ranking() -> Control:
 	var total := 0.0
 	var entries: Array = []
+	var listed := {}
 	for source: String in game.damage_by_source:
 		total += game.damage_by_source[source]
 		if Upgrades.WEAPONS.has(source) or Upgrades.PASSIVES.has(source):
 			entries.append([source, game.damage_by_source[source]])
+			listed[source] = true
+	for weapon in game.player.weapons:
+		if not listed.has(weapon.id) and Upgrades.WEAPONS.has(weapon.id) and Upgrades.WEAPONS[weapon.id]["behavior"] != "squad":
+			entries.append([weapon.id, 0.0])
 	if entries.is_empty() or total <= 0.0:
 		return null
 	entries.sort_custom(func(a: Array, b: Array) -> bool: return a[1] > b[1])
@@ -2471,7 +2478,7 @@ func _damage_ranking() -> Control:
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(list)
 	list.add_child(UiKit.label("伤害排行", 13, "strong", Art.INK_MUTED))
-	for entry: Array in entries.slice(0, RANKING_ROWS):
+	for entry: Array in entries:
 		var source_name: String = Upgrades.weapon_name(entry[0], game.upgrades.is_evolved(entry[0])) \
 			if Upgrades.WEAPONS.has(entry[0]) else Upgrades.PASSIVES[entry[0]]["name"]
 		var share: float = entry[1] / total
@@ -2519,14 +2526,18 @@ class ShareBar extends Control:
 
 ## Renders the result image (ShareCard) and hands it to the page to save or share; elsewhere
 ## (the editor, the smoke test) it is saved to user://share_card.png.
-func _make_share_image() -> void:
+func _make_share_image(kept_run: Dictionary = {}) -> void:
 	if _sharing:
 		return
 	_sharing = true
 	var card := ShareCard.new()
 	add_child(card)
-	# From the pause screen it is the run so far.
-	card.build(game, _root.theme, game.state != Game.State.ENDED)
+	# A run from 历史战绩 (0.8.17: RunHistory.card_facts) as it ended; otherwise this one, which
+	# from the pause screen is the run so far.
+	if kept_run.is_empty():
+		card.build(game, _root.theme, game.state != Game.State.ENDED)
+	else:
+		card.build_from(kept_run, _root.theme)
 	var image: Image = await card.capture()
 	card.queue_free()
 	_sharing = false
@@ -2541,7 +2552,7 @@ func _make_share_image() -> void:
 	# The page swaps in the last hint on iPhone / iPad, where saving goes through the share sheet.
 	share.show(Marshalls.raw_to_base64(image.save_png_to_buffer()), tr(hint), tr("分享"), tr("保存图片"), tr("关闭"), tr("点「保存图片」，再选「存储图像」存进相册"))
 	# The share funnel's first step; the page reports which of its buttons get used.
-	Telemetry.send_event("share", {"action": "open", "where": "pause" if game.state != Game.State.ENDED else "end"})
+	Telemetry.send_event("share", {"action": "open", "where": "history" if not kept_run.is_empty() else "pause" if game.state != Game.State.ENDED else "end"})
 
 
 # --- Settings ------------------------------------------------------------------------------
@@ -2641,6 +2652,11 @@ func _open_profile() -> void:
 	_open_collection(0)
 
 
+func _open_history() -> void:
+	_collection_kind = "history"
+	_open_collection(0)
+
+
 func _open_collection(tab: int = -1) -> void:
 	# Redrawn in place (the cloud bringing progress) it stays scrolled where it was.
 	var kept_scroll := 0
@@ -2660,15 +2676,17 @@ func _open_collection(tab: int = -1) -> void:
 	var header := HBoxContainer.new()
 	header.add_theme_constant_override("separation", 8)
 	column.add_child(header)
-	var back := UiKit.round_button("ui_back", func() -> void: _collection_open = false, 44.0, Art.INK)
-	header.add_child(back)
 	var profile := _collection_kind == "profile"
-	var title := UiKit.label("个人" if profile else "成就", 22, "heavy")
+	# 历史战绩 (0.8.17) is a page of its own off 个人, which doesn't scroll: back goes there.
+	var history := _collection_kind == "history"
+	var back := UiKit.round_button("ui_back", _open_profile if history else func() -> void: _collection_open = false, 44.0, Art.INK)
+	header.add_child(back)
+	var title := UiKit.label("历史战绩" if history else "个人" if profile else "成就", 22, "heavy")
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
 	# 个人 is one page since 0.4.4 (the user: 个人那里优化下，能删就删): its 战绩 and 怪物图鉴 tabs went.
-	if not profile:
+	if not profile and not history:
 		# One tab left once 打卡 went (0.4.0), so no tabs: how many by the title instead. Only the
 		# achievements in play (a switched-off feature's one is hidden even if earned).
 		var count := UiKit.label("%d/%d" % [Achievements.earned_count(), Achievements.shown().size()], 15, "display", Art.INK_MUTED)
@@ -2694,7 +2712,10 @@ func _open_collection(tab: int = -1) -> void:
 		if kept_scroll > 0:
 			_scroll_after_layout(scroll, kept_scroll)
 		scroll.add_child(body)
-		_fill_achievements(body, portrait)
+		if history:
+			_fill_history(body)
+		else:
+			_fill_achievements(body, portrait)
 	_fit_to_screen(_collection_holder)
 	_focus(back)
 
@@ -2773,6 +2794,13 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		rest_side.add_child(kills_row)
 	else:
 		kills_row.free()
+	# The runs kept (0.8.17, the user: 个人里面支持查看历史局的信息): a page of their own, since this
+	# one doesn't scroll.
+	var history := UiKit.secondary_button("历史战绩", _open_history, 40.0)
+	history.icon = Art.texture("icon_trophy")
+	history.add_theme_constant_override("icon_max_width", 18)
+	history.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	rest_side.add_child(history)
 
 	if cloud != null and cloud.status != Cloud.Status.OFF:
 		rest_side.add_child(UiKit.label("云存档", 13, "strong", Art.INK_MUTED))
@@ -3301,6 +3329,156 @@ func _delete_cloud_save() -> void:
 	var deleted: bool = await _save_action(Cloud.shared().delete_account)
 	Telemetry.send_event("cloud_action", {"action": "delete", "result": "ok" if deleted else "offline", "account": account})
 	_set_save_note(tr("云存档已删除，这台设备上的进度还在") if deleted else tr("没连上云端，稍后再试"), deleted)
+
+
+## 历史战绩 (0.8.17; 个人's 战绩 tab 66–0.4.3): the runs kept (RunHistory), newest first, under a line
+## of totals over them; tapping one opens its details.
+func _fill_history(body: VBoxContainer) -> void:
+	var entries := RunHistory.entries()
+	if entries.is_empty():
+		body.add_child(_collection_note(tr("还没有战绩：打满 30 秒的局都会记在这里，留最近 %d 局") % Progress.RUNS_KEPT))
+		return
+	var longest := 0
+	var most_kills := 0
+	for entry: Dictionary in entries:
+		longest = maxi(longest, int(entry.get("seconds", 0)))
+		most_kills = maxi(most_kills, int(entry.get("kills", 0)))
+	body.add_child(_collection_note(tr("最近 %d 局 · 最长存活 %s · 最多击杀 %d") % [entries.size(), _clock_text(longest), most_kills]))
+	for entry: Dictionary in entries:
+		body.add_child(_history_row(entry, int(entry.get("seconds", 0)) == longest))
+
+
+## One run of 历史战绩: the job's face and name (最佳 on the longest), how long it lasted, its grade
+## and kills, how it ended and when; opened, its details (_history_details).
+func _history_row(entry: Dictionary, best: bool) -> Control:
+	var run_id: String = entry["id"]
+	var opened: bool = _history_open.has(run_id)
+	# A card that grows with what's in it (a Button doesn't), with a see-through button laid over
+	# its top line to take the tap (not over the details: they have a button of their own).
+	var row := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, 1, UiKit.RADIUS_MD, Vector4(10, 8, 10, 8)))
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 8)
+	row.add_child(column)
+	var top := Control.new()
+	column.add_child(top)
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 10)
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	line.set_anchors_preset(Control.PRESET_FULL_RECT)
+	top.add_child(line)
+	top.custom_minimum_size.y = 36.0
+	var job_id := str(entry.get("job", ""))
+	var job: Dictionary = Jobs.data(job_id)
+	var face := UiKit.well(job["art"], 34.0, Art.PAPER_SUNK, 10)
+	face.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(face)
+	var words := VBoxContainer.new()
+	words.add_theme_constant_override("separation", 0)
+	words.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(words)
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 6)
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	words.add_child(heading)
+	heading.add_child(UiKit.label(job["name"], 13, "heavy"))
+	if best:
+		var best_pill := UiKit.panel(UiKit.box(Art.BRAND, Color.TRANSPARENT, 0, UiKit.PILL, Vector4(6, 0, 6, 1)))
+		best_pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		best_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		best_pill.add_child(UiKit.label("最佳", 10, "heavy"))
+		heading.add_child(best_pill)
+	var numbers := UiKit.label(tr("存活 %s · %s · 击杀 %d") % [_clock_text(int(entry.get("seconds", 0))), Maps.rank_of(int(entry.get("level", 1))), int(entry.get("kills", 0))], 11, "muted")
+	numbers.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	words.add_child(numbers)
+	var ending := VBoxContainer.new()
+	ending.add_theme_constant_override("separation", 2)
+	ending.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	ending.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	line.add_child(ending)
+	var look: Array = RunHistory.RESULTS.get(str(entry.get("result", "")), RunHistory.RESULTS["quit"])
+	var pill := UiKit.panel(UiKit.box(look[1], Color.TRANSPARENT, 0, UiKit.PILL, Vector4(8, 0, 8, 1)))
+	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	pill.size_flags_horizontal = Control.SIZE_SHRINK_END
+	pill.add_child(UiKit.label(look[0], 11, "heavy", look[2]))
+	ending.add_child(pill)
+	var date := UiKit.label(RunHistory.date_text(entry), 10, "muted")
+	date.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	date.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	ending.add_child(date)
+	var tap := Button.new()
+	tap.flat = true
+	tap.focus_mode = Control.FOCUS_NONE
+	tap.set_anchors_preset(Control.PRESET_FULL_RECT)
+	for state in ["normal", "hover", "pressed", "focus"]:
+		tap.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	tap.pressed.connect(func() -> void:
+		if opened:
+			_history_open.erase(run_id)
+		else:
+			_history_open[run_id] = true
+		_open_collection(_collection_tab))
+	top.add_child(tap)
+	if opened:
+		column.add_child(_history_details(entry))
+	return row
+
+
+## A kept run's details: who ended it, its rules, what was carried (each with its level), every
+## weapon's and passive's share of the damage, and 生成战绩图 (the user: 详情里也能生成战绩图). A run
+## kept before 0.8.17 has only some of these.
+func _history_details(entry: Dictionary) -> Control:
+	var details := VBoxContainer.new()
+	details.add_theme_constant_override("separation", 6)
+	var lines := PackedStringArray()
+	var killer := str(entry.get("killer", ""))
+	if entry.get("result", "") == "died" and Spawner.ENEMY_TYPES.has(killer):
+		lines.append(tr("被%s裁掉") % tr(Spawner.ENEMY_TYPES[killer]["name"]))
+	if Rules.RULES.has(str(entry.get("rule", ""))):
+		lines.append(Rules.summary_text(str(entry.get("card", "")), str(entry.get("rule", ""))))
+	if not lines.is_empty():
+		var words := UiKit.label("\n".join(lines), 12)
+		words.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		words.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		details.add_child(words)
+	var evolved: Array = entry.get("evolved", [])
+	var carried: Array = (entry.get("weapons", []) as Array) + (entry.get("passives", []) as Array)
+	if not carried.is_empty():
+		var build := HFlowContainer.new()
+		build.add_theme_constant_override("h_separation", 6)
+		build.add_theme_constant_override("v_separation", 4)
+		for item: Array in carried:
+			var art := RunHistory.source_art(str(item[0]))
+			if art == "":
+				continue
+			var chip := UiKit.panel(UiKit.box(Art.PAPER_SOFT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(4, 2, 6, 2)))
+			var chip_row := HBoxContainer.new()
+			chip_row.add_theme_constant_override("separation", 3)
+			chip.add_child(chip_row)
+			chip_row.add_child(UiKit.icon(art, 18))
+			var level := UiKit.label("Lv%d" % int(item[1]), 11, "display", Art.INK_MUTED)
+			level.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+			chip_row.add_child(level)
+			build.add_child(chip)
+		details.add_child(build)
+	for source: Array in entry.get("damage", []):
+		var share_row := HBoxContainer.new()
+		share_row.add_theme_constant_override("separation", 8)
+		var source_label := UiKit.label(RunHistory.source_name(str(source[0]), evolved), 12, "strong")
+		source_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		source_label.custom_minimum_size = Vector2(64, 0)
+		share_row.add_child(source_label)
+		share_row.add_child(ShareBar.new(int(source[1]) / 100.0))
+		var percent := UiKit.label("%d%%" % int(source[1]), 12, "display")
+		percent.custom_minimum_size = Vector2(36, 0)
+		percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+		share_row.add_child(percent)
+		details.add_child(share_row)
+	var share := UiKit.secondary_button("生成战绩图", _make_share_image.bind(RunHistory.card_facts(entry)), 36.0, 13)
+	share.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	details.add_child(share)
+	return details
 
 
 ## A line of explanation on a soft blue panel at the top of a tab.

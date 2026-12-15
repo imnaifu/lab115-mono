@@ -118,7 +118,9 @@ func _on_edge_bounce(logo: Logo, half: Vector2, damage: float) -> void:
 	if half.x - offset.x <= CORNER_SNAP and half.y - offset.y <= CORNER_SNAP:
 		# The moment everyone watching a screensaver waited for.
 		_blast_screen(logo.position, half + Vector2.ONE * SIZE / 2.0, damage * CORNER_DAMAGE)
-		Effects.callout(game, logo.position, tr("撞角了！"), Art.BRAND)
+		# Said where the screen's middle is, not in the corner where half of it was off the screen,
+		# and in words that say what it did (0.8.17, the user: 现在游戏里是说的是什么，看不懂).
+		Effects.callout(game, player.position + Vector2(0, -24), tr("屏保撞角！全屏爆炸"), Art.BRAND, 20)
 		Sound.play("corner")
 		# The achievement, and a cut-in now and then (0.3.15).
 		game.on_screensaver_corner()
@@ -132,7 +134,10 @@ func _on_edge_bounce(logo: Logo, half: Vector2, damage: float) -> void:
 ## counting while any of it shows), pushed away from the corner; a ring there and a shake.
 func _blast_screen(at: Vector2, half: Vector2, damage: float) -> void:
 	Effects.ring(game, at, CORNER_RADIUS, Art.BRAND)
-	player.shake(0.2, 3.0)
+	# Louder since 0.8.17 (the user: 这个动画效果明显一点): waves from the corner across the whole
+	# screen, a spark on everything hit, a harder shake (0.2 s at 3 until then).
+	Effects.corner_wave(game, at, half.length() * 2.0, Art.BRAND)
+	player.shake(0.35, 6.0)
 	# Gathered first: a hit can kill, and dying takes an enemy out of game.enemies.
 	var targets: Array[Enemy] = []
 	for enemy in game.enemies:
@@ -142,6 +147,7 @@ func _blast_screen(at: Vector2, half: Vector2, damage: float) -> void:
 		if offset.x <= half.x and offset.y <= half.y:
 			targets.append(enemy)
 	for enemy in targets:
+		Effects.spark(game, enemy.position, true)
 		game.damage_enemy(enemy, damage, (enemy.position - at).normalized() * 60.0, id, true)
 
 

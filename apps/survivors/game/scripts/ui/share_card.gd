@@ -43,6 +43,7 @@ const KILLER_ROASTS := {
 	"mail": ["倒在了未读邮件堆里", "最后一封邮件：Re: 离职交接"],
 	"ghost": ["被 404 幽灵带走了", "查无此人：404"],
 	"server": ["周报没写完，人先交了", "被一摞周报压在了下面"],
+	"outage": ["故障还没修好，人先下线了", "半夜被线上故障叫醒，再没睡着"],
 	"small_req": ["只是一个小需求", "「就改一行」，改没了"],
 	"traffic_flood": ["被 DDoS 打挂了", "请求太多，人先超时了"],
 	# Each map's own versions of the ones above (.36).
@@ -51,7 +52,7 @@ const KILLER_ROASTS := {
 	"zhongtai_small": ["被大中台压在了下面"],
 	"monolith": ["被 CTO 推倒重写了"],
 	"microservice": ["被微服务围殴"],
-	"kpi": ["被 KPI 压垮了", "KPI 完成了，人没了"],
+	"kpi": ["被 OKR 压垮了", "OKR 对齐了，人没了"],
 	"sale_618": ["618 大促，人比服务器先宕"],
 	"us_east_1": ["us-east-1 一挂，人也挂了"],
 	# 伦敦's (.37).
@@ -102,8 +103,30 @@ const ONGOING_ROASTS := ["还在搬砖，你能撑多久？", "人还在，项�
 ## Lays the card out for the run `game` just finished, or with `ongoing` for the run so far (the
 ## pause screen's 分享); capture() then renders it.
 func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
+	build_from(facts_of(game, ongoing), theme, ongoing)
+
+
+## What the card says about a run, read off `game`: build_from() lays it out. A run kept in 战绩
+## (RunHistory, 0.8.17) gives the same from its summary, so its card can be made again later.
+static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
+	var best := _best_weapon(game)
+	var killer := game.telemetry.last_hurt_by
 	# Only the full hour ends without going down (0.4.1: no win before it).
 	var survived := game.full_hour()
+	return {
+		"survived": survived, "day": game.run_day, "seconds": floori(game.elapsed), "job": game.player.job,
+		"level": game.level, "card": game.rules.card, "rule": game.rules.rule, "kills": game.kills,
+		"best": best, "best_evolved": best != "" and game.upgrades.is_evolved(best),
+		"best_percent": roundi(100.0 * game.damage_by_source[best] / _total_damage(game)) if best != "" else 0,
+		"killer": killer, "picture": picture_for(game, ongoing),
+		"roast": ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game.elapsed, survived, killer),
+	}
+
+
+## Lays the card out from a run's `facts` (facts_of, or RunHistory.card_facts for a kept run).
+func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
+	var survived: bool = facts["survived"]
+	var level: int = facts["level"]
 	size = SIZE
 	transparent_bg = false
 	render_target_update_mode = SubViewport.UPDATE_DISABLED
@@ -140,7 +163,7 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	var badge := UiKit.icon("logo_badge", 22 * SCALE)
 	badge.custom_minimum_size.x = badge.custom_minimum_size.y * badge.texture.get_width() / badge.texture.get_height()
 	masthead.add_child(badge)
-	masthead.add_child(UiKit.kicker(tr("大厂幸存者").to_upper() + " · " + Daily.date_text(game.run_day), Art.INK_MUTED, 11 * SCALE))
+	masthead.add_child(UiKit.kicker(tr("大厂幸存者").to_upper() + " · " + Daily.date_text(facts["day"]), Art.INK_MUTED, 11 * SCALE))
 	column.add_child(UiKit.gap(6 * SCALE))
 	var headline := HBoxContainer.new()
 	headline.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -160,12 +183,12 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	clock_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	clock_row.add_theme_constant_override("separation", 14 * SCALE)
 	column.add_child(clock_row)
-	clock_row.add_child(UiKit.illustration(picture_for(game, ongoing), 74 * SCALE))
+	clock_row.add_child(UiKit.illustration(facts["picture"], 74 * SCALE))
 	var clock_column := VBoxContainer.new()
 	clock_column.add_theme_constant_override("separation", 0)
 	clock_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	clock_row.add_child(clock_column)
-	var seconds := floori(game.elapsed)
+	var seconds: int = facts["seconds"]
 	clock_column.add_child(_centered(UiKit.label("%02d:%02d" % [floori(seconds / 60.0), seconds % 60], 56 * SCALE, "display")))
 	# What the big clock is (0.4.1; 离上市还差 3:21 under 10:00 and 10:00 下班，又加班 2:10 past it
 	# until then).
@@ -181,40 +204,40 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 	# Since 0.5.11 the grade's title stands in place of the word 职级: 程序员 资深 L12. The longest
 	# pairs in English (Data Scientist · Financial Freedom) run past the card at 13, so they go a size
 	# down.
-	var job_name := tr(Jobs.data(game.player.job)["name"])
-	var title_name := tr(Maps.title_of(game.level))
+	var job_name := tr(Jobs.data(facts["job"])["name"])
+	var title_name := tr(Maps.title_of(level))
 	var pill_size := (13 if (job_name + title_name).length() <= 26 else 11) * SCALE
 	grade_row.add_child(_middle(UiKit.label(job_name, pill_size, "heavy", Art.PAPER)))
 	grade_row.add_child(_middle(UiKit.label(title_name, pill_size, "body", Art.PAPER)))
 	# The grade is the level since .33 (L12), so there is no separate "Lv" after it.
-	grade_row.add_child(_middle(UiKit.label(grade(game.level), 20 * SCALE, "display", Art.BRAND)))
+	grade_row.add_child(_middle(UiKit.label(grade(level), 20 * SCALE, "display", Art.BRAND)))
 	column.add_child(grade_pill)
 	# The run's 规则卡 and the day's 今日规则 (0.4.5, Rules).
 	column.add_child(UiKit.gap(8 * SCALE))
-	var rules_line := _centered(UiKit.label(Rules.summary_text(game.rules.card, game.rules.rule), 12 * SCALE, "strong", Art.INK_MUTED))
+	var rules_line := _centered(UiKit.label(Rules.summary_text(facts["card"], facts["rule"]), 12 * SCALE, "strong", Art.INK_MUTED))
 	rules_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	column.add_child(rules_line)
 
 	column.add_child(UiKit.gap(12 * SCALE))
-	var facts := HBoxContainer.new()
-	facts.add_theme_constant_override("separation", 8 * SCALE)
-	column.add_child(facts)
-	facts.add_child(_fact("击杀", UiKit.label(str(game.kills), 20 * SCALE, "display")))
-	var best := _best_weapon(game)
+	var fact_row := HBoxContainer.new()
+	fact_row.add_theme_constant_override("separation", 8 * SCALE)
+	column.add_child(fact_row)
+	fact_row.add_child(_fact("击杀", UiKit.label(str(int(facts["kills"])), 20 * SCALE, "display")))
+	var best: String = facts["best"]
 	if best != "":
 		var best_row := HBoxContainer.new()
 		best_row.add_theme_constant_override("separation", 6 * SCALE)
-		best_row.add_child(_middle(UiKit.label(Upgrades.weapon_name(best, game.upgrades.is_evolved(best)), 15 * SCALE, "heavy")))
-		best_row.add_child(_middle(UiKit.label("%d%%" % roundi(100.0 * game.damage_by_source[best] / _total_damage(game)), 13 * SCALE, "display", Art.INK_MUTED)))
-		facts.add_child(_fact("最强武器", best_row))
-	var killer := game.telemetry.last_hurt_by
+		best_row.add_child(_middle(UiKit.label(Upgrades.weapon_name(best, facts["best_evolved"]), 15 * SCALE, "heavy")))
+		best_row.add_child(_middle(UiKit.label("%d%%" % int(facts["best_percent"]), 13 * SCALE, "display", Art.INK_MUTED)))
+		fact_row.add_child(_fact("最强武器", best_row))
+	var killer: String = facts["killer"]
 	if Spawner.ENEMY_TYPES.has(killer) and not ongoing:
 		column.add_child(UiKit.gap(8 * SCALE))
 		column.add_child(_culprit(Spawner.ENEMY_TYPES[killer], survived))
 
 	column.add_child(UiKit.gap(10 * SCALE))
 	var roast := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(14, 10, 14, 10) * SCALE))
-	var roast_text: String = ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game, survived, killer)
+	var roast_text: String = facts["roast"]
 	var roast_line := UiKit.label(tr("「%s」") % tr(roast_text), 14 * SCALE, "heavy")
 	roast_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	roast_line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -273,16 +296,21 @@ static func grade(level: int) -> String:
 
 ## The soco-st picture for how the run went (PICTURES); the end screen shows it too.
 static func picture_for(game: Game, ongoing: bool = false) -> String:
+	return picture_of(game.elapsed, game.full_hour(), game.telemetry.last_hurt_by, game.runs_before, ongoing)
+
+
+## The same from a run's numbers (a kept run's card, RunHistory): `turn` picks among the kind's
+## pictures (Game.runs_before).
+static func picture_of(elapsed: float, survived: bool, killer: String, turn: int, ongoing: bool = false) -> String:
 	var kind := "down"
-	var killer := game.telemetry.last_hurt_by
 	if ongoing:
 		kind = "ongoing"
-	elif game.full_hour() or game.elapsed >= ENDLESS_SECONDS:
+	elif survived or elapsed >= ENDLESS_SECONDS:
 		kind = "long"
 	elif Spawner.ENEMY_TYPES.has(killer) and Spawner.ENEMY_TYPES[killer].get("elite", false):
 		kind = "boss"
 	var pictures: Array = PICTURES[kind]
-	return pictures[game.runs_before % pictures.size()]
+	return pictures[turn % pictures.size()]
 
 
 ## The weapon that dealt the most damage this run, or "".
@@ -303,13 +331,13 @@ static func _total_damage(game: Game) -> float:
 
 ## A boss's lines alone; a regular enemy's (0.5.11) together with the ones for how long the run went,
 ## since most runs end on the crowd and 试用期都没过 should still come up.
-static func _roast(game: Game, survived: bool, killer: String) -> String:
+static func _roast(elapsed: float, survived: bool, killer: String) -> String:
 	var lines: Array = EARLY_ROASTS
-	if survived or game.elapsed >= ENDLESS_SECONDS:
+	if survived or elapsed >= ENDLESS_SECONDS:
 		lines = ENDLESS_ROASTS
-	elif game.elapsed >= Game.TEN_MINUTES:
+	elif elapsed >= Game.TEN_MINUTES:
 		lines = LONG_ROASTS
-	elif game.elapsed >= EARLY_SECONDS:
+	elif elapsed >= EARLY_SECONDS:
 		lines = MIDDLE_ROASTS
 	if not survived and KILLER_ROASTS.has(killer):
 		var boss: bool = Spawner.ENEMY_TYPES.has(killer) and Spawner.ENEMY_TYPES[killer].get("elite", false)

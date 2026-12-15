@@ -88,6 +88,9 @@ var weapons: Array[Weapon] = []
 var _invuln_left := 0.0
 ## The product manager's 大招 (今天必须上线, Ultimates): untouchable and faster for this long.
 var boost_left := 0.0
+## The 茶水间's lift (0.8.17, MapObjects.PANTRY_*): `rush_speed` times as fast while `rush_left` lasts.
+var rush_left := 0.0
+var rush_speed := 1.0
 ## A hit the 大招 stops says 免疫 over the player (.93: the user couldn't tell it was doing
 ## anything), at most once every IMMUNE_NOTE_EVERY: touching a crowd tries to hurt every frame.
 const IMMUNE_NOTE_EVERY := 0.4
@@ -162,8 +165,9 @@ func _process(delta: float) -> void:
 	else:
 		var keys := Input.get_vector("move_left", "move_right", "move_up", "move_down")
 		direction = (keys + touch_direction).limit_length(1.0)
-	velocity = direction * move_speed * (Ultimates.BOOST_SPEED if boost_left > 0.0 else 1.0)
+	velocity = direction * move_speed * (Ultimates.BOOST_SPEED if boost_left > 0.0 else 1.0) * (rush_speed if rush_left > 0.0 else 1.0)
 	boost_left = maxf(0.0, boost_left - delta)
+	rush_left = maxf(0.0, rush_left - delta)
 	_immune_note_left -= delta
 	position = game.city.resolve(position + (velocity + _shove + _drift) * delta, BODY_RADIUS)
 	_drift = Vector2.ZERO
@@ -304,6 +308,12 @@ func add_weapon(weapon: Weapon) -> void:
 	weapon.player = self
 	weapons.append(weapon)
 	add_child(weapon)
+
+
+## Faster by `times` for `seconds` (the 茶水间): a second one starts the time over, it doesn't add up.
+func rush(times: float, seconds: float) -> void:
+	rush_speed = times
+	rush_left = seconds
 
 
 func get_weapon(weapon_id: String) -> Weapon:

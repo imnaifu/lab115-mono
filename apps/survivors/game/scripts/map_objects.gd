@@ -29,9 +29,29 @@ extends Node2D
 ## and a golden desk more in a quarter of the runs. Drawn on the ground (rings and labels), the thing
 ## itself just above it, the crowd over both.
 
+## A parcel and a takeout a minute each, half a minute apart, since 0.8.17 (the user: 快递和外卖每分钟
+## 一个，岔开 30s): parcels at 0:30, 1:30…, takeouts at 1:00, 2:00… (a parcel every 30 s until then).
 const PARCEL_FIRST := 30.0
-const PARCEL_EVERY := 30.0
+const PARCEL_EVERY := 60.0
 const PARCEL_WAITS := 30.0
+## 外卖 (0.8.17, the user: 地图上的东西加上外卖，奶茶放外卖): a bag set down by the player, walked into
+## like a parcel, holding the map's only 珍珠奶茶 (the parcels' until then). None on 奶茶断供's days.
+const TAKEOUT_FIRST := 60.0
+const TAKEOUT_EVERY := 60.0
+const TAKEOUT_WAITS := 30.0
+const TAKEOUT_SIZE := 24.0
+## 茶水间 (0.8.17, the user: 新加个茶水间，进去 5s 后移动速度加快 30s): standing in its ring for
+## PANTRY_CHARGE all told makes the player PANTRY_SPEED times as fast for PANTRY_SECONDS
+## (Player.rush). How much faster and how often it comes weren't said: 30%, and every 3 minutes
+## from 1:30, between the desks (1:00) and the rooms (2:30).
+const PANTRY_FIRST := 90.0
+const PANTRY_EVERY := 180.0
+const PANTRY_WAITS := 60.0
+const PANTRY_RADIUS := 50.0
+const PANTRY_CHARGE := 5.0
+const PANTRY_SPEED := 1.3
+const PANTRY_SECONDS := 30.0
+const PANTRY_SIZE := 36.0
 const ROOM_FIRST := 150.0
 const ROOM_EVERY := 180.0
 const ROOM_WAITS := 60.0
@@ -75,7 +95,18 @@ const PARCEL_LABEL_REACH := 160.0
 ## user: 快递经验必给，其他按概率给 → 经验必给，再必给一样别的) the stars always come and one of these with
 ## them: 40 / 30 / 30% since 0.4.0, when the 红包 (weight 40, the likeliest: the user: 红包多一点)
 ## went; until 0.3.11 just one thing, the stars one of five at 10%.
-const PARCEL_LOOT := [["heal", 20.0], ["magnet", 15.0], ["nap", 15.0]]
+## Only the magnet since 0.8.17 (the user: 快递只出个什么东西，然后功能和磁铁一样): the 珍珠奶茶 moved
+## to the 外卖, and the 午休 no longer comes from anything on the map (heal 20 / magnet 15 / nap 15
+## until then).
+const PARCEL_LOOT := [["magnet", 1.0]]
+## 午休 as a thing on the map (0.8.17, the user: 午休做成个开关，也是碰一下触发，每五分钟搞个，怪停 10s):
+## walked into like a parcel, every enemy stops for NAP_SECONDS (Game.take_nap). Then, the same
+## day: 午休改成 3min 一个，每个停 5s, and kills drop none any more (Game), so this is the only one.
+const NAP_FIRST := 180.0
+const NAP_EVERY := 180.0
+const NAP_WAITS := 60.0
+const NAP_SECONDS := 5.0
+const NAP_SIZE := 30.0
 ## A parcel's stars: this much XP plus this much a minute into the run.
 const PARCEL_XP := 4
 const PARCEL_XP_PER_MINUTE := 2
@@ -103,7 +134,9 @@ const GLOW_ALPHA := Vector2(0.65, 1.0)
 const GLOW_SPEED := 2.4
 const GLOW_FLASH_EVERY := 3.0
 const GLOW_FLASH_SECONDS := 0.3
-const GLOW_COLORS := {"parcel": Color("ffc46b"), "room": Color("7fb2ff"), "desk": Color("6fd68a")}
+const GLOW_COLORS := {"parcel": Color("ffc46b"), "room": Color("7fb2ff"), "desk": Color("6fd68a"),
+	"takeout": Color("ff9ec4"), "pantry": Color("7fd6e0"), "nap": Color("ffd25e")}
+const PANTRY_INK := Color("2a8f9c")
 const FONT_SIZE := 13
 const LABEL_DROP := 34.0
 const TRIES := 80
@@ -120,10 +153,12 @@ var _glow_clock := 0.0
 ## run time the next comes at)}}.
 var plans := {}
 ## How many of each kind came this run, used or not (the run's data: `parcels_dropped`).
-var appeared := {"parcel": 0, "room": 0, "desk": 0}
+var appeared := {"parcel": 0, "room": 0, "desk": 0, "takeout": 0, "pantry": 0, "nap": 0}
 ## Desks charged while something else held the game (Game.offer_desk), offered in turn.
 var desk_waiting: Array[bool] = []
 var parcels_opened := 0
+var takeouts_opened := 0
+var pantries_used := 0
 var rooms_won := 0
 var rooms_lost := 0
 var _labels: Node2D
@@ -148,7 +183,12 @@ func _ready() -> void:
 		"parcel": {"first": PARCEL_FIRST, "every": game.rules.seconds_between("parcel", PARCEL_EVERY)},
 		"room": {"first": ROOM_FIRST, "every": game.rules.seconds_between("room", ROOM_EVERY)},
 		"desk": {"first": DESK_FIRST, "every": game.rules.seconds_between("desk", DESK_EVERY)},
+		"pantry": {"first": PANTRY_FIRST, "every": PANTRY_EVERY},
+		"nap": {"first": NAP_FIRST, "every": NAP_EVERY},
 	}
+	# No 外卖 on 奶茶断供's days: it is the only thing that holds a 珍珠奶茶.
+	if game.rules.parcels_heal():
+		plans["takeout"] = {"first": TAKEOUT_FIRST, "every": TAKEOUT_EVERY}
 	for kind: String in plans:
 		plans[kind]["next"] = plans[kind]["first"]
 
@@ -196,6 +236,33 @@ func tick(delta: float) -> void:
 					_remove(i)
 			"room":
 				if _tick_room(thing, distance, delta):
+					_remove(i)
+			"takeout":
+				if distance <= PARCEL_REACH:
+					takeouts_opened += 1
+					Sound.play("pick")
+					Effects.poof(game, thing["at"], GLOW_COLORS["takeout"])
+					game.drop(Pickup.Kind.HEAL, thing["at"], 1)
+					_remove(i)
+				elif _wait(thing, false, delta):
+					_remove(i)
+			"nap":
+				if distance <= PARCEL_REACH:
+					Effects.poof(game, thing["at"], GLOW_COLORS["nap"])
+					game.take_nap(NAP_SECONDS)
+					_remove(i)
+				elif _wait(thing, false, delta):
+					_remove(i)
+			"pantry":
+				var in_pantry := distance <= PANTRY_RADIUS
+				if _stand(thing, in_pantry, delta) >= PANTRY_CHARGE:
+					pantries_used += 1
+					Sound.play("pick")
+					Effects.ring(game, thing["at"], PANTRY_RADIUS, GLOW_COLORS["pantry"])
+					Effects.callout(game, game.player.position, tr("续上了！移速 +%d%% · %d 秒") % [roundi((PANTRY_SPEED - 1.0) * 100.0), roundi(PANTRY_SECONDS)], GLOW_COLORS["pantry"], 15)
+					game.player.rush(PANTRY_SPEED, PANTRY_SECONDS)
+					_remove(i)
+				elif _wait(thing, in_pantry, delta):
 					_remove(i)
 
 
@@ -300,24 +367,12 @@ func _open_parcel(parcel: Dictionary) -> void:
 	drop_loot(parcel["at"])
 
 
-## A parcel's stars (PARCEL_XP) and one thing from PARCEL_LOOT, drawn by its weights, side by side
+## A parcel's stars (PARCEL_XP) and its magnet (PARCEL_LOOT's one thing since 0.8.17), side by side
 ## `at`; which thing it was. A parcel's (and 0.3.0–0.3.38 a landmark checked in at's too).
 func drop_loot(at: Vector2) -> String:
-	game.drop(Pickup.Kind.XP, at + Vector2(-8.0, 0.0), PARCEL_XP + PARCEL_XP_PER_MINUTE * floori(game.elapsed / 60.0))
-	at += Vector2(8.0, 0.0)
-	var weights := PackedFloat32Array()
-	for entry: Array in PARCEL_LOOT:
-		# No 珍珠奶茶 on 奶茶断供's days (Rules, 0.4.5).
-		weights.append(0.0 if entry[0] == "heal" and not game.rules.parcels_heal() else entry[1])
-	var kind: String = PARCEL_LOOT[game.object_rng.rand_weighted(weights)][0]
-	match kind:
-		"heal":
-			game.drop(Pickup.Kind.HEAL, at, 1)
-		"magnet":
-			game.drop(Pickup.Kind.MAGNET, at, 1)
-		"nap":
-			game.drop(Pickup.Kind.NAP, at, 1)
-	return kind
+	# No stars with it since 0.8.17 (the user: 快递只有磁铁; PARCEL_XP + PARCEL_XP_PER_MINUTE a minute before).
+	game.drop(Pickup.Kind.MAGNET, at, 1)
+	return "magnet"
 
 
 ## One `kind` coming by the player on its clock (plans): a parcel falls, a room or a desk turns up
@@ -344,13 +399,15 @@ static func _radius_of(kind: String) -> float:
 			return ROOM_RADIUS
 		"desk":
 			return DESK_RADIUS
+		"pantry":
+			return PANTRY_RADIUS
 	return PARCEL_SIZE / 2.0
 
 
 ## Lays a `kind` down at `at` with its picture, and returns it; a parcel waits on the plane
 ## (_come, "aloft") till it's let go over there (_let_go).
 func _add(kind: String, golden: bool, at: Vector2) -> Dictionary:
-	var waits: float = {"parcel": PARCEL_WAITS, "room": ROOM_WAITS, "desk": DESK_WAITS}[kind]
+	var waits: float = {"parcel": PARCEL_WAITS, "room": ROOM_WAITS, "desk": DESK_WAITS, "takeout": TAKEOUT_WAITS, "pantry": PANTRY_WAITS, "nap": NAP_WAITS}[kind]
 	var thing := {"kind": kind, "at": at, "held": 0.0, "golden": golden, "state": "idle", "left": 0.0,
 		"elites": [], "expires": waits}
 	if kind == "parcel":
@@ -369,6 +426,15 @@ func _add(kind: String, golden: bool, at: Vector2) -> Dictionary:
 			size = DESK_SIZE
 			if golden:
 				sprite.modulate = GOLD
+		"takeout":
+			sprite = Art.sprite("takeout", TAKEOUT_SIZE)
+			size = TAKEOUT_SIZE
+		"nap":
+			sprite = Art.sprite("nap", NAP_SIZE)
+			size = NAP_SIZE
+		"pantry":
+			sprite = Art.sprite("pantry", PANTRY_SIZE)
+			size = PANTRY_SIZE
 	# The glow (GLOW_SCALE): over the rings drawn on this node, under the thing (added first, same z).
 	var halo := Sprite2D.new()
 	halo.texture = Pickup.halo_texture()
@@ -481,6 +547,7 @@ func _draw() -> void:
 	if game.state == Game.State.TITLE:
 		return
 	var reach := game.view_half() + Vector2.ONE * (DESK_RADIUS + 40.0)
+	# The parcel's label first: 外卖 and 茶水间 have theirs under the same match below.
 	for thing in _things:
 		var offset: Vector2 = thing["at"] - game.player.position
 		if absf(offset.x) > reach.x or absf(offset.y) > reach.y:
@@ -492,7 +559,18 @@ func _draw() -> void:
 					_draw_drop(thing)
 				# Nothing on the ground while it's still on the plane (0.8.11).
 				elif thing["state"] == "down" and offset.length() <= PARCEL_LABEL_REACH:
-					_label(thing["at"], PARCEL_SIZE * 0.5 + 12.0, tr("快递 · 碰一下就开") + "\n" + tr("必有经验，还有奶茶 / 磁铁 / 午休之一"), Color("a8743a"))
+					_label(thing["at"], PARCEL_SIZE * 0.5 + 12.0, tr("快递 · 碰一下就开") + "\n" + tr("一块磁铁"), Color("a8743a"))
+			"nap":
+				if offset.length() <= PARCEL_LABEL_REACH:
+					_label(thing["at"], NAP_SIZE * 0.5 + 12.0, tr("午休 · 碰一下") + "\n" + tr("所有怪停 %d 秒") % roundi(NAP_SECONDS), Color("a8743a"))
+			"takeout":
+				if offset.length() <= PARCEL_LABEL_REACH:
+					_label(thing["at"], TAKEOUT_SIZE * 0.5 + 12.0, tr("外卖 · 碰一下就拿") + "\n" + tr("一杯珍珠奶茶"), Color("c2527f"))
+			"pantry":
+				if not _blink_off(thing):
+					_draw_ring(thing["at"], PANTRY_RADIUS, thing["held"] / PANTRY_CHARGE, PANTRY_INK, GLOW_COLORS["pantry"].lightened(0.5))
+				_label(thing["at"], PANTRY_RADIUS, tr("茶水间 · 接水 %d/%d") % [floori(thing["held"]), roundi(PANTRY_CHARGE)] + "\n" \
+					+ tr("站满 %d 秒，移速 +%d%% 持续 %d 秒") % [roundi(PANTRY_CHARGE), roundi((PANTRY_SPEED - 1.0) * 100.0), roundi(PANTRY_SECONDS)], PANTRY_INK)
 			"room":
 				_draw_room(thing)
 			"desk":

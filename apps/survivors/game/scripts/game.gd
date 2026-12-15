@@ -126,9 +126,6 @@ const STAR_MERGE_RADIUS := 48.0
 ## 奶茶改成只有 boss 掉落，回血改成 20); until then 1.2% of regular kills did too, about 9 a run in
 ## the live data's median run on top of the bosses', and each healed 30.
 const HEAL_AMOUNT := 20.0
-## XP for the first level-ups, cheaper than the curve in xp_to_next() (5, 11, 17, 23) so a new run
-## gets its first upgrades quickly; from level 5 on the curve applies.
-const EARLY_LEVEL_XP := [3, 7, 13, 20]
 ## A magnet pulls in the stars on screen (since .48; every star on the map before, so each one
 ## could bank several level-ups). Until .32 any kill dropped one 0.4% of the time and every boss
 ## dropped one: about 13 a run, the user felt the run kept leveling up in bursts. Since then only
@@ -954,8 +951,8 @@ func _kill(enemy: Enemy) -> void:
 		player.rerolls += BOSS_REROLLS
 		get_tree().create_timer(BOSS_PICK_DELAY, false).timeout.connect(_pick_after_cut_in.bind(
 			Spawner.ENEMY_TYPES[enemy.type_name]["art"], tr("%s被干掉了！") % boss_name,
-			tr("OKR 完成，多选一次，刷新 +1") if okr else tr("选一个带走，刷新 +1"), tr("%s被干掉了") % boss_name,
-			tr("OKR 完成") if okr else ""))
+			tr("赶上 DDL，多选一次，刷新 +1") if okr else tr("选一个带走，刷新 +1"), tr("%s被干掉了") % boss_name,
+			tr("赶上 DDL") if okr else ""))
 		# No 珍珠奶茶 from a boss since .99 (the user: 奶茶放到快递里面，boss 不用了): it comes in the
 		# parcels on the ground (MapObjects) instead; .48–.98 every boss dropped one.
 	# Regular kills drop no 珍珠奶茶 since .48, only now and then a magnet or a 午休 (a 红包 too
@@ -963,8 +960,7 @@ func _kill(enemy: Enemy) -> void:
 	else:
 		if _rare_drop_due(MAGNET_DROP_CHANCE, MAGNET_FROM_LEVEL):
 			_drop(Pickup.Kind.MAGNET, enemy.position + Vector2(6, 0), 1)
-		if _rare_drop_due(NAP_DROP_CHANCE, NAP_FROM_LEVEL):
-			_drop(Pickup.Kind.NAP, enemy.position + Vector2(-6, 0), 1)
+		# No 午休 from kills since 0.8.17 (the user: 小怪的午休去掉): only the map's (MapObjects "nap").
 	# Freed only once the grid no longer references it (next rebuild); until then queries skip
 	# it via `dead`. Freeing now would leave a dangling entry for anything that queries before
 	# the next rebuild.
@@ -1197,22 +1193,23 @@ func _collect(pickup: Pickup) -> void:
 					other.attract()
 			announce("磁铁！屏幕里的星星都飞过来了")
 		Pickup.Kind.NAP:
-			_take_nap()
+			take_nap()
 
 
 ## A 午休 (NAP_SECONDS): every enemy on the map stops where it is, bosses for the whole time too,
 ## and the ones that turn up before it's over (spawn_enemy).
-func _take_nap() -> void:
+## `seconds` is the map's 午休's (MapObjects.NAP_SECONDS, 0.8.17); a dropped one's is NAP_SECONDS.
+func take_nap(seconds: float = NAP_SECONDS) -> void:
 	naps += 1
-	nap_left = NAP_SECONDS
+	nap_left = maxf(nap_left, seconds)
 	for enemy in enemies:
-		enemy.stun(NAP_SECONDS, 1.0)
+		enemy.stun(seconds, 1.0)
 		if enemy.is_elite:
 			# Off to the upper right: straight above are its speech bubble and health bar.
 			Effects.callout(self, enemy.position + Vector2(enemy.radius + 8.0, -enemy.radius), "Zzz", Art.BLUE, 13)
 	Sound.play("standup")
 	Effects.ring(self, player.position, view_half().length(), Art.BLUE)
-	announce(tr("午休！所有怪定住 %d 秒") % roundi(NAP_SECONDS))
+	announce(tr("午休！所有怪定住 %d 秒") % roundi(seconds))
 	say(REACTIONS["nap"])
 
 
@@ -1228,19 +1225,20 @@ func dps_of(source: String) -> float:
 ## so a player who picks up nine stars in ten reaches about 20 by 5:00, 28 by 6:30, 45 by 10:00
 ## (35 with the old curve). 8.5 since 0.3.28 (the user, after a live clear at 46 by 10:00: 升级改慢一点，
 ## 10min 40 级): the same stars reach about 40 by 10:00. .33–0.3.21 it got 10 steeper still from level 10 (the user then found
-## the level-ups too frequent; + max(0, level - 20) * 4 before that).
+## the level-ups too frequent; + max(0, level - 20) * 4 before that). The first four level-ups are
+## on the line too since 0.8.17 (the user: 升级改成完全线性): 5 / 14 / 22 / 31, where they took
+## 3 / 7 / 13 / 20 (EARLY_LEVEL_XP) so a new run got its first upgrades quickly.
 func xp_to_next() -> int:
 	return xp_needed(level)
 
 
 ## XP from `at_level` to the next, as xp_to_next() (static so the 官网 can list the curve).
-const XP_PER_LEVEL := 8.5
+# 8.0 and a first level of 4 since 0.8.17 (the user: 整体升级要的经验稍微调低一点点; 8.5 and 5 before).
+const XP_PER_LEVEL := 8.0
 
 
 static func xp_needed(at_level: int) -> int:
-	if at_level <= EARLY_LEVEL_XP.size():
-		return EARLY_LEVEL_XP[at_level - 1]
-	return 5 + roundi((at_level - 1) * XP_PER_LEVEL)
+	return 4 + roundi((at_level - 1) * XP_PER_LEVEL)
 
 
 func add_xp(amount: int) -> void:
@@ -1471,6 +1469,7 @@ func _record_given_up() -> void:
 		# screen follows; not awaited: it finishes on the Cloud node, which outlives the scene.
 		if Leaderboard.record_run(self, past_ten) and Leaderboard.online() and Leaderboard.has_name():
 			Leaderboard.submit()
+		RunHistory.record(self, "quit")
 
 
 ## Leaves the title screen. After the 出发 page's demo the run starts on a fresh scene, as 再来一局
@@ -1715,6 +1714,7 @@ func _end_run() -> void:
 	# A run that lasted a minute (.96) goes on its job's board (Leaderboard; the result screen sends
 	# it, and asks for a 昵称 first when there is none).
 	Leaderboard.record_run(self, past_ten)
+	RunHistory.record(self, "full" if full_hour() else "died")
 	get_tree().paused = true
 	# Before the run's data goes out and the result screen is built: both list what it earned.
 	achievements.finish()

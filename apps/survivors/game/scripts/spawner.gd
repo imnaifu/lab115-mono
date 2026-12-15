@@ -102,8 +102,13 @@ const ENEMY_TYPES := {
 	"small_req": {"name": "小需求", "art": "small_req", "size": 24.0, "color": Color("ffd25e"),
 		"hp": 13.0, "speed": 38.0, "damage": 6.0, "xp": 1, "radius": 6.0},
 	# 进度汇报 since 0.8.8 (日报 before: daily reports are a China thing; status updates are everywhere).
-	"kpi": {"name": "KPI", "art": "kpi", "size": 28.0, "color": Color("ff5d5d"),
+	# OKR since 0.8.17 (the user: kpi 小怪改成 okr 吧; KPI until then: the id and the picture's file keep it).
+	"kpi": {"name": "OKR", "art": "kpi", "size": 28.0, "color": Color("ff5d5d"),
 		"hp": 39.0, "speed": 35.0, "damage": 10.0, "xp": 3, "radius": 6.0, "knockback_resist": 0.5},
+	# 线上故障 (0.8.17, the user: 加个名字类似叫 outage 的小怪，7:30 后出现): quick for its weight, from
+	# 7:30. Its health is the 7:30 mix's average (69), so adding it leaves the health coming in as it was.
+	"outage": {"name": "线上故障", "art": "outage", "size": 32.0, "color": Color("ff5d5d"),
+		"hp": 70.0, "speed": 40.0, "damage": 14.0, "xp": 5, "radius": 8.0, "knockback_resist": 0.5},
 	"traffic_flood": {"name": "DDoS 攻击", "art": "ddos", "size": 38.0, "color": Color("4a3f6b"),
 		"hp": 117.0, "speed": 26.0, "damage": 15.0, "xp": 6, "radius": 9.0, "knockback_resist": 0.6},
 	# 伦敦 (.37): its crowd and its queue ring.
@@ -200,6 +205,7 @@ const QUIPS := {
 	"ghost": ["200 OK", "页面已恢复"],
 	"techdebt": ["TODO: 下个迭代重构", "能跑就别动"],
 	"server": ["已提交", "下周再写"],
+	"outage": ["已回滚", "复盘会见"],
 	"small_req": ["已排期", "就改一行"],
 	"kpi": ["超额完成", "明年翻倍"],
 	"traffic_flood": ["IP 已封", "限流成功"],
@@ -234,7 +240,7 @@ const WAVES := [
 	{"until": 390.0, "mix": {"mail": 1, "meeting": 2, "kpi": 2, "ghost": 2, "techdebt": 3, "traffic_flood": 1}},
 	{"until": 420.0, "mix": {"meeting": 2, "kpi": 2, "ghost": 2, "techdebt": 3, "traffic_flood": 2}},
 	{"until": 450.0, "mix": {"meeting": 2, "kpi": 1, "ghost": 2, "techdebt": 3, "traffic_flood": 1, "server": 1}},
-	{"until": 600.0, "mix": {"mail": 2, "kpi": 2, "ghost": 2, "techdebt": 2, "traffic_flood": 1, "server": 2}},
+	{"until": 600.0, "mix": {"mail": 2, "kpi": 2, "ghost": 2, "techdebt": 2, "traffic_flood": 1, "server": 2, "outage": 1}},
 ]
 
 ## The rings of regular enemies, sorted by time (each map may swap in its own, RING_SWAPS). The

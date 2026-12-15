@@ -130,7 +130,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.8.16"
+const VERSION := "0.8.17"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.
@@ -426,6 +426,8 @@ func _summary(result: String) -> Dictionary:
 		"boss_rolls": _game.spawner.boss_rolls().left(MAX_TEXT),
 		"weather": _game.spawner.weather["id"],
 		"parcels": _game.map_objects.parcels_opened,
+		"takeouts": _game.map_objects.takeouts_opened,
+		"pantries": _game.map_objects.pantries_used,
 		# Come down this run, opened or not (0.4.6: on the clock, gone unopened after 30 seconds).
 		"parcels_dropped": _game.map_objects.appeared["parcel"],
 		"rooms_won": _game.map_objects.rooms_won,

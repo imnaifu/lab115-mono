@@ -17,15 +17,17 @@ const ALL := ["sv"]
 ## The deleted maps' weathers (their MAP_EVENT), in the order the maps were listed in (伦敦, 西雅图,
 ## 新加坡, 北京): Spawner draws from weathers() with the day's seed, so the order is kept and a day
 ## draws the weather it did before the maps went.
+# 突发事件 since 0.8.17 (the user: 天气 改成突发事件，大裁员是一个): the same four underneath with
+# office names (大雾, 下雨, 热浪, 狂风 until then); ids, play and pictures unchanged.
 const OLD_MAP_WEATHERS := [
-	{"id": "fog", "at": 300.0, "seconds": 20.0, "text": "起大雾了！看不远，怪也走得慢",
-		"name": "大雾", "hint": "只看得清身边，怪也走得慢"},
-	{"id": "rain", "at": 300.0, "seconds": 20.0, "text": "下雨了！水坑里走不快",
-		"name": "下雨", "hint": "水坑里走不快，把怪引进去"},
-	{"id": "heat", "at": 300.0, "seconds": 20.0, "text": "热浪来了！地面烫脚，别踩红色的地方",
-		"name": "热浪", "hint": "红色的地面烫人也烫怪，别踩，把怪引上去"},
-	{"id": "sandstorm", "at": 300.0, "seconds": 20.0, "text": "狂风来了！风往东刮，站稳了",
-		"name": "狂风", "hint": "风往东刮，逆风走慢"},
+	{"id": "fog", "at": 300.0, "seconds": 20.0, "text": "全楼停电！看不远，怪也走得慢",
+		"name": "全楼停电", "hint": "只看得清身边，怪也走得慢"},
+	{"id": "rain", "at": 300.0, "seconds": 20.0, "text": "茶水间漏水了！水坑里走不快",
+		"name": "茶水间漏水", "hint": "水坑里走不快，把怪引进去"},
+	{"id": "heat", "at": 300.0, "seconds": 20.0, "text": "空调坏了！地面烫脚，别踩红色的地方",
+		"name": "空调坏了", "hint": "红色的地面烫人也烫怪，别踩，把怪引上去"},
+	{"id": "sandstorm", "at": 300.0, "seconds": 20.0, "text": "下班高峰！人流往东挤，站稳了",
+		"name": "下班高峰", "hint": "人流往东挤，逆着走慢"},
 ]
 static var current: GDScript = BayArea
 static var current_id := "sv"

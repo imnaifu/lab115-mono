@@ -90,6 +90,8 @@ const FOOTPRINT_DEPTH := 24.0
 const SOLID_CELL := 64.0
 const SOLID_PAD := 20.0
 const TRUNK := Vector2(8.0, 7.0)
+## How deep a campus scene's solid foot is (a desk, a ping-pong table: SOLID_SCENERY).
+const SCENE_FOOT_DEPTH := 8.0
 ## Buildings bunch up round the check-in landmarks and thin out away from them (.39, the user's
 ## call): a block's density is 1 on a landmark's block and the ring round it, DENSITY_FALLOFF of
 ## that on the next ring, 0 farther out. A dense block is rarely a park and its buildings stand
@@ -134,12 +136,16 @@ var _stamp_blocks: Array[Vector2i] = []
 ## Whether the current map is open ground (OPEN_GROUND), and its edge (BOUNDS), or null for a map
 ## bounded by its sea. Read off the map's script, since only open maps have them.
 var _open_ground := false
+## Whether what stands on a lawn (its building, trees, campus scenery) is solid: always but on open
+## ground, and there too when the map says so (SOLID_SCENERY, 硅谷 since 0.8.17).
+var _solid_lawns := true
 var _bounds: Variant = null
 
 
 func _ready() -> void:
 	var constants: Dictionary = Maps.current.get_script_constant_map()
 	_open_ground = constants.get("OPEN_GROUND", false)
+	_solid_lawns = not _open_ground or constants.get("SOLID_SCENERY", false)
 	_bounds = constants.get("BOUNDS", null)
 
 
@@ -694,9 +700,10 @@ func _populate(block: Vector2i) -> Dictionary:
 				if _clear_of(spot, scene_spots):
 					break
 				spot = Vector2(rng.randf_range(lawn_left, inner_right), rng.randf_range(lawn_top + 40.0, lawn_bottom))
-			# On open ground trees are scenery to walk past, never in the way (.52: 哪里都能走).
+			# On open ground trees were scenery to walk past, never in the way (.52: 哪里都能走), until
+			# the map made its lawns solid (_solid_lawns).
 			if not Maps.current.is_water(spot):
-				_place_tree(content, tree, spot, not _open_ground)
+				_place_tree(content, tree, spot, _solid_lawns)
 	return content
 
 
@@ -813,15 +820,23 @@ func _place_campus_scenes(content: Dictionary, rng: RandomNumberGenerator, const
 			continue
 		used.append(art)
 		spots.append(spot)
-		content["nodes"].append(_place_art(art, Maps.current.HEIGHTS[art], spot, true))
+		var scene := _place_art(art, Maps.current.HEIGHTS[art], spot, not _solid_lawns)
+		content["nodes"].append(scene)
+		if _solid_lawns:
+			# Solid at its foot, as a building is at its front wall: the strip its drawing stands on.
+			var width := scene.texture.get_width() * scene.scale.x * (1.0 - 2.0 * ART_INSET)
+			var foot := Rect2(spot.x - width / 2.0, spot.y - SCENE_FOOT_DEPTH, width, SCENE_FOOT_DEPTH)
+			content["solids"].append(foot)
+			_file_solid(foot, true)
 	return spots
 
 
 ## A smaller building on the lawn behind the row (0.8.11, where a company's big logo stood since
 ## 0.8.2; the user: 大厂那些标都去掉，分辨率太低了，加一些办公楼，小房子之类的), on LAWN_BUILDING_CHANCE of
 ## the blocks: one of LAWN_BUILDINGS at LAWN_BUILDING_SCALE, somewhere in `area` clear of the
-## lawn's scenery, its feet low enough that it stays on the lawn. On open ground (硅谷) it blocks
-## nothing, like the trees there (.52, the user: 哪里都能走): you walk behind it and it fades.
+## lawn's scenery, its feet low enough that it stays on the lawn. On open ground (硅谷) it blocked
+## nothing until 0.8.17, like the trees there (.52, the user: 哪里都能走); now its base is solid
+## (_solid_lawns): you walk behind it and it fades, but not through it.
 ## Draws from `rng` as the logo did, chance, kind, then the spot and its retries, so the lawn's
 ## bushes and trees after it fall where they did.
 func _place_lawn_building(content: Dictionary, rng: RandomNumberGenerator, constants: Dictionary, area: Rect2, spots: Array[Vector2]) -> void:
@@ -844,7 +859,7 @@ func _place_lawn_building(content: Dictionary, rng: RandomNumberGenerator, const
 		return
 	feet.x = clampf(feet.x, area.position.x + size.x * 0.3, area.end.x - size.x * 0.3)
 	spots.append(feet)
-	_place_structure(content, spec, texture, size, feet, [], not _open_ground, _roof_brand(spec, feet, constants))
+	_place_structure(content, spec, texture, size, feet, [], _solid_lawns, _roof_brand(spec, feet, constants))
 
 
 ## The company whose sign goes on a lawn building's roof ("" for none): on the map's

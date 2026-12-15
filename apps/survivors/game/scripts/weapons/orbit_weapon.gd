@@ -44,15 +44,20 @@ const IDLE_RADIUS := 30.0
 const IDLE_SPIN := 2.2
 ## How fast a wall flies at its target, pixels per second.
 const SPEED := 260.0
-const WALL_RADIUS := 11.0
-const WALL_RADIUS_PER_HARDER := 3.0
+## Smaller to start with and growing a third as fast since 0.8.17 (the user: 防火墙初始小一点，后面变太大了;
+## 11 and +3 a 更硬 until then, so ten of them made a wall 3.7 times the size), and no bigger than
+## MAX_WALL_SCALE however many 更硬 are taken.
+const WALL_RADIUS := 9.0
+const WALL_RADIUS_PER_HARDER := 1.0
+const MAX_WALL_SCALE := 2.0
 ## Seconds between one wall's slams, times the player's cooldown (冷却 now counts for the walls too,
 ## as for every other weapon). Set by a firewall-only probe to keep the damage a second of .79,
 ## when an enemy could be hurt once every 1.8 s by each wall (HIT_GAP) and a wall rested 0.43 s
 ## after each target.
 ## 0.4 since 0.3.34 (the user, walls hitting one enemy only now: 撞击间隔缩短一点 → 0.4; 0.5 before).
 const ATTACK_GAP := 0.4
-const SIZE := 18.0
+## Drawn in step with WALL_RADIUS (18 while that was 11).
+const SIZE := 15.0
 const EVOLVED_COUNT := 6
 const EVOLVED_STUN := 0.4
 ## How close to its place by the player a wall back from a slam must come before it may go again.
@@ -81,7 +86,7 @@ var _last_launch := -INF
 static func branch_stats(more: int, harder: int) -> Dictionary:
 	return {"count": BASE_WALLS + more, "damage": BASE_DAMAGE + DAMAGE_PER_HARDER * harder,
 		"radius": BASE_GUARD_RADIUS + GUARD_PER_UPGRADE * (more + harder),
-		"size": 1.0 + WALL_RADIUS_PER_HARDER * harder / WALL_RADIUS}
+		"size": minf(1.0 + WALL_RADIUS_PER_HARDER * harder / WALL_RADIUS, MAX_WALL_SCALE)}
 
 
 func _init() -> void:

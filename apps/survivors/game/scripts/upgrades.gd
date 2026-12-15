@@ -42,12 +42,14 @@ const JOB_WEAPON_LEVELS := [3, 6, 10, 15, 20, 25]
 ## bonuses +0 / 3 / 6 / 9 / 15% (were +0 / 4 / 8 / 12 / 20%). A common card gives what it did.
 ## Odds of at least one blue-or-better card in three: luck 0 30% → 20%, 50 53% → 29%, 100 72% →
 ## 39%, 170 88% → 54%; a stat passive card at luck 50 gives about ×1.07 its common step (×1.17).
+## 0.8.17 (the user: 调低，普通到 80%): 80 / 14.6 / 3.9 / 1.2 / 0.3, the rarer four shrunk alike
+## (74 / 19 / 5 / 1.6 / 0.4 until then).
 const RARITIES := [
-	{"id": "common", "name": "普通", "colour": "白色", "weight": 74.0, "scale": 1.0, "bonus": 0.0},
-	{"id": "uncommon", "name": "优秀", "colour": "绿色", "weight": 19.0, "scale": 1.15, "bonus": 0.03},
-	{"id": "rare", "name": "稀有", "colour": "蓝色", "weight": 5.0, "scale": 1.3, "bonus": 0.06},
-	{"id": "epic", "name": "史诗", "colour": "紫色", "weight": 1.6, "scale": 1.45, "bonus": 0.09},
-	{"id": "legendary", "name": "传说", "colour": "橙色", "weight": 0.4, "scale": 1.75, "bonus": 0.15},
+	{"id": "common", "name": "普通", "colour": "白色", "weight": 80.0, "scale": 1.0, "bonus": 0.0},
+	{"id": "uncommon", "name": "优秀", "colour": "绿色", "weight": 14.6, "scale": 1.15, "bonus": 0.03},
+	{"id": "rare", "name": "稀有", "colour": "蓝色", "weight": 3.9, "scale": 1.3, "bonus": 0.06},
+	{"id": "epic", "name": "史诗", "colour": "紫色", "weight": 1.2, "scale": 1.45, "bonus": 0.09},
+	{"id": "legendary", "name": "传说", "colour": "橙色", "weight": 0.3, "scale": 1.75, "bonus": 0.15},
 ]
 ## What each point of luck adds to a rarer tier's chance, per tier, compounding (luck_factor).
 ## 0.005 since .97 (the user's plan C), 0.01 before.
@@ -96,7 +98,7 @@ const WEAPONS := {
 	"drone": {"name": "无人机", "art": "drone", "behavior": "bomber", "type": "summon",
 		"levels": ["飞到怪最多的地方扔炸弹，炸一片", "多一架无人机", "伤害 +3，炸得更大", "伤害 +3", "多一架，炸得更大"]},
 	"outsource": {"name": "外包团队", "art": "outsourcing", "behavior": "squad", "type": "summon",
-		"levels": ["招 1 个外包站在你身边，附近的怪会先去打他；被打倒几秒后重新招人", "多招 1 个", "更抗揍，伤害 +3", "多招 1 个", "更抗揍，伤害 +3"]},
+		"levels": ["招 1 个外包站在你身边，附近的怪会先去打他；被打倒几秒后重新招人", "多招 1 个", "更抗揍", "多招 1 个", "更抗揍"]},
 }
 
 ## A weapon at full level evolved at the next year-end bonus while the player carried its passive
@@ -157,7 +159,7 @@ const PASSIVES := {
 ## MAX_STATS_SHOWN of the ones that change (its text already sums up the step), so five narrow
 ## cards side by side still fit.
 const WEAPON_STAT_NAMES := {"damage": "伤害", "count": "数量", "rows": "横线", "columns": "竖线", "pierce": "穿透", "radius": "范围",
-	"range": "长度", "arc": "角度", "times": "次数", "speed": "速度", "size": "大小", "duration": "持续", "cooldown": "间隔"}
+	"range": "长度", "arc": "角度", "times": "次数", "speed": "速度", "size": "大小", "duration": "持续", "cooldown": "间隔", "health": "生命"}
 const MAX_STATS_SHOWN := 2
 ## The number each table perk's card shows (Perks.effect), which a rarer card makes better.
 const PERK_STAT_NAMES := {"stock": "每分钟伤害", "scapegoat": "反伤", "cost_cut": "爆炸几率", "open_source": "炮台几率",
@@ -613,6 +615,9 @@ func numbers(choice: Dictionary) -> String:
 				# is only ever a new card if it was taken away, as tests do).
 				after = branch_stats(weapon_id, 0, 0) if BRANCHES.has(weapon_id) else weapon_stats(weapon_id, next_level)
 				if next_level == 1:
+					# 外包团队 deals none (0.8.17): its card says how much a worker can take.
+					if not after.has("damage"):
+						return _step("生命", "", _shown_stat("health", after["health"], bonus_after))
 					return _step("伤害", "", _shown_stat("damage", after["damage"], bonus_after))
 				before = weapon_stats(weapon_id, next_level - 1)
 			var parts := PackedStringArray()
@@ -656,7 +661,7 @@ static func weapon_stats(weapon_id: String, weapon_level: int) -> Dictionary:
 		"zone":
 			return {"damage": ZoneWeapon.DAMAGE[i], "count": ZoneWeapon.COUNT[i], "radius": ZoneWeapon.RADIUS[i]}
 		"squad":
-			return {"damage": SquadWeapon.DAMAGE[i], "count": SquadWeapon.COUNT[i]}
+			return {"health": SquadWeapon.WORKER_HP[i], "count": SquadWeapon.COUNT[i]}
 		"ricochet":
 			return {"damage": RicochetWeapon.DAMAGE[i], "count": RicochetWeapon.BOUNCES[i], "cooldown": RicochetWeapon.COOLDOWN[i]}
 	return {}

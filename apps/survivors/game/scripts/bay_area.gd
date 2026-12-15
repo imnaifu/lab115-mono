@@ -60,6 +60,11 @@ const CAMPUS_DISTRICT := "campus"
 ## City.BLOCK × (0.5, 0.45) = (280, 180).
 ## Only the check-in landmarks stand (no rows of buildings), and trees don't block (City, .52).
 const OPEN_GROUND := true
+## What stands on the lawns is in the way since 0.8.17 (the user: 房子树什么的加上不能穿过; .52–0.8.16
+## 哪里都能走, the lawn's buildings, trees and campus scenery only drawn): a building's base, a
+## tree's trunk and a scene's foot push bodies out (City.resolve), enemies walk round them, a
+## boss's charge and shots stop at them. Bushes and flowers stay scenery.
+const SOLID_SCENERY := true
 ## The part of the world the 官网's map drawing shows (tools/dump_compendium.gd): the old square,
 ## the HQ in the middle and the four corner landmarks (the minimap showed it until .44).
 const OVERVIEW := Rect2(-1520.0, -1620.0, 3600.0, 3600.0)

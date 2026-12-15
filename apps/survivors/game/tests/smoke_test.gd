@@ -12,6 +12,8 @@ extends SceneTree
 ## seconds and screenshot it), --window=WxH (window size, e.g. 405x720 to see a phone held upright),
 ## --lang=zh|en (UI language for this run, instead of the saved or system one),
 ## --teleport=X,Y (start the run at that world position, to look at a district),
+## --corner=SECONDS (with --shots and --all-weapons, set the screensaver's corner blast off then and
+## screenshot the frames after it),
 ## --handheld (behave as on a phone, e.g. with --window=405x720 to see it held upright),
 ## --orientation=portrait|landscape (a phone's Settings choice for this run, not saved),
 ## --sound (play the sound effects and music; off by default, since nobody listens to a test run
@@ -30,7 +32,7 @@ extends SceneTree
 ## starting weapon alone does), --hold-hp=R (keep the player's health at that share of the maximum, e.g. 0.2 to look at the
 ## low-health bar; they can't die), --job=coder|pm|designer|ops|data_scientist (play as that job; not saved), --evolve (start with every weapon the job can carry evolved,
 ## to look at the evolutions),
-## --collection=0|2 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人; 1 was 打卡
+## --collection=0|2|3 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人, 3 历史战绩; 1 was 打卡
 ## until 0.4.0 and is 成就 again now; 3 个人 · 战绩 and 4 个人 · 图鉴 until 0.4.4, when 个人 became one
 ## page; one 收藏 page with 打卡 / 成就 / 图鉴 / 战绩 tabs until .96; 5 the 入职 page, 0.8.11),
 ## --board (with --shots, also screenshot the title's 排行榜 page, .89),
@@ -114,6 +116,8 @@ var _share_started := false
 var _share_saved := false
 ## The 成就 / 个人 tab to screenshot at the title, or -1; and frames it has been open.
 var _collection_tab := -1
+var _corner_at := -1.0
+var _corner_frames := 0
 var _collection_frames := 0
 var _board_page := false
 var _board_frames := 0
@@ -204,6 +208,8 @@ func _initialize() -> void:
 			# --board=total for the 总榜 tab (0.4.3), the day's otherwise.
 			_board_page = true
 			_board_total = value == "total"
+		elif arg.begins_with("--corner="):
+			_corner_at = float(value)
 		elif arg.begins_with("--collection="):
 			_collection_tab = int(value)
 		elif arg == "--save-page":
@@ -249,6 +255,17 @@ func _process(_delta: float) -> bool:
 					if _collection_frames == 0:
 						if _collection_tab < 2:
 							_game.hud._open_awards(_collection_tab)
+						elif _collection_tab == 3:
+							# 历史战绩 (0.8.17) with two made-up runs, the newer one opened. They go into
+							# this machine's save: for the Docker screenshots, whose save is thrown away.
+							Progress.add_run("test0001", {"at": 1797200000, "day": 20800, "job": "coder", "result": "died", "seconds": 754,
+								"level": 31, "kills": 1820, "killer": "bug", "card": "", "rule": "", "turn": 1,
+								"damage": [["enter", 46], ["screensaver", 31], ["drone", 15], ["scapegoat", 8]],
+								"weapons": [["enter", 7], ["screensaver", 5], ["drone", 3], ["outsource", 2]], "passives": [["might", 3], ["armor", 2]], "evolved": []})
+							Progress.add_run("test0002", {"at": 1797100000, "day": 20799, "job": "ops", "result": "quit", "seconds": 312,
+								"level": 14, "kills": 420, "killer": "", "damage": [["firewall", 100]], "weapons": [["firewall", 4]], "passives": [], "evolved": []})
+							_game.hud._history_open["test0001"] = true
+							_game.hud._open_history()
 						elif _collection_tab == 5:
 							# The 入职 page, its 工牌 at its biggest (0.8.11).
 							_game.hud._open_avatar_page("join")
@@ -385,6 +402,21 @@ func _process(_delta: float) -> bool:
 		_worst_frame_ms = maxf(_worst_frame_ms, (now_usec - _last_frame_usec) / 1000.0)
 	_last_frame_usec = now_usec
 
+	# --corner=SECONDS: the screensaver's corner blast at that time of the run (as if a logo had hit
+	# the screen's top left corner), with a shot of each of the next few frames (0.8.17).
+	if _corner_at >= 0.0 and _game.state == Game.State.PLAYING and _game.elapsed >= _corner_at:
+		if _corner_frames == 0:
+			var half := _game.view_half()
+			var logo_weapon := _game.player.get_weapon("screensaver") as BounceWeapon
+			if logo_weapon != null:
+				var logo := BounceWeapon.Logo.new()
+				logo.position = _game.player.position - half + Vector2.ONE * 4.0
+				logo_weapon._on_edge_bounce(logo, half, 12.0)
+		_corner_frames += 1
+		if _corner_frames in [2, 8, 16]:
+			_save_shot("corner_%02d" % _corner_frames)
+		if _corner_frames > 16:
+			_corner_at = -1.0
 	if _shot_dir != "" and _shot_every_frames > 0 and _frames % _shot_every_frames == 0:
 		# Several a second get tenths in their names, or they would overwrite each other.
 		_save_shot("%03ds" % floori(_game.elapsed) if _shot_every_frames >= 60 else "%05.1fs" % _game.elapsed)

@@ -63,7 +63,15 @@ static func add_achievement(id: String) -> void:
 	_save()
 
 
-## Every run kept for 战绩 (until 0.4.4): run id -> its summary (`seconds` among what's in it).
+## A run's summary, saved at once (dropping the oldest past RUNS_KEPT). Kept again since 0.8.17
+## (RunHistory; nothing added any 0.4.4–0.8.16).
+static func add_run(id: String, summary: Dictionary) -> void:
+	_load().set_value("runs", id, summary)
+	_prune_runs()
+	_save()
+
+
+## Every run kept for 战绩: run id -> its summary (RunHistory.record says what's in it).
 static func runs() -> Dictionary:
 	var kept := {}
 	for id in _keys("runs"):

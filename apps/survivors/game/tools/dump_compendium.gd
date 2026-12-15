@@ -43,6 +43,11 @@ func _initialize() -> void:
 		# 0.4.6: each kind on a clock (first, every, how long it waits), none laid out at the start.
 		"map_objects": {"parcel_first": MapObjects.PARCEL_FIRST, "parcel_every": MapObjects.PARCEL_EVERY,
 			"parcel_waits": MapObjects.PARCEL_WAITS,
+			"nap_first": MapObjects.NAP_FIRST, "nap_every": MapObjects.NAP_EVERY, "nap_waits": MapObjects.NAP_WAITS, "nap_seconds": MapObjects.NAP_SECONDS,
+			# 0.8.17: the 外卖 (the 珍珠奶茶's) and the 茶水间.
+			"takeout_first": MapObjects.TAKEOUT_FIRST, "takeout_every": MapObjects.TAKEOUT_EVERY, "takeout_waits": MapObjects.TAKEOUT_WAITS,
+			"pantry_first": MapObjects.PANTRY_FIRST, "pantry_every": MapObjects.PANTRY_EVERY, "pantry_waits": MapObjects.PANTRY_WAITS,
+			"pantry_charge": MapObjects.PANTRY_CHARGE, "pantry_speed": MapObjects.PANTRY_SPEED, "pantry_seconds": MapObjects.PANTRY_SECONDS,
 			"parcel_loot": MapObjects.PARCEL_LOOT, "parcel_xp": MapObjects.PARCEL_XP, "parcel_xp_per_minute": MapObjects.PARCEL_XP_PER_MINUTE,
 			"room_first": MapObjects.ROOM_FIRST, "room_every": MapObjects.ROOM_EVERY, "room_waits": MapObjects.ROOM_WAITS,
 			"room_elites": MapObjects.ROOM_ELITES, "room_seconds": MapObjects.ROOM_SECONDS,
@@ -171,7 +176,7 @@ func _weapon_detail(id: String) -> Dictionary:
 		"orbit":
 			fixed = [["出击", "每面墙扑向离你最近的怪撞一下，只打那一只；撞完要飞回你身边，而且离上一下至少 %s 秒，才能再出" % _num(OrbitWeapon.ATTACK_GAP)],
 				["守护范围", "%s，每升一级 +%s" % [_num(OrbitWeapon.BASE_GUARD_RADIUS), _num(OrbitWeapon.GUARD_PER_UPGRADE)]],
-				["墙的大小", "半径 %s，「更硬」每级 +%s" % [_num(OrbitWeapon.WALL_RADIUS), _num(OrbitWeapon.WALL_RADIUS_PER_HARDER)]],
+				["墙的大小", "半径 %s，「更硬」每级 +%s，最大 %s 倍" % [_num(OrbitWeapon.WALL_RADIUS), _num(OrbitWeapon.WALL_RADIUS_PER_HARDER), _num(OrbitWeapon.MAX_WALL_SCALE)]],
 				["飞行速度", _num(OrbitWeapon.SPEED)]]
 		"guides":
 			fixed = [["出手间隔", "%s 秒画一组" % _num(GuideWeapon.COOLDOWN)], ["每组停留", "间隔的 3/4（%s 秒）" % _num(GuideWeapon.BASE_SECONDS)],
@@ -183,7 +188,7 @@ func _weapon_detail(id: String) -> Dictionary:
 				["每针", "长 %s、宽 %s 的一条线，线上的怪都挨打" % [_num(PokeWeapon.LENGTH), _num(PokeWeapon.WIDTH)]]]
 		"facing":
 			rows = [["伤害", FacingWeapon.DAMAGE], ["每次几份", FacingWeapon.COUNT], ["间隔（秒）", FacingWeapon.COOLDOWN]]
-			fixed = [["方向", "朝面向发出"], ["穿透", "所有怪（0.3.9 起）"], ["飞行速度", _num(FacingWeapon.SPEED)]]
+			fixed = [["方向", "朝面向发出"], ["穿透", "所有怪"], ["飞行速度", _num(FacingWeapon.SPEED)]]
 		"bomber":
 			rows = [["伤害", BomberWeapon.DAMAGE], ["架数", BomberWeapon.COUNT], ["爆炸半径", BomberWeapon.BLAST_RADIUS]]
 			fixed = [["投弹", "每架每 %s 秒一颗，落地前 %s 秒先出影子和红圈" % [_num(BomberWeapon.RELOAD), _num(BomberWeapon.FALL_SECONDS)]],
@@ -212,9 +217,8 @@ func _weapon_detail(id: String) -> Dictionary:
 				_num(ZoneWeapon.LIFETIME), _num(ZoneWeapon.TICK), _percent(1.0 - ZoneWeapon.SLOW)]],
 				["开在哪", "身边 %s 内怪最密的地方" % _num(ZoneWeapon.REACH)]]
 		"squad":
-			rows = [["伤害", SquadWeapon.DAMAGE], ["人数", SquadWeapon.COUNT], ["每人生命", SquadWeapon.WORKER_HP]]
-			fixed = [["引怪", "离外包 %s 内的小怪改打外包（boss 不上当）" % _num(SquadWeapon.LURE_RADIUS)],
-				["还手", "每 %s 秒打一下碰着他的怪" % _num(SquadWeapon.ATTACK_GAP)], ["补人", "被打倒 %s 秒后补上" % _num(SquadWeapon.RESPAWN_SECONDS)]]
+			rows = [["人数", SquadWeapon.COUNT], ["每人生命", SquadWeapon.WORKER_HP]]
+			fixed = [["引怪", "离外包 %s 内的小怪改打外包（boss 不上当）" % _num(SquadWeapon.LURE_RADIUS)], ["补人", "被打倒 %s 秒后补上" % _num(SquadWeapon.RESPAWN_SECONDS)]]
 		"ricochet":
 			rows = [["伤害", RicochetWeapon.DAMAGE], ["弹几次", RicochetWeapon.BOUNCES], ["每次几封", RicochetWeapon.COUNT], ["间隔（秒）", RicochetWeapon.COOLDOWN]]
 			fixed = [["瞄准", "%s 内最近的怪" % _num(RicochetWeapon.RANGE)], ["弹射", "每次跳到 %s 内下一只没挨过的怪" % _num(RicochetWeapon.JUMP_RANGE)],
@@ -625,18 +629,18 @@ func _event_detail(id: String, damage_scale: float) -> String:
 			# Against the open jobs' own walking speeds, so the wind reads as something to lean into.
 			var speeds := Jobs.OPEN.map(func(job_id: String) -> float: return Jobs.data(job_id)["speed"])
 			var walk := _num(speeds.min()) if speeds.min() == speeds.max() else "%s–%s" % [_num(speeds.min()), _num(speeds.max())]
-			return "风一直往东刮：把你和怪都每秒吹走 %s（你自己每秒走 %s）" % [_num(MapEvents.SAND_SPEED), walk]
+			return "人流一直往东挤：把你和怪都每秒带走 %s（你自己每秒走 %s）" % [_num(MapEvents.SAND_SPEED), walk]
 		"rain":
-			return "每 %s 秒在你身边 %s 内开一个水坑（半径 %s–%s，最多同时 %d 个）；在水坑里你和怪都慢 %s；雨停 %s 秒后水坑干" % [
+			return "每 %s 秒在你身边 %s 内开一个水坑（半径 %s–%s，最多同时 %d 个）；在水坑里你和怪都慢 %s；修好 %s 秒后水坑干" % [
 				_num(MapEvents.RAIN_PUDDLE_GAP), _num(MapEvents.RAIN_REACH), _num(MapEvents.RAIN_PUDDLE_RADIUS[0]), _num(MapEvents.RAIN_PUDDLE_RADIUS[1]),
 				MapEvents.RAIN_MAX_PUDDLES, _percent(MapEvents.RAIN_SLOW), _num(MapEvents.RAIN_DRY)]
 		"fog":
-			return "只有身边 %s 内看得清，再往外 %s 慢慢变浓（boss 的红色预警照样看得见）；小怪慢 %s，boss 只慢一半那么多；起雾、散雾各 %s 秒" % [
+			return "只有身边 %s 内看得清，再往外 %s 慢慢变浓（boss 的红色预警照样看得见）；小怪慢 %s，boss 只慢一半那么多；灯灭、灯亮各 %s 秒" % [
 				_num(MapEvents.FOG_CLEAR), _num(MapEvents.FOG_SOFT), _percent(1.0 - MapEvents.FOG_CROWD_SLOW), _num(MapEvents.FOG_FADE)]
 		"heat":
 			# Laid a screen at a time as the player walks (0.5.4); the count over 新加坡's whole map went
 			# with the map (0.8.4).
-			return "热浪一来，走到哪儿，地上就随机铺上烫脚的地面（每局不同，一屏约 %s 块，半径 %s–%s）：先预热 %s 秒（橙色虚线圈，不烫），之后不动，一直烫到热浪结束；站在上面的你和怪每 %s 秒都掉 %s 血（你这边护甲照减）" % [
+			return "空调一坏，走到哪儿，地上就随机铺上烫脚的地面（每局不同，一屏约 %s 块，半径 %s–%s）：先预热 %s 秒（橙色虚线圈，不烫），之后不动，一直烫到修好；站在上面的你和怪每 %s 秒都掉 %s 血（你这边护甲照减）" % [
 				_num(MapEvents.HEAT_PER_SCREEN), _num(MapEvents.HEAT_PATCH_RADIUS[0]), _num(MapEvents.HEAT_PATCH_RADIUS[1]),
 				_num(MapEvents.HEAT_WARM), _num(MapEvents.HEAT_TICK), _hit(MapEvents.HEAT_DAMAGE * damage_scale)]
 	if id != "":

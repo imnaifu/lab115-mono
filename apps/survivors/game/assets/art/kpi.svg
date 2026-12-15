@@ -11,9 +11,9 @@
 </g>
 <path d="M39.5 3.5 L48 2 L46 10.5 Z" fill="#ff5d5d" stroke="#2f3542" stroke-width="2.6" stroke-linejoin="round"/>
 <g fill="none" stroke="#2f3542" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">
-<path d="M17 28 L17 37 M23 28 L17.5 32.5 L23 37"/>
-<path d="M27.5 37 L27.5 28 L31 28 Q34.3 28 34.3 30.6 Q34.3 33.2 31 33.2 L27.5 33.2"/>
-<path d="M40.5 28 L40.5 37 M38 28 L43 28 M38 37 L43 37"/>
+<path d="M19.5 28 Q16 28 16 32.5 Q16 37 19.5 37 Q23 37 23 32.5 Q23 28 19.5 28 Z"/>
+<path d="M27 28 L27 37 M33 28 L27.5 32.5 L33 37"/>
+<path d="M37 37 L37 28 L40.5 28 Q43.8 28 43.8 30.6 Q43.8 33.2 40.5 33.2 L37 33.2 M40 33.2 L44 37"/>
 </g>
 <g stroke="#2f3542" stroke-linecap="round" stroke-linejoin="round">
 <path d="M17 41 L24.5 43.5 M43 41 L35.5 43.5" fill="none" stroke-width="2.6"/>
