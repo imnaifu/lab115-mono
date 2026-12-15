@@ -202,7 +202,7 @@ godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=60 
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --lang=zh --seconds=80 --god --die-at=75 --pause-at=40 --shots=/tmp/shots --shot-every=30
 ```
 
-`--map=` 和截选图页的 `--map-picker` `0.8.4` 随别的地图删了（选目的地页的 `--departures` 更早就没了）。开局马上来一场天气（今天抽到的那种）：`--weather`。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人；`3` 战绩、`4` 图鉴 `0.4.4` 去掉了）；出发页和它的 `--depart` `0.4.1` 去掉了。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。看排行榜页：`--board`（今日榜）、`--board=total`（总榜），配 `--cloud=local` 才有数据。不加 `--seed` 时机器人玩的就是今天的今日局，同一天跑几次天气、boss、地图上的东西都一样；`tests/balance_bot.gd` 默认 `--seed=random`。机器人的成就只记在内存里，不会写进你本机的存档。
+`--map=` 和截选图页的 `--map-picker` `0.8.4` 随别的地图删了（选目的地页的 `--departures` 更早就没了）。开局马上来一场天气（今天抽到的那种）：`--weather`。看首页进去的各页（`.96`）：`--collection=0`（成就；`1` 在 `0.4.0` 前是打卡，现在也是成就）、`2`（个人；`3` 战绩、`4` 图鉴 `0.4.4` 去掉了）；出发页和它的 `--depart` `0.4.1` 去掉了。`--stamps`、`--revives`、`--salary`、`--meta=full` `0.4.0` 起没了。看排行榜页：`--board`（今日榜）、`--board=total`（总榜），配 `--cloud=local` 才有数据。`0.9.0`（大厂榜）：`--board=company` 看「大厂」页，`--collection=6` 看入职页上的公司列表，`--company=bytehop` 当作已经选了那家公司（工牌抬头、战绩图会带上）。不加 `--seed` 时机器人玩的就是今天的今日局，同一天跑几次天气、boss、地图上的东西都一样；`tests/balance_bot.gd` 默认 `--seed=random`。机器人的成就只记在内存里，不会写进你本机的存档。
 
 ```bash
 godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window=405x720 --handheld --seconds=3 --collection=0 --shots=/tmp/shots

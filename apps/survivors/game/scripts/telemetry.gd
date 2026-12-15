@@ -87,6 +87,9 @@ extends RefCounted
 ##   (Daily.job_for) outside 测试模式.
 ##   From 0.4.5 (规则卡 and 今日规则, Rules): run_start and run_end have `card` (the 规则卡 taken, a
 ##   Rules.CARDS id) and `rule` (the day's 今日规则, a Rules.RULES id).
+##   From 0.9.0 (大厂榜, Companies): run_start and run_end have `company` (the player's, a
+##   Companies id, "" for none); the `company` event is a pick (`action` pick, `company`, `from`
+##   the one before, `where` join / avatar / board), and `join`'s done has `company` too.
 ##   From 0.4.6 (no 10:00: the crowd steeper from 8:00, no 加班): run_end has no `overtime` (the 加班
 ##   tier, 0.3.29–0.4.5); 快递 come down every 30 seconds and go after 30, so `parcels` (opened)
 ##   is out of `parcels_dropped` (come down), not comparable with 0.4.5's; rooms and desks come on
@@ -130,7 +133,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.8.20"
+const VERSION := "0.9.0"
 const TIMELINE_SECONDS := 30.0
 ## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
 ## into a field of its own.
@@ -228,6 +231,8 @@ func start() -> void:
 		"job": _game.player.job,
 		# 今日局 (0.4.3): the run's day (days since 1970-01-01 UTC), which is its seed.
 		"day": _game.run_day,
+		# The player's company (0.9.0, Companies), "" for none.
+		"company": Companies.mine(),
 		# The 规则卡 taken and the day's 今日规则 (0.4.5, Rules).
 		"card": _game.rules.card,
 		"rule": _game.rules.rule,
@@ -391,6 +396,7 @@ func _summary(result: String) -> Dictionary:
 		"mode": "endless" if _game.endless else "normal",
 		"job": player.job,
 		"day": _game.run_day,
+		"company": Companies.mine(),
 		"card": _game.rules.card,
 		"rule": _game.rules.rule,
 		"map": Maps.current_id,

@@ -32,6 +32,7 @@ static var _lanyard: Texture2D
 var _photo: TextureRect
 var _photo_size := 0.0
 var _name: Label
+var _band: Label
 var _lines: VBoxContainer
 var _width := 0.0
 var _code := ""
@@ -75,6 +76,7 @@ func _init(width: float, photo_size: float) -> void:
 	var game_name := UiKit.label("大厂幸存者", 13 if width >= 180.0 else 11, "heavy", Art.PAPER)
 	game_name.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	band.add_child(game_name)
+	_band = game_name
 
 	var margins := MarginContainer.new()
 	margins.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -125,6 +127,17 @@ func set_face(code: String) -> void:
 		return
 	_code = code
 	_photo.texture = Avatar.texture(code, Avatar.pixels_for(_photo_size))
+
+
+## The company on the band (0.9.0, Companies: a real 工牌 says whose it is), the game's name for
+## a player without one.
+func set_company(company_name: String) -> void:
+	_band.text = company_name if company_name != "" else tr("大厂幸存者")
+	_band.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_band.remove_theme_font_size_override("font_size")
+	_band.add_theme_font_size_override("font_size", 13 if _width >= 180.0 else 11)
+	# The band's own padding is 10 a side.
+	UiKit.shrink_within(_band, _width - 20.0 - BORDER * 2.0, 9)
 
 
 ## The 昵称, or `placeholder` in grey while there is none.

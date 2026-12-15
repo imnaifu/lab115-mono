@@ -227,6 +227,8 @@ var _avatar_open := false
 var _avatar_mode := "join"
 var _avatar_code := ""
 var _avatar_gender := Avatar.MALE
+## The company showing on that page (0.9.0, Companies), kept with the face on 入职 / 保存.
+var _avatar_company := ""
 ## The 云存档 page: what the last action on it came to (on a green or red strip at the top), whether
 ## one is still running (its buttons wait), and whether deleting is being asked about.
 var _save_note := ""
@@ -2751,6 +2753,7 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	var badge := StaffBadge.new(116.0 if portrait else 108.0, 52.0 if portrait else 46.0)
 	badge.set_face(_my_face())
 	badge.set_person(cloud.display_name if has_name else "", "还没有昵称")
+	badge.set_company(Companies.name_of(Companies.mine()))
 	badge.set_lines(_badge_lines())
 	badge.photo_pressed.connect(_open_avatar_page.bind("edit"))
 	badge_side.add_child(badge)
@@ -2943,6 +2946,11 @@ func _open_avatar_page(mode: String) -> void:
 	if _avatar_code.is_empty():
 		_avatar_code = _shuffled_face("")
 	_avatar_gender = Avatar.gender_of(_avatar_code)
+	# 入职 comes with a company already filled in (0.9.0: one of the language's own 大厂, at random),
+	# so picking one is no extra step; 换头像 shows the player's, or 选公司 for one from before 0.9.0.
+	_avatar_company = Companies.mine()
+	if _avatar_company.is_empty() and mode == "join":
+		_avatar_company = Companies.random_pick()
 	Telemetry.send_event("join" if mode == "join" else "avatar", {"action": "open", "named": Leaderboard.has_name(), "cloud": Cloud.status_name()})
 	_draw_avatar_page()
 
@@ -2994,6 +3002,7 @@ func _draw_avatar_page() -> void:
 	var badge := StaffBadge.new(180.0 if portrait else 170.0, 100.0 if portrait else 88.0)
 	badge.set_face(_avatar_code)
 	badge.set_person(Cloud.shared().display_name if has_name else "", "你的昵称")
+	badge.set_company(Companies.name_of(_avatar_company))
 	badge.set_lines(_badge_lines())
 	badge.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
@@ -3021,6 +3030,14 @@ func _draw_avatar_page() -> void:
 	actions.add_child(UiKit.secondary_button("随机换一个", func() -> void:
 		_avatar_code = _shuffled_face(_avatar_gender)
 		badge.set_face(_avatar_code), 40.0, 14))
+	# The company (0.9.0): a tap opens the list; what's picked is kept with 入职 / 保存.
+	var company_text := tr("公司：%s") % Companies.name_of(_avatar_company) if _avatar_company != "" else tr("选公司")
+	var company_button := UiKit.secondary_button(company_text, func() -> void:
+		_pick_company(_avatar_company, func(id: String) -> void:
+			_avatar_company = id
+			_draw_avatar_page()), 40.0, 14)
+	company_button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	actions.add_child(company_button)
 
 	var cloud := Cloud.shared()
 	var connecting := cloud != null and cloud.status == Cloud.Status.CONNECTING
@@ -3050,7 +3067,8 @@ func _draw_avatar_page() -> void:
 
 	var done := UiKit.primary_button("入职" if join else "保存", func() -> void:
 		Avatar.save_mine(_avatar_code)
-		Telemetry.send_event("join" if join else "avatar", {"action": "done", "named": Leaderboard.has_name(), "avatar": _avatar_code, "gender": _avatar_gender})
+		_keep_company(_avatar_company, "join" if join else "avatar")
+		Telemetry.send_event("join" if join else "avatar", {"action": "done", "named": Leaderboard.has_name(), "avatar": _avatar_code, "gender": _avatar_gender, "company": _avatar_company})
 		_avatar_open = false
 		if join:
 			_show_title()
@@ -3061,6 +3079,55 @@ func _draw_avatar_page() -> void:
 	if not ready:
 		done.tooltip_text = tr("先起个昵称")
 	column.add_child(done)
+
+
+## Keeps `id` as the player's company when it's another one (Companies), picked on `where` (join,
+## avatar, board).
+func _keep_company(id: String, where: String) -> void:
+	var before := Companies.mine()
+	if id.is_empty() or id == before:
+		return
+	Companies.save_mine(id)
+	Telemetry.send_event("company", {"action": "pick", "company": id, "from": before, "where": where})
+
+
+## The list of companies over the screen (0.9.0, Companies.all: the language's own 大厂 first),
+## `current` marked; `picked` gets the one tapped. All of them at once, no scrolling: a grid of
+## buttons doesn't scroll by swiping on a phone (0.8.0's 头像 editor).
+func _pick_company(current: String, picked: Callable) -> void:
+	var cover := ColorRect.new()
+	cover.color = Color(Art.INK, 0.45)
+	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	cover.mouse_filter = Control.MOUSE_FILTER_STOP
+	# Under the screens' root, for its theme and size, and over the 工牌's lanyard (drawn a layer up
+	# so its clip covers the card's band).
+	cover.z_index = 10
+	_root.add_child(cover)
+	var portrait := _is_portrait()
+	var center := _centered(cover)
+	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, UiKit.OUTLINE, UiKit.RADIUS_CARD, Vector4(14, 14, 14, 14)))
+	center.add_child(card)
+	var column := VBoxContainer.new()
+	column.add_theme_constant_override("separation", 10 if portrait else 8)
+	card.add_child(column)
+	column.add_child(UiKit.label("你在哪家搬砖？", 18, "heavy"))
+	var grid := GridContainer.new()
+	grid.columns = 3 if portrait else 6
+	grid.add_theme_constant_override("h_separation", 6)
+	grid.add_theme_constant_override("v_separation", 6)
+	column.add_child(grid)
+	for id: String in Companies.all():
+		var pick := func() -> void:
+			cover.queue_free()
+			picked.call(id)
+		var option: Button = UiKit.primary_button(Companies.name_of(id), pick, 32.0, 12) if id == current \
+			else UiKit.secondary_button(Companies.name_of(id), pick, 32.0, 12)
+		option.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		option.custom_minimum_size.x = 100.0 if portrait else 92.0
+		grid.add_child(option)
+	var cancel := UiKit.secondary_button("取消", cover.queue_free, 36.0, 14)
+	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	column.add_child(cancel)
 
 
 ## The 云存档 page (Cloud), opened from the settings: whether the cloud save is on and synced, this
@@ -3756,7 +3823,7 @@ func _send_clear() -> void:
 		# A run from the day before (past midnight, or held back for a 昵称): its day's board has
 		# started over, so only the total took it.
 		if Leaderboard.last_rank > 0:
-			_show_board_row(tr("今日榜第 %d 名 · %s") % [Leaderboard.last_rank, total], false)
+			_show_board_row(tr("今日榜第 %d 名 · %s") % [Leaderboard.last_rank, total], false, _company_result())
 		else:
 			_show_board_row(total, false)
 	else:
@@ -3764,7 +3831,7 @@ func _send_clear() -> void:
 
 
 ## The result screen's board line: a note, and the 起个昵称 button while one is wanted.
-func _show_board_row(text: String, ask_name: bool) -> void:
+func _show_board_row(text: String, ask_name: bool, second_line: String = "") -> void:
 	if not is_instance_valid(_board_row):
 		return
 	_clear(_board_row)
@@ -3773,15 +3840,37 @@ func _show_board_row(text: String, ask_name: bool) -> void:
 	row.add_theme_constant_override("separation", 8)
 	strip.add_child(row)
 	row.add_child(UiKit.icon("star_gold", 18))
-	var note := UiKit.label(text, 13, "strong", Art.INK)
-	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	row.add_child(note)
+	var notes := VBoxContainer.new()
+	notes.add_theme_constant_override("separation", 2)
+	notes.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	notes.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(notes)
+	for line: String in [text, second_line]:
+		if line.is_empty():
+			continue
+		var note := UiKit.label(line, 13, "strong", Art.INK)
+		note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		notes.add_child(note)
 	if ask_name:
 		row.add_child(UiKit.secondary_button("起昵称", func() -> void: _ask_name(_on_end_name), 34.0, 13))
 	elif Leaderboard.online():
 		row.add_child(UiKit.secondary_button("看榜", _open_board, 34.0, 13))
 	_board_row.add_child(strip)
+
+
+## What the run just sent did for the player's company (0.9.0, Leaderboard.last_company): where the
+## company stands on the day's 大厂榜, and whether their best today is over its average or under.
+## "" for a player without a company or a server that doesn't say.
+func _company_result() -> String:
+	var standing := Leaderboard.last_company
+	var company_name := Companies.name_of(str(standing.get("id", "")))
+	if company_name.is_empty():
+		return ""
+	var effect := "全厂就你一个，平均全靠你"
+	if int(standing.get("players", 0)) > 1:
+		effect = "你拉高了平均" if int(standing.get("mine_ms", 0)) >= int(standing.get("avg_ms", 0)) else "你拖了后腿"
+	return tr("%s 大厂榜第 %d · %s") % [company_name, int(standing.get("rank", 0)), tr(effect)]
 
 
 func _on_end_name(answer: Dictionary) -> void:
@@ -4048,8 +4137,9 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 	# (0.3.7); 0.4.0–0.4.2 only the jobs' (the user: 排行榜 只有职业; 新开). Since 0.4.3 (今日局, the user:
 	# 去掉职业榜; 总榜记每天最高的时间汇总加起来，这样每天玩的就高) the day's and the total, as two tabs;
 	# yesterday's between them since 0.5.3 (the user: 榜单加个昨天).
-	var boards := [Leaderboard.BOARD_DAY, Leaderboard.BOARD_YESTERDAY, Leaderboard.BOARD_TOTAL]
-	body.add_child(UiKit.segmented([tr("今日"), tr("昨天"), tr("总榜")], boards.find(_board_which), func(index: int) -> void:
+	# And the companies' since 0.9.0 (the user: 加一个「今日各厂平均存活」榜).
+	var boards := [Leaderboard.BOARD_DAY, Leaderboard.BOARD_YESTERDAY, Leaderboard.BOARD_TOTAL, Leaderboard.BOARD_COMPANY]
+	body.add_child(UiKit.segmented([tr("今日"), tr("昨天"), tr("总榜"), tr("大厂")], boards.find(_board_which), func(index: int) -> void:
 		Sound.play("click")
 		if _board_which == boards[index]:
 			return
@@ -4070,6 +4160,9 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 		body.add_child(maps)
 	if not Leaderboard.online():
 		body.add_child(_collection_note(tr("连上云端后才能看排行榜")))
+		return
+	if _board_which == Leaderboard.BOARD_COMPANY:
+		_fill_company_board(body)
 		return
 	var name_row := HBoxContainer.new()
 	name_row.add_theme_constant_override("separation", 8)
@@ -4110,6 +4203,97 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 	if me is Dictionary and int(me.get("rank", 0)) > records.size():
 		body.add_child(UiKit.label("…", 13, "muted"))
 		body.add_child(_board_line(me))
+
+
+## The 大厂 tab (0.9.0): the player's company (选公司 / 跳槽), the company that led yesterday, then
+## the day's companies, each one's players' best today averaged, the longest first.
+func _fill_company_board(body: VBoxContainer) -> void:
+	var mine := Companies.mine()
+	var mine_row := HBoxContainer.new()
+	mine_row.add_theme_constant_override("separation", 8)
+	var mine_text := tr("我的公司：%s") % Companies.name_of(mine) if mine != "" else tr("还没选公司，选一家才算进大厂榜")
+	var mine_label := UiKit.label(mine_text, 13, "strong", Art.INK)
+	mine_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	mine_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	mine_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	mine_row.add_child(mine_label)
+	mine_row.add_child(UiKit.secondary_button("跳槽" if mine != "" else "选公司", func() -> void:
+		_pick_company(mine, func(id: String) -> void:
+			# The day's runs stay with the company the first of them came with (the server's rule).
+			var counted := str(_board_answer.get("mine", ""))
+			_board_note = tr("今天的成绩还算在 %s，明天起算新公司") % Companies.name_of(counted) if counted != "" and counted != id else ""
+			_keep_company(id, "board")
+			_open_board()), 34.0, 13))
+	body.add_child(mine_row)
+	if _board_note != "":
+		body.add_child(_collection_note(_board_note))
+	if _board_answer.is_empty():
+		body.add_child(_collection_note(tr("正在读取…")))
+		_load_board(_board_map, _board_which)
+		return
+	if _board_answer.has("error"):
+		body.add_child(_collection_note(Leaderboard.error_text(_board_answer)))
+		return
+	var champion: Variant = _board_answer.get("champion")
+	if champion is Dictionary and Companies.known(str(champion.get("id", ""))):
+		body.add_child(_collection_note(tr("昨天第一：%s · 平均存活 %s") % [Companies.name_of(str(champion["id"])),
+			Leaderboard.time_text(int(champion.get("avg_ms", 0)))]))
+	# The server leaves `companies` out when there are none (an empty Lua table would come as {}).
+	var listed: Variant = _board_answer.get("companies", [])
+	var companies: Array = listed if listed is Array else []
+	if companies.is_empty():
+		body.add_child(_collection_note(tr("今天还没有公司上榜，第一个就是你们厂")))
+	# The company the player's runs count for today, which after 跳槽 is still the one before.
+	var counted_for := str(_board_answer.get("mine", ""))
+	if counted_for.is_empty():
+		counted_for = mine
+	for entry: Dictionary in companies:
+		if Companies.known(str(entry.get("id", ""))):
+			body.add_child(_company_line(entry, str(entry["id"]) == counted_for))
+
+
+## One line of the 大厂 tab: rank, the company in its colour, how many of its players are on the
+## day's board and who lasted longest, and their average.
+func _company_line(entry: Dictionary, mine: bool) -> Control:
+	var id := str(entry.get("id", ""))
+	var strip := UiKit.panel(UiKit.box(Art.BRAND_SOFT if mine else Art.PAPER, Art.INK if mine else Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(10, 6, 10, 6)))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 8)
+	strip.add_child(row)
+	# JSON numbers come back as floats: 1, not 1.0.
+	var place := int(entry.get("rank", 0))
+	if place >= 1 and place <= 3:
+		var medal_slot := CenterContainer.new()
+		medal_slot.custom_minimum_size.x = 30
+		medal_slot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		medal_slot.add_child(UiKit.illustration("medal_rank_%d" % place, 28))
+		row.add_child(medal_slot)
+	else:
+		# A company short of the players it takes to be ranked comes without a place.
+		var rank := UiKit.label(str(place) if place > 0 else "-", 15, "display")
+		rank.custom_minimum_size.x = 30
+		row.add_child(rank)
+	var swatch := UiKit.panel(UiKit.box(Companies.color_of(id), Art.INK, 2, 4))
+	swatch.custom_minimum_size = Vector2(14, 14)
+	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	row.add_child(swatch)
+	var names := VBoxContainer.new()
+	names.add_theme_constant_override("separation", 0)
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	row.add_child(names)
+	var company_name := UiKit.label(Companies.name_of(id), 14, "strong", Art.INK)
+	company_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	company_name.clip_text = true
+	names.add_child(company_name)
+	var detail := UiKit.label(tr("%d 人 · 最久 %s %s") % [int(entry.get("players", 0)), str(entry.get("top_name", "")),
+		Leaderboard.time_text(int(entry.get("top_ms", 0)))], 11, "muted")
+	detail.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	detail.clip_text = true
+	names.add_child(detail)
+	var average := UiKit.label(Leaderboard.time_text(int(entry.get("avg_ms", 0))), 14, "display", Art.INK)
+	average.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	row.add_child(average)
+	return strip
 
 
 func _load_board(map_id: String, which: String) -> void:

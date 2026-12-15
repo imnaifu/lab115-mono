@@ -63,6 +63,8 @@ static func record(game: Game, result: String) -> void:
 		# Which of the 战绩图's pictures the run got (ShareCard.picture_of).
 		"turn": game.runs_before,
 		"version": Telemetry.VERSION,
+		# The player's company then (0.9.0, Companies), "" for none: the 战绩图 made later says it.
+		"company": Companies.mine(),
 	})
 
 
@@ -103,6 +105,7 @@ static func card_facts(entry: Dictionary) -> Dictionary:
 		"best_percent": best_percent, "killer": killer,
 		"picture": ShareCard.picture_of(seconds, survived, killer, int(entry.get("turn", 0))),
 		"roast": ShareCard._roast(seconds, survived, killer),
+		"company": str(entry.get("company", "")),
 	}
 
 

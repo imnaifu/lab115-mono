@@ -32,6 +32,8 @@ extends SceneTree
 ## starting weapon alone does), --hold-hp=R (keep the player's health at that share of the maximum, e.g. 0.2 to look at the
 ## low-health bar; they can't die), --job=coder|pm|designer|ops|data_scientist (play as that job; not saved), --evolve (start with every weapon the job can carry evolved,
 ## to look at the evolutions),
+## --company=<id> (0.9.0): the player's company (a Companies id), as if picked.
+## --collection=6 (0.9.0): the 入职 page with the list of companies over it.
 ## --collection=0|2|3 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人, 3 历史战绩; 1 was 打卡
 ## until 0.4.0 and is 成就 again now; 3 个人 · 战绩 and 4 个人 · 图鉴 until 0.4.4, when 个人 became one
 ## page; one 收藏 page with 打卡 / 成就 / 图鉴 / 战绩 tabs until .96; 5 the 入职 page, 0.8.11),
@@ -75,8 +77,10 @@ var _restart_at := -1.0
 var _restarts := 0
 ## The run's weather and bosses as the restart came (0.4.3, 今日局): the fresh run must draw the same.
 var _plan_before_restart := ""
-## --board=total: the 排行榜 page's 总榜 tab rather than the day's (0.4.3).
+## --board=total: the 排行榜 page's 总榜 tab rather than the day's (0.4.3); --board=company: its 大厂
+## tab (0.9.0).
 var _board_total := false
+var _board_company := false
 var _level_up_frames := 0
 var _end_frames := 0
 var _level_up_shot_taken := false
@@ -210,6 +214,8 @@ func _initialize() -> void:
 			# --board=total for the 总榜 tab (0.4.3), the day's otherwise.
 			_board_page = true
 			_board_total = value == "total"
+			# --board=company for the 大厂 tab (0.9.0).
+			_board_company = value == "company"
 		elif arg.begins_with("--corner="):
 			_corner_at = float(value)
 		elif arg.begins_with("--rush="):
@@ -218,6 +224,9 @@ func _initialize() -> void:
 			_collection_tab = int(value)
 		elif arg == "--save-page":
 			_save_page = true
+		elif arg.begins_with("--company="):
+			# The player's company (0.9.0, Companies), for the pages and the 战绩图 that show it.
+			Companies.save_mine(value)
 		elif arg.begins_with("--luck="):
 			_luck = float(value)
 		elif arg.begins_with("--cloud="):
@@ -273,6 +282,10 @@ func _process(_delta: float) -> bool:
 						elif _collection_tab == 5:
 							# The 入职 page, its 工牌 at its biggest (0.8.11).
 							_game.hud._open_avatar_page("join")
+						elif _collection_tab == 6:
+							# The 入职 page with the list of companies over it (0.9.0).
+							_game.hud._open_avatar_page("join")
+							_game.hud._pick_company(_game.hud._avatar_company, func(_id: String) -> void: pass)
 						else:
 							_game.hud._open_profile()
 					_collection_frames += 1
@@ -290,6 +303,10 @@ func _process(_delta: float) -> bool:
 						_game.hud._open_board()
 						if _board_total:
 							_game.hud._board_which = Leaderboard.BOARD_TOTAL
+							_game.hud._board_answer = {}
+							_game.hud._open_board()
+						elif _board_company:
+							_game.hud._board_which = Leaderboard.BOARD_COMPANY
 							_game.hud._board_answer = {}
 							_game.hud._open_board()
 					_board_frames += 1
@@ -639,6 +656,7 @@ func _report() -> int:
 		if not Achievements.days_worked().has(Daily.today()):
 			problems.append("today isn't among the days worked")
 		print("[smoke] 个人 days=%d worked=%d s most kills=%d" % [Achievements.days_worked().size(), Achievements.worked_seconds(), Achievements.most_kills()])
+	problems.append_array(_company_problems())
 	for id: String in ["parcels_10", "rooms_all", "naps_3"]:
 		if Achievements.progress(id)[1] == 0:
 			problems.append("%s isn't counted across runs" % id)
@@ -758,6 +776,79 @@ func _outcome() -> String:
 		return "full_hour"
 	# Every other run ends going down since 0.4.1 ("victory" for one past 10:00 0.3.29–0.4.0).
 	return "died"
+
+
+## 大厂榜 (0.9.0, Companies): every 大厂 and the two more to pick from, each once and with a name, the
+## language's own first; one picked is kept and shown (the 换头像 page, the list with every company
+## on it and a tap picking one, the 战绩图's facts, the 大厂 tab's lines and the result screen's
+## line from a server's answer). The save is put back as it was.
+func _company_problems() -> Array:
+	var found := []
+	var hud := _game.hud
+	var kept: Variant = Progress.profile("company", "")
+	var listed: Array = Companies.all()
+	var seen := {}
+	for id: String in listed:
+		seen[id] = true
+		if Companies.name_of(id).is_empty():
+			found.append("company %s has no name" % id)
+	if listed.size() != BayArea.BRANDS.size() + Companies.EXTRA.size() or seen.size() != listed.size():
+		found.append("%d companies listed (%d different), not %d" % [listed.size(), seen.size(), BayArea.BRANDS.size() + Companies.EXTRA.size()])
+	if not (BayArea.BRANDS_BY_LANGUAGE[Lang.current()] as Array).has(listed[0]):
+		found.append("the list starts with %s, not one of the language's own" % listed[0])
+	if not (BayArea.BRANDS_BY_LANGUAGE[Lang.current()] as Array).has(Companies.random_pick()):
+		found.append("入职's company isn't one of the language's own")
+	Companies.save_mine("bytehop")
+	Companies.save_mine("no_such_company")
+	if Companies.mine() != "bytehop":
+		found.append("company kept is '%s', not bytehop" % Companies.mine())
+	hud._open_avatar_page("edit")
+	if hud._avatar_company != "bytehop":
+		found.append("换头像 shows company '%s'" % hud._avatar_company)
+	hud._avatar_open = false
+	# The list: a button a company, and a tap hands its id over and takes the list away.
+	var picked := [""]
+	var before: int = hud._root.get_child_count()
+	hud._pick_company("bytehop", func(id: String) -> void: picked[0] = id)
+	var cover: Node = hud._root.get_child(hud._root.get_child_count() - 1)
+	var options: Array = cover.find_children("", "Button", true, false)
+	# Every company and 取消.
+	if hud._root.get_child_count() != before + 1 or options.size() != listed.size() + 1:
+		found.append("the company list has %d buttons for %d companies" % [options.size(), listed.size()])
+	else:
+		(options[1] as Button).pressed.emit()
+		if picked[0] != listed[1] or not cover.is_queued_for_deletion():
+			found.append("tapping %s on the list picked '%s'" % [listed[1], picked[0]])
+	if not cover.is_queued_for_deletion():
+		cover.queue_free()
+	if ShareCard.facts_of(_game)["company"] != "bytehop":
+		found.append("the 战绩图 doesn't say the company")
+	# The 大厂 tab from a server's answer: a line a company, the unknown one left out.
+	var answer_kept: Dictionary = hud._board_answer
+	hud._board_answer = {"mine": "bytehop", "champion": {"id": "goggle", "avg_ms": 300000, "players": 2}, "companies": [
+		{"id": "bytehop", "rank": 1, "avg_ms": 421000, "players": 3, "top_name": "测试", "top_ms": 600500},
+		{"id": "jobless", "rank": 2, "avg_ms": 200000, "players": 1, "top_name": "测试二", "top_ms": 200000},
+		{"id": "no_such_company", "rank": 3, "avg_ms": 1, "players": 1, "top_name": "", "top_ms": 1}]}
+	var body := VBoxContainer.new()
+	hud.add_child(body)
+	hud._fill_company_board(body)
+	var texts: Array = body.find_children("", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	# 我的公司 and its button, the champion's note, and two lines.
+	if body.get_child_count() != 4 or not texts.has(Leaderboard.time_text(421000)) or not texts.has(Companies.name_of("jobless")):
+		found.append("the 大厂 tab drew %d rows: %s" % [body.get_child_count(), str(texts)])
+	body.queue_free()
+	hud._board_answer = answer_kept
+	var standing_kept: Dictionary = Leaderboard.last_company
+	Leaderboard.last_company = {"run": _game.run_id, "id": "bytehop", "rank": 2, "avg_ms": 300000, "players": 3, "companies": 5, "mine_ms": 200000}
+	var line: String = hud._company_result()
+	if not line.contains(Companies.name_of("bytehop")) or not line.contains(tr("你拖了后腿")):
+		found.append("the result screen's company line is '%s'" % line)
+	if ShareCard.facts_of(_game)["company_rank"] != 2:
+		found.append("the 战绩图 doesn't say the company's rank")
+	Leaderboard.last_company = standing_kept
+	Progress.set_profile("company", kept)
+	print("[smoke] 大厂 %d to pick from, kept and shown OK" % listed.size() if found.is_empty() else "[smoke] 大厂: %s" % str(found))
+	return found
 
 
 ## 刷新 on a level-up with the job's pair due: as many cards again, the pair still there, one 刷新

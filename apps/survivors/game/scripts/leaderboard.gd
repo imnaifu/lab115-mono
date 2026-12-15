@@ -28,6 +28,9 @@ extends RefCounted
 ## day, started over at 00:00 UTC) and the total (total_<map>, each player's best of every day added
 ## up). A run counts for the day it started on (`day`). The job boards stay on the server, no longer
 ## shown or written.
+## Since 0.9.0 (大厂榜, Companies; the user: 加一个「今日各厂平均存活」榜) a run comes with the player's
+## company, and the server averages each company's players' best that day (BOARD_COMPANY, made
+## from the day board; a player's company for a day is the one their first run that day came with).
 
 ## How long a run must last to go on a board: two minutes since 0.4.3 (the user: 卡一个最低门槛，低于的
 ## 不计入; the first boss comes then), on both boards; a minute .96–0.4.2 (a won run went on whatever).
@@ -40,6 +43,8 @@ const MODE := "daily"
 const BOARD_DAY := "daily"
 const BOARD_YESTERDAY := "yesterday"
 const BOARD_TOTAL := "total"
+## The day's companies (0.9.0), each one's players' best that day averaged.
+const BOARD_COMPANY := "company"
 
 ## What the server's errors mean, said to the player.
 const ERRORS := {
@@ -65,6 +70,10 @@ static var last_best_ms := 0
 ## And on the total (0.4.3): its rank and the player's days' bests added up.
 static var last_total_rank := 0
 static var last_total_ms := 0
+## Where the player's company stood once the last submitted run counted (0.9.0): {run, id, rank,
+## avg_ms, players, companies (how many are ranked), mine_ms (the player's best that day)}; empty
+## before, for a run without a company, and for one from the day before.
+static var last_company := {}
 
 
 ## Whether the boards can be reached at all: the cloud save is on and has signed in.
@@ -85,11 +94,15 @@ static func record_run(game: Game, cleared: bool) -> bool:
 	last_best_ms = 0
 	last_total_rank = 0
 	last_total_ms = 0
+	last_company = {}
 	if not cleared and game.elapsed < MIN_SECONDS:
 		pending = {}
 		return false
 	pending = {"map": Maps.current_id, "ms": roundi(game.elapsed * 1000.0), "job": game.player.job,
 		"run": game.run_id, "cleared": cleared, "day": game.run_day}
+	# The player's company (0.9.0), when they have one: the server counts the run for it.
+	if Companies.mine() != "":
+		pending["company"] = Companies.mine()
 	# A server before 0.3.29 takes "survive" as no mode, its clear board (where nothing is won any more).
 	pending["mode"] = "endless" if game.endless else MODE
 	return true
@@ -106,6 +119,12 @@ static func submit() -> Dictionary:
 		last_best_ms = int(answer.get("best_ms", 0))
 		last_total_rank = int(answer.get("total_rank", 0))
 		last_total_ms = int(answer.get("total_ms", 0))
+		# The player's company's standing (0.9.0): a server before it says none.
+		if int(answer.get("company_rank", 0)) > 0:
+			last_company = {"run": str(pending.get("run", "")), "id": str(answer.get("company", "")),
+				"rank": int(answer["company_rank"]), "avg_ms": int(answer.get("company_avg_ms", 0)),
+				"players": int(answer.get("company_players", 0)), "companies": int(answer.get("companies", 0)),
+				"mine_ms": last_best_ms}
 		Telemetry.send_event("leaderboard", {"action": "submit", "map": pending["map"], "rank": last_rank, "mode": pending.get("mode", "normal")})
 		pending = {}
 	return answer
@@ -130,6 +149,14 @@ static func set_name(name: String) -> Dictionary:
 ## [{rank, user, name, ms, cleared, job, me}], me: {...} or null, name}. A total's `ms` is the days'
 ## bests added up.
 static func board(map_id: String, which: String) -> Dictionary:
+	if which == BOARD_COMPANY:
+		# {companies: [{id, rank, avg_ms, players, top_name, top_ms}], mine, champion: {id, avg_ms,
+		# players} or none}. A server before 0.9.0 takes the mode as its clear board and answers
+		# with records and no `mine`: taken as none.
+		var standings: Dictionary = await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": BOARD_COMPANY})
+		if standings.has("error") or standings.has("mine"):
+			return standings
+		return {"error": "offline"}
 	if which != BOARD_YESTERDAY:
 		return await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": which})
 	# Yesterday's is the day board asked for the day before (survivors.lua). A server from before

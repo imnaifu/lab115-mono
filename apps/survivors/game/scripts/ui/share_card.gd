@@ -120,6 +120,7 @@ static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
 		"best_percent": roundi(100.0 * game.damage_by_source[best] / _total_damage(game)) if best != "" else 0,
 		"killer": killer, "picture": picture_for(game, ongoing),
 		"roast": ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game.elapsed, survived, killer),
+		"company": Companies.mine(), "company_rank": _company_rank(game, ongoing),
 	}
 
 
@@ -212,6 +213,24 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	# The grade is the level since .33 (L12), so there is no separate "Lv" after it.
 	grade_row.add_child(_middle(UiKit.label(grade(level), 20 * SCALE, "display", Art.BRAND)))
 	column.add_child(grade_pill)
+	# The player's company (0.9.0, Companies; the user: 给脉脉和小红书一个可讨论的话题), in its colour,
+	# and where it stood that day once this run counted: 字节跳跳 · 今日大厂榜第 3. A kept run's card
+	# (历史战绩) and one still going say the company alone.
+	var company_name := Companies.name_of(str(facts.get("company", "")))
+	if company_name != "":
+		column.add_child(UiKit.gap(8 * SCALE))
+		var company_row := HBoxContainer.new()
+		company_row.alignment = BoxContainer.ALIGNMENT_CENTER
+		company_row.add_theme_constant_override("separation", 6 * SCALE)
+		column.add_child(company_row)
+		var company_line := UiKit.label(company_name, 14 * SCALE, "heavy", Companies.color_of(facts["company"]))
+		company_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		company_row.add_child(_middle(company_line))
+		var company_rank := int(facts.get("company_rank", 0))
+		if company_rank > 0:
+			var rank_line := UiKit.label(tr("今日大厂榜第 %d") % company_rank, 12 * SCALE, "strong", Art.INK_MUTED)
+			rank_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+			company_row.add_child(_middle(rank_line))
 	# The run's 规则卡 and the day's 今日规则 (0.4.5, Rules).
 	column.add_child(UiKit.gap(8 * SCALE))
 	var rules_line := _centered(UiKit.label(Rules.summary_text(facts["card"], facts["rule"]), 12 * SCALE, "strong", Art.INK_MUTED))
@@ -314,6 +333,15 @@ static func picture_of(elapsed: float, survived: bool, killer: String, turn: int
 
 
 ## The weapon that dealt the most damage this run, or "".
+## Where the player's company stood once this run went on the boards (Leaderboard.last_company),
+## 0 when it hasn't (still going, not sent, too short, no company).
+static func _company_rank(game: Game, ongoing: bool) -> int:
+	var standing := Leaderboard.last_company
+	if ongoing or str(standing.get("run", "")) != game.run_id or str(standing.get("id", "")) != Companies.mine():
+		return 0
+	return int(standing.get("rank", 0))
+
+
 static func _best_weapon(game: Game) -> String:
 	var best := ""
 	for source: String in game.damage_by_source:
