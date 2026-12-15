@@ -628,6 +628,9 @@ func finish() -> void:
 	# whole seconds, and the most kills in a run; counts, so two devices' saves merge to the larger.
 	Progress.set_stat("worked", int(Progress.stat("worked", 0)) + floori(_game.elapsed))
 	Progress.set_stat("most_kills", maxi(int(Progress.stat("most_kills", 0)), _game.kills))
+	# 0.9.1's, for 个人's 最高职级 (top_level): the highest level reached in a run; a count, so two
+	# devices' saves merge to the larger.
+	Progress.set_stat("top_level", maxi(int(Progress.stat("top_level", 0)), _game.level))
 	if Progress.stat("runs", 0) >= data("runs_200")["goal"]:
 		_unlock("runs_200")
 	if Progress.stat("runs", 0) >= data("runs_10")["goal"]:
@@ -695,6 +698,16 @@ static func most_kills() -> int:
 	for summary: Dictionary in Progress.runs().values():
 		most = maxi(most, int(summary.get("kills", 0)))
 	return most
+
+
+## The highest level reached in one run (个人's 最高职级, 0.9.1): kept since 0.9.1 (`top_level`),
+## and the highest among the runs the save keeps (历史战绩, 0.8.17 on, and the 战绩 from before
+## 0.4.4). A player's earlier best run may be none of those, so this can read low for them.
+static func top_level() -> int:
+	var top := int(Progress.stat("top_level", 0))
+	for summary: Dictionary in Progress.runs().values():
+		top = maxi(top, int(summary.get("level", 0)))
+	return top
 
 
 ## A saved set (`key`, an array) with this run's members (`more`'s keys) added, as an array.

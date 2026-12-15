@@ -38,8 +38,8 @@ extends SceneTree
 ## until 0.4.0 and is 成就 again now; 3 个人 · 战绩 and 4 个人 · 图鉴 until 0.4.4, when 个人 became one
 ## page; one 收藏 page with 打卡 / 成就 / 图鉴 / 战绩 tabs until .96; 5 the 入职 page, 0.8.11),
 ## --board (with --shots, also screenshot the title's 排行榜 page, .89),
-## --sample-totals (fill the save's totals, in memory only, with long numbers, e.g. with
-## --collection=2 to see the 个人 page's cells hold them, 0.8.10),
+## --sample-totals (fill the save's totals, in memory only, with long numbers, and since 0.9.1 the
+## 最高职级 and three kept runs, e.g. with --collection=2 to see the 个人 page hold them, 0.8.10),
 ## --luck=N
 ## (start with that much luck, to see rarer cards), --card=ID (take that 规则卡, Rules.CARDS, 0.4.5:
 ## it is put among the day's three; the bot takes a random one of them otherwise; none for no card
@@ -150,6 +150,14 @@ func _initialize() -> void:
 		Progress.set_stat("kills", 98765)
 		Progress.set_stat("most_kills", 4321)
 		Progress.set_stat("runs", 456)
+		# And 个人's 最高职级 and latest runs (0.9.1): three kept runs, the longest not the newest.
+		Progress.set_stat("top_level", 52)
+		Progress.add_run("sample01", {"at": 1797300000, "day": 20801, "job": "coder", "result": "died", "seconds": 312,
+			"level": 14, "kills": 420, "killer": "bug", "damage": [], "weapons": [], "passives": [], "evolved": []})
+		Progress.add_run("sample02", {"at": 1797290000, "day": 20801, "job": "coder", "result": "full", "seconds": 3599,
+			"level": 52, "kills": 4321, "killer": "", "damage": [], "weapons": [], "passives": [], "evolved": []})
+		Progress.add_run("sample03", {"at": 1797280000, "day": 20800, "job": "coder", "result": "quit", "seconds": 754,
+			"level": 31, "kills": 1820, "killer": "", "damage": [], "weapons": [], "passives": [], "evolved": []})
 	for arg in OS.get_cmdline_user_args():
 		var value := arg.get_slice("=", 1)
 		if arg.begins_with("--seconds="):
@@ -647,7 +655,11 @@ func _report() -> int:
 		var totals_before := total_keys.map(func(key: String) -> int: return int(Progress.stat(key, 0)))
 		var run_counts := [_game.map_objects.parcels_opened, _game.map_objects.rooms_won, _game.naps, floori(_game.elapsed)]
 		var most_before := int(Progress.stat("most_kills", 0))
+		var top_level_before := Achievements.top_level()
 		_game.achievements.finish()
+		# 个人's 最高职级 (0.9.1): the run's level kept if the highest.
+		if Achievements.top_level() != maxi(top_level_before, _game.level):
+			problems.append("top level %d, not the larger of %d and %d" % [Achievements.top_level(), top_level_before, _game.level])
 		for i in total_keys.size():
 			if int(Progress.stat(total_keys[i], 0)) != totals_before[i] + run_counts[i]:
 				problems.append("%s total %d, not %d + %d" % [total_keys[i], int(Progress.stat(total_keys[i], 0)), totals_before[i], run_counts[i]])
@@ -655,7 +667,7 @@ func _report() -> int:
 			problems.append("most kills %d, not the larger of %d and %d" % [int(Progress.stat("most_kills", 0)), most_before, _game.kills])
 		if not Achievements.days_worked().has(Daily.today()):
 			problems.append("today isn't among the days worked")
-		print("[smoke] 个人 days=%d worked=%d s most kills=%d" % [Achievements.days_worked().size(), Achievements.worked_seconds(), Achievements.most_kills()])
+		print("[smoke] 个人 days=%d worked=%d s most kills=%d top level=%d" % [Achievements.days_worked().size(), Achievements.worked_seconds(), Achievements.most_kills(), Achievements.top_level()])
 	problems.append_array(_company_problems())
 	for id: String in ["parcels_10", "rooms_all", "naps_3"]:
 		if Achievements.progress(id)[1] == 0:

@@ -2722,16 +2722,21 @@ func _open_collection(tab: int = -1) -> void:
 	_focus(back)
 
 
-## The 个人 page (.96; its 生涯 tab until 0.4.4): face, 昵称 and how long they've been at it; five
-## totals kept across runs (three until 0.8.10); and the cloud save (moved here from 设置, the user: 云存档放个人). The
-## trophy strip, 局数, each job's and each map's longest went in 0.4.4 (the user: 能删就删): the
-## title screen has 成就, the 昵称 card says how many runs, the job is the day's, there is one map.
+## The 个人 page (.96; its 生涯 tab until 0.4.4): the 工牌; the longest run, big, with the highest
+## grade reached; four totals kept across runs; the latest runs; and the cloud save (moved here from
+## 设置, the user: 云存档放个人). The trophy strip, 局数, each job's and each map's longest went in
+## 0.4.4 (the user: 能删就删): the title screen has 成就, the 工牌 says how many runs, the job is the
+## day's, there is one map.
+## Laid out again in 0.9.1 (the user: 个人页排版再优化下，展示哪些也再重新设计下): before, the five
+## totals were all the same size and split in two (three beside the 工牌, two under it), on cells
+## the colour of the page, and the lower half of an upright screen was empty.
 func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	var cloud := Cloud.shared()
-	# The 工牌 top left and the 生涯数据 beside it (0.8.4, the user: 个人页布局可以做成环绕的，工牌在左上;
-	# 0.8.2 upright was one centred column with the 工牌 on top). Upright what comes after them, the
-	# cloud save, goes under both at full width, round the 工牌; sideways (360 high) it stays in the
-	# right-hand column (0.8.2, the user: 个人页不要出现上下滚动 / 布局也可以改下), so neither scrolls.
+	# The 工牌 top left and the numbers beside it (0.8.4, the user: 个人页布局可以做成环绕的，工牌在左上;
+	# 0.8.2 upright was one centred column with the 工牌 on top). Upright what comes after them (the
+	# latest runs, the cloud save) goes under both at full width, round the 工牌; sideways (360 high)
+	# it stays in the right-hand column (0.8.2, the user: 个人页不要出现上下滚动 / 布局也可以改下), so
+	# neither scrolls.
 	var sides := HBoxContainer.new()
 	sides.add_theme_constant_override("separation", 14 if portrait else 24)
 	if not portrait:
@@ -2741,12 +2746,12 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	badge_side.add_theme_constant_override("separation", 10)
 	sides.add_child(badge_side)
 	var beside := VBoxContainer.new()
-	beside.add_theme_constant_override("separation", 8 if portrait else 10)
+	beside.add_theme_constant_override("separation", 8)
 	beside.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	sides.add_child(beside)
 	var rest_side: VBoxContainer = body if portrait else beside
 	# The 工牌 (0.8.0, the user: 自选个头像，然后用工牌的形式展示) in place of a card with the day's job's
-	# face (the user: 人物头像不要用职业); its photo, and 换头像 under it, open the 换头像 page.
+	# face (the user: 人物头像不要用职业); its photo, and 编辑工牌 under it, open the page that changes it.
 	var has_name := Leaderboard.has_name()
 	# 210 × 112 in 0.8.0, 160 × 84 (150 × 72 sideways) in 0.8.1 (the user: 个人页工牌有点太大了, then
 	# 工牌再小点), 132 × 60 (124 × 52) in 0.8.2, and smaller again in 0.8.10 (工牌再小一点).
@@ -2761,58 +2766,106 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	actions.add_theme_constant_override("separation", 8)
 	badge_side.add_child(actions)
-	actions.add_child(UiKit.secondary_button("换头像", _open_avatar_page.bind("edit"), 36.0, 13))
+	# 换头像 until 0.9.1: the page it opens changes the company too since 0.9.0.
+	actions.add_child(UiKit.secondary_button("编辑工牌", _open_avatar_page.bind("edit"), 36.0, 13))
 	# Picked once (.97): only asked for while there's none.
 	if Leaderboard.online() and not has_name:
 		actions.add_child(UiKit.secondary_button("起昵称", func() -> void:
 			_ask_name(func(_answer: Dictionary) -> void: _open_profile()), 36.0, 13))
 
-	beside.add_child(UiKit.label("生涯数据", 13, "strong", Art.INK_MUTED))
-	# Five since 0.8.10 (the user picked 上班天数, 总上班时长 and 单局最多击杀, and took 打掉 boss off):
-	# upright the time ones beside the 工牌, one under another (that column is about 180 wide), and
-	# the kills ones a row under the 工牌 at full width, round it; sideways all five in the right
-	# column's grid of three, so the kills line up under the first two.
-	var time_grid := GridContainer.new()
-	time_grid.columns = 1 if portrait else 3
-	time_grid.add_theme_constant_override("h_separation", 8)
-	time_grid.add_theme_constant_override("v_separation", 8)
-	var days := Achievements.days_worked().size()
-	var worked := Achievements.worked_seconds()
 	var longest := Achievements.longest_seconds()
-	for stat: Array in [
-		["上班天数", str(days) if days > 0 else "-"],
-		["总上班时长", _duration_text(worked) if worked > 0 else "-"],
-		["最长存活", _clock_text(longest) if longest > 0 else "-"],
-	]:
-		time_grid.add_child(_stat_cell(stat[0], stat[1]))
-	beside.add_child(time_grid)
-	var kills_row := HBoxContainer.new()
-	kills_row.add_theme_constant_override("separation", 8)
-	for stat: Array in [
-		["累计击杀", str(int(Progress.stat("kills", 0)))],
-		["单局最多击杀", str(Achievements.most_kills())],
-	]:
-		(kills_row if portrait else time_grid).add_child(_stat_cell(stat[0], stat[1]))
-	if portrait:
-		rest_side.add_child(kills_row)
+	if int(Progress.stat("runs", 0)) <= 0 and longest <= 0:
+		# Nobody's numbers yet: a line in place of a hyphen and four noughts.
+		beside.add_child(_collection_note("还没上过班，打一局就有数据了"))
 	else:
-		kills_row.free()
-	# The runs kept (0.8.17, the user: 个人里面支持查看历史局的信息): a page of their own, since this
-	# one doesn't scroll.
-	var history := UiKit.secondary_button("历史战绩", _open_history, 40.0)
-	history.icon = Art.texture("icon_trophy")
-	history.add_theme_constant_override("icon_max_width", 18)
-	history.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	rest_side.add_child(history)
+		# 最长存活 is what the game is played for (both boards rank by it), so it leads; the grade
+		# reached is the other thing a run is remembered by. Sideways the totals go beside it
+		# rather than under: the page is 360 high there.
+		var numbers: BoxContainer = VBoxContainer.new() if portrait else HBoxContainer.new()
+		numbers.add_theme_constant_override("separation", 8)
+		beside.add_child(numbers)
+		var lead := UiKit.panel(UiKit.box(Art.SKY_LIGHT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(12, 8, 12, 8)))
+		lead.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		numbers.add_child(lead)
+		var lead_column := VBoxContainer.new()
+		lead_column.add_theme_constant_override("separation", 0)
+		lead_column.alignment = BoxContainer.ALIGNMENT_CENTER
+		lead.add_child(lead_column)
+		lead_column.add_child(UiKit.label("最长存活", 11, "muted"))
+		var lead_number := UiKit.label(_clock_text(longest) if longest > 0 else "-", 30, "display")
+		lead_number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		lead_column.add_child(lead_number)
+		var top_level := Achievements.top_level()
+		if top_level > 0:
+			var grade := UiKit.label(tr("最高职级 %s") % Maps.rank_with_title(top_level), 12, "strong")
+			grade.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+			# Wraps rather than widen the page: 「Top grade L52 · Financial Freedom」 is wider than
+			# the column beside the 工牌.
+			grade.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			lead_column.add_child(grade)
+		# Two by two, upright as wide as the column beside the 工牌 (about 215): a row of four
+		# across the page would leave each 67 inside, too narrow for 「123 小时 45 分」.
+		var totals := GridContainer.new()
+		totals.columns = 2
+		totals.add_theme_constant_override("h_separation", 8)
+		totals.add_theme_constant_override("v_separation", 8)
+		totals.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		totals.size_flags_stretch_ratio = 1.6
+		numbers.add_child(totals)
+		var days := Achievements.days_worked().size()
+		var worked := Achievements.worked_seconds()
+		for stat: Array in [
+			["上班天数", str(days) if days > 0 else "-"],
+			["总上班时长", _duration_text(worked) if worked > 0 else "-"],
+			["累计击杀", str(int(Progress.stat("kills", 0)))],
+			["单局最多击杀", str(Achievements.most_kills())],
+		]:
+			totals.add_child(_stat_cell(stat[0], stat[1]))
+
+	# The latest runs (0.9.1) where a lone 历史战绩 button was (0.8.17, the user: 个人里面支持查看历史
+	# 局的信息): three upright, the newest alone sideways (360 high; two side by side were too
+	# narrow for a row's words). Tapping one opens it on the 历史战绩 page, since this one doesn't
+	# scroll and a run's details are long.
+	var entries := RunHistory.entries()
+	if not entries.is_empty():
+		var heading := HBoxContainer.new()
+		rest_side.add_child(heading)
+		var heading_words := UiKit.label("最近战绩", 13, "strong", Art.INK_MUTED)
+		heading_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		heading_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		heading.add_child(heading_words)
+		heading.add_child(UiKit.secondary_button("全部  ›", _open_history, 30.0, 12))
+		var best_seconds := 0
+		for entry: Dictionary in entries:
+			best_seconds = maxi(best_seconds, int(entry.get("seconds", 0)))
+		var latest := VBoxContainer.new()
+		latest.add_theme_constant_override("separation", 6)
+		rest_side.add_child(latest)
+		for entry: Dictionary in entries.slice(0, 3 if portrait else 1):
+			latest.add_child(_history_row(entry, int(entry.get("seconds", 0)) == best_seconds, true))
 
 	if cloud != null and cloud.status != Cloud.Status.OFF:
-		rest_side.add_child(UiKit.label("云存档", 13, "strong", Art.INK_MUTED))
-		var manage := UiKit.secondary_button("管理存档", _open_save_page, 40.0)
+		# One line since 0.9.1 (a 设置 card before: a heading, the button, then how it stands, about
+		# 120 high): with the latest runs above it the page no longer fitted and shrank as a whole.
+		var save_row := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, 1, UiKit.RADIUS_MD, Vector4(12, 8, 10, 8)))
+		var save_line := HBoxContainer.new()
+		save_line.add_theme_constant_override("separation", 10)
+		save_row.add_child(save_line)
+		var save_words := VBoxContainer.new()
+		save_words.add_theme_constant_override("separation", 0)
+		save_words.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		save_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		save_line.add_child(save_words)
+		save_words.add_child(UiKit.label("云存档", 13, "heavy"))
+		var save_state := UiKit.label(CLOUD_STATUS_TEXT[cloud.status], 11, "muted")
+		save_state.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+		save_words.add_child(save_state)
+		var manage := UiKit.secondary_button("管理存档", _open_save_page, 36.0, 13)
 		manage.icon = Art.texture("floppy")
-		manage.add_theme_constant_override("icon_max_width", 18)
-		manage.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-		var rows: Array[Control] = [_setting_row("云存档", "Cloud Save", manage, CLOUD_STATUS_TEXT[cloud.status])]
-		rest_side.add_child(_settings_card(rows))
+		manage.add_theme_constant_override("icon_max_width", 16)
+		manage.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		save_line.add_child(manage)
+		rest_side.add_child(save_row)
 
 
 ## A total time in hours and minutes (个人's 总上班时长, 0.8.10): 「12 小时 34 分」, under an hour
@@ -2824,15 +2877,17 @@ func _duration_text(total_seconds: int) -> String:
 	return tr("%d 小时 %d 分") % [floori(minutes / 60.0), minutes % 60]
 
 
-## A number with its caption under it, on a soft card (the 个人 page's totals).
+## A number with its caption under it, on a card (the 个人 page's totals). White with a hairline
+## since 0.9.1, as the runs listed under them: the soft fill before was the page's own colour, so
+## the numbers looked loose on the page.
 func _stat_cell(caption: String, value: String) -> Control:
-	var cell := UiKit.panel(UiKit.box(Art.PAPER_SOFT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(10, 6, 10, 6)))
+	var cell := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, 1, UiKit.RADIUS_MD, Vector4(10, 6, 10, 6)))
 	cell.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 0)
 	column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	cell.add_child(column)
-	var number := UiKit.label(value, 17, "display")
+	var number := UiKit.label(value, 15, "display")
 	number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	column.add_child(number)
 	column.add_child(UiKit.label(caption, 11, "muted"))
@@ -2984,7 +3039,7 @@ func _draw_avatar_page() -> void:
 	column.add_child(header)
 	if not join:
 		header.add_child(UiKit.round_button("ui_back", func() -> void: _avatar_open = false, 44.0, Art.INK))
-	var title := UiKit.label("欢迎入职" if join else "换头像", 22, "heavy")
+	var title := UiKit.label("欢迎入职" if join else "编辑工牌", 22, "heavy")
 	title.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	header.add_child(title)
@@ -3417,9 +3472,11 @@ func _fill_history(body: VBoxContainer) -> void:
 
 ## One run of 历史战绩: the job's face and name (最佳 on the longest), how long it lasted, its grade
 ## and kills, how it ended and when; opened, its details (_history_details).
-func _history_row(entry: Dictionary, best: bool) -> Control:
+## `on_profile` (0.9.1) is the same row among 个人's latest runs: never opened there, and tapping
+## it goes to the 历史战绩 page with this run opened.
+func _history_row(entry: Dictionary, best: bool, on_profile: bool = false) -> Control:
 	var run_id: String = entry["id"]
-	var opened: bool = _history_open.has(run_id)
+	var opened: bool = _history_open.has(run_id) and not on_profile
 	# A card that grows with what's in it (a Button doesn't), with a see-through button laid over
 	# its top line to take the tap (not over the details: they have a button of their own).
 	var row := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, 1, UiKit.RADIUS_MD, Vector4(10, 8, 10, 8)))
@@ -3481,6 +3538,10 @@ func _history_row(entry: Dictionary, best: bool) -> Control:
 	for state in ["normal", "hover", "pressed", "focus"]:
 		tap.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	tap.pressed.connect(func() -> void:
+		if on_profile:
+			_history_open[run_id] = true
+			_open_history()
+			return
 		if opened:
 			_history_open.erase(run_id)
 		else:
