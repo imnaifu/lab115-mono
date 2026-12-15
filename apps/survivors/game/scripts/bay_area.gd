@@ -173,6 +173,11 @@ const LAWN_BUILDINGS := ["soco:office", "soco:office_block", "soco:midrise_bands
 	"soco:commercial", "soco:small_1", "soco:small_2", "soco:small_3", "soco:small_4", "soco:shop_1",
 	"soco:shop_2", "soco:convenience_store", "soco:supermarket"]
 const LAWN_BUILDING_SCALE := 0.65
+## The lawn buildings that are offices (not the shops, the store or the supermarket): each carries
+## a company's sign on its roof (0.8.14, BrandSign; the user: 能做一下高清大厂 logo 加到楼顶吗), one
+## of the run's language's companies, its name as a wordmark the way BRANDS' "sign" says.
+const SIGNED_BUILDINGS := ["soco:office", "soco:office_block", "soco:midrise_bands", "soco:midrise_grid",
+	"soco:commercial", "soco:small_1", "soco:small_2", "soco:small_3", "soco:small_4"]
 ## The billboards beside the 园区大道, one every other block where the green freeway signs stood
 ## (City._place_billboard, 0.7.0): parody ads, a line and a company, in the run's language. Only the
 ## language's own companies' (BRANDS_BY_LANGUAGE, 0.8.8), so the Chinese companies' lines are read in
@@ -244,40 +249,42 @@ const LANDMARK_BRANDS := {}
 ## Gate's drawing gone with 0.7.0's landmarks.
 const SOLID_SPANS := {}
 
-## Parody companies: a name and a colour, close enough to recognise. Only the billboards show them
-## since 0.8.11 (their name on the band), and no icons (the user: 大厂那些标都去掉，分辨率太低了):
+## Parody companies: a name and a colour, close enough to recognise, and since 0.8.14 `sign`, how
+## the name looks on a roof (BrandSign: the mocked company's colours, never its real mark). The
+## billboards show the name on their band. From 0.8.11 to 0.8.13 only the billboards showed them
+## (their name on the band), and no icons (the user: 大厂那些标都去掉，分辨率太低了):
 ## until then each had one drawn from scratch, on the roofs, the stone signs, the big logos and the
 ## shuttles, and the bank, the station, the burger bar and the stadium had entries for the
 ## landmarks that went in 0.7.0.
 const BRANDS := {
-	"pear": {"text": "Pear", "color": Color("6b7280")},
-	"goggle": {"text": "Goggle", "color": Color("3f7fe0")},
-	"beta": {"text": "Beta", "color": Color("3f7fe0")},
-	"envy": {"text": "Envy", "color": Color("4c9a2a")},
-	"nutflix": {"text": "NUTFLIX", "color": Color("d63a2f")},
-	"linkedout": {"text": "Linked", "badge": "out", "color": Color("2f6fb5")},
-	"sailsforce": {"text": "Sailsforce", "color": Color("2f9ad6")},
+	"pear": {"text": "Pear", "color": Color("6b7280"), "sign": {"icon": "brand_pear"}},
+	"goggle": {"text": "Goggle", "color": Color("3f7fe0"), "sign": {"letters": [Color("4285f4"), Color("ea4335"), Color("fbbc05"), Color("4285f4"), Color("34a853"), Color("ea4335")]}},
+	"beta": {"text": "Beta", "color": Color("3f7fe0"), "sign": {"ink": Color("0866ff")}},
+	"envy": {"text": "Envy", "color": Color("4c9a2a"), "sign": {"plate": Color("1a1a1a"), "ink": Color("76b900")}},
+	"nutflix": {"text": "NUTFLIX", "color": Color("d63a2f"), "sign": {"plate": Color("141414"), "ink": Color("e50914")}},
+	"linkedout": {"text": "Linked", "badge": "out", "color": Color("2f6fb5"), "sign": {"ink": Color("0a66c2")}},
+	"sailsforce": {"text": "Sailsforce", "color": Color("2f9ad6"), "sign": {"plate": Color("00a1e0"), "ink": Color.WHITE}},
 	# 0.8.2: the American ones the other maps had (Seattle's, London's), the ones the user picked,
 	# and China's big companies (Beijing's names where it had them), each drawn from scratch. The
 	# Chinese names are the run's language's (City.brand_entry: TenCents, AliPapa … in English).
-	"microhard": {"text": "Microhard", "color": Color("2f6fb0")},
-	"amazin": {"text": "Amazin'", "color": Color("e08a1e")},
-	"closedai": {"text": "ClosedAI", "color": Color("12805f")},
-	"tesler": {"text": "Tesler", "color": Color("cc2b2b")},
-	"oober": {"text": "Oober", "color": Color("2f3542")},
-	"deepmine": {"text": "DeepMine", "color": Color("2f6fb0")},
-	"tencents": {"text": "疼讯", "color": Color("1f6fd6")},
-	"alipapa": {"text": "阿狸爸爸", "color": Color("e8650c")},
-	"bytehop": {"text": "字节跳跳", "color": Color("1f2a44")},
-	"baidoo": {"text": "白度", "color": Color("2f5fe0")},
-	"meituantuan": {"text": "美团团", "color": Color("b8860b")},
-	"pinduoshao": {"text": "拼多少", "color": Color("e02e24")},
-	"jingxi": {"text": "京西", "color": Color("e1251b")},
-	"huawhy": {"text": "花为", "color": Color("c7000b")},
-	"bigrice": {"text": "大米", "color": Color("ff6a00")},
-	"slowhand": {"text": "慢手", "color": Color("ff5000")},
-	"netodd": {"text": "网异", "color": Color("d63a2f")},
-	"beepbeep": {"text": "嘀嘀", "color": Color("f08a4b")},
+	"microhard": {"text": "Microhard", "color": Color("2f6fb0"), "sign": {"icon": "brand_microhard", "ink": Color("737373")}},
+	"amazin": {"text": "Amazin'", "color": Color("e08a1e"), "sign": {"ink": Color("232f3e"), "smile": Color("ff9900")}},
+	"closedai": {"text": "ClosedAI", "color": Color("12805f"), "sign": {"ink": Color("111111")}},
+	"tesler": {"text": "Tesler", "color": Color("cc2b2b"), "sign": {"ink": Color("e31937")}},
+	"oober": {"text": "Oober", "color": Color("2f3542"), "sign": {"plate": Color("111111"), "ink": Color.WHITE}},
+	"deepmine": {"text": "DeepMine", "color": Color("2f6fb0"), "sign": {"ink": Color("2f6fb0")}},
+	"tencents": {"text": "疼讯", "color": Color("1f6fd6"), "sign": {"ink": Color("0052d9")}},
+	"alipapa": {"text": "阿狸爸爸", "color": Color("e8650c"), "sign": {"ink": Color("ff6a00")}},
+	"bytehop": {"text": "字节跳跳", "color": Color("1f2a44"), "sign": {"icon": "brand_bytehop"}},
+	"baidoo": {"text": "白度", "color": Color("2f5fe0"), "sign": {"letters": [Color("de0f17"), Color("2932e1")]}},
+	"meituantuan": {"text": "美团团", "color": Color("b8860b"), "sign": {"plate": Color("ffd100"), "ink": Color("111111")}},
+	"pinduoshao": {"text": "拼多少", "color": Color("e02e24"), "sign": {"plate": Color("e02e24"), "ink": Color.WHITE}},
+	"jingxi": {"text": "京西", "color": Color("e1251b"), "sign": {"plate": Color("e1251b"), "ink": Color.WHITE}},
+	"huawhy": {"text": "花为", "color": Color("c7000b"), "sign": {"ink": Color("c7000b")}},
+	"bigrice": {"text": "大米", "color": Color("ff6a00"), "sign": {"plate": Color("ff6900"), "ink": Color.WHITE}},
+	"slowhand": {"text": "慢手", "color": Color("ff5000"), "sign": {"plate": Color("ff4906"), "ink": Color.WHITE}},
+	"netodd": {"text": "网异", "color": Color("d63a2f"), "sign": {"plate": Color("c8161d"), "ink": Color.WHITE}},
+	"beepbeep": {"text": "嘀嘀", "color": Color("f08a4b"), "sign": {"ink": Color("fc9153")}},
 }
 
 ## No street names since 0.8.6 (the user: 街道路牌都去掉，不用这个): City puts up no street signs.

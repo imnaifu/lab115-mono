@@ -844,7 +844,19 @@ func _place_lawn_building(content: Dictionary, rng: RandomNumberGenerator, const
 		return
 	feet.x = clampf(feet.x, area.position.x + size.x * 0.3, area.end.x - size.x * 0.3)
 	spots.append(feet)
-	_place_structure(content, spec, texture, size, feet, [], not _open_ground)
+	_place_structure(content, spec, texture, size, feet, [], not _open_ground, _roof_brand(spec, feet, constants))
+
+
+## The company whose sign goes on a lawn building's roof ("" for none): on the map's
+## SIGNED_BUILDINGS, one of the run's language's companies, picked by where the
+## building stands (not from the block's rng, so the lawn's scenery falls where it did).
+func _roof_brand(spec: String, feet: Vector2, constants: Dictionary) -> String:
+	if not (constants.get("SIGNED_BUILDINGS", []) as Array).has(spec):
+		return ""
+	var brands: Array = Maps.current.BRANDS.keys().filter(shows_brand)
+	if brands.is_empty():
+		return ""
+	return brands[absi(hash(Vector2i(feet))) % brands.size()]
 
 
 ## The map's BRANDS entry `id` with its name in the run's language (0.8.2: the Chinese companies'
@@ -891,9 +903,9 @@ func _structure_size(spec: String, texture: Texture2D) -> Vector2:
 
 
 ## Puts a building or landmark down with its base centre at `feet`, makes its base solid (the
-## whole width, or only the `solid_spans` fractions of it). (Until 0.8.11 it could top it with a
-## company's sign.)
-func _place_structure(content: Dictionary, spec: String, texture: Texture2D, size: Vector2, feet: Vector2, solid_spans: Array, solid := true) -> void:
+## whole width, or only the `solid_spans` fractions of it), and stands `brand`'s sign on its
+## roof if given (BrandSign: 0.8.14, see _roof_brand; another kind until 0.8.11).
+func _place_structure(content: Dictionary, spec: String, texture: Texture2D, size: Vector2, feet: Vector2, solid_spans: Array, solid := true, brand := "") -> void:
 	var holder := Node2D.new()
 	holder.position = feet
 	var sprite := Sprite2D.new()
@@ -902,6 +914,12 @@ func _place_structure(content: Dictionary, spec: String, texture: Texture2D, siz
 	# Anchored at the bottom centre so y-sorting uses the building's base.
 	sprite.offset = Vector2(0, -texture.get_size().y / 2.0)
 	holder.add_child(sprite)
+	if brand != "":
+		var brand_sign := BrandSign.new()
+		brand_sign.brand = brand_entry(brand)
+		# Its foot a little into the roof's outline (the building's picture is cropped to its drawing).
+		brand_sign.position = Vector2(0, -size.y + 2.0)
+		holder.add_child(brand_sign)
 	content["nodes"].append(_place(holder))
 
 	var drawn := Rect2(feet.x - size.x / 2.0, feet.y - size.y, size.x, size.y)
@@ -915,7 +933,10 @@ func _place_structure(content: Dictionary, spec: String, texture: Texture2D, siz
 		var footprint := Rect2(from, drawn.end.y - depth, to - from, depth)
 		content["solids"].append(footprint)
 		_file_solid(footprint, true)
-	var entry := [holder, drawn]
+	# With a sign on the roof, the player's head is behind the sign before it is behind the wall:
+	# the building fades for the sign's height too.
+	var hides := drawn.grow_individual(0.0, BrandSign.HEIGHT / BrandSign.DETAIL, 0.0, 0.0) if brand != "" else drawn
+	var entry := [holder, hides]
 	content["fading"].append(entry)
 	_fading.append(entry)
 

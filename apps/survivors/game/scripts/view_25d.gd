@@ -411,7 +411,7 @@ func _scan(node: Node) -> void:
 func _on_node_added(node: Node) -> void:
 	if node is Sprite2D:
 		_consider(node as Sprite2D)
-	elif (node is FreewaySign or node is Billboard) and game.entity_layer.is_ancestor_of(node):
+	elif (node is FreewaySign or node is Billboard or node is BrandSign) and game.entity_layer.is_ancestor_of(node):
 		_stand_up(node as Node2D)
 
 
@@ -454,7 +454,7 @@ func _consider(sprite: Sprite2D) -> void:
 	card.root = root as Node2D
 	card.kind = kind
 	var parent := sprite.get_parent()
-	card.casts = kind == Kind.SCENERY or parent is FreewaySign or parent is Billboard
+	card.casts = kind == Kind.SCENERY or parent is FreewaySign or parent is Billboard or parent is BrandSign
 	# Bound to the id, not the card: a card holding a callable that holds the card never frees.
 	card.on_exit = _release.bind(sprite.get_instance_id())
 	sprite.tree_exiting.connect(card.on_exit)
