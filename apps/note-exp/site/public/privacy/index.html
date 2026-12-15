@@ -79,7 +79,7 @@
       <ul>
         <li>Captured notes live only in the memory of the current tab. Closing or reloading the tab, or clicking Clear, discards them.</li>
         <li>When you click Export CSV or Download, your browser saves the files straight to your Downloads folder. Images and video are fetched by your browser directly from RedNote's media servers, never through us.</li>
-        <li>The extension keeps a few small things locally: the interface language you picked from its language menu, the random install ID, and — to decide when to ask for a rating — how many downloads and exports have succeeded and whether and when it has asked.</li>
+        <li>The extension keeps a few small things locally: the interface language you picked from its language menu, the random install ID, and — to decide when to ask for a rating — how many downloads and exports have succeeded, how many files they saved, and how many times it has asked and whether you answered.</li>
       </ul>
 
       <h2>What we don't do</h2>
@@ -93,7 +93,7 @@
       <h2>Permissions</h2>
       <ul>
         <li><code>downloads</code> — saves the images and video you select to your Downloads folder, grouped into one sub-folder named after the post title.</li>
-        <li><code>storage</code> — remembers the random install ID, and the count of successful downloads and exports with whether it has asked you for a rating.</li>
+        <li><code>storage</code> — remembers the random install ID, and the counts of successful downloads and exports and of files saved, with whether it has asked you for a rating.</li>
         <li><code>scripting</code> — if a xiaohongshu.com or rednote.com tab was already open when the extension was installed or updated, puts the extension's page script into that tab so it works without a reload. It is used on those two sites only.</li>
         <li><code>sidePanel</code> — clicking the extension’s toolbar icon opens it in the browser’s side panel, which stays open while you browse and scroll.</li>
         <li><strong>Access to xiaohongshu.com and rednote.com</strong> (including the edith and so subdomains) — lets the extension run on those pages and read the note data they load. It does not run on any other site.</li>

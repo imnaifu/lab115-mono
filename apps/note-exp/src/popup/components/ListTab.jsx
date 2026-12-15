@@ -44,6 +44,15 @@ export default function ListTab({ L, s }) {
           </div>
         </div>
         <div className="text-[12px] text-ink-muted mt-1">{L.dedup(s.received, s.duplicates)}</div>
+        {/* Said while collecting, not only on the sheet after the export:
+            people who exported a profile and then found most columns empty
+            removed the extension within minutes. */}
+        {s.thinCount > 0 && (
+          <div className="flex gap-1.5 text-[12px] leading-[18px] text-ink-muted mt-2 [text-wrap:pretty]">
+            <Icon name="alert" size={14} className="mt-[2px] shrink-0" />
+            <span>{L.thinHint(s.thinCount)}</span>
+          </div>
+        )}
       </div>
 
       {/* live preview list */}

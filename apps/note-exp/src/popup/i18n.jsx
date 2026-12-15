@@ -40,7 +40,8 @@ export const STR = {
     website: "官网",
     howTo: "使用说明",
     version: "版本",
-    rateAsk: "用着顺手的话，去商店留个评价吧。",
+    rateAsk: "这是个免费的小工具。用着顺手的话，去商店留个评价吧，能帮它被更多人找到。",
+    rateAskFiles: (n) => `已经帮你保存了 ${n} 个文件。这是个免费的小工具，评价能帮它被更多人找到。`,
     rateGo: "去评价",
     rateLater: "以后再说",
     rateThanks: "谢谢你！",
@@ -82,6 +83,8 @@ export const STR = {
     exportDone: "导出完成",
     rows: (t) => `${t} 行`,
     savedTo: "已保存到 下载文件夹",
+    thinHint: (n) =>
+      `其中 ${n} 条只有封面图和点赞数：首页推荐、用户主页和精选视频的列表不带全部图片和收藏、评论、分享数。先点开笔记，或者用搜索结果页，这些才会有。`,
     coverOnly: (n) =>
       `有 ${n} 条只有封面图：首页推荐、用户主页和精选视频的列表不带全部图片和收藏、评论、分享数，点开过的笔记和搜索结果才有。`,
     openFolder: "打开文件夹",
@@ -153,7 +156,8 @@ export const STR = {
     website: "Website",
     howTo: "How to use",
     version: "Version",
-    rateAsk: "Finding it handy? Leave a review on the Chrome Web Store.",
+    rateAsk: "Finding it handy? It's a free tool, and a review in the store helps more people find it.",
+    rateAskFiles: (n) => `It has saved ${n} files for you. It's a free tool, and a review in the store helps more people find it.`,
     rateGo: "Rate it",
     rateLater: "Later",
     rateThanks: "Thank you!",
@@ -195,6 +199,8 @@ export const STR = {
     exportDone: "Export complete",
     rows: (t) => `${t} rows`,
     savedTo: "Saved to your Downloads folder",
+    thinHint: (n) =>
+      `${n} of these ${n === 1 ? "has" : "have"} only a cover image and a like count: home feed, profile and featured video lists don't include all images or collect, comment and share counts. Open a note, or use search results, to get them.`,
     coverOnly: (n) =>
       `${n} ${n === 1 ? "row has" : "rows have"} only the cover image: home feed, profile and featured video lists don't include all images or collect, comment and share counts. Notes you opened and search results do.`,
     openFolder: "Open folder",
@@ -264,7 +270,8 @@ export const STR = {
     website: "官網",
     howTo: "使用說明",
     version: "版本",
-    rateAsk: "用得順手的話，去商店留個評價吧。",
+    rateAsk: "這是個免費的小工具。用得順手的話，去商店留個評價吧，能幫它被更多人找到。",
+    rateAskFiles: (n) => `已經幫你儲存了 ${n} 個檔案。這是個免費的小工具，評價能幫它被更多人找到。`,
     rateGo: "去評價",
     rateLater: "以後再說",
     rateThanks: "謝謝你！",
@@ -288,6 +295,8 @@ export const STR = {
     exportDone: "匯出完成",
     rows: (t) => `${t} 列`,
     savedTo: "已儲存到「下載」資料夾",
+    thinHint: (n) =>
+      `其中 ${n} 則只有封面圖和按讚數：首頁推薦、使用者主頁和精選影片的列表不帶全部圖片和收藏、留言、分享數。先點開筆記，或是用搜尋結果頁，這些才會有。`,
     coverOnly: (n) =>
       `有 ${n} 則只有封面圖：首頁推薦、使用者主頁和精選影片的列表不帶全部圖片和收藏、留言、分享數，點開過的筆記和搜尋結果才有。`,
     done: "完成",
@@ -357,7 +366,8 @@ export const STR = {
     website: "웹사이트",
     howTo: "사용 방법",
     version: "버전",
-    rateAsk: "잘 쓰고 계시다면 스토어에 평가를 남겨 주세요.",
+    rateAsk: "잘 쓰고 계신가요? 무료 도구라서, 스토어에 평가를 남겨 주시면 더 많은 분이 찾는 데 도움이 됩니다.",
+    rateAskFiles: (n) => `지금까지 파일 ${n}개를 저장해 드렸습니다. 무료 도구라서, 스토어에 평가를 남겨 주시면 더 많은 분이 찾는 데 도움이 됩니다.`,
     rateGo: "평가하기",
     rateLater: "나중에",
     rateThanks: "감사합니다!",
@@ -382,6 +392,8 @@ export const STR = {
     exportDone: "내보내기 완료",
     rows: (t) => `${t}행`,
     savedTo: "다운로드 폴더에 저장됨",
+    thinHint: (n) =>
+      `이 중 ${n}개는 커버 이미지와 좋아요 수만 있습니다. 홈 피드, 프로필, 추천 동영상 목록에는 전체 이미지와 저장·댓글·공유 수가 없습니다. 노트를 열어 보거나 검색 결과 페이지를 이용하면 함께 담깁니다.`,
     coverOnly: (n) =>
       `${n}개 행은 커버 이미지만 있습니다. 홈 피드, 프로필, 추천 동영상 목록에는 전체 이미지와 저장·댓글·공유 수가 없고, 열어 본 노트와 검색 결과에만 있습니다.`,
     done: "완료",
@@ -450,7 +462,8 @@ export const STR = {
     website: "公式サイト",
     howTo: "使い方",
     version: "バージョン",
-    rateAsk: "使いやすいと感じたら、ストアにレビューを残してください。",
+    rateAsk: "使いやすいと感じたら、ストアにレビューを残してください。無料のツールなので、より多くの人に見つけてもらう助けになります。",
+    rateAskFiles: (n) => `これまでに ${n} 個のファイルを保存しました。無料のツールなので、ストアにレビューがあると、より多くの人に見つけてもらえます。`,
     rateGo: "評価する",
     rateLater: "あとで",
     rateThanks: "ありがとうございます！",
@@ -475,6 +488,8 @@ export const STR = {
     exportDone: "出力が完了しました",
     rows: (t) => `${t} 行`,
     savedTo: "ダウンロードフォルダに保存しました",
+    thinHint: (n) =>
+      `このうち ${n} 件はカバー画像といいね数のみです。フィード、プロフィール、おすすめ動画の一覧には全画像とコレクト／コメント／シェア数が含まれません。ノートを開くか、検索結果ページを使うと取得できます。`,
     coverOnly: (n) =>
       `${n} 件はカバー画像のみです。フィード、プロフィール、おすすめ動画の一覧には全画像とコレクト／コメント／シェア数が含まれず、開いたノートと検索結果にだけあります。`,
     done: "完了",
@@ -541,7 +556,8 @@ export const STR = {
     website: "Trang web",
     howTo: "Cách dùng",
     version: "Phiên bản",
-    rateAsk: "Nếu thấy dùng tiện, hãy để lại đánh giá trên Chrome Web Store nhé.",
+    rateAsk: "Nếu thấy dùng tiện, hãy để lại đánh giá trên cửa hàng nhé. Đây là công cụ miễn phí, và đánh giá giúp nhiều người tìm thấy nó hơn.",
+    rateAskFiles: (n) => `Tiện ích đã lưu giúp bạn ${n} tệp. Đây là công cụ miễn phí, và một đánh giá trên cửa hàng sẽ giúp nhiều người tìm thấy nó hơn.`,
     rateGo: "Đánh giá",
     rateLater: "Để sau",
     rateThanks: "Cảm ơn bạn!",
@@ -566,6 +582,8 @@ export const STR = {
     exportDone: "Đã xuất xong",
     rows: (t) => `${t} dòng`,
     savedTo: "Đã lưu vào thư mục Tải xuống",
+    thinHint: (n) =>
+      `Trong số này có ${n} ghi chú chỉ có ảnh bìa và số lượt thích: danh sách trang chủ, trang cá nhân và video nổi bật không có đủ ảnh hay số lưu, bình luận, chia sẻ. Hãy mở ghi chú, hoặc dùng trang kết quả tìm kiếm, để có những dữ liệu đó.`,
     coverOnly: (n) =>
       `${n} dòng chỉ có ảnh bìa: danh sách trang chủ, trang cá nhân và video nổi bật không có đủ ảnh hay số lưu, bình luận, chia sẻ — chỉ ghi chú bạn đã mở và kết quả tìm kiếm mới có.`,
     done: "Xong",

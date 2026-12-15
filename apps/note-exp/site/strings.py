@@ -134,7 +134,7 @@ S["en"] = {
       <ul>
         <li>Captured notes live only in the memory of the current tab. Closing or reloading the tab, or clicking Clear, discards them.</li>
         <li>When you click Export CSV or Download, your browser saves the files straight to your Downloads folder. Images and video are fetched by your browser directly from RedNote's media servers, never through us.</li>
-        <li>The extension keeps a few small things locally: the interface language you picked from its language menu, the random install ID, and — to decide when to ask for a rating — how many downloads and exports have succeeded and whether and when it has asked.</li>
+        <li>The extension keeps a few small things locally: the interface language you picked from its language menu, the random install ID, and — to decide when to ask for a rating — how many downloads and exports have succeeded, how many files they saved, and how many times it has asked and whether you answered.</li>
       </ul>
 
       <h2>What we don't do</h2>
@@ -148,7 +148,7 @@ S["en"] = {
       <h2>Permissions</h2>
       <ul>
         <li><code>downloads</code> — saves the images and video you select to your Downloads folder, grouped into one sub-folder named after the post title.</li>
-        <li><code>storage</code> — remembers the random install ID, and the count of successful downloads and exports with whether it has asked you for a rating.</li>
+        <li><code>storage</code> — remembers the random install ID, and the counts of successful downloads and exports and of files saved, with whether it has asked you for a rating.</li>
         <li><code>scripting</code> — if a xiaohongshu.com or rednote.com tab was already open when the extension was installed or updated, puts the extension's page script into that tab so it works without a reload. It is used on those two sites only.</li>
         <li><code>sidePanel</code> — clicking the extension’s toolbar icon opens it in the browser’s side panel, which stays open while you browse and scroll.</li>
         <li><strong>Access to xiaohongshu.com and rednote.com</strong> (including the edith and so subdomains) — lets the extension run on those pages and read the note data they load. It does not run on any other site.</li>
@@ -274,7 +274,7 @@ S["zh"] = {
       <ul>
         <li>采集到的笔记只保存在当前标签页的内存里。关闭标签页、刷新页面或点「清空」后就会丢弃。</li>
         <li>你点「导出 CSV」或「下载」时，文件直接由浏览器保存到你电脑的下载文件夹。图片和视频由浏览器从小红书的图片、视频服务器直接下载，不经过我们。</li>
-        <li>扩展在本地只保存几样小东西：你在语言菜单里选择的界面语言、随机生成的安装 ID，以及为了决定什么时候请你评价而记下的成功下载 / 导出次数和是否、何时问过你。</li>
+        <li>扩展在本地只保存几样小东西：你在语言菜单里选择的界面语言、随机生成的安装 ID，以及为了决定什么时候请你评价而记下的成功下载 / 导出次数、保存的文件数，以及问过你几次、你有没有回应。</li>
       </ul>
 
       <h2>我们不做的事</h2>
@@ -288,7 +288,7 @@ S["zh"] = {
       <h2>权限说明</h2>
       <ul>
         <li><code>downloads</code>：把你选中的图片、视频保存到下载文件夹，并放进以笔记标题命名的同一个子文件夹。</li>
-        <li><code>storage</code>：记住随机生成的安装 ID，以及成功下载 / 导出的次数和是否请你评价过。</li>
+        <li><code>storage</code>：记住随机生成的安装 ID，以及成功下载 / 导出的次数、保存的文件数和是否请你评价过。</li>
         <li><code>scripting</code>：安装或更新扩展时，如果已经开着小红书（xiaohongshu.com / rednote.com）的页面，把扩展的页面脚本补进这些页面，不用刷新就能用。只用于这两个网站。</li>
         <li><code>sidePanel</code>：点击工具栏上的扩展图标时，在浏览器右侧的侧边栏里打开扩展，浏览和滚动页面时它会一直开着。</li>
         <li><strong>访问 xiaohongshu.com 和 rednote.com（含 edith、so 子域名）</strong>：在这些页面上运行，读取页面加载的笔记数据。扩展不会在其他网站上运行。</li>
@@ -415,7 +415,7 @@ S["zh-tw"] = {
       <ul>
         <li>收集到的筆記只儲存在目前分頁的記憶體裡。關閉分頁、重新整理頁面或點「清空」後就會捨棄。</li>
         <li>你點「匯出 CSV」或「下載」時，檔案直接由瀏覽器儲存到你電腦的下載資料夾。圖片和影片由瀏覽器從小紅書的圖片、影片伺服器直接下載，不經過我們。</li>
-        <li>擴充功能在本機只保存幾樣小東西：你在語言選單裡選擇的介面語言、隨機產生的安裝 ID，以及為了決定什麼時候請你評價而記下的成功下載／匯出次數和是否、何時問過你。</li>
+        <li>擴充功能在本機只保存幾樣小東西：你在語言選單裡選擇的介面語言、隨機產生的安裝 ID，以及為了決定什麼時候請你評價而記下的成功下載／匯出次數、儲存的檔案數，以及問過你幾次、你有沒有回應。</li>
       </ul>
 
       <h2>我們不做的事</h2>
@@ -429,7 +429,7 @@ S["zh-tw"] = {
       <h2>權限說明</h2>
       <ul>
         <li><code>downloads</code>：把你選取的圖片、影片儲存到下載資料夾，並放進以筆記標題命名的同一個子資料夾。</li>
-        <li><code>storage</code>：記住隨機產生的安裝 ID，以及成功下載／匯出的次數和是否請你評價過。</li>
+        <li><code>storage</code>：記住隨機產生的安裝 ID，以及成功下載／匯出的次數、儲存的檔案數和是否請你評價過。</li>
         <li><code>scripting</code>：安裝或更新擴充功能時，如果已經開著小紅書（xiaohongshu.com / rednote.com）的頁面，把擴充功能的頁面腳本補進這些頁面，不用重新整理就能使用。只用於這兩個網站。</li>
         <li><code>sidePanel</code>：點擊工具列上的擴充功能圖示時，在瀏覽器右側的側邊欄開啟擴充功能，瀏覽和捲動頁面時它會一直開著。</li>
         <li><strong>存取 xiaohongshu.com 和 rednote.com（含 edith、so 子網域）</strong>：在這些頁面上執行，讀取頁面載入的筆記資料。擴充功能不會在其他網站上執行。</li>
@@ -556,7 +556,7 @@ S["ko"] = {
       <ul>
         <li>수집한 노트는 현재 탭의 메모리에만 있습니다. 탭을 닫거나 새로고침하거나 「지우기」를 누르면 삭제됩니다.</li>
         <li>「CSV 내보내기」나 「다운로드」를 누르면 브라우저가 파일을 다운로드 폴더에 바로 저장합니다. 이미지와 동영상은 브라우저가 샤오홍슈 미디어 서버에서 직접 받으며, 저희를 거치지 않습니다.</li>
-        <li>확장 프로그램이 로컬에 저장하는 것은 몇 가지뿐입니다: 언어 메뉴에서 고른 인터페이스 언어, 무작위 설치 ID, 그리고 평가를 언제 요청할지 정하기 위한 다운로드·내보내기 성공 횟수와 요청 여부·시점.</li>
+        <li>확장 프로그램이 로컬에 저장하는 것은 몇 가지뿐입니다: 언어 메뉴에서 고른 인터페이스 언어, 무작위 설치 ID, 그리고 평가를 언제 요청할지 정하기 위한 다운로드·내보내기 성공 횟수, 저장한 파일 수, 평가를 요청한 횟수와 응답 여부.</li>
       </ul>
 
       <h2>하지 않는 일</h2>
@@ -570,7 +570,7 @@ S["ko"] = {
       <h2>권한</h2>
       <ul>
         <li><code>downloads</code> — 선택한 이미지와 동영상을 다운로드 폴더에 저장하며, 게시물 제목으로 이름 붙인 하위 폴더 하나에 모읍니다.</li>
-        <li><code>storage</code> — 무작위 설치 ID와, 다운로드·내보내기 성공 횟수 및 평가를 요청했는지 여부를 기억합니다.</li>
+        <li><code>storage</code> — 무작위 설치 ID와, 다운로드·내보내기 성공 횟수, 저장한 파일 수 및 평가를 요청했는지 여부를 기억합니다.</li>
         <li><code>scripting</code> — 확장 프로그램을 설치하거나 업데이트할 때 이미 열려 있던 샤오홍슈(xiaohongshu.com / rednote.com) 탭에 확장 프로그램의 페이지 스크립트를 넣어, 새로고침하지 않아도 바로 쓸 수 있게 합니다. 이 두 사이트에서만 사용합니다.</li>
         <li><code>sidePanel</code> — 툴바의 확장 프로그램 아이콘을 누르면 브라우저의 측면 패널에서 열리며, 페이지를 둘러보거나 스크롤하는 동안에도 계속 열려 있습니다.</li>
         <li><strong>xiaohongshu.com 및 rednote.com 접근</strong>(edith, so 하위 도메인 포함) — 해당 페이지에서 실행되어 페이지가 불러온 노트 데이터를 읽습니다. 다른 사이트에서는 실행되지 않습니다.</li>
@@ -697,7 +697,7 @@ S["ja"] = {
       <ul>
         <li>収集したノートは現在のタブのメモリ内にのみ存在します。タブを閉じる、再読み込みする、または「クリア」を押すと破棄されます。</li>
         <li>「CSV を出力」や「ダウンロード」を押すと、ブラウザがファイルを直接ダウンロードフォルダに保存します。画像と動画はブラウザが小紅書のメディアサーバーから直接取得し、私たちを経由することはありません。</li>
-        <li>拡張機能がローカルに保存するのはわずかです：言語メニューで選んだ表示言語、ランダムなインストール ID、そして評価をお願いするタイミングを決めるための、ダウンロード・出力の成功回数と、すでにお願いしたかどうか・いつか。</li>
+        <li>拡張機能がローカルに保存するのはわずかです：言語メニューで選んだ表示言語、ランダムなインストール ID、そして評価をお願いするタイミングを決めるための、ダウンロード・出力の成功回数、保存したファイル数、お願いした回数と回答の有無。</li>
       </ul>
 
       <h2>行わないこと</h2>
@@ -711,7 +711,7 @@ S["ja"] = {
       <h2>権限</h2>
       <ul>
         <li><code>downloads</code> — 選択した画像と動画をダウンロードフォルダに保存し、投稿タイトルの名前を付けたサブフォルダにまとめます。</li>
-        <li><code>storage</code> — ランダムなインストール ID と、ダウンロード・出力の成功回数、評価をお願いしたかどうかを記憶します。</li>
+        <li><code>storage</code> — ランダムなインストール ID と、ダウンロード・出力の成功回数、保存したファイル数、評価をお願いしたかどうかを記憶します。</li>
         <li><code>scripting</code> — 拡張機能のインストールや更新の時点で小紅書（xiaohongshu.com / rednote.com）のタブがすでに開いていた場合、そのタブに拡張機能のページスクリプトを追加し、再読み込みしなくても使えるようにします。この 2 つのサイトでのみ使います。</li>
         <li><code>sidePanel</code> — ツールバーの拡張機能アイコンを押すと ブラウザのサイドパネルで開きます。ページを見たりスクロールしたりする間も開いたままです。</li>
         <li><strong>xiaohongshu.com と rednote.com へのアクセス</strong>（edith と so のサブドメインを含む）— それらのページで動作し、ページが読み込んだノートデータを読み取ります。ほかのサイトでは動作しません。</li>
@@ -838,7 +838,7 @@ S["vi"] = {
       <ul>
         <li>Ghi chú thu thập được chỉ nằm trong bộ nhớ của thẻ hiện tại. Đóng hoặc tải lại thẻ, hoặc nhấp Xóa, sẽ loại bỏ chúng.</li>
         <li>Khi bạn nhấp Xuất CSV hoặc Tải xuống, trình duyệt lưu tệp thẳng vào thư mục Tải xuống. Ảnh và video do trình duyệt tải trực tiếp từ máy chủ đa phương tiện của Xiaohongshu, không bao giờ đi qua chúng tôi.</li>
-        <li>Tiện ích chỉ lưu vài thứ nhỏ trên máy: ngôn ngữ giao diện bạn chọn trong menu ngôn ngữ, mã cài đặt ngẫu nhiên, và — để biết khi nào nên mời bạn đánh giá — số lần tải và xuất thành công cùng việc đã mời hay chưa và vào lúc nào.</li>
+        <li>Tiện ích chỉ lưu vài thứ nhỏ trên máy: ngôn ngữ giao diện bạn chọn trong menu ngôn ngữ, mã cài đặt ngẫu nhiên, và — để biết khi nào nên mời bạn đánh giá — số lần tải và xuất thành công, số tệp đã lưu, số lần đã mời và việc bạn đã trả lời hay chưa.</li>
       </ul>
 
       <h2>Những điều chúng tôi không làm</h2>
@@ -852,7 +852,7 @@ S["vi"] = {
       <h2>Quyền truy cập</h2>
       <ul>
         <li><code>downloads</code> — lưu ảnh và video bạn chọn vào thư mục Tải xuống, gom vào một thư mục con đặt tên theo tiêu đề bài.</li>
-        <li><code>storage</code> — ghi nhớ mã cài đặt ngẫu nhiên, cùng số lần tải và xuất thành công và việc đã mời bạn đánh giá hay chưa.</li>
+        <li><code>storage</code> — ghi nhớ mã cài đặt ngẫu nhiên, cùng số lần tải và xuất thành công, số tệp đã lưu và việc đã mời bạn đánh giá hay chưa.</li>
         <li><code>scripting</code> — khi cài đặt hoặc cập nhật tiện ích, nếu trang Xiaohongshu (xiaohongshu.com / rednote.com) đã được mở sẵn, tiện ích sẽ thêm tập lệnh của mình vào các trang đó để dùng được ngay mà không cần tải lại. Chỉ dùng trên hai trang web này.</li>
         <li><code>sidePanel</code> — khi bạn nhấn biểu tượng tiện ích trên thanh công cụ, tiện ích mở trong bảng điều khiển bên của trình duyệt và vẫn mở trong lúc bạn duyệt và cuộn trang.</li>
         <li><strong>Truy cập xiaohongshu.com và rednote.com</strong> (bao gồm tên miền phụ edith và so) — cho phép tiện ích chạy trên các trang đó và đọc dữ liệu ghi chú chúng tải về. Tiện ích không chạy trên trang web nào khác.</li>

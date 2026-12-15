@@ -115,6 +115,9 @@ export default function usePopup(lang) {
   const [exportedName, setExportedName] = useState("");
   // Rows in the last export that only have their cover (see completeRow).
   const [exportCoverOnly, setExportCoverOnly] = useState(0);
+  // Captured notes whose list gave only a cover and a like count: said in the
+  // list view before exporting, so a thin CSV is not a surprise afterwards.
+  const [thinCount, setThinCount] = useState(0);
 
   // post tab
   const [pPhase, setPPhase] = useState("error"); // ready | downloading | done | error
@@ -223,6 +226,7 @@ export default function usePopup(lang) {
           completeRow(row, detailCards.get(row.noteId)),
         );
         parsedRef.current = parsed;
+        setThinCount(parsed.filter((row) => row.coverOnly).length);
         noteCount = parsed.length;
         setItems(
           parsed.map((p, i) => ({
@@ -250,6 +254,7 @@ export default function usePopup(lang) {
         // on one that was open before install/update (pageStale).
         if (!answered) setPageStale(pageRef.current.site !== "other");
         parsedRef.current = [];
+        setThinCount(0);
         setItems([]);
         if (
           sPhaseRef.current === "nopage" ||
@@ -393,6 +398,7 @@ export default function usePopup(lang) {
       // content script unreachable — still clear the panel's local view
     }
     parsedRef.current = [];
+    setThinCount(0);
     setItems([]);
     setReceived(0);
   }
@@ -520,7 +526,7 @@ export default function usePopup(lang) {
     });
     // At least one file started: that counts as the extension having worked.
     if (failed < jobs.length) {
-      recordSuccess("download");
+      recordSuccess("download", jobs.length - failed);
     }
     after(300, () => setPPhase("done"));
   }
@@ -538,6 +544,7 @@ export default function usePopup(lang) {
     exportPct,
     exportedName,
     exportCoverOnly,
+    thinCount,
     runExport,
     runClear,
     bodyRef,

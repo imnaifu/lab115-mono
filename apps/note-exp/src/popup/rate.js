@@ -1,34 +1,35 @@
 import { track } from "./stats.js";
 import { installStore } from "../utils/store";
 
-// Asking for a Chrome Web Store rating. Only people the extension has already
-// worked for are asked, at most twice, never for a reward, and the feedback
-// link sits right beside the request: there is no "are you happy?" question
-// that sends only the happy ones to the store (store policy forbids both
-// incentives and steering ratings).
+// Asking for a store rating. Only people the extension has already worked for
+// are asked, never for a reward, and the feedback link sits right beside the
+// request: there is no "are you happy?" question that sends only the happy
+// ones to the store (store policy forbids both incentives and steering
+// ratings).
 //
-// Since 1.6.0 the request is a card at the top of the side panel that stays
-// until it is answered. Up to 1.5.8 it sat on the sheet after a download or
-// export, which people closed or which went away by itself when they opened
-// the next note: 54 asks, no "Rate it" press. A request nobody saw shouldn't
-// use up an ask, so state from that scheme starts over (see readState).
+// Since 1.6.0 the request is a card at the top of the side panel. Up to 1.5.8
+// it sat on the sheet after a download or export, which people closed or which
+// went away by itself when they opened the next note: 54 asks, no "Rate it"
+// press.
+//
+// Since 1.6.5 the card keeps coming back until "Rate it" is pressed: 1.6.0 to
+// 1.6.4 asked at most twice, and of the people who used the extension on three
+// or more days, 76 saw the card and none pressed it. "Later" only puts it away
+// until the next successful download or export. Whether someone really left a
+// rating can't be known (the store tells nobody), so pressing the link is what
+// counts as done. The card also says how many files it has saved, once that is
+// a number worth saying (FILES_WORTH_SAYING).
 //
 // Everything lives in one chrome.storage.local entry; the privacy policy
 // (site/strings.py) lists it, so keep the two in step.
 
 const STATE_KEY = "rate";
-// Marks state kept by the card scheme; older state had its asks on the sheet.
-const SCHEME = 2;
-// First ask: right after the first successful download/export, while the
-// extension has just done its job. (Up to 1.5.8 it waited for the 3rd success
-// on a later day, which most people never reach: many install, use it once and
-// remove it within minutes.)
-const FIRST_ASK_SUCCESSES = 1;
-// Second (and last) ask: 14 days after the first, with 5 more successes since.
-const REASK_DAYS = 14;
-const REASK_SUCCESSES = 5;
-const MAX_ASKS = 2;
-const DAY_MS = 24 * 60 * 60 * 1000;
+// Marks state kept by the "until rated" scheme; scheme 2 (1.6.0–1.6.4) stopped
+// after two asks, and older state had its asks on the sheet.
+const SCHEME = 3;
+// Below this many files the card doesn't mention the number: "saved 3 files
+// for you" is no reason to rate anything.
+export const FILES_WORTH_SAYING = 10;
 
 // A rating can only be left in the store the copy came from, so each store's
 // copy links to its own page. Edge Add-ons has no separate reviews tab: the
@@ -48,22 +49,23 @@ export function reviewsUrl(lang) {
 function normalize(stored) {
   const state = {
     scheme: SCHEME,
-    successes: 0,
-    asks: 0,
-    lastAskAt: 0,
-    lastAskSuccesses: 0,
+    successes: 0, // downloads and exports that worked
+    files: 0, // files those downloads saved, counted since 1.6.5
+    asks: 0, // times the card has been put up
     pending: false, // the card is showing, waiting for "Rate it" or "Later"
     rated: false, // pressed a rate link: never ask again
     ...(stored || {}),
   };
   if (stored && stored.scheme !== SCHEME) {
-    // Asks made on the old sheet don't count; successes and "rated" stay.
+    // From an older scheme: successes and "rated" stay. Anyone the extension
+    // has worked for who hasn't pressed a rate link gets the card back at
+    // once, including those the old two-ask limit had gone quiet for.
     state.scheme = SCHEME;
-    state.asks = 0;
-    state.lastAskAt = 0;
-    state.lastAskSuccesses = 0;
-    state.pending = false;
-    delete state.firstDay; // only the old "not on the first day" rule used it
+    state.pending = !state.rated && state.successes > 0;
+    // Only the older rules used these.
+    delete state.firstDay;
+    delete state.lastAskAt;
+    delete state.lastAskSuccesses;
   }
   return state;
 }
@@ -83,44 +85,40 @@ function cardShowing(state) {
 }
 
 /**
- * Calls `onChange(showing)` with whether the rating card should show now and
- * whenever that changes (a success elsewhere in the panel, an answer from the
- * ⋯ menu, or another window's panel). Returns the unsubscribe function.
+ * Calls `onChange({ showing, files })` with whether the rating card should
+ * show and how many files have been saved so far, now and whenever either
+ * changes (a success elsewhere in the panel, an answer from the ⋯ menu, or
+ * another window's panel). Returns the unsubscribe function.
  */
 export function watchCard(onChange) {
+  const report = (state) => onChange({ showing: cardShowing(state), files: state.files });
   readState()
-    .then((state) => onChange(cardShowing(state)))
+    .then(report)
     .catch(() => {});
   const listener = (changes, area) => {
-    if (area === "local" && changes[STATE_KEY]) onChange(cardShowing(normalize(changes[STATE_KEY].newValue)));
+    if (area === "local" && changes[STATE_KEY]) report(normalize(changes[STATE_KEY].newValue));
   };
   chrome.storage.onChanged.addListener(listener);
   return () => chrome.storage.onChanged.removeListener(listener);
 }
 
 /**
- * Counts one successful download or export (`where`) and, when it is time to
- * ask, puts the card up (watchCard sees the change). The ask counts from the
- * moment the card appears, answered or not.
+ * Counts one successful download or export (`where`) and the files it saved
+ * (`savedFiles`; an export passes 0, its CSV is not what the card counts),
+ * and puts the card up unless it is already up or a rate link was pressed
+ * (watchCard sees the change). So after "Later" it is back with the next
+ * success.
  */
-export async function recordSuccess(where) {
+export async function recordSuccess(where, savedFiles = 0) {
   try {
     const state = await readState();
     state.successes += 1;
-    if (!state.rated && !state.pending && state.asks < MAX_ASKS) {
-      const ask =
-        state.asks === 0
-          ? state.successes >= FIRST_ASK_SUCCESSES
-          : Date.now() - state.lastAskAt >= REASK_DAYS * DAY_MS &&
-            state.successes - state.lastAskSuccesses >= REASK_SUCCESSES;
-      if (ask) {
-        state.asks += 1;
-        state.lastAskAt = Date.now();
-        state.lastAskSuccesses = state.successes;
-        state.pending = true;
-        // `where` is where the card shows; `after` is what just succeeded.
-        track("rate_prompt", { where: "panel", n: state.asks, after: where });
-      }
+    state.files += savedFiles;
+    if (!state.rated && !state.pending) {
+      state.asks += 1;
+      state.pending = true;
+      // `where` is where the card shows; `after` is what just succeeded.
+      track("rate_prompt", { where: "panel", n: state.asks, after: where });
     }
     await writeState(state);
   } catch {
@@ -141,7 +139,7 @@ export async function markRated(where) {
   }
 }
 
-/** Pressed "Later" on the card: hide it until the second ask is due. */
+/** Pressed "Later" on the card: hide it until the next success (recordSuccess). */
 export async function markLater() {
   track("rate_later", { where: "panel" });
   try {
