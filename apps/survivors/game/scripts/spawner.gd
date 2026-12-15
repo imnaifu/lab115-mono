@@ -73,9 +73,13 @@ const ENEMY_TYPES := {
 		"hp": 34.0, "speed": 23.0, "damage": 9.0, "xp": 3, "radius": 6.0},
 	"ghost": {"name": "404 幽灵", "art": "ghost404", "size": 26.0, "color": Color("eef1f6"),
 		"hp": 23.0, "speed": 30.0, "damage": 10.0, "xp": 3, "radius": 6.0, "ghostly": true},
-	"techdebt": {"name": "技术债", "art": "techdebt", "size": 28.0, "color": Color("ffd36b"),
+	# 屎山代码 since 0.8.15 (技术债 before) and DDoS 攻击 (流量洪峰 before), the user's own picks (屎山代码呢 →
+	# 技术改成屎，流量这个改成 ddos 攻击). Ids and numbers stay.
+	"techdebt": {"name": "屎山代码", "art": "legacy_code", "size": 28.0, "color": Color("b98a4e"),
 		"hp": 58.0, "speed": 26.0, "damage": 12.0, "xp": 4, "radius": 6.0, "knockback_resist": 0.5},
-	"server": {"name": "宕机服务器", "art": "server", "size": 38.0, "color": Color("a9b3c4"),
+	# 周报 since 0.8.15 (宕机服务器 before; the user: 流量洪峰、宕机服务器看着挺奇怪 → 周报替换宕机服务器吧):
+	# everyone in the office writes one, only on-call meets a crashed server. The id and the numbers stay.
+	"server": {"name": "周报", "art": "weekly_report", "size": 38.0, "color": Color("fff7e0"),
 		"hp": 182.0, "speed": 20.0, "damage": 18.0, "xp": 10, "radius": 10.0, "knockback_resist": 0.8},
 	# 西二旗's rush hour (Beijing.RING_SWAPS): a crowd of commuters in place of the Bug outbreak,
 	# a little quicker than bugs and as frail.
@@ -100,21 +104,8 @@ const ENEMY_TYPES := {
 	# 进度汇报 since 0.8.8 (日报 before: daily reports are a China thing; status updates are everywhere).
 	"kpi": {"name": "KPI", "art": "kpi", "size": 28.0, "color": Color("ff5d5d"),
 		"hp": 39.0, "speed": 35.0, "damage": 10.0, "xp": 3, "radius": 6.0, "knockback_resist": 0.5},
-	"traffic_flood": {"name": "流量洪峰", "art": "traffic_flood", "size": 38.0, "color": Color("5b9cff"),
+	"traffic_flood": {"name": "DDoS 攻击", "art": "ddos", "size": 38.0, "color": Color("4a3f6b"),
 		"hp": 117.0, "speed": 26.0, "damage": 15.0, "xp": 6, "radius": 9.0, "knockback_resist": 0.6},
-	# 西雅图.
-	"at_here": {"name": "@here", "art": "at_here", "size": 22.0, "color": Color("7b68d9"),
-		"hp": 5.0, "speed": 38.0, "damage": 5.0, "xp": 1, "radius": 5.0, "wobble": 30.0},
-	"sev3_ticket": {"name": "Sev-3 工单", "art": "sev3_ticket", "size": 24.0, "color": Color("f7c948"),
-		"hp": 10.0, "speed": 29.0, "damage": 6.0, "xp": 1, "radius": 6.0},
-	"code_review": {"name": "CR 请求", "art": "code_review", "size": 24.0, "color": Color("fff7e0"),
-		"hp": 18.0, "speed": 34.0, "damage": 8.0, "xp": 2, "radius": 6.0},
-	"one_on_one": {"name": "1:1", "art": "one_on_one", "size": 26.0, "color": Color("bcdcf2"),
-		"hp": 34.0, "speed": 23.0, "damage": 9.0, "xp": 3, "radius": 6.0},
-	"night_page": {"name": "半夜 Page", "art": "night_page", "size": 26.0, "color": Color("eef1f6"),
-		"hp": 23.0, "speed": 30.0, "damage": 10.0, "xp": 3, "radius": 6.0, "ghostly": true},
-	"cloud_bill": {"name": "AWS 账单", "art": "cloud_bill", "size": 38.0, "color": Color("ffd25e"),
-		"hp": 182.0, "speed": 20.0, "damage": 18.0, "xp": 10, "radius": 10.0, "knockback_resist": 0.8},
 	# 伦敦 (.37): its crowd and its queue ring.
 	"pigeon": {"name": "鸽子", "art": "pigeon", "size": 22.0, "color": Color("a9b3c4"),
 		"hp": 5.0, "speed": 38.0, "damage": 5.0, "xp": 1, "radius": 5.0, "wobble": 30.0},
@@ -207,39 +198,18 @@ const QUIPS := {
 	"mail": ["Re: Re: Fw:", "已归档", "已转发"],
 	"meeting": ["已拒绝", "这个会我就不去了", "能发邮件吗"],
 	"ghost": ["200 OK", "页面已恢复"],
-	"techdebt": ["TODO: 下个迭代还", "先这样吧"],
-	"server": ["重启好了", "503"],
+	"techdebt": ["TODO: 下个迭代重构", "能跑就别动"],
+	"server": ["已提交", "下周再写"],
 	"small_req": ["已排期", "就改一行"],
 	"kpi": ["超额完成", "明年翻倍"],
-	"traffic_flood": ["已扩容", "限流成功"],
-	# The look-alikes' (LOOKALIKES, 0.8.6).
-	"at_here": ["已静音", "请勿 @所有人"],
-	"sev3_ticket": ["已转给别的组", "关单了"],
-	"code_review": ["LGTM", "nit: 多了个空格"],
-	"one_on_one": ["最近挺好的", "没什么要聊的"],
-	"night_page": ["已 ack", "明早再看"],
-	"cloud_bill": ["预算超了", "已关机省钱"],
+	"traffic_flood": ["IP 已封", "限流成功"],
 }
 
-## Look-alikes of the crowd (0.8.6, the user: 大厂梗去重 → go): the deleted maps' own enemies, each with
-## exactly the stats of one of ours (they stood in for it there, ENEMY_TYPES), now walking in 硅谷
-## too. When the mix (WAVES, a meeting room's elites) picks an enemy that has some, it is the enemy
-## itself or one of its look-alikes, evenly, from a stream of its own (Game.look_rng), so the
-## spawns' draws (spawn_rng), and with them the day's run, stay what they were. Same stats, so the
-## difficulty doesn't move. Not 早高峰打工人 (no exact twin) nor Prime 包裹 (the parcels' picture). The
-## rings (EVENTS) keep the enemy their banner names.
-## 0.8.11 (the user: 小怪也合并一下, 工作群消息 消息红点 这种太像了) dropped the five that repeated
-## another's idea or outline: 工作群消息 (a red dot again), 拉个群 (one more chat bubble), 已读不回
-## (404 幽灵's outline), 进度汇报 and 六页纸 (paper, like CR 请求); same stats as their own, so the
-## crowd's strength is unchanged; 技术债 walks alone again.
-const LOOKALIKES := {
-	"ping": ["at_here"],
-	"bug": ["sev3_ticket"],
-	"mail": ["code_review"],
-	"meeting": ["one_on_one"],
-	"ghost": ["night_page"],
-	"server": ["cloud_bill"],
-}
+## 0.8.6–0.8.14 six of the crowd had a look-alike that walked in for them half the time (the deleted
+## maps' own enemies with the same stats: @here, Sev-3 工单, CR 请求, 1:1, 半夜 Page, AWS 账单; five
+## more until 0.8.11). 0.8.15 (the user: 小怪整理合并下 → 先去掉换皮) took them out: one enemy, one
+## picture, so its look tells its strength. They were picked from a stream of their own, so the
+## spawns' draws (spawn_rng), and with them the day's run, are what they were.
 
 ## Mix of the steady trickle by run time; each entry applies until its `until` second.
 ## The opening is pings only since .57 (the user: 刚开始出来的应该是红点，因为他血量最少): one hit
@@ -483,11 +453,7 @@ func _pick_type() -> String:
 	var weights := PackedFloat32Array()
 	for type_name in names:
 		weights.append(mix[type_name])
-	var picked: String = names[_game.spawn_rng.rand_weighted(weights)]
-	if not LOOKALIKES.has(picked):
-		return picked
-	var looks: Array = [picked] + LOOKALIKES[picked]
-	return looks[_game.look_rng.randi() % looks.size()]
+	return names[_game.spawn_rng.rand_weighted(weights)]
 
 
 func _run_event(event: Dictionary) -> void:

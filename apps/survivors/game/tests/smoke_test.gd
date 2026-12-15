@@ -513,8 +513,7 @@ func _report() -> int:
 		_game.player.luck])
 	print("[smoke] weapons=%s passives=%s (* evolved)" % [", ".join(weapon_levels), ", ".join(passive_levels)])
 	print("[smoke] last hurt by=%s" % _game.telemetry.last_hurt_by)
-	# Which enemies are about at the end, by kind: shows the crowd's look-alikes (Spawner.LOOKALIKES,
-	# 0.8.6) walking in beside the enemies they stand in for.
+	# Which enemies are about at the end, by kind.
 	var crowd_counts := {}
 	for node in _game.entity_layer.get_children():
 		if node is Enemy:

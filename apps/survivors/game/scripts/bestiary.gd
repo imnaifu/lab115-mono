@@ -9,9 +9,8 @@ extends RefCounted
 ## (0.8.9: BossKits.SINGLES and DOUBLES; .45–0.8.8 each map's four, .99–0.8.8 shown by the slot
 ## they came at; until .44 eleven a map).
 const GROUPS := [
-	# Each with its look-alikes after it (Spawner.LOOKALIKES, 0.8.6).
-	{"name": "小怪", "ids": ["ping", "at_here", "small_req", "bug", "sev3_ticket", "mail", "code_review", "meeting",
-		"one_on_one", "kpi", "ghost", "night_page", "techdebt", "traffic_flood", "server", "cloud_bill"]},
+	{"name": "小怪", "ids": ["ping", "small_req", "bug", "mail", "meeting", "kpi", "ghost", "techdebt", "traffic_flood",
+		"server"]},
 	{"name": "单技能 boss", "ids": BossKits.SINGLES},
 	{"name": "双技能 boss", "ids": BossKits.DOUBLES},
 ]
@@ -22,19 +21,13 @@ const NOTES := {
 	"mail": "标题全是「紧急」",
 	"meeting": "一小时的会，五分钟的内容",
 	"ghost": "页面找不到，它却能穿墙找到你",
-	"techdebt": "欠下的总要还，皮厚推不动",
-	"server": "一倒就是一片，又慢又厚",
+	"techdebt": "没人敢动，皮厚推不动",
+	"server": "每周五准时出现，又厚又慢",
 	"commuter": "西二旗站外排到马路上，只在北京的早高峰出现",
 	"parcel": "当日达，一来就是一圈，只在西雅图出现",
 	"small_req": "「就改一个小需求」，改了一整周",
 	"kpi": "数字压在身上，推都推不动",
-	"traffic_flood": "大促零点，一波接一波",
-	"at_here": "一条消息，全频道一起响",
-	"sev3_ticket": "不急，但永远关不掉",
-	"code_review": "「帮忙看一下」，一看就是两千行",
-	"one_on_one": "「最近怎么样？」",
-	"night_page": "凌晨三点手机一震，墙挡不住它",
-	"cloud_bill": "月底一看，比工资还高",
+	"traffic_flood": "四面八方的请求，一波接一波",
 	"pigeon": "广场上的老住户，抢你的三明治",
 	"teabag": "泡了一杯又一杯，永远喝不完",
 	"visa_form": "材料交了三遍，还差一张",

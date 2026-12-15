@@ -2,16 +2,16 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://d0mfd80vctjlv"
-path="res://.godot/imported/server.svg-444b8000d7f20e4c907e31e0437b3688.ctex"
+uid="uid://cjrh38rtxkfhc"
+path="res://.godot/imported/ddos.svg-b284fa01958713a3951579817315db4b.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/art/server.svg"
-dest_files=["res://.godot/imported/server.svg-444b8000d7f20e4c907e31e0437b3688.ctex"]
+source_file="res://assets/art/ddos.svg"
+dest_files=["res://.godot/imported/ddos.svg-b284fa01958713a3951579817315db4b.ctex"]
 
 [params]
 
