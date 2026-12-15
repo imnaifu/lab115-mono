@@ -957,10 +957,9 @@ func _kill(enemy: Enemy) -> void:
 		# parcels on the ground (MapObjects) instead; .48–.98 every boss dropped one.
 	# Regular kills drop no 珍珠奶茶 since .48, only now and then a magnet or a 午休 (a 红包 too
 	# until 0.4.0).
-	else:
-		if _rare_drop_due(MAGNET_DROP_CHANCE, MAGNET_FROM_LEVEL):
-			_drop(Pickup.Kind.MAGNET, enemy.position + Vector2(6, 0), 1)
-		# No 午休 from kills since 0.8.17 (the user: 小怪的午休去掉): only the map's (MapObjects "nap").
+	# Nothing but stars from a regular kill since 0.8.18 (the user: 小怪的磁铁也去掉; the 午休 went in
+	# 0.8.17): the magnet is the parcels' and the 午休 the map's (MapObjects). MAGNET_DROP_CHANCE
+	# and NAP_DROP_CHANCE are what they were until then.
 	# Freed only once the grid no longer references it (next rebuild); until then queries skip
 	# it via `dead`. Freeing now would leave a dangling entry for anything that queries before
 	# the next rebuild.

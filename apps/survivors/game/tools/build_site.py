@@ -319,7 +319,7 @@ def drops_section(data: dict) -> str:
     small = [
         card("star_blue", "经验星星", f"每只怪都掉，走近才会吸过来，攒够就升级。地上超过 {drops['max_pickups']} 个时，新掉的经验并进已有的星星。"),
         card("boba", "珍珠奶茶", f"只在地上的外卖里，boss 和普通怪都不掉。捡到回 {number(drops['heal_amount'])} 生命。"),
-        card("magnet", "磁铁", f"升到 {drops['magnet_from_level']} 级以后，普通怪有 {percent(drops['magnet_chance'])} 的几率掉。捡到时屏幕里的星星一起飞过来（屏幕外的不算）。"),
+        card("magnet", "磁铁", "只在快递里，boss 和普通怪都不掉。捡到时屏幕里的星星一起飞过来（屏幕外的不算）。"),
     ]
     boss_card = card("icon_trophy", "打掉 boss", "boss 倒下后送一次刷新，再弹出选卡，和升级一样：一样多张、一样的稀有度和运气、一样能刷新，选一张带走；"
                      "但不算升级，不涨职级，专属武器也不会因为它到点。会议室打完也给一次选卡，不送刷新。")
