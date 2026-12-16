@@ -29,6 +29,12 @@ extends Node2D
 ## and a golden desk more in a quarter of the runs. Drawn on the ground (rings and labels), the thing
 ## itself just above it, the crowd over both.
 
+## When each comes. No two at the same moment since 0.10.7 (the user: 外卖工位之类的时间都错开): the
+## parcels and takeouts have every :30 and :00, so the four that come every 3 minutes sit at :45 and
+## :15 between them (desk 0:45, 茶水间 1:45, room 2:45, 午休 3:15; a quarter of a minute off what they
+## were, when each of them came right with a parcel or a takeout). Moving one, keep a room's and a
+## desk's time + 90 s free of the other three's too: 天天开会 and 工位翻倍 bring those every 90 s.
+##
 ## A parcel and a takeout a minute each, half a minute apart, since 0.8.17 (the user: 快递和外卖每分钟
 ## 一个，岔开 30s): parcels at 0:30, 1:30…, takeouts at 1:00, 2:00… (a parcel every 30 s until then).
 const PARCEL_FIRST := 30.0
@@ -43,8 +49,8 @@ const TAKEOUT_SIZE := 24.0
 ## 茶水间 (0.8.17, the user: 新加个茶水间，进去 5s 后移动速度加快 30s): standing in its ring for
 ## PANTRY_CHARGE all told makes the player PANTRY_SPEED times as fast for PANTRY_SECONDS
 ## (Player.rush). How much faster and how often it comes weren't said: 30%, and every 3 minutes
-## from 1:30, between the desks (1:00) and the rooms (2:30).
-const PANTRY_FIRST := 90.0
+## from 1:45 (1:30 until 0.10.7), between the desks (0:45) and the rooms (2:45).
+const PANTRY_FIRST := 105.0
 const PANTRY_EVERY := 180.0
 const PANTRY_WAITS := 60.0
 const PANTRY_RADIUS := 50.0
@@ -52,10 +58,10 @@ const PANTRY_CHARGE := 5.0
 const PANTRY_SPEED := 1.3
 const PANTRY_SECONDS := 30.0
 const PANTRY_SIZE := 36.0
-const ROOM_FIRST := 150.0
+const ROOM_FIRST := 165.0
 const ROOM_EVERY := 180.0
 const ROOM_WAITS := 60.0
-const DESK_FIRST := 60.0
+const DESK_FIRST := 45.0
 const DESK_EVERY := 180.0
 const DESK_WAITS := 90.0
 ## Each desk is golden at this chance (0.4.6: about a quarter of the runs see one by 10:00, as
@@ -102,7 +108,7 @@ const PARCEL_LOOT := [["magnet", 1.0]]
 ## 午休 as a thing on the map (0.8.17, the user: 午休做成个开关，也是碰一下触发，每五分钟搞个，怪停 10s):
 ## walked into like a parcel, every enemy stops for NAP_SECONDS (Game.take_nap). Then, the same
 ## day: 午休改成 3min 一个，每个停 5s, and kills drop none any more (Game), so this is the only one.
-const NAP_FIRST := 180.0
+const NAP_FIRST := 195.0
 const NAP_EVERY := 180.0
 const NAP_WAITS := 60.0
 const NAP_SECONDS := 5.0
