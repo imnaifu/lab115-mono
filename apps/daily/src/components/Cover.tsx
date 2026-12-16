@@ -168,7 +168,13 @@ export function Cover({
       return (
         // eslint-disable-next-line @next/next/no-img-element
         <img
-          className="mx-auto h-48 w-auto max-w-full rounded-card object-contain sm:h-80"
+          /* THE COLUMN'S WIDTH, THE FILE'S RATIO (2026-12-16). The notes above
+             describe a fixed height with the picture centred at whatever width
+             that gave it; the article page's column is 680px now and a picture
+             inset from both of its edges read as misaligned. A picture taller
+             than 36rem at this width (a portrait) is cropped to it, top and
+             bottom, rather than pushing the prose off the first screen. */
+          className="block h-auto max-h-[36rem] w-full rounded-card object-cover"
           src={image}
           alt=""
           loading="lazy"

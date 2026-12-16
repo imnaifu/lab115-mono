@@ -295,7 +295,7 @@ export default async function ArticlePage({ params }: Params) {
   const next = at >= 0 && at < dayList.length - 1 ? dayList[at + 1] : null;
 
   return (
-    <PageShell lang={lang} path={articlePath(date, article)}>
+    <PageShell lang={lang} path={articlePath(date, article)} narrow>
       {/**
        * The summary, as a thing with a date, a source and a subject.
        *

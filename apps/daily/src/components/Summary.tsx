@@ -70,18 +70,18 @@ const SIZE = {
      */
     para: "text-base leading-[1.85] text-ink",
     /**
-     * THE MEASURE, on the whole block — dek, picture and prose share one right
-     * edge. 38rem is 38 characters of the 16px body, inside the 35–40 a line
-     * of Chinese reads comfortably at; the dek had its own `max-w-prose`
-     * and the picture was centred in the full column, three widths in one
-     * screen. The picture stays centred, in this measure now.
+     * NO MEASURE HERE: the article page's column is the measure (`narrow` on
+     * PageShell, 680px, about 40 characters of this body), so the dek, the
+     * picture and the prose fill it and share its edges with the headline
+     * above and the exits below. The dek had its own `max-w-prose` and the
+     * picture was centred in an 880px column, three widths in one screen.
      *
      * `gap-5`: paragraphs were 12px apart while the lines inside them had 13px
      * of air between them, so a screen of prose read as one block. 20px is
      * visibly more than the line gap; a heading takes most of it back
      * (`-mb-3`) to stay with the paragraph under it.
      */
-    block: "max-w-[38rem] gap-5",
+    block: "gap-5",
   },
   card: {
     // Body copy is 16px here too. It was 14px, which reads as a caption next to

@@ -33,9 +33,20 @@ import { signupOpen } from "@/lib/mail/resend";
 export function PageShell({
   lang,
   path,
+  narrow = false,
   children,
 }: {
   lang: Lang;
+  /**
+   * THE ARTICLE PAGE'S COLUMN: 680px of text (46rem less the two 28px gutters)
+   * where every other page has `max-w-page`'s 880. A line of the 16px body is
+   * then about 40 characters — where 公众号 and 少数派 set theirs — and the
+   * headline, the prose, the picture and the exits under them all share one
+   * pair of edges. The measure was first put on the prose alone (38rem inside
+   * the 880 column), which left the exits and 「下一篇」 running 270px past
+   * its right edge: the reader's 没对齐了.
+   */
+  narrow?: boolean;
   /** The BARE path of this page — the bar's language switch needs it. */
   path: string;
   children: ReactNode;
@@ -57,7 +68,9 @@ export function PageShell({
         signupOpen={signupOpen()}
       />
 
-      <div className="mx-auto w-full max-w-page overflow-x-clip pb-10">
+      <div
+        className={`mx-auto w-full overflow-x-clip pb-10 ${narrow ? "max-w-[46rem]" : "max-w-page"}`}
+      >
         {children}
       </div>
     </>
