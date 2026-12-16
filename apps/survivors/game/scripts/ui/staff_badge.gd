@@ -46,17 +46,15 @@ func _init(width: float, photo_size: float) -> void:
 	size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
-	var lanyard := TextureRect.new()
-	lanyard.texture = _lanyard_texture()
-	lanyard.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	lanyard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	lanyard.custom_minimum_size = Vector2.ONE * width * LANYARD_SHARE
-	lanyard.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	lanyard.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# Drawn over the card so the clip covers the band's top, as on the logo.
-	lanyard.z_index = 1
-	add_child(lanyard)
-	add_theme_constant_override("separation", -roundi(width * LANYARD_SHARE * LANYARD_OVERLAP))
+	# Room above the card for the part of the lanyard that stands clear of it. The lanyard itself is
+	# added to the card at the end of _init, see there.
+	var lanyard_size := width * LANYARD_SHARE
+	var lanyard_overlap := float(roundi(lanyard_size * LANYARD_OVERLAP))
+	var headroom := Control.new()
+	headroom.custom_minimum_size = Vector2(lanyard_size, lanyard_size - lanyard_overlap)
+	headroom.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	headroom.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(headroom)
 
 	var card := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, BORDER, UiKit.RADIUS_LG))
 	card.custom_minimum_size.x = width
@@ -119,6 +117,28 @@ func _init(width: float, photo_size: float) -> void:
 	_lines.add_theme_constant_override("separation", 0)
 	_lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(_lines)
+
+	# The lanyard, hung on the card's top edge and standing up out of it. The card's last child, so
+	# it is drawn after the band and its clip covers the band's top, as on the logo. Until 0.10.4 it
+	# sat above the card with z_index 1 for that, which also put it over every page opened on top
+	# of the badge's own (the user's screenshot: the lanyard across the 云存档 page).
+	# `hook` takes the card's whole rect (the card's style has no padding), which leaves the
+	# lanyard free of the card's layout to be placed by its anchors.
+	var hook := Control.new()
+	hook.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(hook)
+	var lanyard := TextureRect.new()
+	lanyard.texture = _lanyard_texture()
+	lanyard.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	lanyard.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	lanyard.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	lanyard.anchor_left = 0.5
+	lanyard.anchor_right = 0.5
+	lanyard.offset_left = -lanyard_size / 2.0
+	lanyard.offset_right = lanyard_size / 2.0
+	lanyard.offset_top = lanyard_overlap - lanyard_size
+	lanyard.offset_bottom = lanyard_overlap
+	hook.add_child(lanyard)
 
 
 ## Shows the face in `code` as the photo.

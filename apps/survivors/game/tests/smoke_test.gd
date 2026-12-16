@@ -50,7 +50,9 @@ extends SceneTree
 ## day's; none for none), --cloud=local|<url>
 ## (connect the cloud save to that Nakama server, as the web build does), --save-page (with
 ## --shots, also screenshot the settings and the 云存档 page; with --cloud, synced and with a
-## 存档码). --stamps, --revives, --decline-revive, --salary and --meta=full went with 局外成长 in
+## 存档码), --keep-page (0.10.4, with --collection and --save-page: the page from home stays open
+## under the settings and the 云存档 page, as when the player opens them from it: nothing of it may
+## show through). --stamps, --revives, --decline-revive, --salary and --meta=full went with 局外成长 in
 ## 0.4.0 (every run starts the same). Progress (成就, 图鉴) is kept in memory only, and so is the
 ## cloud save's device id: a bot run never touches the save.
 
@@ -136,6 +138,8 @@ var _pick_tab := -1
 var _board_staff := ""
 var _board_frames := 0
 var _save_page := false
+## --keep-page: the --collection page stays open under what is shot after it.
+var _keep_page := false
 var _save_page_frames := 0
 ## Player level when each REPORT_TIMES second was reached, for comparing pacing between builds.
 var _levels_at := {}
@@ -240,6 +244,8 @@ func _initialize() -> void:
 			_collection_tab = int(value)
 		elif arg == "--save-page":
 			_save_page = true
+		elif arg == "--keep-page":
+			_keep_page = true
 		elif arg.begins_with("--pick-tab="):
 			_pick_tab = int(value)
 		elif arg.begins_with("--staff="):
@@ -315,8 +321,9 @@ func _process(_delta: float) -> bool:
 					if _collection_frames < OVERLAY_SETTLE_FRAMES:
 						return false
 					_save_shot("collection")
-					_game.hud._collection_open = false
-					_game.hud._avatar_open = false
+					if not _keep_page:
+						_game.hud._collection_open = false
+						_game.hud._avatar_open = false
 					_collection_tab = -1
 				if _board_page:
 					# With a server (--cloud), the board once signed in: it can't be read before.
