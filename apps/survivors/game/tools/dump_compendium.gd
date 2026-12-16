@@ -217,8 +217,8 @@ func _weapon_detail(id: String) -> Dictionary:
 				_num(ZoneWeapon.LIFETIME), _num(ZoneWeapon.TICK), _percent(1.0 - ZoneWeapon.SLOW)]],
 				["开在哪", "身边 %s 内怪最密的地方" % _num(ZoneWeapon.REACH)]]
 		"squad":
-			rows = [["人数", SquadWeapon.COUNT], ["每人生命", SquadWeapon.WORKER_HP]]
-			fixed = [["引怪", "离外包 %s 内的小怪改打外包（boss 不上当）" % _num(SquadWeapon.LURE_RADIUS)], ["补人", "被打倒 %s 秒后补上" % _num(SquadWeapon.RESPAWN_SECONDS)]]
+			rows = [["人数", SquadWeapon.COUNT], ["伤害", SquadWeapon.DAMAGE]]
+			fixed = [["出手", "每 %s 秒打一下，打到身边 %s 内的怪" % [_num(SquadWeapon.ATTACK_GAP), _num(SquadWeapon.HIT_RADIUS)]], ["范围", "只追离主角 %s 内的怪" % _num(SquadWeapon.SEEK_RANGE)]]
 		"ricochet":
 			rows = [["伤害", RicochetWeapon.DAMAGE], ["弹几次", RicochetWeapon.BOUNCES], ["每次几封", RicochetWeapon.COUNT], ["间隔（秒）", RicochetWeapon.COOLDOWN]]
 			fixed = [["瞄准", "%s 内最近的怪" % _num(RicochetWeapon.RANGE)], ["弹射", "每次跳到 %s 内下一只没挨过的怪" % _num(RicochetWeapon.JUMP_RANGE)],

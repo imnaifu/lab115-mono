@@ -695,8 +695,7 @@ const EN := {
 	"飞到怪最多的地方扔炸弹，炸一片": "Flies over the thickest crowd and drops a bomb on it",
 	"伤害 +4，炸得更大": "Damage +4, bigger blast",
 	"多一架，伤害 +5，炸得更大": "One more, damage +5, bigger blast",
-	"招 1 个外包站在你身边，附近的怪会先去打他；被打倒几秒后重新招人": "Hires a contractor who stands by you; nearby enemies go for them first, and if they go down they're replaced after a few seconds",
-	"更抗揍": "Tougher",
+	"招 1 个外包，追着你身边的怪打": "Hires a contractor who goes after the enemies near you",
 	"集束轰炸": "Cluster Bombs",
 	"每颗炸弹落地再炸出 3 颗小炸弹": "Every bomb throws out 3 smaller ones as it lands",
 	"摸鱼一会儿": "Slack Off",
@@ -1872,6 +1871,8 @@ static func setup() -> void:
 	for source: String in EN:
 		english.add_message(source, EN[source])
 	TranslationServer.add_translation(english)
+	# Chinese gets a table too on the web: where its lines may break (CjkBreaks).
+	CjkBreaks.setup(EN.keys())
 	var saved: String = Settings.get_value("language", "")
 	apply(saved if saved in LANGUAGES else detect())
 
@@ -1896,7 +1897,7 @@ static func current() -> String:
 static func apply(code: String) -> void:
 	TranslationServer.set_locale(code)
 	# On the web this is the tab title.
-	DisplayServer.window_set_title(TranslationServer.translate("大厂幸存者"))
+	DisplayServer.window_set_title(CjkBreaks.strip(TranslationServer.translate("大厂幸存者")))
 	# Mirrored for the loading page (web/loading.js), which shows the name before the game, and
 	# its saved settings, can be read.
 	if OS.has_feature("web"):

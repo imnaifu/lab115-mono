@@ -308,9 +308,6 @@ var _corner_cut_in_at := -INF
 var _next_taunt_at := 0.0
 var _next_quip_at := 0.0
 var _next_low_hp_line_at := 0.0
-## Where the outsourced workers stand this frame (SquadWeapon sets it): enemies near one go for it
-## instead of the player.
-var decoys: Array[Vector2] = []
 ## The parcels, meeting rooms and desks laid about the map each run (.99; 加班申请 forms until 0.4.0).
 var map_objects: MapObjects
 ## Whether the cards on screen are a charged desk's (MapObjects) rather than a level-up's.
@@ -999,8 +996,8 @@ func _tick_enemies(delta: float) -> void:
 		if enemy.ally_left > 0.0:
 			var foe := nearest_enemy(enemy.position, ALLY_SEEK)
 			heading = ((foe.position if foe != null else target) - enemy.position).normalized()
-		# A decoy close by draws it off the player (they stand right by the player, so no walls to
-		# go round in between).
+		# The designer's copy close by draws it off the player (it keeps near the player, so no walls
+		# to go round in between).
 		var lure: Variant = _lure_for(enemy)
 		if lure != null:
 			heading = ((lure as Vector2) - enemy.position).normalized()
@@ -1012,18 +1009,14 @@ func _tick_enemies(delta: float) -> void:
 			enemy.position = fresh_spot if enemy.ghostly else city.resolve(fresh_spot, enemy.radius)
 
 
-## The closest decoy within SquadWeapon.LURE_RADIUS of the enemy, or the designer's copy within
-## PlayerClone.LURE_RADIUS (0.2.3), or null; bosses ignore both.
+## The designer's copy within PlayerClone.LURE_RADIUS of the enemy (0.2.3), the closest of them,
+## or null; bosses ignore it. Until 0.10.6 the outsourced workers drew enemies off the same way
+## (the user: 去掉拉仇恨这个设定; the copy's was left as it is).
 func _lure_for(enemy: Enemy) -> Variant:
-	if (decoys.is_empty() and clones.is_empty()) or enemy.is_elite:
+	if clones.is_empty() or enemy.is_elite:
 		return null
 	var best: Variant = null
 	var best_distance := INF
-	for decoy in decoys:
-		var distance := decoy.distance_squared_to(enemy.position)
-		if distance < SquadWeapon.LURE_RADIUS * SquadWeapon.LURE_RADIUS and distance < best_distance:
-			best_distance = distance
-			best = decoy
 	for clone in clones:
 		if not is_instance_valid(clone) or clone.is_queued_for_deletion() or clone.hp <= 0.0:
 			continue

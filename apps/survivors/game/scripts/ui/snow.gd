@@ -56,7 +56,9 @@ func _draw() -> void:
 ## A white disc with RIM around it, soft at the edge, made once.
 static func _flake_texture() -> Texture2D:
 	if _texture == null:
-		var image := Image.create(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
+		# create_empty, not create: the web build's own engine (../engine/build.sh, deprecated=no)
+		# has no deprecated API, and with Image.create this script didn't compile there (0.10.5).
+		var image := Image.create_empty(TEXTURE_SIZE, TEXTURE_SIZE, false, Image.FORMAT_RGBA8)
 		var centre := Vector2(TEXTURE_SIZE, TEXTURE_SIZE) / 2.0
 		var outer := TEXTURE_SIZE / 2.0 - 1.0
 		var inner := outer * (1.0 - RIM_SHARE)

@@ -2494,7 +2494,7 @@ func _bosses_out() -> int:
 ## its damage per second while the player had it (Game.dps_of, .46, the user: 伤害排行加个每秒伤害),
 ## or null when nothing dealt any. Every one of them since 0.8.17 (the user: 给出每个武器和被动的伤害，
 ## 不只是前几个; the top 3 0.5.3–0.8.16, 6 before): each weapon carried, one that hit nothing too (at
-## 0%), and each passive that dealt some. Not a weapon that can't deal any (外包团队).
+## 0%), and each passive that dealt some. (0.8.17–0.10.5 left out 外包团队, which dealt none then.)
 func _damage_ranking() -> Control:
 	var total := 0.0
 	var entries: Array = []
@@ -2505,7 +2505,7 @@ func _damage_ranking() -> Control:
 			entries.append([source, game.damage_by_source[source]])
 			listed[source] = true
 	for weapon in game.player.weapons:
-		if not listed.has(weapon.id) and Upgrades.WEAPONS.has(weapon.id) and Upgrades.WEAPONS[weapon.id]["behavior"] != "squad":
+		if not listed.has(weapon.id) and Upgrades.WEAPONS.has(weapon.id):
 			entries.append([weapon.id, 0.0])
 	if entries.is_empty() or total <= 0.0:
 		return null
@@ -2592,7 +2592,7 @@ func _make_share_image(kept_run: Dictionary = {}) -> void:
 	var hint := "长按图片保存，或发给朋友" if Device.is_handheld() else "右键图片可以另存为"
 	# The page swaps in the last hint on iPhone / iPad, where saving goes through the share sheet.
 	share.show(Marshalls.raw_to_base64(image.save_png_to_buffer()), tr(hint), tr("分享"), tr("保存图片"), tr("关闭"), tr("点「保存图片」，再选「存储图像」存进相册"),
-		share_text, tr("复制文字"), tr("已复制"))
+		CjkBreaks.strip(share_text), tr("复制文字"), tr("已复制"))
 	# The share funnel's first step; the page reports which of its buttons get used.
 	Telemetry.send_event("share", {"action": "open", "where": "history" if not kept_run.is_empty() else "pause" if game.state != Game.State.ENDED else "end"})
 
