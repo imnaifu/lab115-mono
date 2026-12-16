@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { completeRow, parseInterceptedDataLocal } from "../utils/note";
 import { convertToCSV } from "../utils/csv";
 import { formatNoteText, parseNoteDetail } from "../utils/video";
-import { pageKind, track } from "./stats.js";
+import { pageKind, reportError, track } from "./stats.js";
 import { recordSuccess } from "./rate.js";
 
 // All side panel state + actions in one hook. Real data is pulled from the content
@@ -84,6 +84,9 @@ function nowStamp() {
   return `${datePart} ${timePart}`;
 }
 
+// How many files of one post are requested at the same time.
+const DOWNLOADS_AT_ONCE = 4;
+
 function getActiveTab() {
   return chrome.tabs
     .query({ active: true, currentWindow: true })
@@ -102,7 +105,10 @@ function originOf(tab) {
 // `lang` is the panel's UI language, only read for the popup_open stat.
 export default function usePopup(lang) {
   const [tab, setTabState] = useState("list");
+  // Set once the user picks a tab, so the first poll doesn't move them off it.
+  const tabPickedRef = useRef(false);
   function setTab(key) {
+    tabPickedRef.current = true;
     if (key !== tab) track("tab", { to: key });
     setTabState(key);
   }
@@ -128,6 +134,10 @@ export default function usePopup(lang) {
   // Files in the current download job. Can exceed selCount: a Live Photo
   // saves both its still and its motion clip.
   const [dlTotal, setDlTotal] = useState(0);
+  // Files of the finished download that didn't start, and whether they are now
+  // the ones ticked, ready for another press of Download.
+  const [dlFailed, setDlFailed] = useState(0);
+  const [dlRetryReady, setDlRetryReady] = useState(false);
   // Download folder name, captured at download time so the "saved to" path
   // shown afterwards matches the folder actually used.
   const [dlFolder, setDlFolder] = useState("");
@@ -249,7 +259,9 @@ export default function usePopup(lang) {
         ) {
           setSPhase("capturing");
         }
-      } catch {
+      } catch (error) {
+        // It did answer, so this is our own parsing that broke.
+        if (answered) reportError("list_parse", error);
         // Content script unreachable → not on a Xiaohongshu/RedNote page, or
         // on one that was open before install/update (pageStale).
         if (!answered) setPageStale(pageRef.current.site !== "other");
@@ -265,10 +277,12 @@ export default function usePopup(lang) {
       }
 
       // --- post (note-detail / feed) ---
+      let postAnswered = false;
       try {
         const resp = await chrome.tabs.sendMessage(activeTab.id, {
           action: "getPostData",
         });
+        postAnswered = true;
         const list = Array.isArray(resp?.data) ? resp.data : [];
         postItemsRef.current = list;
         const details = list
@@ -302,7 +316,8 @@ export default function usePopup(lang) {
         if (pPhaseRef.current === "ready" || pPhaseRef.current === "error") {
           setPPhase(latest ? "ready" : "error");
         }
-      } catch {
+      } catch (error) {
+        if (postAnswered) reportError("post_parse", error);
         postItemsRef.current = [];
         setPost(null);
         if (pPhaseRef.current === "ready" || pPhaseRef.current === "error") {
@@ -312,6 +327,11 @@ export default function usePopup(lang) {
 
       if (!openReported) {
         openReported = true;
+        // Opened over a note: show that note. Of the openings that found one,
+        // nine in ten went straight to this tab by hand and almost none
+        // exported the list. Only on opening, so a note opened later doesn't
+        // pull someone collecting a list off it.
+        if (postKind !== "none" && !tabPickedRef.current) setTabState("post");
         track("popup_open", {
           ...pageRef.current,
           notes: noteCount,
@@ -341,9 +361,6 @@ export default function usePopup(lang) {
     const data = parsedRef.current;
     if (!data.length) return;
 
-    track("export", { ...pageRef.current, notes: data.length });
-    // May put up the rating card (RatePrompt watches rate.js's state).
-    recordSuccess("export");
     const csv = convertToCSV(data);
     // Filename: "yyyy-mm-dd hh-mm-ss rednote-notes.csv" (nowStamp(): local
     // time, filename-safe dashes). The list can mix sources
@@ -361,6 +378,12 @@ export default function usePopup(lang) {
     anchor.click();
     anchor.remove();
     URL.revokeObjectURL(url);
+
+    // Only now: up to 1.6.5 these came first, so an export that broke while
+    // building the file still counted as one that worked.
+    track("export", { ...pageRef.current, notes: data.length });
+    // May put up the rating card (RatePrompt watches rate.js's state).
+    recordSuccess("export");
 
     // The blob download is instant; animate the progress bar briefly for feedback.
     setExportedName(name);
@@ -444,12 +467,13 @@ export default function usePopup(lang) {
     const base = postBaseName(post);
     const folder = base;
     setDlFolder(folder);
-    const jobs = [];
+    const jobs = []; // `key` is the selection key the file belongs to
+    const sameName = (urls, filename) => urls.map((url) => ({ url, filename }));
     if (selVideo && post.video) {
       jobs.push({
         kind: "video",
-        urls: [post.video.url, ...post.video.backupUrls],
-        name: `${folder}/${base}_1.mp4`,
+        key: "v",
+        candidates: sameName([post.video.url, ...post.video.backupUrls], `${folder}/${base}_1.mp4`),
       });
     }
     // Number images by their position in the post (i + 1) so the filename
@@ -458,14 +482,18 @@ export default function usePopup(lang) {
       if (sel.has("i" + i)) {
         jobs.push({
           kind: "image",
-          urls: [img.url],
-          name: `${folder}/${base}_${i + 1}.${imageExt(img.url)}`,
+          key: "i" + i,
+          // Full size first; the page's smaller rendition if that won't start.
+          candidates: [
+            ...sameName(img.fullUrls, `${folder}/${base}_${i + 1}.jpg`),
+            ...sameName([img.url], `${folder}/${base}_${i + 1}.${imageExt(img.url)}`),
+          ],
         });
         if (img.liveUrls.length) {
           jobs.push({
             kind: "live",
-            urls: img.liveUrls,
-            name: `${folder}/${base}_${i + 1}_live.mp4`,
+            key: "i" + i,
+            candidates: sameName(img.liveUrls, `${folder}/${base}_${i + 1}_live.mp4`),
           });
         }
       }
@@ -477,43 +505,70 @@ export default function usePopup(lang) {
       const body = "\uFEFF" + formatNoteText(post, labels);
       jobs.push({
         kind: "text",
-        urls: [`data:text/plain;charset=utf-8,${encodeURIComponent(body)}`],
-        name: `${folder}/${base}_1.txt`,
+        key: "t",
+        candidates: sameName(
+          [`data:text/plain;charset=utf-8,${encodeURIComponent(body)}`],
+          `${folder}/${base}_1.txt`,
+        ),
       });
     }
     setDlTotal(jobs.length);
 
     let done = 0;
     let failed = 0;
+    const failedKeys = new Set();
+    const failReasons = []; // per failed file, see fail_reason below
     // Which video file we got: the original upload or the web player's stream
     // ("stream"; it was "watermarked" up to 1.4.2, though that stream turned
     // out to carry no watermark — only a lower resolution).
     let videoSource = "none";
-    for (const job of jobs) {
+    async function runJob(job) {
       // Route through the background worker, which forces the target path via
       // onDeterminingFilename. Calling chrome.downloads.download with `filename`
       // directly here is unreliable: the CDN's Content-Disposition overrides it,
       // dropping the folder and renaming the files.
       let started = false;
+      let errors = ["NO_BACKGROUND"]; // stays if the background can't be reached
       try {
         const resp = await chrome.runtime.sendMessage({
           action: "downloadResource",
-          urls: job.urls,
-          filename: job.name,
+          candidates: job.candidates,
         });
         started = !!resp?.ok;
+        if (resp?.errors?.length) errors = resp.errors;
         if (started && job.kind === "video") {
           videoSource = resp.index < post.video.originalCount ? "original" : "stream";
         }
       } catch {
         // background unreachable — skip this job
       }
-      // "Started" is all we learn: a file the CDN refuses later still counts.
-      if (!started) failed += 1;
+      // "Started" means its first bytes arrived (see startDownload). A
+      // connection lost halfway still counts; Chrome's own list shows that.
+      if (!started) {
+        failed += 1;
+        failedKeys.add(job.key);
+        failReasons.push(`${job.kind}:${errors.join(">")}`);
+      }
       done += 1;
       setDlDone(done);
       setDlPct(Math.round((done / jobs.length) * 100));
     }
+    // A few at a time: a file counts as started once the CDN answers, and it
+    // takes a second or two to convert a full-size image, which would add up
+    // if a post's images waited for each other.
+    const queue = [...jobs];
+    await Promise.all(
+      Array.from({ length: DOWNLOADS_AT_ONCE }, async () => {
+        while (queue.length) await runJob(queue.shift());
+      }),
+    );
+    setDlFailed(failed);
+    // Leave only what failed ticked, so pressing Download again fetches just
+    // that instead of saving the rest twice. Not if the page has moved on to
+    // another note meanwhile: the ticks are that note's by now.
+    const retryReady = failed > 0 && postIdRef.current === post.noteId;
+    setDlRetryReady(retryReady);
+    if (retryReady) setSel(failedKeys);
     track("download", {
       video: selVideo ? 1 : 0,
       images: selImages,
@@ -523,11 +578,15 @@ export default function usePopup(lang) {
       files: jobs.length,
       failed,
       video_source: videoSource,
+      // Error log: the kind of file and the code each address tried ended with,
+      // e.g. "image:SERVER_FAILED>SERVER_FAILED>SERVER_FORBIDDEN". Codes only,
+      // never an address or a name. Repeats are counted as `failed` already;
+      // cut to what Umami stores for a text value.
+      ...(failed ? { fail_reason: [...new Set(failReasons)].join(",").slice(0, 500) } : {}),
     });
-    // At least one file started: that counts as the extension having worked.
-    if (failed < jobs.length) {
-      recordSuccess("download", jobs.length - failed);
-    }
+    // Only a complete download counts as the extension having worked: asking
+    // for a rating right after files went missing is asking for a bad one.
+    if (!failed) recordSuccess("download", jobs.length);
     after(300, () => setPPhase("done"));
   }
 
@@ -566,6 +625,8 @@ export default function usePopup(lang) {
     dlPct,
     dlDone,
     dlTotal,
+    dlFailed,
+    dlRetryReady,
     runDownload,
     dlFolder,
   };

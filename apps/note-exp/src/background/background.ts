@@ -21,7 +21,10 @@
 // and the behaviour then never depends on an install event having run.
 chrome.sidePanel
   .setPanelBehavior({ openPanelOnActionClick: true })
-  .catch((error) => console.warn("[rednote-exporter] setPanelBehavior failed:", error));
+  .catch((error) => {
+    console.warn("[rednote-exporter] setPanelBehavior failed:", error);
+    logOwnError("panel_behavior", error); // the icon would open nothing
+  });
 
 // Maps a download URL to the relative path we want Chrome to save it under.
 // Populated just before download() is called and consumed by the listener.
@@ -40,33 +43,105 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
   suggest();
 });
 
+// How long a file may stay without a single byte before the next candidate is
+// tried. Generous: the CDN can take several seconds to convert a large image.
+const FIRST_BYTE_TIMEOUT_MS = 30_000;
+const POLL_MS = 100;
+
+/**
+ * A short code for a download Chrome refused outright. Its message is a fixed
+ * phrase ("Invalid URL"); anything else is dropped, so that a link or a file
+ * name can never end up in the stats.
+ */
+function rejectionCode(error: unknown): string {
+  const message = error instanceof Error ? error.message : "";
+  return /^[A-Za-z ]{1,40}\.?$/.test(message)
+    ? `REJECTED_${message.replace(".", "").replace(/ /g, "_").toUpperCase()}`
+    : "REJECTED";
+}
+
+/**
+ * Starts one download and waits until its data is really arriving.
+ * chrome.downloads.download() resolves with an id even when the server answers
+ * 404 or can't be reached: the item just turns "interrupted" a moment later.
+ * Trusting the id alone (as up to 1.6.5) meant fallbacks were never tried and
+ * failed files were reported as saved.
+ * `error` says why it didn't start: Chrome's own code (SERVER_FORBIDDEN,
+ * NETWORK_FAILED…) or one of ours.
+ */
+async function startDownload(
+  url: string,
+  filename: string,
+): Promise<{ result: "started" | "failed" | "canceled"; id?: number; error?: string }> {
+  // Register the intended path BEFORE download() so onDeterminingFilename
+  // (which fires during filename determination) can apply it.
+  pendingPaths.set(url, filename);
+  let id: number;
+  try {
+    id = await chrome.downloads.download({ url });
+  } catch (error) {
+    pendingPaths.delete(url);
+    return { result: "failed", error: rejectionCode(error) };
+  }
+  const deadline = Date.now() + FIRST_BYTE_TIMEOUT_MS;
+  for (;;) {
+    const [item] = await chrome.downloads.search({ id });
+    // Gone from the list or canceled: the user's choice, so no fallback.
+    if (!item || item.error === "USER_CANCELED") {
+      return { result: "canceled", id, error: item ? "USER_CANCELED" : "REMOVED" };
+    }
+    if (item.state === "interrupted") {
+      pendingPaths.delete(url);
+      return { result: "failed", id, error: item.error ?? "UNKNOWN" };
+    }
+    if (item.state === "complete" || item.bytesReceived > 0) return { result: "started", id };
+    if (Date.now() > deadline) {
+      pendingPaths.delete(url);
+      await chrome.downloads.cancel(id).catch(() => {});
+      return { result: "failed", id, error: "NO_DATA_TIMEOUT" };
+    }
+    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+}
+
 chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
   if (request.action === "downloadResource") {
-    // request: { urls: string[], filename: string }
-    // Try each candidate URL (primary + CDN backups) until one starts.
+    // request: { candidates: { url: string, filename: string }[] }
+    // Try each candidate (primary + CDN backups) until one starts. Each brings
+    // its own filename: a fallback can be a different format, so a different
+    // extension.
     (async () => {
-      for (const url of request.urls || []) {
-        // Register the intended path BEFORE download() so onDeterminingFilename
-        // (which fires during filename determination) can apply it.
-        pendingPaths.set(url, request.filename);
-        try {
-          const id = await chrome.downloads.download({ url });
+      const candidates: { url: string; filename: string }[] = request.candidates || [];
+      const errors: string[] = []; // one per candidate tried, in order
+      for (const [index, { url, filename }] of candidates.entries()) {
+        const { result, id, error } = await startDownload(url, filename);
+        if (result === "started") {
           // `index` tells the popup which candidate started, e.g. whether a
           // video came from the watermark-free original or a fallback stream.
-          sendResponse({ ok: true, id, index: request.urls.indexOf(url) });
+          sendResponse({ ok: true, id, index });
           return;
-        } catch {
-          pendingPaths.delete(url);
-          // try next backup URL
+        }
+        errors.push(error ?? "UNKNOWN");
+        if (result === "canceled") break;
+        // Another candidate follows: drop the dead entry from Chrome's download
+        // list, or a file that did arrive would show up there as failed too.
+        // The last one stays, so its reason can be seen.
+        if (id !== undefined && index < candidates.length - 1) {
+          await chrome.downloads.erase({ id }).catch(() => {});
         }
       }
-      sendResponse({ ok: false });
+      sendResponse({ ok: false, errors });
     })();
     return true; // keep the message channel open for the async sendResponse
   }
   if (request.action === "track") {
     // request: { name: string, data?: object }; fire-and-forget from the popup.
     track(request.name, request.data);
+    return undefined;
+  }
+  if (request.action === "reportError") {
+    // request: { where, step, name, stack }; fire-and-forget, see logError.
+    logError(request.where, request.step, request.name, request.stack);
     return undefined;
   }
   return undefined;
@@ -76,8 +151,10 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
 // Anonymous feature-usage events sent to our self-hosted Umami
 // (stats.lab115.com), so we can see which features people actually use. The
 // privacy policy (site/strings.py, "privacy") lists every event and field; keep
-// it in step with this file and with the popup's track() calls. Never send note
-// ids, links, titles, authors, search words or file names.
+// it in step with this file and with the popup's track() calls. Not listed
+// there on purpose, being error logs that hold only codes: download's
+// `fail_reason` and the `error` event (see "Error log" below).
+// Never send note ids, links, titles, authors, search words or file names.
 //
 // The endpoint answers CORS for any origin, so no host permission is needed —
 // adding one would show a new warning and disable the extension on update
@@ -143,6 +220,64 @@ async function track(name: string, data: StatsData = {}): Promise<void> {
     // Offline or blocked: losing a stat must never affect the extension.
   }
 }
+
+// --------------------------------------------------------------- Error log
+// An `error` event says where our own code broke: the part it ran in, the step
+// it was at, the error's type and its position in the built files, e.g.
+// { where: "page", step: "store_note", type: "TypeError", at: "injected.js:1:2345" }.
+// scripts/where.mjs turns such a position back into a source line.
+//
+// The error's message is never sent, as it can quote what was being read (a
+// JSON error quotes the text it stopped at). Every field is checked here, at
+// the one place that sends them: reports from the page script come through
+// window.postMessage, which the page itself could write to.
+const OWN_FRAME = /extension:\/\/[a-p]{32}\/([\w./-]+\.js:\d+:\d+)/g;
+const MAX_ERRORS_PER_DAY = 20;
+const ERRORS_SENT_KEY = "errorsSent";
+// Reports wait for each other, so two of the same at once can't both find it
+// missing from the list below.
+let errorQueue: Promise<void> = Promise.resolve();
+
+/** Sends an `error` event, once a day for the same error. */
+function logError(where: unknown, step: unknown, name: unknown, stack: unknown): void {
+  const word = (value: unknown) =>
+    typeof value === "string" && /^\w{1,40}$/.test(value) ? value : "unknown";
+  const frames = [...String(stack ?? "").matchAll(OWN_FRAME)].slice(0, 3).map((frame) => frame[1]);
+  const data = {
+    where: word(where),
+    step: word(step),
+    type: word(name),
+    at: frames.join("<").slice(0, 300) || "unknown",
+  };
+  const key = Object.values(data).join("|");
+  errorQueue = errorQueue.then(async () => {
+    try {
+      // Session storage lives in memory and outlasts this worker, which Chrome
+      // stops when idle. The panel polls twice a second, so without this list
+      // one broken note would send thousands of events.
+      const today = new Date().toISOString().slice(0, 10);
+      const stored = (await chrome.storage.session.get(ERRORS_SENT_KEY))[ERRORS_SENT_KEY];
+      const keys: string[] = stored?.day === today ? stored.keys : [];
+      if (keys.includes(key) || keys.length >= MAX_ERRORS_PER_DAY) return;
+      await chrome.storage.session.set({ [ERRORS_SENT_KEY]: { day: today, keys: [...keys, key] } });
+      await track("error", data);
+    } catch {
+      // Losing a report must never affect the extension.
+    }
+  });
+}
+
+/** logError for something this worker caught itself. */
+function logOwnError(step: string, error: unknown): void {
+  const { name, stack } = (error ?? {}) as { name?: unknown; stack?: unknown };
+  logError("background", step, name, stack);
+}
+
+// Only our own code runs in this worker, so anything uncaught is ours.
+self.addEventListener("error", (event) => logOwnError("uncaught", (event as ErrorEvent).error));
+self.addEventListener("unhandledrejection", (event) =>
+  logOwnError("uncaught", (event as PromiseRejectionEvent).reason),
+);
 
 /** The site's path prefix for the browser's language, matching site/strings.py. */
 function sitePathForBrowser(): string {

@@ -1,7 +1,8 @@
 import React, { useEffect, useRef } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LangProvider, useLang } from './i18n.jsx';
-import { track } from './stats.js';
+import { reportUncaught, track } from './stats.js';
+import CrashGuard from './components/CrashGuard.jsx';
 import Icon from './components/Icon.jsx';
 import { Btn } from './components/ui.jsx';
 import './index.css';
@@ -123,10 +124,14 @@ function Welcome() {
   );
 }
 
+reportUncaught();
+
 createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <LangProvider>
-      <Welcome />
-    </LangProvider>
+    <CrashGuard>
+      <LangProvider>
+        <Welcome />
+      </LangProvider>
+    </CrashGuard>
   </React.StrictMode>,
 );

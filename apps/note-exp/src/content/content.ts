@@ -27,6 +27,13 @@
   }
   page.__xhsExporterContentAlive = () => Boolean(chrome.runtime?.id);
 
+  /** Passes an error report to the background's error log (logError there). */
+  function reportError(report: { where: string; step: string; name: string; stack?: string }) {
+    // Gone in a copy left over from before an update.
+    if (!chrome.runtime?.id) return;
+    chrome.runtime.sendMessage({ action: "reportError", ...report }).catch(() => {});
+  }
+
   // Store intercepted API responses (synced from injected script)
   let cachedListItems: any[] = [];
 
@@ -54,6 +61,8 @@
     };
     script.onerror = function () {
       console.error("[Extension] Failed to load injected script");
+      // Without it nothing on this page can be captured.
+      reportError({ where: "content", step: "inject_load", name: "LoadError" });
     };
     (document.head || document.documentElement).appendChild(script);
   }
@@ -85,6 +94,9 @@
     switch (type) {
       case "DATA_CACHED":
         cachedListItems = data.data;
+        break;
+      case "ERROR":
+        reportError({ where: "page", step: data.step, name: data.name, stack: data.stack });
         break;
     }
   });

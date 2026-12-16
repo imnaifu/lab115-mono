@@ -1,7 +1,8 @@
 // Anonymous usage stats from the side panel. The background worker does the
 // sending, so an event fired just before the panel closes still goes out.
 // There is no off switch since 1.5.0. Every event and field is listed in
-// the privacy policy (site/strings.py); keep the two in step.
+// the privacy policy (site/strings.py); keep the two in step. The error log
+// (reportError) isn't: it holds only codes, see background.ts.
 
 /** Fire-and-forget: a lost stat must never get in the way of the panel. */
 export function track(name, data = {}) {
@@ -10,6 +11,28 @@ export function track(name, data = {}) {
   } catch {
     // runtime unavailable (e.g. the popup previewed outside the extension)
   }
+}
+
+/**
+ * Reports an error to the background's error log, which keeps its type and
+ * position and drops the message. `step` names what was being done.
+ */
+export function reportError(step, error) {
+  const where = window.location.pathname.includes("welcome") ? "welcome" : "panel";
+  try {
+    chrome.runtime
+      .sendMessage({ action: "reportError", where, step, name: error?.name, stack: error?.stack })
+      .catch(() => {});
+  } catch {
+    // runtime unavailable, as in track()
+  }
+}
+
+/** Logs whatever nothing else catches: our pages run no one else's code. */
+export function reportUncaught() {
+  // Notices such as "ResizeObserver loop completed" come without an error.
+  window.addEventListener("error", (event) => event.error && reportError("uncaught", event.error));
+  window.addEventListener("unhandledrejection", (event) => reportError("uncaught", event.reason));
 }
 
 /**

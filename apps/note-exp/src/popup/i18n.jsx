@@ -102,6 +102,9 @@ export const STR = {
         .filter(Boolean)
         .join(" + "),
     savedN: (n) => `已保存 ${n} 个文件`,
+    // Some (or all, ok = 0) of a download's files didn't start.
+    savedSome: (ok, failed) => (ok ? `已保存 ${ok} 个，${failed} 个没下载成功` : "没有下载成功"),
+    retryHint: "没下载成功的已经帮你勾好了，关掉这个提示，再点一次「下载选中」。",
     savedPath: (name) => `下载/${name}`,
     dedup: (r, d) => (d > 0 ? `已接收 ${r} · 跳过 ${d} 条重复` : `已接收 ${r}`),
     errT: "先在网页上点开一篇笔记",
@@ -112,6 +115,9 @@ export const STR = {
     reloadS:
       "这个页面是在插件安装或更新之前打开的，插件还读不到它，刷新一下就好。",
     reloadBtn: "刷新页面",
+    // The panel itself broke while drawing (CrashGuard).
+    crashT: "出错了",
+    crashBtn: "重新加载",
     liveBadge: "实况",
     liveCount: (n) => `${n} 张实况`,
     textWord: "正文",
@@ -218,6 +224,8 @@ export const STR = {
         .filter(Boolean)
         .join(" + "),
     savedN: (n) => `Saved ${n} files`,
+    savedSome: (ok, failed) => (ok ? `Saved ${ok}, ${failed} didn't download` : "Nothing was downloaded"),
+    retryHint: "What didn't download is ticked for you. Close this and click Download again.",
     savedPath: (name) => `Downloads/${name}`,
     dedup: (r, d) =>
       d > 0 ? `${r} received · ${d} duplicate(s) skipped` : `${r} received`,
@@ -228,6 +236,8 @@ export const STR = {
     reloadS:
       "This page was open before the extension was installed or updated, so the extension can't read it yet. Reload it and it will work.",
     reloadBtn: "Reload page",
+    crashT: "Something went wrong",
+    crashBtn: "Reload",
     liveBadge: "LIVE",
     liveCount: (n) => `${n} Live`,
     textWord: "Text",
@@ -313,6 +323,8 @@ export const STR = {
         .filter(Boolean)
         .join(" + "),
     savedN: (n) => `已儲存 ${n} 個檔案`,
+    savedSome: (ok, failed) => (ok ? `已儲存 ${ok} 個，${failed} 個沒下載成功` : "沒有下載成功"),
+    retryHint: "沒下載成功的已經幫你勾好了，關掉這個提示，再點一次「下載所選」。",
     savedPath: (name) => `下載/${name}`,
     dedup: (r, d) => (d > 0 ? `已接收 ${r} · 略過 ${d} 則重複` : `已接收 ${r}`),
     errT: "先在網頁上點開一篇筆記",
@@ -322,6 +334,8 @@ export const STR = {
     reloadS:
       "這個頁面是在擴充功能安裝或更新之前開啟的，擴充功能還讀不到它，重新整理一下就好。",
     reloadBtn: "重新整理頁面",
+    crashT: "出錯了",
+    crashBtn: "重新載入",
     liveBadge: "實況",
     liveCount: (n) => `${n} 張實況`,
     textWord: "內文",
@@ -410,6 +424,8 @@ export const STR = {
         .filter(Boolean)
         .join(" + "),
     savedN: (n) => `파일 ${n}개 저장됨`,
+    savedSome: (ok, failed) => (ok ? `${ok}개 저장됨, ${failed}개 실패` : "다운로드하지 못했습니다"),
+    retryHint: "받지 못한 항목만 선택해 두었습니다. 이 창을 닫고 ‘다운로드’를 다시 눌러 주세요.",
     savedPath: (name) => `다운로드/${name}`,
     dedup: (r, d) =>
       d > 0 ? `${r}개 받음 · 중복 ${d}개 건너뜀` : `${r}개 받음`,
@@ -420,6 +436,8 @@ export const STR = {
     reloadS:
       "이 페이지는 확장 프로그램을 설치하거나 업데이트하기 전에 열려 있어서 아직 읽을 수 없습니다. 새로고침하면 바로 사용할 수 있어요.",
     reloadBtn: "페이지 새로고침",
+    crashT: "문제가 발생했습니다",
+    crashBtn: "다시 불러오기",
     liveBadge: "LIVE",
     liveCount: (n) => `라이브 ${n}장`,
     textWord: "본문",
@@ -506,6 +524,9 @@ export const STR = {
         .filter(Boolean)
         .join(" + "),
     savedN: (n) => `${n} 個のファイルを保存しました`,
+    savedSome: (ok, failed) =>
+      ok ? `${ok} 個を保存、${failed} 個は失敗しました` : "ダウンロードできませんでした",
+    retryHint: "失敗したものだけを選択してあります。この画面を閉じて、もう一度「ダウンロード」を押してください。",
     savedPath: (name) => `ダウンロード/${name}`,
     dedup: (r, d) =>
       d > 0 ? `${r} 件受信 · 重複 ${d} 件をスキップ` : `${r} 件受信`,
@@ -516,6 +537,8 @@ export const STR = {
     reloadS:
       "このページは拡張機能をインストールまたは更新する前に開かれていたため、まだ読み取れません。再読み込みすると使えるようになります。",
     reloadBtn: "ページを再読み込み",
+    crashT: "問題が発生しました",
+    crashBtn: "再読み込み",
     liveBadge: "LIVE",
     liveCount: (n) => `ライブ ${n} 枚`,
     textWord: "本文",
@@ -600,6 +623,8 @@ export const STR = {
         .filter(Boolean)
         .join(" + "),
     savedN: (n) => `Đã lưu ${n} tệp`,
+    savedSome: (ok, failed) => (ok ? `Đã lưu ${ok} tệp, ${failed} tệp bị lỗi` : "Chưa tải được tệp nào"),
+    retryHint: "Những mục bị lỗi đã được chọn sẵn. Đóng thông báo này rồi bấm “Tải xuống” lần nữa.",
     // The folder on disk is "Downloads" on most Vietnamese systems.
     savedPath: (name) => `Downloads/${name}`,
     dedup: (r, d) =>
@@ -611,6 +636,8 @@ export const STR = {
     reloadS:
       "Trang này được mở trước khi cài đặt hoặc cập nhật tiện ích nên tiện ích chưa đọc được. Tải lại trang là dùng được ngay.",
     reloadBtn: "Tải lại trang",
+    crashT: "Đã xảy ra lỗi",
+    crashBtn: "Tải lại",
     liveBadge: "LIVE",
     liveCount: (n) => `${n} ảnh Live`,
     textWord: "Nội dung",
@@ -652,6 +679,11 @@ function readPicked() {
   } catch {
     return null;
   }
+}
+
+/** The current language's strings for code outside LangProvider (CrashGuard). */
+export function currentStrings() {
+  return { ...STR.en, ...STR[readPicked() || browserLang()] };
 }
 
 const LangCtx = createContext(null);

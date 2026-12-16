@@ -59,7 +59,14 @@ export function Sheet({ children }) {
   );
 }
 
-export function SheetIcon({ ok }) {
+export function SheetIcon({ ok, warn }) {
+  if (warn) {
+    return (
+      <div className="w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3 bg-brand-soft text-ink">
+        <Icon name="alert" size={26} />
+      </div>
+    );
+  }
   return (
     <div
       className={`w-14 h-14 rounded-full flex items-center justify-center mx-auto mb-3 ${

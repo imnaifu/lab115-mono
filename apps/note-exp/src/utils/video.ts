@@ -25,9 +25,13 @@ export interface VideoInfo {
 }
 
 export interface ImageInfo {
+  // The page's own rendition: at most 1080px wide and stamped with a faint
+  // site watermark in the corner. Downloads only fall back to it.
   url: string;
+  // The full-size image as a .jpg, mirrors of one file in the order to try;
+  // empty when url isn't in the known form (see fullSizeImageUrls).
+  fullUrls: string[];
   // Smaller preview rendition for the panel's thumbnails; falls back to url.
-  // Downloads always use url.
   thumbUrl: string;
   width: number;
   height: number;
@@ -75,6 +79,36 @@ const NO_WATERMARK_CDN_HOSTS = [
   "https://sns-video-hw.xhscdn.com",
   "https://sns-video-al.xhscdn.com",
 ];
+
+// CDN hosts serving the uploaded image addressed by its key, without the
+// page rendition's downscaling and watermark. Mirrors of the same file; qc is
+// the one the site's own config names first. Not ci.xiaohongshu.com, which
+// serves them too: on that domain the request could carry the user's login
+// cookies, and a download has no use for them.
+const FULL_IMAGE_CDN_HOSTS = [
+  "https://sns-img-qc.xhscdn.com",
+  "https://sns-img-bd.xhscdn.com",
+];
+// Uploads are a mix of JPEG, PNG and HEIC (which Windows can't open without an
+// add-on) and the CDN labels them all octet-stream, so the right extension
+// isn't known up front. Its converter gives every one as a .jpg at full size;
+// the huge width only means "don't shrink". Quality 90 sits
+// between the default, which compresses harder, and 100, whose files outgrow the
+// upload itself (8, 14 and 38 MB for one 32-megapixel, 10 MB HEIC).
+const FULL_IMAGE_QUERY = "?imageView2/2/w/99999/format/jpg/q/90";
+// A page rendition's path: /<minute stamp>/<32-hex signature>/<key>!<style>.
+// The key may hold slashes ("notes_pre_post/1040g…").
+const IMAGE_PATH = /^\/\d+\/[0-9a-f]{32}\/([^!]+)!/;
+
+/** The full-size .jpg URLs for a page image URL, or [] if its form is unknown. */
+function fullSizeImageUrls(url: string): string[] {
+  try {
+    const key = new URL(url, "https://sns-webpic-qc.xhscdn.com").pathname.match(IMAGE_PATH)?.[1];
+    return key ? FULL_IMAGE_CDN_HOSTS.map((host) => `${host}/${key}${FULL_IMAGE_QUERY}`) : [];
+  } catch {
+    return [];
+  }
+}
 
 /** Formats a byte count as a human-readable MB string, e.g. "38.2 MB". */
 function formatSize(bytes: number): string {
@@ -199,7 +233,7 @@ function pickImages(note: any): ImageInfo[] {
   if (!Array.isArray(note.image_list)) return [];
   return note.image_list
     .map((img: any): ImageInfo | null => {
-      // Prefer url_default (full-size); fall back to the WB_DFT scene in
+      // Prefer url_default (what the page shows); fall back to the WB_DFT scene in
       // info_list, then any info_list entry.
       let url = img.url_default ?? "";
       if (!url && Array.isArray(img.info_list)) {
@@ -209,7 +243,7 @@ function pickImages(note: any): ImageInfo[] {
         url = dft?.url ?? img.info_list[0]?.url ?? "";
       }
       if (!url) return null;
-      // The panel shows images in ~88px cells, and loading the full-size
+      // The panel shows images in ~88px cells, and loading url's 1080px
       // rendition for each made switching notes slow: use the preview one
       // (url_pre, or the WB_PRV scene) for display.
       const preview = Array.isArray(img.info_list)
@@ -223,6 +257,7 @@ function pickImages(note: any): ImageInfo[] {
       const liveVariant = pickStreamVariant(img.stream);
       return {
         url,
+        fullUrls: fullSizeImageUrls(url),
         thumbUrl,
         width: img.width ?? 0,
         height: img.height ?? 0,

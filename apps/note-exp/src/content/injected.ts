@@ -179,6 +179,29 @@
     );
   }
 
+  // Steps already reported from this page, so a poll that breaks the same way
+  // twice a second says so once.
+  const reportedErrors = new Set<string>();
+
+  /**
+   * Reports an error our own code caught to the error log (logError in
+   * background.ts). There is no window-wide listener here on purpose: the
+   * site's scripts run in this same window, and their errors aren't ours.
+   */
+  function reportError(step: string, error: unknown) {
+    const { name, stack } = (error ?? {}) as { name?: string; stack?: string };
+    const key = `${step}|${name}`;
+    if (reportedErrors.has(key)) return;
+    reportedErrors.add(key);
+    sendToContentScript({
+      type: "ERROR",
+      step,
+      name: String(name),
+      // Long enough for the first frames; only positions in our files are kept.
+      stack: String(stack ?? "").slice(0, 2000),
+    });
+  }
+
   /**
    * Recursively converts an object's keys from camelCase to snake_case (arrays
    * are mapped, primitives pass through). Xiaohongshu's SSR state
@@ -257,8 +280,10 @@
       const id = noteCard.note_id ?? currentId;
       // note-level xsec_token is the working, note-scoped token for the link.
       upsertPost({ id, xsec_token: noteCard.xsec_token ?? "", note_card: noteCard });
-    } catch {
-      // __INITIAL_STATE__ shape changed or unreadable — fail quietly.
+    } catch (error) {
+      // __INITIAL_STATE__ shape changed or unreadable: the page goes on as if
+      // it held nothing, and the error log tells us.
+      reportError("store_note", error);
     }
   }
 
@@ -371,8 +396,10 @@
         });
       }
       if (freshItems.length) appendListItems(freshItems);
-    } catch {
-      // __INITIAL_STATE__ shape changed or unreadable — fail quietly.
+    } catch (error) {
+      // __INITIAL_STATE__ shape changed or unreadable: the page goes on as if
+      // it held nothing, and the error log tells us.
+      reportError("store_home", error);
     }
   }
 
@@ -425,8 +452,10 @@
         });
       }
       if (freshItems.length) appendListItems(freshItems);
-    } catch {
-      // __INITIAL_STATE__ shape changed or unreadable — fail quietly.
+    } catch (error) {
+      // __INITIAL_STATE__ shape changed or unreadable: the page goes on as if
+      // it held nothing, and the error log tells us.
+      reportError("store_profile", error);
     }
   }
 
@@ -480,8 +509,10 @@
         if (item) freshItems.push(item);
       }
       if (freshItems.length) appendListItems(freshItems);
-    } catch {
-      // __INITIAL_STATE__ shape changed or unreadable — fail quietly.
+    } catch (error) {
+      // __INITIAL_STATE__ shape changed or unreadable: the page goes on as if
+      // it held nothing, and the error log tells us.
+      reportError("store_board", error);
     }
   }
 
@@ -563,7 +594,15 @@
         }
       };
 
-      this.addEventListener("loadend", handleResponse);
+      this.addEventListener("loadend", () => {
+        try {
+          handleResponse();
+        } catch (error) {
+          // Not JSON, or a shape we don't know. Caught so it doesn't surface
+          // among the site's own errors.
+          reportError(isFeed ? "response_note" : "response_list", error);
+        }
+      });
       return originalSend.call(this, body);
     };
   }

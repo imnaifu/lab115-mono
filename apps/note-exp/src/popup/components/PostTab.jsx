@@ -180,17 +180,27 @@ export default function PostTab({ L, s }) {
             </>
           ) : (
             <>
-              <SheetIcon ok />
-              <div className="font-bold text-[16px] mb-3">{L.savedN(s.dlTotal)}</div>
-              <Notice icon="folder" tone="success" className="mt-1.5">
-                <span className="block truncate">{L.savedPath(s.dlFolder)}</span>
-              </Notice>
+              <SheetIcon ok={!s.dlFailed} warn={s.dlFailed > 0} />
+              <div className="font-bold text-[16px] mb-3">
+                {s.dlFailed ? L.savedSome(s.dlTotal - s.dlFailed, s.dlFailed) : L.savedN(s.dlTotal)}
+              </div>
+              {s.dlFailed < s.dlTotal && (
+                <Notice icon="folder" tone="success" className="mt-1.5">
+                  <span className="block truncate">{L.savedPath(s.dlFolder)}</span>
+                </Notice>
+              )}
+              {s.dlRetryReady && (
+                <div className="text-[12px] leading-[18px] text-ink-muted text-left mt-2.5 [text-wrap:pretty]">
+                  {L.retryHint}
+                </div>
+              )}
               <div className="flex gap-2.5 mt-4">
                 <Btn kind="primary" className="flex-1" onClick={() => s.setPPhase('ready')}>
                   {L.done}
                 </Btn>
               </div>
-              <TipLink where="download" />
+              {/* No tip request right after something went wrong. */}
+              {!s.dlFailed && <TipLink where="download" />}
             </>
           )}
         </Sheet>
