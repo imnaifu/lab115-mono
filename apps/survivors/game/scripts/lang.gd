@@ -1477,7 +1477,7 @@ const EN := {
 	"贝克": "Shellter",
 	"瞎皮": "Shopeek",
 	"河马": "Hippo Fresh",
-	"菜鸡": "Rookie Bird",
+	"彩鸟": "Rookie Bird",
 	"小朋汽车": "XPung",
 	"理香汽车": "Li Aroma",
 	"讯灰": "iFlyash",

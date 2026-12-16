@@ -36,7 +36,9 @@ const MORE := {
 	"shellter": {"text": "贝克", "color": Color("3072f6"), "group": "zh"},
 	"shopeek": {"text": "瞎皮", "color": Color("ee4d2d"), "group": "zh"},
 	"hippofresh": {"text": "河马", "color": Color("1fa7d8"), "group": "zh"},
-	"rookiebird": {"text": "菜鸡", "color": Color("2f6fd0"), "group": "zh"},
+	# 彩鸟 since 0.10.3 (菜鸡 in 0.10.1–0.10.2; the user: 菜鸡这个不合适，尽量读音类似吧): 菜鸡 calls the
+	# player bad at the game, in large type on their own 工牌 and 战绩图.
+	"rookiebird": {"text": "彩鸟", "color": Color("2f6fd0"), "group": "zh"},
 	"xpung": {"text": "小朋汽车", "color": Color("5aa832"), "group": "zh"},
 	"liaroma": {"text": "理香汽车", "color": Color("3d8f7a"), "group": "zh"},
 	"oppa": {"text": "OPPA", "color": Color("1d8a52"), "group": "zh"},

@@ -215,7 +215,7 @@ var _collection_tab := 0
 var _collection_kind := "awards"
 ## The page's scrolling list, whose position a redraw of the same tab keeps.
 var _collection_scroll: ScrollContainer
-## 历史战绩 opened to show their details (run ids).
+## 历史战绩 opened to show their details (run ids): one at a time since 0.10.3.
 var _history_open := {}
 ## The 云存档 page (from the settings), and its scrolling list.
 var _save_overlay: Control
@@ -3581,13 +3581,15 @@ func _history_row(entry: Dictionary, best: bool, on_profile: bool = false) -> Co
 	for state in ["normal", "hover", "pressed", "focus"]:
 		tap.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	tap.pressed.connect(func() -> void:
+		# One run open at a time (0.10.3, the user: 点开一个应该折叠其他的): opening one closes the
+		# rest, so the list doesn't grow a screen longer with every run looked at. Tapping the open
+		# one still closes it.
+		_history_open.clear()
 		if on_profile:
 			_history_open[run_id] = true
 			_open_history()
 			return
-		if opened:
-			_history_open.erase(run_id)
-		else:
+		if not opened:
 			_history_open[run_id] = true
 		_open_collection(_collection_tab))
 	top.add_child(tap)
