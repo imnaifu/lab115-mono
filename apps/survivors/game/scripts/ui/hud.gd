@@ -143,6 +143,10 @@ var _board_map := ""
 var _board_which := Leaderboard.BOARD_DAY
 var _board_answer := {}
 var _board_note := ""
+## 厂内榜 (0.10.0): the company whose own players the 大厂 tab is showing ("" for the companies),
+## and the server's answer for it (empty until it comes).
+var _board_staff := ""
+var _staff_answer := {}
 ## The map's weather while it lasts (the map's MAP_EVENT, .34): its name, seconds left, what to do.
 var _weather_pill: Control
 var _weather_time: Label
@@ -3939,8 +3943,12 @@ func _company_result() -> String:
 	if company_name.is_empty():
 		return ""
 	var effect := "全厂就你一个，平均全靠你"
-	if int(standing.get("players", 0)) > 1:
+	var players := int(standing.get("players", 0))
+	if players > 1:
 		effect = "你拉高了平均" if int(standing.get("mine_ms", 0)) >= int(standing.get("avg_ms", 0)) else "你拖了后腿"
+		# And the player's place among their own (厂内榜, 0.10.0), when the server says it.
+		if int(standing.get("staff_rank", 0)) > 0:
+			return tr("%s 大厂榜第 %d · 厂内第 %d/%d · %s") % [company_name, int(standing.get("rank", 0)), int(standing["staff_rank"]), players, tr(effect)]
 	return tr("%s 大厂榜第 %d · %s") % [company_name, int(standing.get("rank", 0)), tr(effect)]
 
 
@@ -4167,6 +4175,7 @@ func _open_board() -> void:
 	if not _board_open:
 		_board_answer = {}
 		_board_note = ""
+		_board_staff = ""
 		_board_map = Maps.current_id
 		# The day's board first (0.4.3).
 		_board_which = Leaderboard.BOARD_DAY
@@ -4212,9 +4221,11 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 	var boards := [Leaderboard.BOARD_DAY, Leaderboard.BOARD_YESTERDAY, Leaderboard.BOARD_TOTAL, Leaderboard.BOARD_COMPANY]
 	body.add_child(UiKit.segmented([tr("今日"), tr("昨天"), tr("总榜"), tr("大厂")], boards.find(_board_which), func(index: int) -> void:
 		Sound.play("click")
-		if _board_which == boards[index]:
+		# 大厂 tapped again from a company's own list goes back to the companies.
+		if _board_which == boards[index] and _board_staff == "":
 			return
 		_board_which = boards[index]
+		_board_staff = ""
 		_board_answer = {}
 		_open_board(), Art.PAPER_SUNK))
 	# No line under the tabs saying what each board is since 0.4.5 (the user: 不用去介绍今天是运维这些，
@@ -4279,6 +4290,9 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 ## The 大厂 tab (0.9.0): the player's company (选公司 / 跳槽), the company that led yesterday, then
 ## the day's companies, each one's players' best today averaged, the longest first.
 func _fill_company_board(body: VBoxContainer) -> void:
+	if _board_staff != "":
+		_fill_company_staff(body)
+		return
 	var mine := Companies.mine()
 	var mine_row := HBoxContainer.new()
 	mine_row.add_theme_constant_override("separation", 8)
@@ -4296,6 +4310,14 @@ func _fill_company_board(body: VBoxContainer) -> void:
 			_keep_company(id, "board")
 			_open_board()), 34.0, 13))
 	body.add_child(mine_row)
+	# Straight to the player's own company's list (厂内榜, 0.10.0): the one their runs count for
+	# today, which after 跳槽 is still the one before.
+	var own_staff := str(_board_answer.get("mine", ""))
+	if own_staff.is_empty():
+		own_staff = mine
+	if Companies.known(own_staff):
+		mine_row.add_child(UiKit.secondary_button("厂内榜", _open_company_staff.bind(own_staff), 34.0, 13))
+		mine_row.move_child(mine_row.get_child(mine_row.get_child_count() - 1), 1)
 	if _board_note != "":
 		body.add_child(_collection_note(_board_note))
 	if _board_answer.is_empty():
@@ -4323,8 +4345,77 @@ func _fill_company_board(body: VBoxContainer) -> void:
 			body.add_child(_company_line(entry, str(entry["id"]) == counted_for))
 
 
+## Opens a company's own list on the 大厂 tab (厂内榜, 0.10.0).
+func _open_company_staff(id: String) -> void:
+	Sound.play("click")
+	_board_staff = id
+	_staff_answer = {}
+	Telemetry.send_event("leaderboard", {"action": "staff", "company": id, "own": id == Companies.mine()})
+	_open_board()
+
+
+## 厂内榜 (0.10.0, the user: 支持个公司内排名？): on the 大厂 tab in place of the companies, one
+## company's players on today's board, the longest first (the first 20, the server's count), lines
+## as the day board's; the player's own under them when they count for it further down. Any
+## company's can be looked at, not only the player's own. Today's only.
+func _fill_company_staff(body: VBoxContainer) -> void:
+	var heading := HBoxContainer.new()
+	heading.add_theme_constant_override("separation", 8)
+	body.add_child(heading)
+	var to_companies := UiKit.secondary_button("大厂榜", func() -> void:
+		Sound.play("click")
+		_board_staff = ""
+		_open_board(), 34.0, 13)
+	to_companies.icon = Art.texture("ui_back")
+	to_companies.add_theme_constant_override("icon_max_width", 14)
+	to_companies.add_theme_color_override("icon_normal_color", Art.INK)
+	to_companies.add_theme_color_override("icon_hover_color", Art.INK)
+	to_companies.add_theme_color_override("icon_pressed_color", Art.INK)
+	heading.add_child(to_companies)
+	var swatch := UiKit.panel(UiKit.box(Companies.color_of(_board_staff), Art.INK, 2, 4))
+	swatch.custom_minimum_size = Vector2(14, 14)
+	swatch.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	heading.add_child(swatch)
+	var company_name := UiKit.label(Companies.name_of(_board_staff), 15, "heavy", Art.INK)
+	company_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	company_name.clip_text = true
+	company_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	heading.add_child(company_name)
+	if _staff_answer.is_empty():
+		body.add_child(_collection_note(tr("正在读取…")))
+		_load_company_staff(_board_map, _board_staff)
+		return
+	if _staff_answer.has("error"):
+		body.add_child(_collection_note(Leaderboard.error_text(_staff_answer)))
+		return
+	# The server leaves `records` out when there are none (an empty Lua table would come as {}).
+	var listed: Variant = _staff_answer.get("records", [])
+	var records: Array = listed if listed is Array else []
+	if records.is_empty():
+		body.add_child(_collection_note(tr("这家今天还没人上榜")))
+		return
+	var place := int(_staff_answer.get("rank", 0))
+	var standing := tr("今日大厂榜第 %d · 平均存活 %s · %d 人") % [place, Leaderboard.time_text(int(_staff_answer.get("avg_ms", 0))), int(_staff_answer.get("players", 0))]
+	body.add_child(_collection_note(standing))
+	for record: Dictionary in records:
+		body.add_child(_board_line(record))
+	var me: Variant = _staff_answer.get("me")
+	if me is Dictionary and int(me.get("rank", 0)) > records.size():
+		body.add_child(UiKit.label("…", 13, "muted"))
+		body.add_child(_board_line(me))
+
+
+func _load_company_staff(map_id: String, company: String) -> void:
+	var answer: Dictionary = await Leaderboard.company_staff(map_id, company)
+	if not _board_open or _board_map != map_id or _board_staff != company:
+		return
+	_staff_answer = answer if not answer.is_empty() else {"error": "offline"}
+	_open_board()
+
+
 ## One line of the 大厂 tab: rank, the company in its colour, how many of its players are on the
-## day's board and who lasted longest, and their average.
+## day's board and who lasted longest, and their average. Tapping it opens the company's own list
+## (厂内榜, 0.10.0), which the › at its end says.
 func _company_line(entry: Dictionary, mine: bool) -> Control:
 	var id := str(entry.get("id", ""))
 	var strip := UiKit.panel(UiKit.box(Art.BRAND_SOFT if mine else Art.PAPER, Art.INK if mine else Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(10, 6, 10, 6)))
@@ -4364,6 +4455,16 @@ func _company_line(entry: Dictionary, mine: bool) -> Control:
 	var average := UiKit.label(Leaderboard.time_text(int(entry.get("avg_ms", 0))), 14, "display", Art.INK)
 	average.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	row.add_child(average)
+	row.add_child(UiKit.label("›", 15, "strong", Art.INK_MUTED))
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# A see-through button over the whole line takes the tap (as 历史战绩's rows).
+	var tap := Button.new()
+	tap.flat = true
+	tap.focus_mode = Control.FOCUS_NONE
+	for state: String in ["normal", "hover", "pressed", "focus"]:
+		tap.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	tap.pressed.connect(_open_company_staff.bind(id))
+	strip.add_child(tap)
 	return strip
 
 

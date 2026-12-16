@@ -79,6 +79,7 @@ var _restart_at := -1.0
 var _restarts := 0
 ## The run's weather and bosses as the restart came (0.4.3, 今日局): the fresh run must draw the same.
 var _plan_before_restart := ""
+## --staff=COMPANY (0.10.0, with --board=company): that company's own list (厂内榜) on the 大厂 tab.
 ## --board=total: the 排行榜 page's 总榜 tab rather than the day's (0.4.3); --board=company: its 大厂
 ## tab (0.9.0).
 var _board_total := false
@@ -128,6 +129,8 @@ var _rush_at := -1.0
 var _corner_frames := 0
 var _collection_frames := 0
 var _board_page := false
+## --staff=COMPANY: the company whose own list the 大厂 tab's screenshot shows (厂内榜, 0.10.0).
+var _board_staff := ""
 var _board_frames := 0
 var _save_page := false
 var _save_page_frames := 0
@@ -234,6 +237,8 @@ func _initialize() -> void:
 			_collection_tab = int(value)
 		elif arg == "--save-page":
 			_save_page = true
+		elif arg.begins_with("--staff="):
+			_board_staff = value
 		elif arg.begins_with("--avatar="):
 			# The player's face (a 头像码), in memory only, for the pages that show it.
 			Progress.set_profile("avatar", "1:%s" % value)
@@ -321,6 +326,7 @@ func _process(_delta: float) -> bool:
 						elif _board_company:
 							_game.hud._board_which = Leaderboard.BOARD_COMPANY
 							_game.hud._board_answer = {}
+							_game.hud._board_staff = _board_staff
 							_game.hud._open_board()
 					_board_frames += 1
 					if _board_frames < OVERLAY_SETTLE_FRAMES:
@@ -854,6 +860,23 @@ func _company_problems() -> Array:
 	if body.get_child_count() != 4 or not texts.has(Leaderboard.time_text(421000)) or not texts.has(Companies.name_of("jobless")):
 		found.append("the 大厂 tab drew %d rows: %s" % [body.get_child_count(), str(texts)])
 	body.queue_free()
+	# 厂内榜 (0.10.0): a company's own list from a server's answer, in place of the companies: the
+	# heading, its standing, three of the list, … and the player's own line further down.
+	hud._board_staff = "bytehop"
+	hud._staff_answer = {"company": "bytehop", "rank": 1, "avg_ms": 421000, "players": 25, "records": [
+		{"rank": 1, "user": "u1", "name": "测试", "ms": 600500, "me": false, "avatar": ""},
+		{"rank": 2, "user": "u2", "name": "测试二", "ms": 500000, "me": false, "avatar": ""},
+		{"rank": 3, "user": "u3", "name": "测试三", "ms": 400000, "me": false, "avatar": ""}],
+		"me": {"rank": 24, "user": "u9", "name": "我自己", "ms": 130000, "me": true, "avatar": ""}}
+	var staff_body := VBoxContainer.new()
+	hud.add_child(staff_body)
+	hud._fill_company_board(staff_body)
+	var staff_texts: Array = staff_body.find_children("", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	if staff_body.get_child_count() != 7 or not staff_texts.has("我自己") or not staff_texts.has("24") or not staff_texts.has(Leaderboard.time_text(600500)):
+		found.append("the 厂内榜 drew %d rows: %s" % [staff_body.get_child_count(), str(staff_texts)])
+	staff_body.queue_free()
+	hud._board_staff = ""
+	hud._staff_answer = {}
 	hud._board_answer = answer_kept
 	var standing_kept: Dictionary = Leaderboard.last_company
 	Leaderboard.last_company = {"run": _game.run_id, "id": "bytehop", "rank": 2, "avg_ms": 300000, "players": 3, "companies": 5, "mine_ms": 200000}
@@ -862,6 +885,12 @@ func _company_problems() -> Array:
 		found.append("the result screen's company line is '%s'" % line)
 	if ShareCard.facts_of(_game)["company_rank"] != 2:
 		found.append("the 战绩图 doesn't say the company's rank")
+	# 厂内榜 (0.10.0): the player's place among their own, on the result screen and the 战绩图.
+	Leaderboard.last_company["staff_rank"] = 3
+	if not hud._company_result().contains(tr("厂内第 %d/%d") % [3, 3]) and not hud._company_result().contains("3/3"):
+		found.append("the result screen's company line has no place among the staff: '%s'" % hud._company_result())
+	if ShareCard.facts_of(_game)["staff_rank"] != 3:
+		found.append("the 战绩图 doesn't say the place among the staff")
 	Leaderboard.last_company = standing_kept
 	Progress.set_profile("company", kept)
 	print("[smoke] 大厂 %d to pick from, kept and shown OK" % listed.size() if found.is_empty() else "[smoke] 大厂: %s" % str(found))

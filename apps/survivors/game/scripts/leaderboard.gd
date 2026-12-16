@@ -71,8 +71,9 @@ static var last_best_ms := 0
 static var last_total_rank := 0
 static var last_total_ms := 0
 ## Where the player's company stood once the last submitted run counted (0.9.0): {run, id, rank,
-## avg_ms, players, companies (how many are ranked), mine_ms (the player's best that day)}; empty
-## before, for a run without a company, and for one from the day before.
+## avg_ms, players, companies (how many are ranked), mine_ms (the player's best that day),
+## staff_rank (0.10.0: the player's place among their company's own, 0 from a server before it)};
+## empty before, for a run without a company, and for one from the day before.
 static var last_company := {}
 
 
@@ -124,7 +125,7 @@ static func submit() -> Dictionary:
 			last_company = {"run": str(pending.get("run", "")), "id": str(answer.get("company", "")),
 				"rank": int(answer["company_rank"]), "avg_ms": int(answer.get("company_avg_ms", 0)),
 				"players": int(answer.get("company_players", 0)), "companies": int(answer.get("companies", 0)),
-				"mine_ms": last_best_ms}
+				"mine_ms": last_best_ms, "staff_rank": int(answer.get("staff_rank", 0))}
 		Telemetry.send_event("leaderboard", {"action": "submit", "map": pending["map"], "rank": last_rank, "mode": pending.get("mode", "normal")})
 		pending = {}
 	return answer
@@ -164,6 +165,18 @@ static func board(map_id: String, which: String) -> Dictionary:
 	# yesterday's is taken as none.
 	var answer: Dictionary = await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": BOARD_DAY, "day": "yesterday"})
 	if answer.has("error") or answer.get("day", "") == "yesterday":
+		return answer
+	return {"error": "offline"}
+
+
+## 厂内榜 (0.10.0, the user: 支持个公司内排名？): one company's players on today's day board, the
+## longest first: {company, rank, avg_ms, players (the company's standing), records: [{rank, user,
+## name, ms, me, avatar}] (the first 20), me: {...} when the player counts for it further down}.
+## A server before 0.10.0 takes the mode as its clear board and answers without `company`: taken
+## as none.
+static func company_staff(map_id: String, company: String) -> Dictionary:
+	var answer: Dictionary = await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": "company_staff", "company": company})
+	if answer.has("error") or answer.has("company"):
 		return answer
 	return {"error": "offline"}
 

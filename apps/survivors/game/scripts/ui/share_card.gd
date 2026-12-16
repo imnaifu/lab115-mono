@@ -121,6 +121,7 @@ static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
 		"killer": killer, "picture": picture_for(game, ongoing),
 		"roast": ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game.elapsed, survived, killer),
 		"company": Companies.mine(), "company_rank": _company_rank(game, ongoing),
+		"staff_rank": _staff_rank(game, ongoing),
 	}
 
 
@@ -228,7 +229,11 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 		company_row.add_child(_middle(company_line))
 		var company_rank := int(facts.get("company_rank", 0))
 		if company_rank > 0:
-			var rank_line := UiKit.label(tr("今日大厂榜第 %d") % company_rank, 12 * SCALE, "strong", Art.INK_MUTED)
+			var rank_words := tr("今日大厂榜第 %d") % company_rank
+			# And the player's place among their own (厂内榜, 0.10.0), with more than one of them.
+			if int(facts.get("staff_rank", 0)) > 0:
+				rank_words += " · " + tr("厂内第 %d") % int(facts["staff_rank"])
+			var rank_line := UiKit.label(rank_words, 12 * SCALE, "strong", Art.INK_MUTED)
 			rank_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 			company_row.add_child(_middle(rank_line))
 	# The run's 规则卡 and the day's 今日规则 (0.4.5, Rules).
@@ -340,6 +345,14 @@ static func _company_rank(game: Game, ongoing: bool) -> int:
 	if ongoing or str(standing.get("run", "")) != game.run_id or str(standing.get("id", "")) != Companies.mine():
 		return 0
 	return int(standing.get("rank", 0))
+
+
+## The player's place among their company's own once this run went on the boards (厂内榜, 0.10.0),
+## 0 when it hasn't, when they're the only one there, or from a server that doesn't say.
+static func _staff_rank(game: Game, ongoing: bool) -> int:
+	if _company_rank(game, ongoing) <= 0 or int(Leaderboard.last_company.get("players", 0)) <= 1:
+		return 0
+	return int(Leaderboard.last_company.get("staff_rank", 0))
 
 
 static func _best_weapon(game: Game) -> String:

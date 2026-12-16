@@ -1468,6 +1468,13 @@ const EN := {
 	"你拉高了平均": "You pulled the average up",
 	"你拖了后腿": "You dragged the average down",
 	"今日大厂榜第 %d": "#%d among companies today",
+	# 厂内榜 (0.10.0)
+	"厂内榜": "Our staff",
+	"大厂榜": "Companies",
+	"这家今天还没人上榜": "Nobody from this company is on the board today",
+	"今日大厂榜第 %d · 平均存活 %s · %d 人": "#%d among companies today · average %s · %d on the board",
+	"%s 大厂榜第 %d · 厂内第 %d/%d · %s": "%s is #%d among companies · you're #%d of %d there · %s",
+	"厂内第 %d": "#%d in the company",
 	"撑过 2 分钟才上榜": "Last 2 minutes to get on the boards",
 	"这一局太早了，榜已经换过了": "This run is too old: the boards have moved on",
 	"存活时间": "Time survived",
