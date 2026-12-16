@@ -7,8 +7,18 @@ extends SubViewport
 ## 360x640, laid out off screen and captured as an image; the web page shows it for long-press
 ## saving or the share sheet (export_presets.cfg's survivorsShare). Nothing is rewarded for
 ## sharing: WeChat bans that and can block the domain.
+##
+## Since 0.10.2 (the user: 图片改的酷炫点，吸引人竞争一点，把公司也加上) it reads as a match report
+## rather than a report card: a band in the company's colour with its name in large type, the
+## player's place on the day's board stamped on it, how the run did against the company's average,
+## and a dare by the QR code (你能撑过 07:42 吗？). The same facts make a few lines of text to paste
+## where an image is a bother (text_of; the page's 复制文字).
 
 const SIZE := Vector2i(720, 1280)
+## Where the pasted text sends people (?from=text, counted apart from the image's QR code).
+const TEXT_LINK := "https://survivors.lab115.com/?from=text"
+## A band this light gets ink on it, a darker one paper (the companies' colours run both ways).
+const LIGHT_BAND := 0.6
 ## The design board is 360x640; everything below is its sizes doubled.
 const SCALE := 2
 ## The yellow frame and the card's column, kept to measure after layout (capture): what's on the
@@ -113,6 +123,7 @@ static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
 	var killer := game.telemetry.last_hurt_by
 	# Only the full hour ends without going down (0.4.1: no win before it).
 	var survived := game.full_hour()
+	var standing := _company_standing(game, ongoing)
 	return {
 		"survived": survived, "day": game.run_day, "seconds": floori(game.elapsed), "job": game.player.job,
 		"level": game.level, "card": game.rules.card, "rule": game.rules.rule, "kills": game.kills,
@@ -120,8 +131,11 @@ static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
 		"best_percent": roundi(100.0 * game.damage_by_source[best] / _total_damage(game)) if best != "" else 0,
 		"killer": killer, "picture": picture_for(game, ongoing),
 		"roast": ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game.elapsed, survived, killer),
-		"company": Companies.mine(), "company_rank": _company_rank(game, ongoing),
-		"staff_rank": _staff_rank(game, ongoing),
+		"company": Companies.mine(), "company_rank": int(standing.get("rank", 0)),
+		# 0.10.2: the player's own place that day, and the run against the company's average.
+		"rank": _rank(game, ongoing), "company_players": int(standing.get("players", 0)),
+		"company_delta_ms": roundi(game.elapsed * 1000.0) - int(standing.get("avg_ms", 0)),
+		"staff_rank": _staff_rank(standing),
 	}
 
 
@@ -166,7 +180,74 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	badge.custom_minimum_size.x = badge.custom_minimum_size.y * badge.texture.get_width() / badge.texture.get_height()
 	masthead.add_child(badge)
 	masthead.add_child(UiKit.kicker(tr("大厂幸存者").to_upper() + " · " + Daily.date_text(facts["day"]), Art.INK_MUTED, 11 * SCALE))
-	column.add_child(UiKit.gap(6 * SCALE))
+	column.add_child(UiKit.gap(8 * SCALE))
+	# Who this is, as a band across the card (0.10.2): the company's name large on its colour, the
+	# job and grade under it. Until then the company was a small line under an ink pill and easy
+	# to miss. Without a company the band is ink and says the job and grade alone.
+	var company_id := str(facts.get("company", ""))
+	var company_name := Companies.name_of(company_id)
+	var rank := int(facts.get("rank", 0))
+	var band_color := Companies.color_of(company_id) if company_name != "" else Art.INK
+	var on_band := Art.INK if band_color.get_luminance() > LIGHT_BAND else Art.PAPER
+	var band := UiKit.panel(UiKit.box(band_color, Art.INK, 3 * SCALE, 16 * SCALE, Vector4(16, 10, 16, 12) * SCALE))
+	column.add_child(band)
+	var band_row := HBoxContainer.new()
+	band_row.add_theme_constant_override("separation", 10 * SCALE)
+	band.add_child(band_row)
+	var identity := VBoxContainer.new()
+	identity.add_theme_constant_override("separation", 0)
+	identity.alignment = BoxContainer.ALIGNMENT_CENTER
+	identity.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	band_row.add_child(identity)
+	# The card is 270 wide inside its padding on the 360 board; the stamp takes 98 of the band's.
+	var identity_width := (146.0 if rank > 0 else 244.0) * SCALE
+	if company_name != "":
+		var company_line := UiKit.label(company_name, 28 * SCALE, "heavy", on_band)
+		company_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		UiKit.shrink_within(company_line, identity_width, 15 * SCALE)
+		if rank <= 0:
+			company_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		identity.add_child(company_line)
+	# 程序员 资深 L12: the grade is the level since .33, its title in place of the word 职级 since
+	# 0.5.11. One line, a size down when the pair runs long (Data Scientist · Financial Freedom).
+	var job_name := tr(Jobs.data(facts["job"])["name"])
+	var title_name := tr(Maps.title_of(level))
+	var grade_row := HBoxContainer.new()
+	grade_row.add_theme_constant_override("separation", 6 * SCALE)
+	if rank <= 0:
+		grade_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	identity.add_child(grade_row)
+	var long_pair := (job_name + title_name).length() > (12 if rank > 0 else 26)
+	var grade_size := (11 if long_pair else 13 if company_name != "" else 15) * SCALE
+	grade_row.add_child(_middle(UiKit.label(job_name, grade_size, "heavy", on_band)))
+	grade_row.add_child(_middle(UiKit.label(title_name, grade_size, "body", on_band)))
+	grade_row.add_child(_middle(UiKit.label(grade(level), grade_size + 5 * SCALE, "display", Art.BRAND if band_color == Art.INK else on_band)))
+	# The player's place that day, stamped on the band askew like a seal (0.10.2): the one number
+	# somebody else can beat. A plain Control holds its room, since a container would set the
+	# stamp straight again.
+	if rank > 0:
+		var stamp_size := Vector2(88, 58) * SCALE
+		var holder := Control.new()
+		holder.custom_minimum_size = stamp_size
+		holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		band_row.add_child(holder)
+		var stamp := UiKit.panel(UiKit.box(Art.PAPER, Art.BOSS_RED, 3 * SCALE, 12 * SCALE))
+		stamp.size = stamp_size
+		stamp.pivot_offset = stamp_size / 2.0
+		stamp.rotation = deg_to_rad(-7.0)
+		holder.add_child(stamp)
+		var stamp_text := VBoxContainer.new()
+		stamp_text.alignment = BoxContainer.ALIGNMENT_CENTER
+		stamp_text.add_theme_constant_override("separation", -2 * SCALE)
+		stamp.add_child(stamp_text)
+		stamp_text.add_child(_centered(UiKit.label("今日榜", 11 * SCALE, "heavy", Art.BOSS_RED)))
+		var place := _centered(UiKit.label(tr("第 %d 名") % rank, 22 * SCALE, "heavy", Art.BOSS_RED))
+		place.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		# 第 104 名 at full size runs over the stamp's edge.
+		UiKit.shrink_within(place, stamp_size.x - 14 * SCALE, 13 * SCALE)
+		stamp_text.add_child(place)
+
+	column.add_child(UiKit.gap(8 * SCALE))
 	var headline := HBoxContainer.new()
 	headline.alignment = BoxContainer.ALIGNMENT_CENTER
 	headline.add_theme_constant_override("separation", 8 * SCALE)
@@ -174,75 +255,63 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	# The bell for the full hour; one that went down goes without (0.3.29–0.4.0 the 10:00 win had
 	# it too, 敲钟上市！).
 	if survived and not ongoing:
-		headline.add_child(UiKit.icon("bell", 40 * SCALE))
+		headline.add_child(UiKit.icon("bell", 32 * SCALE))
 	var headline_text := "还在搬砖…" if ongoing else "撑满 60 分钟！" if survived else "项目黄了…"
-	headline.add_child(UiKit.label(headline_text, 32 * SCALE, "heavy"))
+	# 32 until 0.10.2: the clock under it is the card's headline number now.
+	headline.add_child(UiKit.label(headline_text, 24 * SCALE, "heavy"))
 
-	column.add_child(UiKit.gap(6 * SCALE))
+	column.add_child(UiKit.gap(2 * SCALE))
 	# The clock with the run's picture beside it (0.7.1), as tall as the clock and its caption, so
-	# the card grows no taller.
+	# the card grows no taller. 56 → 64 in 0.10.2.
 	var clock_row := HBoxContainer.new()
 	clock_row.alignment = BoxContainer.ALIGNMENT_CENTER
-	clock_row.add_theme_constant_override("separation", 14 * SCALE)
+	clock_row.add_theme_constant_override("separation", 12 * SCALE)
 	column.add_child(clock_row)
 	clock_row.add_child(UiKit.illustration(facts["picture"], 74 * SCALE))
 	var clock_column := VBoxContainer.new()
-	clock_column.add_theme_constant_override("separation", 0)
+	clock_column.add_theme_constant_override("separation", -4 * SCALE)
 	clock_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	clock_row.add_child(clock_column)
 	var seconds: int = facts["seconds"]
-	clock_column.add_child(_centered(UiKit.label("%02d:%02d" % [floori(seconds / 60.0), seconds % 60], 56 * SCALE, "display")))
+	var clock := clock_text(seconds)
+	clock_column.add_child(_centered(UiKit.label(clock, 64 * SCALE, "display")))
 	# What the big clock is (0.4.1; 离上市还差 3:21 under 10:00 and 10:00 下班，又加班 2:10 past it
 	# until then).
 	clock_column.add_child(_centered(UiKit.label("存活时间", 13 * SCALE, "muted")))
 
-	column.add_child(UiKit.gap(10 * SCALE))
-	var grade_pill := UiKit.panel(UiKit.box(Art.INK, Color.TRANSPARENT, 0, UiKit.PILL, Vector4(16, 6, 16, 6) * SCALE))
-	grade_pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
-	var grade_row := HBoxContainer.new()
-	grade_row.add_theme_constant_override("separation", 8 * SCALE)
-	grade_pill.add_child(grade_row)
-	# The job goes with the grade: 产品经理 职级 L5 (the facts row below has no room for a third).
-	# Since 0.5.11 the grade's title stands in place of the word 职级: 程序员 资深 L12. The longest
-	# pairs in English (Data Scientist · Financial Freedom) run past the card at 13, so they go a size
-	# down.
-	var job_name := tr(Jobs.data(facts["job"])["name"])
-	var title_name := tr(Maps.title_of(level))
-	var pill_size := (13 if (job_name + title_name).length() <= 26 else 11) * SCALE
-	grade_row.add_child(_middle(UiKit.label(job_name, pill_size, "heavy", Art.PAPER)))
-	grade_row.add_child(_middle(UiKit.label(title_name, pill_size, "body", Art.PAPER)))
-	# The grade is the level since .33 (L12), so there is no separate "Lv" after it.
-	grade_row.add_child(_middle(UiKit.label(grade(level), 20 * SCALE, "display", Art.BRAND)))
-	column.add_child(grade_pill)
-	# The player's company (0.9.0, Companies; the user: 给脉脉和小红书一个可讨论的话题), in its colour,
-	# and where it stood that day once this run counted: 字节跳跳 · 今日大厂榜第 3. A kept run's card
-	# (历史战绩) and one still going say the company alone.
-	var company_name := Companies.name_of(str(facts.get("company", "")))
-	if company_name != "":
-		column.add_child(UiKit.gap(8 * SCALE))
+	# The company's day (0.9.0's 今日大厂榜第 3, a grey line until 0.10.2): where it stands, and this
+	# run against its average, the part a colleague will want to answer. A kept run's card
+	# (历史战绩) and one still going have neither.
+	var company_rank := int(facts.get("company_rank", 0))
+	if company_name != "" and company_rank > 0:
+		column.add_child(UiKit.gap(6 * SCALE))
 		var company_row := HBoxContainer.new()
-		company_row.alignment = BoxContainer.ALIGNMENT_CENTER
-		company_row.add_theme_constant_override("separation", 6 * SCALE)
+		company_row.add_theme_constant_override("separation", 8 * SCALE)
 		column.add_child(company_row)
-		var company_line := UiKit.label(company_name, 14 * SCALE, "heavy", Companies.color_of(facts["company"]))
-		company_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		company_row.add_child(_middle(company_line))
-		var company_rank := int(facts.get("company_rank", 0))
-		if company_rank > 0:
-			var rank_words := tr("今日大厂榜第 %d") % company_rank
-			# And the player's place among their own (厂内榜, 0.10.0), with more than one of them.
-			if int(facts.get("staff_rank", 0)) > 0:
-				rank_words += " · " + tr("厂内第 %d") % int(facts["staff_rank"])
-			var rank_line := UiKit.label(rank_words, 12 * SCALE, "strong", Art.INK_MUTED)
-			rank_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-			company_row.add_child(_middle(rank_line))
-	# The run's 规则卡 and the day's 今日规则 (0.4.5, Rules).
-	column.add_child(UiKit.gap(8 * SCALE))
-	var rules_line := _centered(UiKit.label(Rules.summary_text(facts["card"], facts["rule"]), 12 * SCALE, "strong", Art.INK_MUTED))
-	rules_line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	column.add_child(rules_line)
+		# 第 2 名 with the player's place among their own after it (厂内榜, 0.10.0: 厂内第 3), which
+		# was the end of the grey line this cell replaced. A size down when the two run past the cell.
+		var place_row := HBoxContainer.new()
+		place_row.add_theme_constant_override("separation", 6 * SCALE)
+		var company_place := UiKit.label(tr("第 %d 名") % company_rank, 18 * SCALE, "heavy")
+		company_place.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		place_row.add_child(_middle(company_place))
+		if int(facts.get("staff_rank", 0)) > 0:
+			var staff_place := UiKit.label(tr("厂内第 %d") % int(facts["staff_rank"]), 12 * SCALE, "strong", Art.INK_MUTED)
+			staff_place.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+			# A cell is 120 wide inside its padding on the 360 board.
+			UiKit.shrink_within(staff_place, 120.0 * SCALE - UiKit.text_width(company_place) - 6 * SCALE, 9 * SCALE)
+			place_row.add_child(_middle(staff_place))
+		company_row.add_child(_fact("今日大厂榜", place_row))
+		if int(facts.get("company_players", 0)) > 1:
+			var delta_ms := int(facts.get("company_delta_ms", 0))
+			var delta_seconds := roundi(absi(delta_ms) / 1000.0)
+			var delta := UiKit.label("%s%d:%02d" % ["+" if delta_ms >= 0 else "−", floori(delta_seconds / 60.0), delta_seconds % 60],
+				20 * SCALE, "display", Art.GREEN_INK if delta_ms >= 0 else Art.BOSS_RED)
+			company_row.add_child(_fact("比公司平均" if delta_ms >= 0 else "拖了公司后腿", delta))
+		else:
+			company_row.add_child(_fact("全厂就你一个", UiKit.label("平均全靠你", 15 * SCALE, "heavy")))
 
-	column.add_child(UiKit.gap(12 * SCALE))
+	column.add_child(UiKit.gap(8 * SCALE))
 	var fact_row := HBoxContainer.new()
 	fact_row.add_theme_constant_override("separation", 8 * SCALE)
 	column.add_child(fact_row)
@@ -268,6 +337,8 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	roast.add_child(roast_line)
 	column.add_child(roast)
 
+	# Room over the rule when the card has grown to its content and the filler has none to give.
+	column.add_child(UiKit.gap(8 * SCALE))
 	column.add_child(UiKit.filler())
 	var rule := ColorRect.new()
 	rule.color = Art.LINE
@@ -285,7 +356,13 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	footer_text.add_theme_constant_override("separation", 2 * SCALE)
 	footer_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(footer_text)
-	footer_text.add_child(UiKit.label("扫码一起搬砖", 15 * SCALE, "heavy"))
+	# A dare in place of 扫码一起搬砖 (0.10.2): the time to beat, said to whoever is looking at the
+	# image. A run still going keeps the old line: its time isn't final.
+	var dare := UiKit.label("扫码一起搬砖" if ongoing else "你能撑满 60 分钟吗？" if survived else tr("你能撑过 %s 吗？") % clock, 16 * SCALE, "heavy")
+	if not ongoing and not survived:
+		dare.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	dare.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	footer_text.add_child(dare)
 	var address := UiKit.label("survivors.lab115.com", 12 * SCALE, "display", Art.INK_MUTED)
 	address.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	footer_text.add_child(address)
@@ -340,19 +417,52 @@ static func picture_of(elapsed: float, survived: bool, killer: String, turn: int
 ## The weapon that dealt the most damage this run, or "".
 ## Where the player's company stood once this run went on the boards (Leaderboard.last_company),
 ## 0 when it hasn't (still going, not sent, too short, no company).
-static func _company_rank(game: Game, ongoing: bool) -> int:
+## What the server said of the player's company when this run was sent (Leaderboard.last_company),
+## {} for a run still going, one that wasn't sent, or a company changed since.
+static func _company_standing(game: Game, ongoing: bool) -> Dictionary:
 	var standing := Leaderboard.last_company
 	if ongoing or str(standing.get("run", "")) != game.run_id or str(standing.get("id", "")) != Companies.mine():
+		return {}
+	return standing
+
+
+## The player's place on the day's board, when this run is the one holding it: the board keeps a
+## player's best of the day, so after a shorter run the place belongs to an earlier one and the
+## card, which shows this run's time, doesn't claim it. 0 for none.
+static func _rank(game: Game, ongoing: bool) -> int:
+	if ongoing or Leaderboard.last_rank <= 0:
 		return 0
-	return int(standing.get("rank", 0))
+	return Leaderboard.last_rank if roundi(game.elapsed * 1000.0) >= Leaderboard.last_best_ms else 0
+
+
+## 07:42, the card's clock.
+static func clock_text(seconds: int) -> String:
+	return "%02d:%02d" % [floori(seconds / 60.0), seconds % 60]
+
+
+## The run in a few lines to paste into a chat (0.10.2, the user: 分享支持图片和文字): the day, who
+## lasted how long and where that put them, and a dare with the link.
+static func text_of(facts: Dictionary, ongoing: bool = false) -> String:
+	var who := TranslationServer.translate(Jobs.data(facts["job"])["name"])
+	var company_name := Companies.name_of(str(facts.get("company", "")))
+	if company_name != "":
+		who = company_name + " " + who
+	var result: String = TranslationServer.translate("%s，已经撑了 %s" if ongoing else "%s，撑了 %s") % [who, clock_text(int(facts["seconds"]))]
+	if int(facts.get("rank", 0)) > 0:
+		result += TranslationServer.translate("，今日第 %d 名") % int(facts["rank"])
+	return "\n".join([
+		TranslationServer.translate("大厂幸存者") + " · " + Daily.date_text(facts["day"]),
+		result,
+		TranslationServer.translate("你能撑过我吗？") + " " + TEXT_LINK,
+	])
 
 
 ## The player's place among their company's own once this run went on the boards (厂内榜, 0.10.0),
 ## 0 when it hasn't, when they're the only one there, or from a server that doesn't say.
-static func _staff_rank(game: Game, ongoing: bool) -> int:
-	if _company_rank(game, ongoing) <= 0 or int(Leaderboard.last_company.get("players", 0)) <= 1:
+static func _staff_rank(standing: Dictionary) -> int:
+	if int(standing.get("rank", 0)) <= 0 or int(standing.get("players", 0)) <= 1:
 		return 0
-	return int(Leaderboard.last_company.get("staff_rank", 0))
+	return int(standing.get("staff_rank", 0))
 
 
 static func _best_weapon(game: Game) -> String:

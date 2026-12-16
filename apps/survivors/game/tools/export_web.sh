@@ -11,6 +11,17 @@ out="${1:-../public}"
 godot --headless --path . --import
 rm -rf "$out"
 mkdir -p "$out"
+# Leave ICU's break rules out of the game package (0.10.2). The editor packs its 4.6 MB
+# icudt_godot.dat whenever the project's fallback locale is Chinese (it is: project.godot), for the
+# advanced text server to break lines between words. The game's own engine build
+# (../engine/build.sh, export_presets.cfg's custom_template/release) has the fallback text server,
+# which never reads it. A file of that name in the project is packed in its place, so a one-byte
+# one for the length of the export keeps the real one out.
+text_data=icudt_godot.dat
+if [ ! -e "$text_data" ]; then
+	printf 'x' > "$text_data"
+	trap 'rm -f "$text_data"' EXIT
+fi
 godot --headless --path . --export-release Web "$out/index.html"
 # The link preview picture (index.png, tools/render_splash.gd). Godot writes the boot splash image
 # there, but the boot splash is off, and since 0.8.4 project.godot names no image and the export
@@ -34,6 +45,13 @@ cp assets/soco-st/ui/office_campus.png "$out/loading/"
 cp tools/service_worker_removal.js "$out/index.service.worker.js"
 # Export succeeds even when the engine failed to write the game package; don't ship that.
 test -s "$out/index.pck" && test -s "$out/index.wasm"
+# The engine must be the game's own build, not the official template (39.5 MB): a custom template
+# that isn't found makes the export fall back to it or fail without saying much.
+engine_bytes=$(wc -c < "$out/index.wasm")
+if [ "$engine_bytes" -gt 30000000 ]; then
+	echo "index.wasm is $engine_bytes bytes: exported with the official template, not ../engine's" >&2
+	exit 1
+fi
 # Name the game package after its contents and point the page at it (GODOT_CONFIG's mainPack),
 # so a page only ever loads the package it was exported with, and browsers can keep a package
 # for good (nginx.conf) while index.html itself is always checked.
@@ -54,7 +72,10 @@ config["fileSizes"][pack] = config["fileSizes"].pop("index.pck")
 # …), become engine-<hash>.*, so browsers and Cloudflare can keep them for good like the package
 # (nginx.conf; the user: Cloudflare 缓存游戏包和引擎). They change only with Godot itself.
 engine_files = ["index.wasm", "index.js", "index.audio.worklet.js", "index.audio.position.worklet.js"]
-engine_digest = hashlib.sha256()
+# Salted with how the files are served (0.10.2): the name is all a cache goes by, and Cloudflare
+# holds the gzip of the old name for a year. When the server starts handing out Brotli the engine
+# itself is the same bytes, so without this its name, and what Cloudflare serves, wouldn't change.
+engine_digest = hashlib.sha256(b"served: br or gzip\n")
 for name in engine_files:
     engine_digest.update((out / name).read_bytes())
 engine = f"engine-{engine_digest.hexdigest()[:12]}"

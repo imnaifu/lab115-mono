@@ -22,6 +22,10 @@ RUN case "$TARGETARCH" in arm64) godot_arch=arm64 ;; *) godot_arch=x86_64 ;; esa
 COPY game/tools/fetch_web_templates.py /tmp/fetch_web_templates.py
 RUN python3 /tmp/fetch_web_templates.py "$GODOT_VERSION" "/root/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
 # Everything above is cached between deploys; only the game itself is re-exported.
+# The engine the game is exported with (0.10.2): Godot built without what the game doesn't use
+# (engine/build.sh), at ../engine from the project, where export_presets.cfg looks for it. The
+# official templates above stay for whatever else the editor wants from that folder.
+COPY engine/*.zip /engine/
 COPY game /game
 RUN /game/tools/export_web.sh /web
 # The 官网, made from the same game data (tools/dump_compendium.gd, tools/build_site.py), so what it
@@ -42,4 +46,12 @@ COPY --from=export /web /usr/share/nginx/html/play
 # the .gz to every browser instead of recompressing per request; the 官网 is one big page too.
 RUN cp /usr/share/nginx/html/play/index.service.worker.js /usr/share/nginx/html/play/index.png /usr/share/nginx/html/ \
 	&& gzip -k -9 /usr/share/nginx/html/play/*.wasm /usr/share/nginx/html/play/*.pck /usr/share/nginx/html/play/*.js /usr/share/nginx/html/guide/index.html
+# The two big files in Brotli as well (0.10.2, the user picked it from the first-load options): a
+# new player downloads the engine and the package before anything shows, 20.6 MB of gzip, and at
+# Brotli's top level the official engine and the package came to 16.8 MB (10.1 → 6.9, 10.5 → 9.9);
+# with the game's own engine build and ICU's data out of the package, 11.6 MB (4.1 and 7.6).
+# nginx.conf hands these to browsers that take br; the .gz stays for the rest. About a minute of
+# build time.
+RUN apk add --no-cache brotli \
+	&& brotli -q 11 -k /usr/share/nginx/html/play/*.wasm /usr/share/nginx/html/play/*.pck
 EXPOSE 80

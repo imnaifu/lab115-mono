@@ -905,6 +905,24 @@ func _company_problems() -> Array:
 		found.append("the result screen's company line has no place among the staff: '%s'" % hud._company_result())
 	if ShareCard.facts_of(_game)["staff_rank"] != 3:
 		found.append("the 战绩图 doesn't say the place among the staff")
+	# 0.10.2: the company's head count for the run-against-average cell, the player's own place when
+	# this run is the one holding it, and the text to paste.
+	var rank_kept := Leaderboard.last_rank
+	var best_kept := Leaderboard.last_best_ms
+	Leaderboard.last_rank = 3
+	Leaderboard.last_best_ms = 0
+	var card_facts: Dictionary = ShareCard.facts_of(_game)
+	if card_facts["rank"] != 3 or card_facts["company_players"] != 3:
+		found.append("the 战绩图 has rank %s and %s at the company" % [card_facts["rank"], card_facts["company_players"]])
+	var pasted := ShareCard.text_of(card_facts)
+	if not pasted.contains(Companies.name_of("bytehop")) or not pasted.contains(ShareCard.TEXT_LINK) or pasted.count("\n") != 2:
+		found.append("the result text is '%s'" % pasted)
+	# An earlier, longer run holds the day's place: this run's card doesn't claim it.
+	Leaderboard.last_best_ms = roundi(_game.elapsed * 1000.0) + 60000
+	if ShareCard.facts_of(_game)["rank"] != 0:
+		found.append("the 战绩图 claims a place an earlier run holds")
+	Leaderboard.last_rank = rank_kept
+	Leaderboard.last_best_ms = best_kept
 	Leaderboard.last_company = standing_kept
 	Progress.set_profile("company", kept)
 	print("[smoke] 大厂 %d to pick from, kept and shown OK" % listed.size() if found.is_empty() else "[smoke] 大厂: %s" % str(found))

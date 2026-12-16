@@ -2550,23 +2550,27 @@ func _make_share_image(kept_run: Dictionary = {}) -> void:
 	add_child(card)
 	# A run from 历史战绩 (0.8.17: RunHistory.card_facts) as it ended; otherwise this one, which
 	# from the pause screen is the run so far.
-	if kept_run.is_empty():
-		card.build(game, _root.theme, game.state != Game.State.ENDED)
-	else:
-		card.build_from(kept_run, _root.theme)
+	# One set of facts for the image and for the text beside it (0.10.2): facts_of draws the roast
+	# afresh each time.
+	var ongoing := kept_run.is_empty() and game.state != Game.State.ENDED
+	var facts := ShareCard.facts_of(game, ongoing) if kept_run.is_empty() else kept_run
+	var share_text := ShareCard.text_of(facts, ongoing)
+	card.build_from(facts, _root.theme, ongoing)
 	var image: Image = await card.capture()
 	card.queue_free()
 	_sharing = false
 	if not OS.has_feature("web"):
 		image.save_png("user://share_card.png")
 		print("[hud] result image saved to %s" % ProjectSettings.globalize_path("user://share_card.png"))
+		print("[hud] result text:\n%s" % share_text)
 		return
 	var share := JavaScriptBridge.get_interface("survivorsShare")
 	if share == null:
 		return
 	var hint := "长按图片保存，或发给朋友" if Device.is_handheld() else "右键图片可以另存为"
 	# The page swaps in the last hint on iPhone / iPad, where saving goes through the share sheet.
-	share.show(Marshalls.raw_to_base64(image.save_png_to_buffer()), tr(hint), tr("分享"), tr("保存图片"), tr("关闭"), tr("点「保存图片」，再选「存储图像」存进相册"))
+	share.show(Marshalls.raw_to_base64(image.save_png_to_buffer()), tr(hint), tr("分享"), tr("保存图片"), tr("关闭"), tr("点「保存图片」，再选「存储图像」存进相册"),
+		share_text, tr("复制文字"), tr("已复制"))
 	# The share funnel's first step; the page reports which of its buttons get used.
 	Telemetry.send_event("share", {"action": "open", "where": "history" if not kept_run.is_empty() else "pause" if game.state != Game.State.ENDED else "end"})
 
