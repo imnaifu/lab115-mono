@@ -53,17 +53,45 @@ const SIZE = {
      * paragraph rather than as the standfirst.
      */
     thesis: "text-base leading-[1.7]",
-    heading: "text-base",
-    para: "text-base",
+    heading: "-mb-3 text-base",
+    /**
+     * FULL-STRENGTH INK AND A SHORTER LINE (2026-12-16, the reader: 字颜色有点
+     * 淡). The prose was `text-ink-mid` at 16px / 1.85 and ran the whole
+     * 880px column: about 51 characters a line, in a grey that passes on
+     * contrast (8.3) and still reads as faded over a screenful of 400-weight
+     * 思源黑体. A long read is the one place the body should be the darkest text
+     * on the page after its headline. So the dek above no longer differs from
+     * it by colour: it has its weight and its rule, which against a 400 body
+     * (the "600" in the note above is from the serif this replaced) is enough.
+     *
+     * 16px STAYS. It was 17px for an afternoon and the reader sent it back
+     * (字体大了，改成 16): the colour and the measure were the complaint, not
+     * the size.
+     */
+    para: "text-base leading-[1.85] text-ink",
+    /**
+     * THE MEASURE, on the whole block — dek, picture and prose share one right
+     * edge. 38rem is 38 characters of the 16px body, inside the 35–40 a line
+     * of Chinese reads comfortably at; the dek had its own `max-w-prose`
+     * and the picture was centred in the full column, three widths in one
+     * screen. The picture stays centred, in this measure now.
+     *
+     * `gap-5`: paragraphs were 12px apart while the lines inside them had 13px
+     * of air between them, so a screen of prose read as one block. 20px is
+     * visibly more than the line gap; a heading takes most of it back
+     * (`-mb-3`) to stay with the paragraph under it.
+     */
+    block: "max-w-[38rem] gap-5",
   },
   card: {
     // Body copy is 16px here too. It was 14px, which reads as a caption next to
     // the 16px headings it sits under. Nothing renders this variant today — the
     // list rows draw their own dek, see ArticleCards — and it is kept so that
     // `variant` stays a real choice rather than a parameter with one value.
-    thesis: "text-base leading-[1.65]",
-    heading: "text-base",
-    para: "text-base",
+    thesis: "max-w-prose text-base leading-[1.65]",
+    heading: "-mb-1 text-base",
+    para: "text-base leading-[1.85] text-ink-mid",
+    block: "gap-3",
   },
 } as const;
 
@@ -119,7 +147,7 @@ export function Summary({
      poster together; paragraphs are told apart by the gap alone. */
 
   return (
-    <div className="mt-4 flex flex-col gap-3">
+    <div className={`mt-4 flex flex-col ${size.block}`}>
       {/**
        * THE DEK — the thesis, set as a standfirst under the headline.
        *
@@ -175,7 +203,7 @@ export function Summary({
        */}
       {text.thesis ? (
         <p
-          className={`max-w-prose border-l-[3px] border-brand pl-4 font-bold text-ink ${size.thesis}`}
+          className={`border-l-[3px] border-brand pl-4 font-bold text-ink ${size.thesis}`}
         >
           {text.thesis}
         </p>
@@ -190,17 +218,18 @@ export function Summary({
       {/* `data-para` indexes the blocks in the order the poster route draws
           them, so a text selection can be mapped back to what to highlight.
 
-          `-mb-1` on a heading eats part of the `gap-3` below it: a heading
-          belongs to the paragraph under it, not to the one above. */}
+          The negative margin on a heading (SIZE) eats part of the gap below
+          it: a heading belongs to the paragraph under it, not to the one
+          above. */}
       {blocks.map((block, i) => (
         <p
           data-para={i}
           className={
             block.kind === "heading"
-              ? `-mb-1 font-bold text-ink ${size.heading}`
+              ? `font-bold text-ink ${size.heading}`
               : // No first-line indent, on any paragraph — see the note where
                 // `opening` used to be. The poster matches.
-                `leading-[1.85] font-normal text-ink-mid ${size.para}`
+                `font-normal ${size.para}`
           }
           key={i}
         >

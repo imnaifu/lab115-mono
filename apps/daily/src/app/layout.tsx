@@ -329,7 +329,11 @@ export default async function RootLayout({
           rel="stylesheet"
         />
       </head>
-      <body className="bg-page font-sans text-ink antialiased">
+      {/* NO `antialiased` (it was here until 2026-12-16): on a Mac it swaps
+          the system's smoothing for a thinner greyscale one, and 思源黑体 at
+          400 is already a light face — the reader's word for the page was 淡.
+          Elsewhere the class does nothing, so only Macs change. */}
+      <body className="bg-page font-sans text-ink">
 {children}
         {/* Touch screens only, and it attaches nothing on a desktop — see the
             note in the component. */}
