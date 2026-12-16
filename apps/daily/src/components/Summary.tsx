@@ -52,7 +52,12 @@ const SIZE = {
      * what stops a two-line dek packed at the body's rhythm reading as the first
      * paragraph rather than as the standfirst.
      */
-    thesis: "text-base leading-[1.7]",
+    /* 600, DOWN FROM 700 (2026-12-16, the reader: 这里有点重了). With
+       `antialiased` off the body, a 700 paragraph of 思源黑体 on a Mac is a
+       dark slab under the headline; 600 is still two steps over the 400 prose
+       and has the rule beside it. The link in app/layout.tsx loads the whole
+       400..700 axis, so this costs no new font file. */
+    thesis: "text-base leading-[1.7] font-semibold",
     heading: "-mb-3 text-base",
     /**
      * FULL-STRENGTH INK AND A SHORTER LINE (2026-12-16, the reader: 字颜色有点
@@ -88,7 +93,7 @@ const SIZE = {
     // the 16px headings it sits under. Nothing renders this variant today — the
     // list rows draw their own dek, see ArticleCards — and it is kept so that
     // `variant` stays a real choice rather than a parameter with one value.
-    thesis: "max-w-prose text-base leading-[1.65]",
+    thesis: "max-w-prose text-base leading-[1.65] font-bold",
     heading: "-mb-1 text-base",
     para: "text-base leading-[1.85] text-ink-mid",
     block: "gap-3",
@@ -203,7 +208,7 @@ export function Summary({
        */}
       {text.thesis ? (
         <p
-          className={`border-l-[3px] border-brand pl-4 font-bold text-ink ${size.thesis}`}
+          className={`border-l-[3px] border-brand pl-4 text-ink ${size.thesis}`}
         >
           {text.thesis}
         </p>
