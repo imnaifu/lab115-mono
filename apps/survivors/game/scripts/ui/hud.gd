@@ -3163,7 +3163,10 @@ func _keep_company(id: String, where: String) -> void:
 ## The list of companies over the screen (0.9.0, Companies.all: the language's own 大厂 first),
 ## `current` marked; `picked` gets the one tapped. All of them at once, no scrolling: a grid of
 ## buttons doesn't scroll by swiping on a phone (0.8.0's 头像 editor).
-func _pick_company(current: String, picked: Callable) -> void:
+## Three tabs since 0.10.1 (国内 / 海外 / 其他, Companies.groups): with the companies added then
+## there are too many for one screen, and a grid of buttons can't be swiped on a phone, so each
+## tab is laid out to fit instead. `tab` is the one shown, the current company's when -1.
+func _pick_company(current: String, picked: Callable, tab: int = -1) -> void:
 	var cover := ColorRect.new()
 	cover.color = Color(Art.INK, 0.45)
 	cover.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -3179,20 +3182,42 @@ func _pick_company(current: String, picked: Callable) -> void:
 	var column := VBoxContainer.new()
 	column.add_theme_constant_override("separation", 10 if portrait else 8)
 	card.add_child(column)
-	column.add_child(UiKit.label("你在哪家搬砖？", 18, "heavy"))
+	var groups := Companies.groups()
+	if tab < 0:
+		tab = maxi(groups.find(Companies.group_of(current)), 0) if Companies.known(current) else 0
+	var tabs := UiKit.segmented(groups.map(func(group: String) -> String: return tr(Companies.GROUPS[group])), tab, func(index: int) -> void:
+		Sound.play("click")
+		if index == tab:
+			return
+		cover.queue_free()
+		_pick_company(current, picked, index), Art.PAPER_SUNK, 32.0)
+	# Sideways (360 high) the heading and the tabs share a line, to leave the grid a row more.
+	if portrait:
+		column.add_child(UiKit.label("你在哪家搬砖？", 18, "heavy"))
+		column.add_child(tabs)
+	else:
+		var top := HBoxContainer.new()
+		top.add_theme_constant_override("separation", 12)
+		column.add_child(top)
+		var heading := UiKit.label("你在哪家搬砖？", 16, "heavy")
+		heading.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		top.add_child(heading)
+		tabs.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		top.add_child(tabs)
 	var grid := GridContainer.new()
-	grid.columns = 3 if portrait else 6
+	grid.name = "companies"
+	grid.columns = 3 if portrait else 7
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	column.add_child(grid)
-	for id: String in Companies.all():
+	for id: String in Companies.in_group(groups[tab]):
 		var pick := func() -> void:
 			cover.queue_free()
 			picked.call(id)
 		var option: Button = UiKit.primary_button(Companies.name_of(id), pick, 32.0, 12) if id == current \
 			else UiKit.secondary_button(Companies.name_of(id), pick, 32.0, 12)
 		option.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		option.custom_minimum_size.x = 100.0 if portrait else 92.0
+		option.custom_minimum_size.x = 100.0 if portrait else 88.0
 		grid.add_child(option)
 	var cancel := UiKit.secondary_button("取消", cover.queue_free, 36.0, 14)
 	cancel.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

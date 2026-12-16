@@ -35,6 +35,7 @@ extends SceneTree
 ## --company=<id> (0.9.0): the player's company (a Companies id), as if picked.
 ## --avatar=CODE (0.9.2): the player's face (a 头像码, e.g. n1:3.5.12.2.7.0.33.0.0.0.2.1), in memory
 ## only, for the pages that show it (the title's 个人 chip).
+## --pick-tab=N (0.10.1, with --collection=6): the company list's tab N rather than the player's own.
 ## --collection=6 (0.9.0): the 入职 page with the list of companies over it.
 ## --collection=0|2|3 (with --shots, also screenshot a page from home, .96: 0 成就, 2 个人, 3 历史战绩; 1 was 打卡
 ## until 0.4.0 and is 成就 again now; 3 个人 · 战绩 and 4 个人 · 图鉴 until 0.4.4, when 个人 became one
@@ -129,6 +130,8 @@ var _rush_at := -1.0
 var _corner_frames := 0
 var _collection_frames := 0
 var _board_page := false
+## --pick-tab=N (0.10.1, with --collection=6): which of the company list's tabs is shown.
+var _pick_tab := -1
 ## --staff=COMPANY: the company whose own list the 大厂 tab's screenshot shows (厂内榜, 0.10.0).
 var _board_staff := ""
 var _board_frames := 0
@@ -237,6 +240,8 @@ func _initialize() -> void:
 			_collection_tab = int(value)
 		elif arg == "--save-page":
 			_save_page = true
+		elif arg.begins_with("--pick-tab="):
+			_pick_tab = int(value)
 		elif arg.begins_with("--staff="):
 			_board_staff = value
 		elif arg.begins_with("--avatar="):
@@ -303,7 +308,7 @@ func _process(_delta: float) -> bool:
 						elif _collection_tab == 6:
 							# The 入职 page with the list of companies over it (0.9.0).
 							_game.hud._open_avatar_page("join")
-							_game.hud._pick_company(_game.hud._avatar_company, func(_id: String) -> void: pass)
+							_game.hud._pick_company(_game.hud._avatar_company, func(_id: String) -> void: pass, _pick_tab)
 						else:
 							_game.hud._open_profile()
 					_collection_frames += 1
@@ -815,8 +820,15 @@ func _company_problems() -> Array:
 		seen[id] = true
 		if Companies.name_of(id).is_empty():
 			found.append("company %s has no name" % id)
-	if listed.size() != BayArea.BRANDS.size() + Companies.EXTRA.size() or seen.size() != listed.size():
-		found.append("%d companies listed (%d different), not %d" % [listed.size(), seen.size(), BayArea.BRANDS.size() + Companies.EXTRA.size()])
+	var listed_due := BayArea.BRANDS.size() + Companies.EXTRA.size() + Companies.MORE.size()
+	if listed.size() != listed_due or seen.size() != listed.size():
+		found.append("%d companies listed (%d different), not %d" % [listed.size(), seen.size(), listed_due])
+	# The list's tabs (0.10.1) hold every company between them, each once.
+	var tabbed := 0
+	for group: String in Companies.groups():
+		tabbed += Companies.in_group(group).size()
+	if tabbed != listed.size():
+		found.append("the list's tabs hold %d companies of %d" % [tabbed, listed.size()])
 	if not (BayArea.BRANDS_BY_LANGUAGE[Lang.current()] as Array).has(listed[0]):
 		found.append("the list starts with %s, not one of the language's own" % listed[0])
 	if not (BayArea.BRANDS_BY_LANGUAGE[Lang.current()] as Array).has(Companies.random_pick()):
@@ -834,14 +846,16 @@ func _company_problems() -> Array:
 	var before: int = hud._root.get_child_count()
 	hud._pick_company("bytehop", func(id: String) -> void: picked[0] = id)
 	var cover: Node = hud._root.get_child(hud._root.get_child_count() - 1)
-	var options: Array = cover.find_children("", "Button", true, false)
-	# Every company and 取消.
-	if hud._root.get_child_count() != before + 1 or options.size() != listed.size() + 1:
-		found.append("the company list has %d buttons for %d companies" % [options.size(), listed.size()])
+	# The tab the player's company is under (0.10.1): a button for each of that tab's companies.
+	var shown: Array = Companies.in_group(Companies.group_of("bytehop"))
+	var grid: Node = cover.find_child("companies", true, false)
+	var options: Array = grid.get_children() if grid != null else []
+	if hud._root.get_child_count() != before + 1 or options.size() != shown.size():
+		found.append("the company list has %d buttons for %d companies" % [options.size(), shown.size()])
 	else:
 		(options[1] as Button).pressed.emit()
-		if picked[0] != listed[1] or not cover.is_queued_for_deletion():
-			found.append("tapping %s on the list picked '%s'" % [listed[1], picked[0]])
+		if picked[0] != shown[1] or not cover.is_queued_for_deletion():
+			found.append("tapping %s on the list picked '%s'" % [shown[1], picked[0]])
 	if not cover.is_queued_for_deletion():
 		cover.queue_free()
 	if ShareCard.facts_of(_game)["company"] != "bytehop":
