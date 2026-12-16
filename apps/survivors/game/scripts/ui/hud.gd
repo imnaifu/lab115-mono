@@ -278,6 +278,9 @@ func _ready() -> void:
 
 	_build_death_grey()
 	_build_vignette()
+	if Season.xmas():
+		# Over the world and under everything of the HUD's.
+		_root.add_child(Snow.new())
 	_joystick = Joystick.new()
 	_joystick.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1256,6 +1259,9 @@ func _show_title() -> void:
 	# Two soft circles behind everything, as in the design.
 	_title_holder.add_child(_blob(Art.FILL_SKY, 0.45, 140.0, Vector2(-40.0, 120.0), false))
 	_title_holder.add_child(_blob(Art.FILL_MINT, 0.5, 120.0, Vector2(-50.0, 40.0), true))
+	if Season.xmas():
+		# Behind the page: the title covers the run's own snow.
+		_title_holder.add_child(Snow.new())
 
 	var page := _page(Vector4(16, 16, 16, 24) if portrait else Vector4(24, 12, 24, 14))
 	_title_holder.add_child(page)
@@ -1335,9 +1341,25 @@ func _show_title() -> void:
 	office.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	office.offset_top = 10.0
 	below.add_child(office)
+	# In season (Season.xmas) a tree and presents at its foot on the left and a snowman on the
+	# right, in front of it; gone with it where there's no room.
+	var festive: Array[Control] = []
+	if Season.xmas():
+		for piece: Array in [["xmas_tree", 58.0, 2.0, false], ["gift_pile", 26.0, 44.0, false], ["snowman", 38.0, 4.0, true]]:
+			var picture := UiKit.icon(piece[0], piece[1])
+			picture.custom_minimum_size = Vector2.ZERO
+			picture.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT if piece[3] else Control.PRESET_BOTTOM_LEFT)
+			picture.offset_top = -piece[1]
+			picture.offset_bottom = 0.0
+			picture.offset_left = -piece[2] - piece[1] if piece[3] else piece[2]
+			picture.offset_right = -piece[2] if piece[3] else piece[2] + piece[1]
+			festive.append(picture)
+			below.add_child(picture)
 	below.resized.connect(func() -> void:
 		office.visible = below.size.y >= TITLE_OFFICE_MIN_HEIGHT
-		office.offset_bottom = -maxf(0.0, below.size.y - 10.0 - TITLE_OFFICE_MAX_HEIGHT))
+		office.offset_bottom = -maxf(0.0, below.size.y - 10.0 - TITLE_OFFICE_MAX_HEIGHT)
+		for picture in festive:
+			picture.visible = office.visible)
 	# Rebuilt on every orientation change, mid-run too, when the title is hidden; and twice in a
 	# frame can happen, so only a start button still on screen takes the focus.
 	if game.state == Game.State.TITLE:

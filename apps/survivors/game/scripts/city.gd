@@ -820,7 +820,10 @@ func _place_campus_scenes(content: Dictionary, rng: RandomNumberGenerator, const
 			continue
 		used.append(art)
 		spots.append(spot)
-		var scene := _place_art(art, Maps.current.HEIGHTS[art], spot, not _solid_lawns)
+		# What stands there today (Season: a tree for the coffee cart…), chosen after the draws
+		# above so the lawn is laid out the same in and out of season.
+		var shown := Season.scene(art)
+		var scene := _place_art(shown, Maps.current.HEIGHTS[shown], spot, not _solid_lawns)
 		content["nodes"].append(scene)
 		if _solid_lawns:
 			# Solid at its foot, as a building is at its front wall: the strip its drawing stands on.

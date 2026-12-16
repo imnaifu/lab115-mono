@@ -141,6 +141,8 @@ const HEIGHTS := {
 	"thumbs_up_sign": 58.0, "plane": 96.0,
 	"plane_tree": 70.0, "coffee_cart": 28.0,
 	"nap_pod": 28.0, "parcel_locker": 36.0, "shuttle_stop": 36.0,
+	# Season.XMAS_SCENES, standing in for the campus scenery.
+	"xmas_tree": 46.0, "snowman": 30.0, "gift_pile": 24.0,
 }
 
 ## The campus scenery (0.7.0, the user: 地图去除地标，但是多加一些大厂特色): up to three of these on a

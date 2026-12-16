@@ -75,6 +75,8 @@ static var _fonts := {}
 
 
 static func texture(art_name: String) -> Texture2D:
+	# The season's picture in its place (Season: the jobs in a hat, the parcel as a present…).
+	art_name = Season.art(art_name)
 	if not _textures.has(art_name):
 		_textures[art_name] = load(ART_DIR + art_name + ".svg")
 	return _textures[art_name]
