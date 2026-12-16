@@ -170,6 +170,16 @@ local COMPANIES = {
   pear = true, goggle = true, beta = true, envy = true, nutflix = true, linkedout = true, sailsforce = true,
   microhard = true, amazin = true, closedai = true, tesler = true, oober = true, deepmine = true,
   other = true, jobless = true,
+  -- 0.10.1 (the user: 多加一些): not on the map, only to pick (the game's Companies.MORE).
+  redyam = true, bilibala = true, hungryyet = true, tripp = true, zhihoo = true, weibro = true, mihoyum = true,
+  djeye = true, lenoto = true, sfbreeze = true, antforest = true, bydee = true, nioh = true, shellter = true,
+  shopeek = true, hippofresh = true, rookiebird = true, xpung = true, liaroma = true, oppa = true, iflyash = true,
+  iqiyee = true, three6o = true, catel = true, stripes = true, adobo = true, slacker = true, spotifried = true,
+  airbnbed = true, orackle = true, intol = true, samsong = true, nintendont = true, paypaul = true, spaceex = true,
+  palantear = true, zoomed = true, dropbocks = true, pigma = true, notionless = true, snapchap = true, sorny = true,
+  ibem = true, cloudflair = true, snowfake = true, shopifly = true, readit = true, outsourced = true, startup = true,
+  civil = true, student = true, stateowned = true, foreignfirm = true, bank = true, freelance = true, smallshop = true,
+  intern = true, examprep = true, richandfree = true, theboss = true,
 }
 -- How many of a company's players must be on the day board for it to be ranked (the user picked 1
 -- to start with, there being few players; fewer are listed under the ranked ones, rank 0).
