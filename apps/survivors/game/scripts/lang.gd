@@ -1454,6 +1454,7 @@ const EN := {
 	"其他公司": "Somewhere else",
 	"待业中": "Between jobs",
 	"选公司": "Pick a company",
+	"换公司": "Change company",
 	"公司：%s": "Company: %s",
 	"你在哪家搬砖？": "Where do you work?",
 	# More companies and the list's tabs (0.10.1)
@@ -1496,7 +1497,7 @@ const EN := {
 	"考公中": "Exam prep",
 	"老板本人": "The boss",
 	"我的公司：%s": "My company: %s",
-	"还没选公司，选一家才算进大厂榜": "No company yet. Pick one to count on the company board",
+	"还没选公司，去个人页选一家才算进大厂榜": "No company yet. Pick one on your profile to count on the company board",
 	"今天的成绩还算在 %s，明天起算新公司": "Today's runs still count for %s. The new one counts from tomorrow",
 	"昨天第一：%s · 平均存活 %s": "Yesterday's top: %s · average %s",
 	"今天还没有公司上榜，第一个就是你们厂": "No company on the board today. Yours could be first",

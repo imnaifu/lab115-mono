@@ -2802,15 +2802,25 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 	badge.set_lines(_badge_lines())
 	badge.photo_pressed.connect(_open_avatar_page.bind("edit"))
 	badge_side.add_child(badge)
-	var actions := HBoxContainer.new()
-	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	# Upright the two share a row under the 工牌 and the numbers, no taller than 编辑工牌 alone was:
+	# one under the other, the page with the cloud save's line no longer fitted and shrank. Sideways
+	# they go under the 工牌, where there is room.
+	var actions: BoxContainer = HBoxContainer.new() if portrait else VBoxContainer.new()
 	actions.add_theme_constant_override("separation", 8)
-	badge_side.add_child(actions)
-	# 换头像 until 0.9.1: the page it opens changes the company too since 0.9.0.
+	(body if portrait else badge_side).add_child(actions)
+	# 换头像 until 0.9.1.
 	actions.add_child(UiKit.secondary_button("编辑工牌", _open_avatar_page.bind("edit"), 36.0, 13))
+	# The company changes here, kept as soon as one is tapped (0.10.8, the user: 跳槽去掉，换公司直接个人页那里换;
+	# 排行榜's 大厂 tab and 编辑工牌 both had a button for it before).
+	actions.add_child(UiKit.secondary_button("换公司" if Companies.mine() != "" else "选公司", func() -> void:
+		_pick_company(Companies.mine(), func(id: String) -> void:
+			_keep_company(id, "profile")
+			_open_profile()), 36.0, 13))
+	for action: Button in actions.get_children():
+		action.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	# Picked once (.97): only asked for while there's none.
 	if Leaderboard.online() and not has_name:
-		actions.add_child(UiKit.secondary_button("起昵称", func() -> void:
+		badge_side.add_child(UiKit.secondary_button("起昵称", func() -> void:
 			_ask_name(func(_answer: Dictionary) -> void: _open_profile()), 36.0, 13))
 
 	var longest := Achievements.longest_seconds()
@@ -3042,7 +3052,7 @@ func _open_avatar_page(mode: String) -> void:
 		_avatar_code = _shuffled_face("")
 	_avatar_gender = Avatar.gender_of(_avatar_code)
 	# 入职 comes with a company already filled in (0.9.0: one of the language's own 大厂, at random),
-	# so picking one is no extra step; 换头像 shows the player's, or 选公司 for one from before 0.9.0.
+	# so picking one is no extra step; 编辑工牌 only shows the player's (0.10.8: changed on 个人).
 	_avatar_company = Companies.mine()
 	if _avatar_company.is_empty() and mode == "join":
 		_avatar_company = Companies.random_pick()
@@ -3125,14 +3135,15 @@ func _draw_avatar_page() -> void:
 	actions.add_child(UiKit.secondary_button("随机换一个", func() -> void:
 		_avatar_code = _shuffled_face(_avatar_gender)
 		badge.set_face(_avatar_code), 40.0, 14))
-	# The company (0.9.0): a tap opens the list; what's picked is kept with 入职 / 保存.
-	var company_text := tr("公司：%s") % Companies.name_of(_avatar_company) if _avatar_company != "" else tr("选公司")
-	var company_button := UiKit.secondary_button(company_text, func() -> void:
-		_pick_company(_avatar_company, func(id: String) -> void:
-			_avatar_company = id
-			_draw_avatar_page()), 40.0, 14)
-	company_button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	actions.add_child(company_button)
+	# The company (0.9.0): a tap opens the list; what's picked is kept with 入职. Someone already in
+	# changes it on 个人 instead (0.10.8).
+	if join:
+		var company_button := UiKit.secondary_button(tr("公司：%s") % Companies.name_of(_avatar_company), func() -> void:
+			_pick_company(_avatar_company, func(id: String) -> void:
+				_avatar_company = id
+				_draw_avatar_page()), 40.0, 14)
+		company_button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		actions.add_child(company_button)
 
 	var cloud := Cloud.shared()
 	var connecting := cloud != null and cloud.status == Cloud.Status.CONNECTING
@@ -3162,7 +3173,8 @@ func _draw_avatar_page() -> void:
 
 	var done := UiKit.primary_button("入职" if join else "保存", func() -> void:
 		Avatar.save_mine(_avatar_code)
-		_keep_company(_avatar_company, "join" if join else "avatar")
+		if join:
+			_keep_company(_avatar_company, "join")
 		Telemetry.send_event("join" if join else "avatar", {"action": "done", "named": Leaderboard.has_name(), "avatar": _avatar_code, "gender": _avatar_gender, "company": _avatar_company})
 		_avatar_open = false
 		if join:
@@ -3174,10 +3186,12 @@ func _draw_avatar_page() -> void:
 	if not ready:
 		done.tooltip_text = tr("先起个昵称")
 	column.add_child(done)
+	# On a phone held sideways (360 high) the 工牌 pushed 入职 / 保存 off the bottom, out of reach.
+	_fit_to_screen(_avatar_holder)
 
 
 ## Keeps `id` as the player's company when it's another one (Companies), picked on `where` (join,
-## avatar, board).
+## profile; avatar and board until 0.10.8).
 func _keep_company(id: String, where: String) -> void:
 	var before := Companies.mine()
 	if id.is_empty() or id == before:
@@ -4340,8 +4354,8 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 		body.add_child(_board_line(me))
 
 
-## The 大厂 tab (0.9.0): the player's company (选公司 / 跳槽), the company that led yesterday, then
-## the day's companies, each one's players' best today averaged, the longest first.
+## The 大厂 tab (0.9.0): the player's company (changed on 个人 since 0.10.8), the company that led
+## yesterday, then the day's companies, each one's players' best today averaged, the longest first.
 func _fill_company_board(body: VBoxContainer) -> void:
 	if _board_staff != "":
 		_fill_company_staff(body)
@@ -4349,30 +4363,23 @@ func _fill_company_board(body: VBoxContainer) -> void:
 	var mine := Companies.mine()
 	var mine_row := HBoxContainer.new()
 	mine_row.add_theme_constant_override("separation", 8)
-	var mine_text := tr("我的公司：%s") % Companies.name_of(mine) if mine != "" else tr("还没选公司，选一家才算进大厂榜")
+	var mine_text := tr("我的公司：%s") % Companies.name_of(mine) if mine != "" else tr("还没选公司，去个人页选一家才算进大厂榜")
 	var mine_label := UiKit.label(mine_text, 13, "strong", Art.INK)
 	mine_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	mine_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	mine_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	mine_row.add_child(mine_label)
-	mine_row.add_child(UiKit.secondary_button("跳槽" if mine != "" else "选公司", func() -> void:
-		_pick_company(mine, func(id: String) -> void:
-			# The day's runs stay with the company the first of them came with (the server's rule).
-			var counted := str(_board_answer.get("mine", ""))
-			_board_note = tr("今天的成绩还算在 %s，明天起算新公司") % Companies.name_of(counted) if counted != "" and counted != id else ""
-			_keep_company(id, "board")
-			_open_board()), 34.0, 13))
 	body.add_child(mine_row)
-	# Straight to the player's own company's list (厂内榜, 0.10.0): the one their runs count for
-	# today, which after 跳槽 is still the one before.
-	var own_staff := str(_board_answer.get("mine", ""))
-	if own_staff.is_empty():
-		own_staff = mine
-	if Companies.known(own_staff):
-		mine_row.add_child(UiKit.secondary_button("厂内榜", _open_company_staff.bind(own_staff), 34.0, 13))
-		mine_row.move_child(mine_row.get_child(mine_row.get_child_count() - 1), 1)
-	if _board_note != "":
-		body.add_child(_collection_note(_board_note))
+	# The company the player's runs count for today: the one the first of them came with (the
+	# server's rule), so after a change it is still the one before until tomorrow.
+	var counted_for := str(_board_answer.get("mine", ""))
+	if counted_for.is_empty():
+		counted_for = mine
+	# Straight to the player's own company's list (厂内榜, 0.10.0).
+	if Companies.known(counted_for):
+		mine_row.add_child(UiKit.secondary_button("厂内榜", _open_company_staff.bind(counted_for), 34.0, 13))
+	if mine != "" and counted_for != mine:
+		body.add_child(_collection_note(tr("今天的成绩还算在 %s，明天起算新公司") % Companies.name_of(counted_for)))
 	if _board_answer.is_empty():
 		body.add_child(_collection_note(tr("正在读取…")))
 		_load_board(_board_map, _board_which)
@@ -4389,10 +4396,6 @@ func _fill_company_board(body: VBoxContainer) -> void:
 	var companies: Array = listed if listed is Array else []
 	if companies.is_empty():
 		body.add_child(_collection_note(tr("今天还没有公司上榜，第一个就是你们厂")))
-	# The company the player's runs count for today, which after 跳槽 is still the one before.
-	var counted_for := str(_board_answer.get("mine", ""))
-	if counted_for.is_empty():
-		counted_for = mine
 	for entry: Dictionary in companies:
 		if Companies.known(str(entry.get("id", ""))):
 			body.add_child(_company_line(entry, str(entry["id"]) == counted_for))

@@ -813,6 +813,19 @@ func _outcome() -> String:
 	return "died"
 
 
+## The words on every button under `root`, as set (before translation).
+func _button_texts(root: Node) -> Array:
+	return root.find_children("", "Button", true, false).map(func(button: Button) -> String: return button.text)
+
+
+## The button under `root` that says `text`, or null.
+func _button_with(root: Node, text: String) -> Button:
+	for button: Button in root.find_children("", "Button", true, false):
+		if button.text == text:
+			return button
+	return null
+
+
 ## 大厂榜 (0.9.0, Companies): every 大厂 and the two more to pick from, each once and with a name, the
 ## language's own first; one picked is kept and shown (the 换头像 page, the list with every company
 ## on it and a tap picking one, the 战绩图's facts, the 大厂 tab's lines and the result screen's
@@ -847,7 +860,33 @@ func _company_problems() -> Array:
 	hud._open_avatar_page("edit")
 	if hud._avatar_company != "bytehop":
 		found.append("换头像 shows company '%s'" % hud._avatar_company)
+	# 编辑工牌 doesn't change the company (0.10.8): no button for it, nothing kept by 保存.
+	var edit_texts := _button_texts(hud._avatar_holder)
+	if edit_texts.has(tr("选公司")) or edit_texts.has(tr("公司：%s") % Companies.name_of("bytehop")):
+		found.append("编辑工牌 still has a company button: %s" % str(edit_texts))
+	# Shrunk to the screen when too tall for it (0.10.8): sideways on a phone 保存 was off the bottom.
+	var avatar_page: Control = hud._avatar_holder.get_child(0)
+	if not avatar_page.resized.is_connected(hud._refit):
+		found.append("编辑工牌 isn't fitted to the screen")
 	hud._avatar_open = false
+	# 个人's 换公司 (0.10.8): the list, and a tap on it is kept at once.
+	var page_open: bool = hud._collection_open
+	hud._open_profile()
+	var change := _button_with(hud._collection_holder, "换公司")
+	if change == null:
+		found.append("个人 has no 换公司: %s" % str(_button_texts(hud._collection_holder)))
+	else:
+		change.pressed.emit()
+		var list: Node = hud._root.get_child(hud._root.get_child_count() - 1).find_child("companies", true, false)
+		var other: String = Companies.in_group(Companies.group_of("bytehop"))[2]
+		if list == null:
+			found.append("换公司 opened no list")
+		else:
+			(list.get_child(2) as Button).pressed.emit()
+			if Companies.mine() != other:
+				found.append("换公司 to %s kept '%s'" % [other, Companies.mine()])
+	Companies.save_mine("bytehop")
+	hud._collection_open = page_open
 	# The list: a button a company, and a tap hands its id over and takes the list away.
 	var picked := [""]
 	var before: int = hud._root.get_child_count()
@@ -877,10 +916,22 @@ func _company_problems() -> Array:
 	hud.add_child(body)
 	hud._fill_company_board(body)
 	var texts: Array = body.find_children("", "Label", true, false).map(func(label: Label) -> String: return label.text)
-	# 我的公司 and its button, the champion's note, and two lines.
+	# 我的公司, the champion's note, and two lines. No button there changes the company (0.10.8).
 	if body.get_child_count() != 4 or not texts.has(Leaderboard.time_text(421000)) or not texts.has(Companies.name_of("jobless")):
 		found.append("the 大厂 tab drew %d rows: %s" % [body.get_child_count(), str(texts)])
+	if _button_with(body, "换公司") != null or _button_with(body, "选公司") != null or _button_with(body, "厂内榜") == null:
+		found.append("the 大厂 tab's buttons are %s" % str(_button_texts(body)))
 	body.queue_free()
+	# Changed company today: the runs still count for the one before, and the tab says so.
+	Companies.save_mine("goggle")
+	var moved_body := VBoxContainer.new()
+	hud.add_child(moved_body)
+	hud._fill_company_board(moved_body)
+	var moved_texts: Array = moved_body.find_children("", "Label", true, false).map(func(label: Label) -> String: return label.text)
+	if not moved_texts.has(tr("今天的成绩还算在 %s，明天起算新公司") % Companies.name_of("bytehop")):
+		found.append("the 大厂 tab doesn't say whose the day's runs are after a change: %s" % str(moved_texts))
+	moved_body.queue_free()
+	Companies.save_mine("bytehop")
 	# 厂内榜 (0.10.0): a company's own list from a server's answer, in place of the companies: the
 	# heading, its standing, three of the list, … and the player's own line further down.
 	hud._board_staff = "bytehop"
