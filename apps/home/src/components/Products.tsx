@@ -4,6 +4,15 @@ import { strings } from "@/lib/i18n";
 import type { Lang } from "@/lib/lang";
 
 /**
+ * A product's address as this page links to it. The tag is for the product
+ * sites' own stats, to tell which visits this page sent; `product.link` stays
+ * bare because the structured data names it too.
+ */
+function tagged(link: string): string {
+  return `${link}?utm_source=lab115.com&utm_medium=website&utm_campaign=products`;
+}
+
+/**
  * What the lab has made, below the first screen: one panel per product, each
  * about a screen tall so they come past one at a time as the reader scrolls,
  * and each fading in as it arrives (components/Reveal.tsx).
@@ -42,7 +51,7 @@ export function Products({ lang }: { lang: Lang }) {
                 {text.productBlurb[product.id]}
               </p>
               <a
-                href={product.link[lang]}
+                href={tagged(product.link[lang])}
                 className="mt-7 inline-flex h-12 items-center gap-2 rounded-full bg-ink px-6 text-[15px] font-bold text-paper outline-offset-4 transition-transform hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-ink"
               >
                 {text.productCta[product.id]}

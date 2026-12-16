@@ -15,7 +15,7 @@ export default function Page() {
       </header>
       <MadLibs themes={listThemes()} />
       <footer className="mt-auto pt-12 text-center text-sm text-ink-soft">
-        <a href="https://lab115.com" className="hover:text-ink">
+        <a href="https://lab115.com?utm_source=madlibs.lab115.com&utm_medium=website&utm_campaign=footer" className="hover:text-ink">
           LAB115
         </a>
       </footer>

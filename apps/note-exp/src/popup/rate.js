@@ -43,7 +43,9 @@ const STORE_HL = { zh_CN: "zh-CN", zh_TW: "zh-TW", en: "en", ko: "ko", ja: "ja",
 
 /** Where to rate this copy: its own store's page, in the panel's language. */
 export function reviewsUrl(lang) {
-  return `${REVIEWS[installStore()]}?hl=${STORE_HL[lang] || "en"}`;
+  // The utm fields are how the store's dashboard tells these visits from people
+  // browsing the store: it shows no referrer.
+  return `${REVIEWS[installStore()]}?hl=${STORE_HL[lang] || "en"}&utm_source=rednote-ext&utm_medium=extension&utm_campaign=rate`;
 }
 
 function normalize(stored) {

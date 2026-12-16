@@ -7,7 +7,7 @@ import { SITE } from "@/lib/config";
 import { strings } from "@/lib/i18n";
 import { signupOpen } from "@/lib/mail/resend";
 import { DEFAULT_LANG, href, isLang } from "@/lib/lang";
-import { dayPath, EXTENSION_PATH, EXTENSION_STORE_URL } from "@/lib/links";
+import { dayPath, EXTENSION_PATH, extensionStoreUrl } from "@/lib/links";
 import { JsonLd, publisher, website } from "@/lib/seo";
 import { listDates } from "@/lib/store";
 
@@ -330,7 +330,7 @@ export default async function Home({
               <a
                 /* `text-ink-fixed` on the yellow, as on the hero's pill. */
                 className="flex items-center gap-1.5 rounded-button bg-brand px-5 py-2.5 text-sm font-bold text-ink-fixed transition duration-150 ease-out hover:bg-brand-deep active:bg-brand-deep"
-                href={EXTENSION_STORE_URL}
+                href={extensionStoreUrl("home")}
                 target="_blank"
                 rel="noopener"
                 data-track="ext_install"

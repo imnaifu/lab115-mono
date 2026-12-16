@@ -263,7 +263,7 @@ ${options.bodyHtml}
 </td></tr>
 <tr><td style="padding-top:34px;border-top:1px solid ${LINE};">
 <div align="right" style="${type(500, 12, "1.7")}color:${INK_SOFT};">
-<a href="https://lab115.com" style="color:${INK_SOFT};text-decoration:none;">lab115.com</a><br>&copy; ${SITE_YEAR}
+<a href="https://lab115.com?utm_source=daily.lab115.com&amp;utm_medium=email&amp;utm_campaign=footer" style="color:${INK_SOFT};text-decoration:none;">lab115.com</a><br>&copy; ${SITE_YEAR}
 </div>
 <div style="padding-top:14px;${type(400, 12, "1.7")}color:${INK_SOFT};">
 ${options.footerHtml}

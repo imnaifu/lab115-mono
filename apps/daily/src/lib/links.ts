@@ -234,6 +234,18 @@ export const EXTENSION_STORE_URL =
   "https://chromewebstore.google.com/detail/hahjgbfofnghofjobhapogbnkodkkdeo";
 
 /**
+ * The listing's address for one of the site's install buttons.
+ *
+ * TAGGED, because the store's developer dashboard attributes a visit by these
+ * parameters and nothing else — it shows no referrer, so an untagged button is
+ * invisible there. `from` is the same value the button's `data-track-from`
+ * carries, so the store's numbers line up with the site's own click counts.
+ */
+export function extensionStoreUrl(from: "home" | "header"): string {
+  return `${EXTENSION_STORE_URL}?utm_source=daily.lab115.com&utm_medium=website&utm_campaign=${from}`;
+}
+
+/**
  * `/today` — AN ALIAS THAT RESOLVES TO THE NEWEST EDITION, not a page.
  *
  * WHY IT EXISTS. The bar's first item is 「今天列表」 and it has to lead to the

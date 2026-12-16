@@ -6,7 +6,7 @@ import { strings } from "@/lib/i18n";
 import { href, otherLang, type Lang } from "@/lib/lang";
 import {
   ABOUT_PATH,
-  EXTENSION_STORE_URL,
+  extensionStoreUrl,
   TODAY_PATH,
   TOPIC_PATH,
 } from "@/lib/links";
@@ -144,7 +144,7 @@ function PuzzleIcon() {
 function ExtensionLink({ lang }: { lang: Lang }) {
   return (
     <a
-      href={EXTENSION_STORE_URL}
+      href={extensionStoreUrl("header")}
       target="_blank"
       rel="noopener"
       data-track="ext_install"

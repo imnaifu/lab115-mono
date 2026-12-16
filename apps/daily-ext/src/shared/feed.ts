@@ -56,6 +56,17 @@ export function siteUrl(lang: Lang, path = "/"): string {
   return path === "/" ? `${SITE}/en` : `${SITE}/en${path}`;
 }
 
+/**
+ * A site address as the panel links to it, saying which link was pressed.
+ *
+ * A tab opened from an extension page sends no referrer, so without this the
+ * site would count these readers as having typed the address. Added where the
+ * link is drawn, not to `Entry.link`: that one is also the entry's identity.
+ */
+export function fromPanel(address: string, where: "list" | "end"): string {
+  return `${address}?utm_source=daily-ext&utm_medium=extension&utm_campaign=${where}`;
+}
+
 export function dayUrl(lang: Lang, date: string): string {
   return siteUrl(lang, `/${date.split("-").join("/")}`);
 }

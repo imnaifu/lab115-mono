@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
-import { datesOf, siteUrl, type Entry, type Feed, type Lang } from "../shared/feed.ts";
+import { datesOf, fromPanel, siteUrl, type Entry, type Feed, type Lang } from "../shared/feed.ts";
 import { categoryColor } from "../shared/categories.ts";
 import { getCachedFeed, getLang, markSeen, refreshFeed, setLang, watchStore } from "../shared/store.ts";
 import { formatDate, strings } from "./strings.ts";
@@ -156,7 +156,7 @@ export function App() {
               <p className="end">
                 <span>
                   {t.endNote} · {t.endMore}{" "}
-                  <a href={siteUrl(lang)} target="_blank" rel="noopener">
+                  <a href={fromPanel(siteUrl(lang), "end")} target="_blank" rel="noopener">
                     daily.lab115.com
                   </a>
                 </span>
@@ -195,7 +195,7 @@ function Chip({ entry }: { entry: Entry }) {
 function ListItem({ rank, entry, take }: { rank: number; entry: Entry; take: Take }) {
   return (
     <li>
-      <a className="item" href={entry.link} target="_blank" rel="noopener">
+      <a className="item" href={fromPanel(entry.link, "list")} target="_blank" rel="noopener">
         <span className="rank">{rank}</span>
         <span className="item-body">
           <span className="meta">

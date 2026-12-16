@@ -195,10 +195,20 @@ def edge_attrs(edge_label):
     return f' data-edge-label="{edge_label}"' if EDGE_STORE else ""
 
 
+def tagged(link, where):
+    """A link off this site, as an href value, saying where on the site it was pressed.
+
+    The Chrome Web Store's own dashboard only attributes a visit by these
+    parameters (it shows no referrer), and Umami on lab115.com reads them too.
+    The campaign is the same `where` the click event carries, so the two line up.
+    """
+    return f"{link}?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign={where}"
+
+
 def store_link(code, where, cls="sk-btn sk-btn--primary"):
     """An "Add to Chrome" button; Umami counts its clicks by where they came from."""
     t = S[code]
-    return (f'<a class="{cls}" href="{STORE}" rel="noopener" data-umami-event="add_to_chrome"'
+    return (f'<a class="{cls}" href="{tagged(STORE, where)}" rel="noopener" data-umami-event="add_to_chrome"'
             f' data-umami-event-where="{where}"{edge_attrs(t["add_edge"])}>{t["add"]}</a>')
 
 
@@ -238,7 +248,7 @@ def footer(code, page):
     langs = "".join(f'<li><a href="{url(c, page)}" hreflang="{S[c]["hreflang"]}" lang="{S[c]["hreflang"]}">{S[c]["label"]}</a></li>' for c in LANGS)
     return f'''<footer class="sk-footer">
     <div class="sk-footer__cols">
-      <div><a class="sk-logo" href="{t["path"]}">{LOGO}{t["brand"]}</a><p class="foot-desc">{t["foot_desc"]}</p><p class="foot-made"><a href="{m_href}">{m_label}</a></p></div>
+      <div><a class="sk-logo" href="{t["path"]}">{LOGO}{t["brand"]}</a><p class="foot-desc">{t["foot_desc"]}</p><p class="foot-made"><a href="{tagged(m_href, "footer")}">{m_label}</a></p></div>
       <div><h4>{p_title}</h4><ul><li><a href="{prefix}#features">{f1}</a></li><li><a href="{prefix}#preview">{f2}</a></li><li><a href="{prefix}#how">{f3}</a></li></ul></div>
       <div><h4>{h_title}</h4><ul><li><a href="{prefix}#faq">{faq}</a></li><li><a href="{url(code, "privacy")}">{privacy}</a></li><li><a href="{url(code, "support")}">{SUPPORT[code]["foot"]}</a></li><li><a href="{url(code, "feedback")}?from=footer">{FEEDBACK[code]["h1"]}</a></li><li><a href="mailto:help@lab115.com">{mail}</a></li><li><a href="{GITHUB}" rel="noopener">GitHub</a></li></ul></div>
       <div><h4>{t["lang_label"]}</h4><ul>{langs}</ul></div>
@@ -682,7 +692,7 @@ def bye_page(code):
         <button type="submit" class="sk-btn sk-btn--primary">{b["send"]}</button>
       </form>
       <p class="bye-thanks" role="status" hidden>{b["thanks"]}</p>
-      <p class="bye-back">{b["back"]} <a href="{STORE}" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="bye"{edge_attrs(b["reinstall_edge"])}>{b["reinstall"]}</a></p>
+      <p class="bye-back">{b["back"]} <a href="{tagged(STORE, "bye")}" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="bye"{edge_attrs(b["reinstall_edge"])}>{b["reinstall"]}</a></p>
     </article>
   </main>
   <script>
