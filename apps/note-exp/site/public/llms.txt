@@ -1,6 +1,6 @@
 # RedNote Exporter
 
-> Download every image and video from a RedNote (Xiaohongshu) post in one click, and export the home feed, search results or a profile's notes to CSV. A free browser extension for Chrome and Chromium-based browsers, made by LAB115. It works on xiaohongshu.com and rednote.com, needs no account, and processes everything in the user's own browser.
+> Download every image and video from a RedNote (Xiaohongshu) post in one click, and export the home feed, search results or a profile's notes to CSV. A free browser extension for Chrome, Microsoft Edge and other Chromium-based browsers, made by LAB115. It works on xiaohongshu.com and rednote.com, needs no account, and processes everything in the user's own browser.
 
 ## What it does
 
@@ -12,6 +12,7 @@
 ## Install
 
 - [Chrome Web Store](https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm)
+- [Microsoft Edge Add-ons](https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl)
 - [GitHub](https://github.com/lab115com/rednote-exporter) (README and issue tracker)
 
 ## Guides
@@ -42,7 +43,7 @@
 - Are the videos always watermark-free? The extension downloads the original upload whenever it is available. When it isn't, it falls back to the video stream the site's web player uses. We haven't seen a watermark on that stream, but its resolution can be lower than the original's, for example 720p.
 - Why are some CSV columns empty? Every note gets its publish time, but only search results return the full collect, comment and share counts; the home feed and profile pages return the like count only. Columns RedNote didn't return are left empty rather than filled with 0, so a blank cell means “not provided”, not a count of zero.
 - Where are the captured notes kept? Only in the current tab. Closing the tab or clicking Clear discards them. Exported CSVs and downloaded files go to your own Downloads folder and are never uploaded anywhere.
-- Which sites and browsers are supported? Both xiaohongshu.com and rednote.com. It is built for Chrome; Chromium-based browsers such as Edge and Brave can usually install it from the Chrome Web Store too.
+- Which sites and browsers are supported? Both xiaohongshu.com and rednote.com. It is available for Chrome (Chrome Web Store) and Microsoft Edge (Microsoft Edge Add-ons); other Chromium-based browsers such as Brave can usually install it from the Chrome Web Store.
 
 ## Pages
 

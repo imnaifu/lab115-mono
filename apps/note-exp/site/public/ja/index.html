@@ -48,7 +48,7 @@
       "alternateName": "小紅書ダウンローダー",
       "url": "https://rednote.lab115.com/ja/",
       "applicationCategory": "BrowserApplication",
-      "operatingSystem": "Chrome",
+      "operatingSystem": "Chrome, Microsoft Edge",
       "description": "小紅書（RED / RedNote）の投稿の画像と動画をワンクリックで保存し、ホームフィード・検索結果・プロフィールのノート一覧を CSV に出力します。",
       "image": "https://rednote.lab115.com/img/icon128.png",
       "inLanguage": "ja",
@@ -57,9 +57,13 @@
         "price": "0",
         "priceCurrency": "USD"
       },
-      "installUrl": "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm",
+      "installUrl": [
+        "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm",
+        "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl"
+      ],
       "sameAs": [
         "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm",
+        "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl",
         "https://github.com/lab115com/rednote-exporter"
       ],
       "publisher": {
@@ -108,7 +112,7 @@
           "name": "対応サイトとブラウザは？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "xiaohongshu.com と rednote.com の両方に対応しています。Chrome 向けですが、Edge や Brave などの Chromium 系ブラウザでも、たいてい Chrome ウェブストアからインストールできます。"
+            "text": "xiaohongshu.com と rednote.com の両方に対応しています。Chrome は Chrome ウェブストアから、Microsoft Edge は Microsoft Edge アドオンからインストールできます。Brave などほかの Chromium 系ブラウザでも、たいてい Chrome ウェブストアからインストールできます。"
           }
         }
       ]
@@ -258,7 +262,7 @@
     <section class="sk-section" id="faq" aria-labelledby="faq-title">
       <div class="sk-container">
         <div class="sk-h2-wrap"><h2 class="sk-h2" id="faq-title">よくある質問</h2><span class="sk-h2-sub" aria-hidden="true">FAQ</span></div>
-        <div class="faq"><details><summary>無料ですか？</summary><p>はい。有料機能はなく、アカウント登録も不要です。</p></details><details><summary>動画はいつも透かしなしですか？</summary><p>元ファイルが取得できる場合は必ずそれを優先します。取得できない場合は、サイトの Web プレーヤーが使う動画ストリームに切り替えます。これまでこのストリームに透かしは見当たりませんが、解像度は元ファイルより低いことがあります（例：720p）。</p></details><details><summary>CSV に空の列があるのはなぜ？</summary><p>投稿日時はすべてのノートに入りますが、保存・コメント・シェア数がすべてそろうのは検索結果だけで、ホームフィードとプロフィールはいいね数のみです。小紅書から返されなかった値は 0 で埋めずに空欄にしているので、空欄は「データなし」を意味し、0 件ではありません。</p></details><details><summary>収集したノートはどこに保存されますか？</summary><p>現在のタブの中だけです。タブを閉じるか「クリア」を押すと消えます。出力した CSV やダウンロードしたファイルはパソコンのダウンロードフォルダに保存され、どこにもアップロードされません。</p></details><details><summary>対応サイトとブラウザは？</summary><p>xiaohongshu.com と rednote.com の両方に対応しています。Chrome 向けですが、Edge や Brave などの Chromium 系ブラウザでも、たいてい Chrome ウェブストアからインストールできます。</p></details></div>
+        <div class="faq"><details><summary>無料ですか？</summary><p>はい。有料機能はなく、アカウント登録も不要です。</p></details><details><summary>動画はいつも透かしなしですか？</summary><p>元ファイルが取得できる場合は必ずそれを優先します。取得できない場合は、サイトの Web プレーヤーが使う動画ストリームに切り替えます。これまでこのストリームに透かしは見当たりませんが、解像度は元ファイルより低いことがあります（例：720p）。</p></details><details><summary>CSV に空の列があるのはなぜ？</summary><p>投稿日時はすべてのノートに入りますが、保存・コメント・シェア数がすべてそろうのは検索結果だけで、ホームフィードとプロフィールはいいね数のみです。小紅書から返されなかった値は 0 で埋めずに空欄にしているので、空欄は「データなし」を意味し、0 件ではありません。</p></details><details><summary>収集したノートはどこに保存されますか？</summary><p>現在のタブの中だけです。タブを閉じるか「クリア」を押すと消えます。出力した CSV やダウンロードしたファイルはパソコンのダウンロードフォルダに保存され、どこにもアップロードされません。</p></details><details><summary>対応サイトとブラウザは？</summary><p>xiaohongshu.com と rednote.com の両方に対応しています。Chrome は Chrome ウェブストアから、Microsoft Edge は Microsoft Edge アドオンからインストールできます。Brave などほかの Chromium 系ブラウザでも、たいてい Chrome ウェブストアからインストールできます。</p></details></div>
         <div class="guide-list">
           <h3>使い方ガイド</h3>
           <ul><li><a href="/ja/guide/save-video/">小紅書（RED）の動画をパソコンに保存する方法</a></li><li><a href="/ja/guide/save-images/">小紅書（RED）の投稿の画像をまとめて保存する方法</a></li><li><a href="/ja/guide/rednote-vs-xiaohongshu/">rednote.com と xiaohongshu.com、どちらからでも投稿を保存する</a></li></ul>

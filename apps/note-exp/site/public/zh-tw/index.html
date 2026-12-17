@@ -48,7 +48,7 @@
       "alternateName": "RedNote Exporter",
       "url": "https://rednote.lab115.com/zh-tw/",
       "applicationCategory": "BrowserApplication",
-      "operatingSystem": "Chrome",
+      "operatingSystem": "Chrome, Microsoft Edge",
       "description": "一鍵下載小紅書筆記的全部圖片與影片，並將首頁推薦、搜尋結果、使用者主頁的筆記列表匯出為 CSV。",
       "image": "https://rednote.lab115.com/img/icon128.png",
       "inLanguage": "zh-TW",
@@ -57,9 +57,13 @@
         "price": "0",
         "priceCurrency": "USD"
       },
-      "installUrl": "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm",
+      "installUrl": [
+        "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm",
+        "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl"
+      ],
       "sameAs": [
         "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm",
+        "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl",
         "https://github.com/lab115com/rednote-exporter"
       ],
       "publisher": {
@@ -108,7 +112,7 @@
           "name": "支援哪些網站和瀏覽器？",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "支援 xiaohongshu.com 和 rednote.com 兩個網域。瀏覽器方面支援 Chrome，Edge、Brave 等 Chromium 核心瀏覽器一般也能從 Chrome 線上應用程式商店安裝。"
+            "text": "支援 xiaohongshu.com 和 rednote.com 兩個網域。瀏覽器方面支援 Chrome 和 Microsoft Edge：Chrome 從 Chrome 線上應用程式商店安裝，Edge 從 Microsoft Edge 附加元件安裝；Brave 等其他 Chromium 核心瀏覽器一般也能從 Chrome 線上應用程式商店安裝。"
           }
         }
       ]
@@ -258,7 +262,7 @@
     <section class="sk-section" id="faq" aria-labelledby="faq-title">
       <div class="sk-container">
         <div class="sk-h2-wrap"><h2 class="sk-h2" id="faq-title">常見問題</h2><span class="sk-h2-sub" aria-hidden="true">FAQ</span></div>
-        <div class="faq"><details><summary>免費嗎？</summary><p>免費，沒有付費功能，也不需要註冊帳號。</p></details><details><summary>下載的影片都沒有浮水印嗎？</summary><p>擴充功能會優先下載原檔；拿不到原檔時，會改下網頁播放器用的影片串流。目前沒見過這種串流帶浮水印，但畫質可能比原檔低，例如 720p。</p></details><details><summary>CSV 裡為什麼有些欄位是空的？</summary><p>發布時間每則都有；收藏、留言、分享數只有搜尋結果頁會完整回傳，首頁推薦和使用者主頁只回傳按讚數。沒有回傳的欄位會留空，而不是填 0，所以空格表示「沒有資料」，不是數量為零。</p></details><details><summary>收集到的筆記存在哪裡？</summary><p>只存在目前的分頁裡，關閉分頁或點「清空」就沒有了。匯出的 CSV 和下載的圖片影片儲存在你電腦的下載資料夾，不會上傳到任何伺服器。</p></details><details><summary>支援哪些網站和瀏覽器？</summary><p>支援 xiaohongshu.com 和 rednote.com 兩個網域。瀏覽器方面支援 Chrome，Edge、Brave 等 Chromium 核心瀏覽器一般也能從 Chrome 線上應用程式商店安裝。</p></details></div>
+        <div class="faq"><details><summary>免費嗎？</summary><p>免費，沒有付費功能，也不需要註冊帳號。</p></details><details><summary>下載的影片都沒有浮水印嗎？</summary><p>擴充功能會優先下載原檔；拿不到原檔時，會改下網頁播放器用的影片串流。目前沒見過這種串流帶浮水印，但畫質可能比原檔低，例如 720p。</p></details><details><summary>CSV 裡為什麼有些欄位是空的？</summary><p>發布時間每則都有；收藏、留言、分享數只有搜尋結果頁會完整回傳，首頁推薦和使用者主頁只回傳按讚數。沒有回傳的欄位會留空，而不是填 0，所以空格表示「沒有資料」，不是數量為零。</p></details><details><summary>收集到的筆記存在哪裡？</summary><p>只存在目前的分頁裡，關閉分頁或點「清空」就沒有了。匯出的 CSV 和下載的圖片影片儲存在你電腦的下載資料夾，不會上傳到任何伺服器。</p></details><details><summary>支援哪些網站和瀏覽器？</summary><p>支援 xiaohongshu.com 和 rednote.com 兩個網域。瀏覽器方面支援 Chrome 和 Microsoft Edge：Chrome 從 Chrome 線上應用程式商店安裝，Edge 從 Microsoft Edge 附加元件安裝；Brave 等其他 Chromium 核心瀏覽器一般也能從 Chrome 線上應用程式商店安裝。</p></details></div>
         <div class="guide-list">
           <h3>使用教學</h3>
           <ul><li><a href="/zh-tw/guide/save-video/">小紅書影片怎麼下載到電腦</a></li><li><a href="/zh-tw/guide/save-images/">小紅書圖片怎麼一次下載整篇筆記</a></li><li><a href="/zh-tw/guide/export-csv/">小紅書筆記怎麼匯出 Excel（CSV）</a></li></ul>

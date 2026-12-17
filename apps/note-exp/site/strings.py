@@ -7,7 +7,8 @@
 STORE = "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm"
 # The Microsoft Edge Add-ons page (listed since 2026-12). Visitors on Edge get
 # this link (and the "add_edge" label) on every install button, see STORE_JS
-# in build.py; set it to "" and the site has no Edge button at all.
+# in build.py. The structured data and llms.txt list it too, and the browser
+# question in every language's "faqs" names the store.
 EDGE_STORE = "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl"
 # The public GitHub page (README and issues only, no source). Linked from the
 # footer, llms.txt and the structured data, so search engines and AI
@@ -83,7 +84,7 @@ S["en"] = {
         ("Are the videos always watermark-free?", "The extension downloads the original upload whenever it is available. When it isn't, it falls back to the video stream the site's web player uses. We haven't seen a watermark on that stream, but its resolution can be lower than the original's, for example 720p."),
         ("Why are some CSV columns empty?", "Every note gets its publish time, but only search results return the full collect, comment and share counts; the home feed and profile pages return the like count only. Columns RedNote didn't return are left empty rather than filled with 0, so a blank cell means “not provided”, not a count of zero."),
         ("Where are the captured notes kept?", "Only in the current tab. Closing the tab or clicking Clear discards them. Exported CSVs and downloaded files go to your own Downloads folder and are never uploaded anywhere."),
-        ("Which sites and browsers are supported?", "Both xiaohongshu.com and rednote.com. It is built for Chrome; Chromium-based browsers such as Edge and Brave can usually install it from the Chrome Web Store too."),
+        ("Which sites and browsers are supported?", "Both xiaohongshu.com and rednote.com. It is available for Chrome (Chrome Web Store) and Microsoft Edge (Microsoft Edge Add-ons); other Chromium-based browsers such as Brave can usually install it from the Chrome Web Store."),
     ],
     "close_h": "Give it a try", "close_p": "Once installed, open any RedNote post and click the extension icon.",
     "foot_desc": "A free Chrome extension that saves RedNote images and videos and exports note lists to CSV.",
@@ -223,7 +224,7 @@ S["zh"] = {
         ("下载的视频都没有水印吗？", "扩展会优先下载原片；拿不到原片时，会改下网页播放器用的视频流。目前没见过这种视频流带水印，但清晰度可能比原片低，比如 720p。"),
         ("CSV 里为什么有些列是空的？", "发布时间每条都有；收藏、评论、分享数只有搜索结果页会完整返回，首页推荐和用户主页只返回点赞数。没有返回的列会留空，而不是填 0，所以空格表示「没有数据」，不是数量为零。"),
         ("采集到的笔记存在哪里？", "只存在当前标签页里，关闭标签页或点「清空」就没有了。导出的 CSV 和下载的图片视频保存在你电脑的下载文件夹，不会上传到任何服务器。"),
-        ("支持哪些网站和浏览器？", "支持 xiaohongshu.com 和 rednote.com 两个域名。浏览器方面支持 Chrome，Edge、Brave 等 Chromium 内核浏览器一般也能从 Chrome 应用商店安装。"),
+        ("支持哪些网站和浏览器？", "支持 xiaohongshu.com 和 rednote.com 两个域名。浏览器方面支持 Chrome 和 Microsoft Edge：Chrome 从 Chrome 应用商店安装，Edge 从 Microsoft Edge 加载项安装；Brave 等其他 Chromium 内核浏览器一般也能从 Chrome 应用商店安装。"),
     ],
     "close_h": "现在就试试", "close_p": "装好后打开任意一篇小红书笔记，点一下扩展图标就能用。",
     "foot_desc": "免费的小红书图片视频下载、笔记列表导出 CSV 扩展。",
@@ -363,7 +364,7 @@ S["zh-tw"] = {
         ("下載的影片都沒有浮水印嗎？", "擴充功能會優先下載原檔；拿不到原檔時，會改下網頁播放器用的影片串流。目前沒見過這種串流帶浮水印，但畫質可能比原檔低，例如 720p。"),
         ("CSV 裡為什麼有些欄位是空的？", "發布時間每則都有；收藏、留言、分享數只有搜尋結果頁會完整回傳，首頁推薦和使用者主頁只回傳按讚數。沒有回傳的欄位會留空，而不是填 0，所以空格表示「沒有資料」，不是數量為零。"),
         ("收集到的筆記存在哪裡？", "只存在目前的分頁裡，關閉分頁或點「清空」就沒有了。匯出的 CSV 和下載的圖片影片儲存在你電腦的下載資料夾，不會上傳到任何伺服器。"),
-        ("支援哪些網站和瀏覽器？", "支援 xiaohongshu.com 和 rednote.com 兩個網域。瀏覽器方面支援 Chrome，Edge、Brave 等 Chromium 核心瀏覽器一般也能從 Chrome 線上應用程式商店安裝。"),
+        ("支援哪些網站和瀏覽器？", "支援 xiaohongshu.com 和 rednote.com 兩個網域。瀏覽器方面支援 Chrome 和 Microsoft Edge：Chrome 從 Chrome 線上應用程式商店安裝，Edge 從 Microsoft Edge 附加元件安裝；Brave 等其他 Chromium 核心瀏覽器一般也能從 Chrome 線上應用程式商店安裝。"),
     ],
     "close_h": "現在就試試", "close_p": "裝好後打開任意一篇小紅書筆記，點一下擴充功能圖示就能用。",
     "foot_desc": "免費的小紅書圖片影片下載、筆記列表匯出 CSV 擴充功能。",
@@ -504,7 +505,7 @@ S["ko"] = {
         ("동영상은 항상 워터마크가 없나요?", "원본을 받을 수 있으면 항상 원본을 우선 받습니다. 원본을 받을 수 없으면 웹 플레이어가 쓰는 동영상 스트림으로 전환합니다. 지금까지 이 스트림에서 워터마크를 본 적은 없지만, 해상도가 원본보다 낮을 수 있습니다(예: 720p)."),
         ("CSV에 비어 있는 열이 있는 이유는?", "게시 시간은 모든 노트에 들어가지만, 저장·댓글·공유 수는 검색 결과에서만 전체가 제공되고 홈 피드와 프로필은 좋아요 수만 제공합니다. 샤오홍슈가 주지 않은 값은 0으로 채우지 않고 비워 두므로, 빈칸은 0이 아니라 '제공되지 않음'을 뜻합니다."),
         ("수집한 노트는 어디에 저장되나요?", "현재 탭에만 있습니다. 탭을 닫거나 「지우기」를 누르면 사라집니다. 내보낸 CSV와 다운로드한 파일은 내 컴퓨터의 다운로드 폴더에 저장되며 어디에도 업로드되지 않습니다."),
-        ("어떤 사이트와 브라우저를 지원하나요?", "xiaohongshu.com과 rednote.com을 모두 지원합니다. Chrome용으로 만들었으며, Edge나 Brave 같은 Chromium 기반 브라우저도 대개 Chrome 웹 스토어에서 설치할 수 있습니다."),
+        ("어떤 사이트와 브라우저를 지원하나요?", "xiaohongshu.com과 rednote.com을 모두 지원합니다. Chrome은 Chrome 웹 스토어에서, Microsoft Edge는 Microsoft Edge 추가 기능에서 설치할 수 있습니다. Brave 같은 다른 Chromium 기반 브라우저도 대개 Chrome 웹 스토어에서 설치할 수 있습니다."),
     ],
     "close_h": "지금 써 보세요", "close_p": "설치한 뒤 샤오홍슈 게시물을 열고 확장 프로그램 아이콘을 클릭하세요.",
     "foot_desc": "샤오홍슈 이미지와 동영상을 저장하고 노트 목록을 CSV로 내보내는 무료 Chrome 확장 프로그램.",
@@ -645,7 +646,7 @@ S["ja"] = {
         ("動画はいつも透かしなしですか？", "元ファイルが取得できる場合は必ずそれを優先します。取得できない場合は、サイトの Web プレーヤーが使う動画ストリームに切り替えます。これまでこのストリームに透かしは見当たりませんが、解像度は元ファイルより低いことがあります（例：720p）。"),
         ("CSV に空の列があるのはなぜ？", "投稿日時はすべてのノートに入りますが、保存・コメント・シェア数がすべてそろうのは検索結果だけで、ホームフィードとプロフィールはいいね数のみです。小紅書から返されなかった値は 0 で埋めずに空欄にしているので、空欄は「データなし」を意味し、0 件ではありません。"),
         ("収集したノートはどこに保存されますか？", "現在のタブの中だけです。タブを閉じるか「クリア」を押すと消えます。出力した CSV やダウンロードしたファイルはパソコンのダウンロードフォルダに保存され、どこにもアップロードされません。"),
-        ("対応サイトとブラウザは？", "xiaohongshu.com と rednote.com の両方に対応しています。Chrome 向けですが、Edge や Brave などの Chromium 系ブラウザでも、たいてい Chrome ウェブストアからインストールできます。"),
+        ("対応サイトとブラウザは？", "xiaohongshu.com と rednote.com の両方に対応しています。Chrome は Chrome ウェブストアから、Microsoft Edge は Microsoft Edge アドオンからインストールできます。Brave などほかの Chromium 系ブラウザでも、たいてい Chrome ウェブストアからインストールできます。"),
     ],
     "close_h": "さっそく試す", "close_p": "インストールしたら、小紅書の投稿を開いて拡張機能のアイコンをクリックするだけ。",
     "foot_desc": "小紅書の画像と動画を保存し、ノート一覧を CSV に出力する無料の Chrome 拡張機能。",
@@ -786,7 +787,7 @@ S["vi"] = {
         ("Video lúc nào cũng không có logo?", "Tiện ích luôn ưu tiên tải bản gốc khi có thể. Khi không lấy được bản gốc, tiện ích chuyển sang luồng video mà trình phát trên web dùng. Đến nay chúng tôi chưa thấy luồng này có logo, nhưng độ phân giải có thể thấp hơn bản gốc (ví dụ 720p)."),
         ("Vì sao một số cột trong CSV bị trống?", "Ghi chú nào cũng có thời gian đăng, nhưng chỉ kết quả tìm kiếm trả về đầy đủ số lưu, bình luận và chia sẻ; trang chủ và trang cá nhân chỉ trả về số thích. Những cột Xiaohongshu không trả về được để trống chứ không điền 0, nên ô trống nghĩa là “không có dữ liệu”, không phải bằng không."),
         ("Ghi chú thu thập được lưu ở đâu?", "Chỉ trong thẻ hiện tại. Đóng thẻ hoặc nhấp Xóa là chúng mất. Tệp CSV đã xuất và tệp đã tải nằm trong thư mục Tải xuống của bạn và không bao giờ được tải lên đâu cả."),
-        ("Hỗ trợ trang web và trình duyệt nào?", "Cả xiaohongshu.com và rednote.com. Tiện ích được làm cho Chrome; các trình duyệt nhân Chromium như Edge và Brave thường cũng cài được từ Cửa hàng Chrome trực tuyến."),
+        ("Hỗ trợ trang web và trình duyệt nào?", "Cả xiaohongshu.com và rednote.com. Tiện ích có cho Chrome (Cửa hàng Chrome trực tuyến) và Microsoft Edge (Microsoft Edge Add-ons); các trình duyệt nhân Chromium khác như Brave thường cũng cài được từ Cửa hàng Chrome trực tuyến."),
     ],
     "close_h": "Dùng thử ngay", "close_p": "Cài xong, mở một bài Xiaohongshu bất kỳ và nhấp vào biểu tượng tiện ích.",
     "foot_desc": "Tiện ích Chrome miễn phí để lưu ảnh và video Xiaohongshu và xuất danh sách ghi chú ra CSV.",

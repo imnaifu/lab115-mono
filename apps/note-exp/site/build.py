@@ -271,13 +271,13 @@ def home_head(code):
         "alternateName": t["app_alt"],
         "url": f"{ORIGIN}{t['path']}",
         "applicationCategory": "BrowserApplication",
-        "operatingSystem": "Chrome",
+        "operatingSystem": "Chrome, Microsoft Edge",
         "description": t["app_description"],
         "image": f"{ORIGIN}/img/icon128.png",
         "inLanguage": t["hreflang"],
         "offers": {"@type": "Offer", "price": "0", "priceCurrency": "USD"},
-        "installUrl": STORE,
-        "sameAs": [STORE, GITHUB],
+        "installUrl": [STORE, EDGE_STORE],
+        "sameAs": [STORE, EDGE_STORE, GITHUB],
         "publisher": {"@type": "Organization", "name": "LAB115", "url": "https://lab115.com"},
     }
     faq = {
@@ -892,7 +892,7 @@ def llms_txt():
     faqs = "\n".join(f"- {plain(q)} {plain(a)}" for q, a in en["faqs"])
     return f'''# RedNote Exporter
 
-> {plain(en["app_description"])} A free browser extension for Chrome and Chromium-based browsers, made by LAB115. It works on xiaohongshu.com and rednote.com, needs no account, and processes everything in the user's own browser.
+> {plain(en["app_description"])} A free browser extension for Chrome, Microsoft Edge and other Chromium-based browsers, made by LAB115. It works on xiaohongshu.com and rednote.com, needs no account, and processes everything in the user's own browser.
 
 ## What it does
 
@@ -904,6 +904,7 @@ def llms_txt():
 ## Install
 
 - [Chrome Web Store]({STORE})
+- [Microsoft Edge Add-ons]({EDGE_STORE})
 - [GitHub]({GITHUB}) (README and issue tracker)
 
 ## Guides

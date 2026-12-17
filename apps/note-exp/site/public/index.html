@@ -48,7 +48,7 @@
       "alternateName": "小红书导出工具",
       "url": "https://rednote.lab115.com/",
       "applicationCategory": "BrowserApplication",
-      "operatingSystem": "Chrome",
+      "operatingSystem": "Chrome, Microsoft Edge",
       "description": "Download every image and video from a RedNote (Xiaohongshu) post in one click, and export the home feed, search results or a profile's notes to CSV.",
       "image": "https://rednote.lab115.com/img/icon128.png",
       "inLanguage": "en",
@@ -57,9 +57,13 @@
         "price": "0",
         "priceCurrency": "USD"
       },
-      "installUrl": "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm",
+      "installUrl": [
+        "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm",
+        "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl"
+      ],
       "sameAs": [
         "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm",
+        "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl",
         "https://github.com/lab115com/rednote-exporter"
       ],
       "publisher": {
@@ -108,7 +112,7 @@
           "name": "Which sites and browsers are supported?",
           "acceptedAnswer": {
             "@type": "Answer",
-            "text": "Both xiaohongshu.com and rednote.com. It is built for Chrome; Chromium-based browsers such as Edge and Brave can usually install it from the Chrome Web Store too."
+            "text": "Both xiaohongshu.com and rednote.com. It is available for Chrome (Chrome Web Store) and Microsoft Edge (Microsoft Edge Add-ons); other Chromium-based browsers such as Brave can usually install it from the Chrome Web Store."
           }
         }
       ]
@@ -258,7 +262,7 @@
     <section class="sk-section" id="faq" aria-labelledby="faq-title">
       <div class="sk-container">
         <div class="sk-h2-wrap"><h2 class="sk-h2" id="faq-title">Questions</h2><span class="sk-h2-sub" aria-hidden="true">FAQ</span></div>
-        <div class="faq"><details><summary>Is it free?</summary><p>Yes. There are no paid features and no account to create.</p></details><details><summary>Are the videos always watermark-free?</summary><p>The extension downloads the original upload whenever it is available. When it isn't, it falls back to the video stream the site's web player uses. We haven't seen a watermark on that stream, but its resolution can be lower than the original's, for example 720p.</p></details><details><summary>Why are some CSV columns empty?</summary><p>Every note gets its publish time, but only search results return the full collect, comment and share counts; the home feed and profile pages return the like count only. Columns RedNote didn't return are left empty rather than filled with 0, so a blank cell means “not provided”, not a count of zero.</p></details><details><summary>Where are the captured notes kept?</summary><p>Only in the current tab. Closing the tab or clicking Clear discards them. Exported CSVs and downloaded files go to your own Downloads folder and are never uploaded anywhere.</p></details><details><summary>Which sites and browsers are supported?</summary><p>Both xiaohongshu.com and rednote.com. It is built for Chrome; Chromium-based browsers such as Edge and Brave can usually install it from the Chrome Web Store too.</p></details></div>
+        <div class="faq"><details><summary>Is it free?</summary><p>Yes. There are no paid features and no account to create.</p></details><details><summary>Are the videos always watermark-free?</summary><p>The extension downloads the original upload whenever it is available. When it isn't, it falls back to the video stream the site's web player uses. We haven't seen a watermark on that stream, but its resolution can be lower than the original's, for example 720p.</p></details><details><summary>Why are some CSV columns empty?</summary><p>Every note gets its publish time, but only search results return the full collect, comment and share counts; the home feed and profile pages return the like count only. Columns RedNote didn't return are left empty rather than filled with 0, so a blank cell means “not provided”, not a count of zero.</p></details><details><summary>Where are the captured notes kept?</summary><p>Only in the current tab. Closing the tab or clicking Clear discards them. Exported CSVs and downloaded files go to your own Downloads folder and are never uploaded anywhere.</p></details><details><summary>Which sites and browsers are supported?</summary><p>Both xiaohongshu.com and rednote.com. It is available for Chrome (Chrome Web Store) and Microsoft Edge (Microsoft Edge Add-ons); other Chromium-based browsers such as Brave can usually install it from the Chrome Web Store.</p></details></div>
         <div class="guide-list">
           <h3>Guides</h3>
           <ul><li><a href="/guide/save-video/">How to download a RedNote (Xiaohongshu) video to your computer</a></li><li><a href="/guide/save-images/">How to save all images from a RedNote (Xiaohongshu) post</a></li><li><a href="/guide/export-csv/">How to export RedNote (Xiaohongshu) notes to Excel (CSV)</a></li><li><a href="/guide/rednote-vs-xiaohongshu/">rednote.com vs xiaohongshu.com: saving posts from either site</a></li></ul>
