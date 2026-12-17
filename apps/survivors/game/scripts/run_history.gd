@@ -7,18 +7,37 @@ extends RefCounted
 
 ## Runs shorter than this aren't kept (a start abandoned at once isn't a run worth listing).
 const MIN_SECONDS := 30.0
-## How a run ended, as listed: its words and the pill's colour and text colour.
-const RESULTS := {
+## How a run ended (0.12.1, the user: 定义一些状态，没到 10min 死亡，没到 10min 中途推出叫早退，10min
+## 后死亡，10min 后推出): its words and the pill's colour and text colour. Which one a run is goes by
+## how it ended and how long it lasted (ending_of), so the runs kept before 0.12.1 are told apart too.
+const ENDINGS := {
+	# Down before the ten minutes are over.
+	"laid_off": ["被裁", Art.BOSS_RED, Color.WHITE],
+	# Left from the pause screen (早退, 重新开始) before then.
+	"left_early": ["早退", Art.PAPER_SUNK, Art.INK_MUTED],
+	# Down in 加班 (0.12.0's 加班; no 猝死 or 过劳死, which real news has made no joke).
+	"burned_out": ["累倒", Art.BRAND_DEEP, Art.INK],
+	# Left in 加班, or a run of 0.11.0's that ended at 10:00 by itself.
+	"clocked_out": ["下班", Color("4caf6a"), Color.WHITE],
+	# Ran out its time (Game.MAX_SECONDS), or one of the full hour before 0.11.0: dark, for the night.
+	"all_nighter": ["通宵", Art.INK, Art.PAPER],
 	# Runs kept from before 0.4.1, the last version with a win (past 10:00, then down).
 	"win": ["通关", Color("4caf6a"), Color.WHITE],
-	"died": ["被裁", Art.BOSS_RED, Color.WHITE],
-	"quit": ["下班", Art.PAPER_SUNK, Art.INK_MUTED],
-	# A run that ended by itself (Game.full_run): its ten minutes in 0.11.0, the full hour until then,
-	# 30:00 since 0.12.0, which no run reaches.
-	"full": ["打满", Color("4caf6a"), Color.WHITE],
-	# One that lasted the ten minutes and went down in 加班 (0.12.0, Game.lasted_shift).
-	"overtime": ["加班", Art.BRAND_DEEP, Art.INK],
 }
+
+
+## Which of ENDINGS a run is, from how it ended as kept (`result`: died, overtime (down in 加班,
+## 0.12.0), quit (left), full (ran out its time) or win) and how long it lasted.
+static func ending_of(result: String, seconds: float) -> String:
+	match result:
+		"win":
+			return "win"
+		"full":
+			# 0.11.0 ended every run at 10:00 by itself: clocked out, not an all-nighter.
+			return "all_nighter" if seconds >= Game.MAX_SECONDS else "clocked_out"
+		"quit":
+			return "clocked_out" if seconds >= Game.SHIFT_SECONDS else "left_early"
+	return "burned_out" if result == "overtime" or seconds >= Game.SHIFT_SECONDS else "laid_off"
 
 
 ## Keeps the run `game` is playing, which ended as `result` (died / overtime / full, or quit when it
@@ -107,10 +126,11 @@ static func best_of(entries_listed: Array) -> String:
 static func card_facts(entry: Dictionary) -> Dictionary:
 	var seconds := int(entry.get("seconds", 0))
 	var result := str(entry.get("result", ""))
-	# Lasted the ten minutes: one that went down in 加班 (0.12.0) too.
-	var survived: bool = result in ["full", "win", "overtime"]
+	var ending := ending_of(result, seconds)
+	# Lasted the ten minutes, whichever way it ended after (0.12.0).
+	var survived: bool = ending in ["burned_out", "clocked_out", "all_nighter", "win"]
 	# A run given up has no culprit, whoever touched the player last.
-	var killer := str(entry.get("killer", "")) if result in ["died", "overtime"] else ""
+	var killer := str(entry.get("killer", "")) if ending in ["laid_off", "burned_out"] else ""
 	var best := ""
 	var best_percent := 0
 	for source: Array in entry.get("damage", []):
@@ -122,12 +142,12 @@ static func card_facts(entry: Dictionary) -> Dictionary:
 	if day < 0:
 		day = floori(int(entry.get("at", 0)) / float(Daily.DAY_SECONDS))
 	return {
-		"survived": survived, "full": result == "full", "day": day, "seconds": seconds, "job": str(entry.get("job", "")),
+		"survived": survived, "ending": ending, "day": day, "seconds": seconds, "job": str(entry.get("job", "")),
 		"level": int(entry.get("level", 1)), "card": str(entry.get("card", "")), "rule": str(entry.get("rule", "")),
 		"score": score_of(entry), "kills": int(entry.get("kills", 0)), "best": best, "best_evolved": (entry.get("evolved", []) as Array).has(best),
 		"best_percent": best_percent, "killer": killer,
 		"picture": ShareCard.picture_of(survived, killer, int(entry.get("turn", 0))),
-		"roast": ShareCard._roast(seconds, survived, killer),
+		"roast": ShareCard._roast(seconds, survived, killer, ending),
 		"company": str(entry.get("company", "")),
 	}
 

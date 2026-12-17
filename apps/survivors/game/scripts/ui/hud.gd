@@ -2308,9 +2308,11 @@ func _show_pause() -> void:
 	var restart := UiKit.secondary_button("重新开始", game.restart)
 	restart.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	second_row.add_child(restart)
-	# Back to the title screen, giving the run up (.39, the user asked for a way back to the first
-	# page; named for the title's 开始搬砖), as the result screen's 回主页 does.
-	var clock_out := UiKit.secondary_button("下班", game.change_job)
+	# Ends the run on the result screen (0.12.1, the user: 所有下班都给结算页): 早退 before the ten
+	# minutes are over, 下班 in 加班, as 历史战绩 then lists it (RunHistory.ENDINGS). Back to the title
+	# screen until 0.12.1 (.39, the user asked for a way back to the first page; named for the title's
+	# 开始搬砖), as the result screen's 回主页 still does.
+	var clock_out := UiKit.secondary_button("下班" if game.lasted_shift() else "早退", game.clock_out)
 	clock_out.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	second_row.add_child(clock_out)
 	var third_row := HBoxContainer.new()
@@ -2412,15 +2414,22 @@ func _show_end() -> void:
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.add_child(right)
 
-	# The score is the headline (0.11.0; how long it lasted 0.4.1–0.10.11), after how long a run that
-	# went down in 加班 lasted there (0.12.0: 加班 2:34), or 下班了！ for one that ended by itself (its
-	# ten minutes in 0.11.0, MAX_SECONDS since). No GAME OVER / FULL HOUR kicker over it since 0.5.3
+	# The score is the headline (0.11.0; how long it lasted 0.4.1–0.10.11), after how the run ended
+	# (RunHistory.ENDINGS, 0.12.1): nothing more for one laid off (its picture says it), 早退 for one
+	# left early, how long 加班 lasted for one down there (0.12.0: 加班 2:34) or left in it (下班 · 加班
+	# 2:34), 通宵了！ for one that ran out its time. No GAME OVER / FULL HOUR kicker over it since 0.5.3
 	# (the user: 这个页面太多东西了): the title says the run is over.
 	var title_text := tr("%s 分") % Leaderboard.score_text(game.score)
-	if game.full_run():
-		title_text = tr("下班了！") + " " + title_text
-	elif game.lasted_shift():
-		title_text = tr("加班 %s") % _clock_text(game.elapsed - Game.SHIFT_SECONDS) + " · " + title_text
+	var overtime_text := tr("加班 %s") % _clock_text(game.elapsed - Game.SHIFT_SECONDS)
+	match game.ending():
+		"left_early":
+			title_text = tr("早退") + " · " + title_text
+		"burned_out":
+			title_text = overtime_text + " · " + title_text
+		"clocked_out":
+			title_text = tr("下班") + " · " + overtime_text + " · " + title_text
+		"all_nighter":
+			title_text = tr("通宵了！") + " " + title_text
 	var title := UiKit.label(title_text, 30, "heavy")
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2434,7 +2443,7 @@ func _show_end() -> void:
 	var picture := UiKit.illustration(ShareCard.picture_for(game), picture_height)
 	title_row.add_child(picture)
 	title_row.add_child(title)
-	# One line: 下班了！ with five digits is wider than the column.
+	# One line: 下班 · 加班 02:34 with five digits is wider than the column.
 	UiKit.shrink_within(title, (_root.size.x - 32.0 if portrait else (_root.size.x - 68.0) / 2.0) - picture.custom_minimum_size.x - 10.0, 18)
 	left.add_child(title_row)
 	# One line since 0.5.3: 第 52 局 · 设计师 · 精简编制 · 合围加倍. The date went (every run is the
@@ -2521,11 +2530,11 @@ func _show_end() -> void:
 	_fit_to_screen(_end_holder)
 
 
-## Who ended the run and how, on pink (or, after one that ended by itself, who came closest), with
-## the next run's tip (_end_advice) under it when there is one (0.5.3; a card of its own until then).
-## One that went down in 加班 (0.12.0) has its 凶手 as any other.
+## Who ended the run and how, on pink (or, after one that didn't go down: left, or ran out its time,
+## who came closest), with the next run's tip (_end_advice) under it when there is one (0.5.3; a
+## card of its own until then). One that went down in 加班 (0.12.0) has its 凶手 as any other.
 func _culprit_row(advice: Array) -> Control:
-	var survived := game.full_run()
+	var survived := not ShareCard.ended_down(game.ending())
 	var killer := game.telemetry.last_hurt_by
 	if not Spawner.ENEMY_TYPES.has(killer):
 		return null
@@ -2579,8 +2588,9 @@ func _culprit_row(advice: Array) -> Control:
 ## live data's early deaths were mostly one-weapon builds). None when nothing in particular went
 ## wrong (0.5.3: the catch-all 差一点。试试多拿撸铁或降噪耳机 said little and took a card).
 func _end_advice() -> Array:
-	# Nothing after the ten minutes: going down in 加班 is how such a run ends (0.12.0).
-	if game.lasted_shift():
+	# After a run laid off only (0.12.1): going down in 加班 is how such a run ends (0.12.0), and one
+	# left early wasn't beaten.
+	if game.ending() != "laid_off":
 		return []
 	var weapons := game.player.weapons.size()
 	if weapons <= 2:
@@ -2982,10 +2992,10 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		# Nobody's numbers yet: a line in place of a hyphen and four noughts.
 		beside.add_child(_collection_note("还没上过班，打一局就有数据了"))
 	else:
-		# 最高分 is what the game is played for (the boards rank by it since 0.11.0), so it leads, 最长存活
-		# in its place until the first run with one; the grade reached is the other thing a run is
-		# remembered by. Sideways the totals go beside it
-		# rather than under: the page is 360 high there.
+		# 最高分 is what the game is played for (the boards rank by it since 0.11.0), so it leads, - until
+		# the first run with one (0.12.1, the user: 个人页那里加个最高分数; 最长存活 stood in for it until
+		# then and goes under it now); the grade reached is the other thing a run is remembered by.
+		# Sideways the totals go beside it rather than under: the page is 360 high there.
 		var numbers: BoxContainer = VBoxContainer.new() if portrait else HBoxContainer.new()
 		numbers.add_theme_constant_override("separation", 8)
 		beside.add_child(numbers)
@@ -2996,8 +3006,8 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		lead_column.add_theme_constant_override("separation", 0)
 		lead_column.alignment = BoxContainer.ALIGNMENT_CENTER
 		lead.add_child(lead_column)
-		lead_column.add_child(UiKit.label("最高分" if best_score > 0 else "最长存活", 11, "muted"))
-		var lead_number := UiKit.label(Leaderboard.score_text(best_score) if best_score > 0 else _clock_text(longest) if longest > 0 else "-", 30, "display")
+		lead_column.add_child(UiKit.label("最高分", 11, "muted"))
+		var lead_number := UiKit.label(Leaderboard.score_text(best_score) if best_score > 0 else "-", 30, "display")
 		lead_number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		lead_column.add_child(lead_number)
 		var top_level := Achievements.top_level()
@@ -3008,6 +3018,10 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 			# the column beside the 工牌.
 			grade.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 			lead_column.add_child(grade)
+		if longest > 0:
+			var lasted := UiKit.label(tr("最长存活 %s") % _clock_text(longest), 12, "strong")
+			lasted.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+			lead_column.add_child(lasted)
 		# Two by two, upright as wide as the column beside the 工牌 (about 215): a row of four
 		# across the page would leave each 67 inside, too narrow for 「123 小时 45 分」.
 		var totals := GridContainer.new()
@@ -3771,7 +3785,7 @@ func _history_row(entry: Dictionary, best: bool, on_profile: bool = false) -> Co
 	ending.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	ending.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	line.add_child(ending)
-	var look: Array = RunHistory.RESULTS.get(str(entry.get("result", "")), RunHistory.RESULTS["quit"])
+	var look: Array = RunHistory.ENDINGS[RunHistory.ending_of(str(entry.get("result", "")), float(entry.get("seconds", 0)))]
 	var pill := UiKit.panel(UiKit.box(look[1], Color.TRANSPARENT, 0, UiKit.PILL, Vector4(8, 0, 8, 1)))
 	pill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_END
@@ -3813,8 +3827,10 @@ func _history_details(entry: Dictionary) -> Control:
 	details.add_theme_constant_override("separation", 6)
 	var lines := PackedStringArray()
 	var killer := str(entry.get("killer", ""))
-	if entry.get("result", "") == "died" and Spawner.ENEMY_TYPES.has(killer):
-		lines.append(tr("被%s裁掉") % tr(Spawner.ENEMY_TYPES[killer]["name"]))
+	# Who ended it, for one that went down: down in 加班 too (0.12.1; missing in 0.12.0).
+	var ending := RunHistory.ending_of(str(entry.get("result", "")), float(entry.get("seconds", 0)))
+	if Spawner.ENEMY_TYPES.has(killer) and ShareCard.ended_down(ending):
+		lines.append((tr("加班时被%s放倒") if ending == "burned_out" else tr("被%s裁掉")) % tr(Spawner.ENEMY_TYPES[killer]["name"]))
 	if Rules.RULES.has(str(entry.get("rule", ""))):
 		lines.append(Rules.summary_text(str(entry.get("card", "")), str(entry.get("rule", ""))))
 	if not lines.is_empty():

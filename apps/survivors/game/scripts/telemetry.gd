@@ -95,6 +95,11 @@ extends RefCounted
 ##   is out of `parcels_dropped` (come down), not comparable with 0.4.5's; rooms and desks come on
 ##   the clock too (a room every 3 minutes from 2:45, a desk every 3 from 0:45; 2:30 and 1:00 until 0.10.7), so `rooms_won`,
 ##   `rooms_lost` and `desks` aren't either.
+##   From 0.12.1 (the five endings, RunHistory.ENDINGS): the pause screen's 早退 / 下班 ends the run on
+##   the result screen, `result` restart as its 重新开始 (and its 下班 before) gives, so `result` and
+##   `won` tell them apart: died + not won 被裁, died + won 累倒, restart + not won 早退, restart + won
+##   下班, full 通宵 (20:00, Game.MAX_SECONDS; `seconds` to 1200 at most). quit (the page closed) isn't
+##   one of them: 历史战绩 doesn't keep it.
 ##   From 0.12.0 (加班 past 10:00, the user: 十分钟后也不结束游戏，而是直接加大难度): the run goes on past 10:00
 ##   with every enemy's health and every hit on the player ×2, then ×1.15 more every 30 s, 1.25 times
 ##   the crowd and a double boss every two minutes (Spawner.overtime_times): `seconds` goes past 600
@@ -141,7 +146,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.12.0"
+const VERSION := "0.12.1"
 const TIMELINE_SECONDS := 30.0
 ## run_end's `fps_timeline` (0.5.12): the frames per second in each stretch this long of the run.
 const FPS_WINDOW_SECONDS := 30.0
@@ -389,8 +394,8 @@ func _summary(result: String) -> Dictionary:
 		# its `seconds` was the clear time; 0.3.29: 10:00 is the win, `seconds` how long it lasted).
 		"left_at_end": _game.left_at_end,
 		# Lasted ten minutes, as in every version (0.3.29–0.10.11 and since 0.12.0 the run then went
-		# on). 0.11.0 ended it there, with `result` full (the full hour 0.3.0–0.10.11, 30:00 since
-		# 0.12.0); the others are died, restart and quit.
+		# on). 0.11.0 ended it there, with `result` full (the full hour 0.3.0–0.10.11, 30:00 in 0.12.0,
+		# 20:00 since 0.12.1); the others are died, restart and quit.
 		"won": _game.lasted_shift(),
 		"mode": "endless" if _game.endless else "normal",
 		"job": player.job,

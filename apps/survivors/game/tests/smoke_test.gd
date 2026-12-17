@@ -80,6 +80,11 @@ var _started_usec := 0
 var _die_at := -1.0
 var _restart_at := -1.0
 var _restarts := 0
+## --clock-out-at=SECONDS (0.12.1): the pause screen's 早退 / 下班 pressed then; the run ends on the
+## result screen, as RunHistory.ENDINGS says (left_early before 10:00, clocked_out in 加班).
+var _clock_out_at := -1.0
+var _clock_out_frames := -1
+var _clock_out_problem := ""
 ## The run's weather and bosses as the restart came (0.4.3, 今日局): the fresh run must draw the same.
 var _plan_before_restart := ""
 ## --staff=COMPANY (0.10.0, with --board=company): that company's own list (厂内榜) on the 大厂 tab.
@@ -167,11 +172,17 @@ func _initialize() -> void:
 		Progress.set_stat("top_level", 52)
 		Progress.add_run("sample01", {"at": 1797300000, "day": 20801, "job": "coder", "result": "died", "seconds": 312, "score": 10240,
 			"level": 14, "kills": 420, "killer": "bug", "damage": [], "weapons": [], "passives": [], "evolved": []})
-		# Gone down in 加班 (0.12.0): its own pill.
+		# Gone down in 加班 (0.12.0): 累倒 since 0.12.1, its killer in the details.
 		Progress.add_run("sample02", {"at": 1797290000, "day": 20801, "job": "coder", "result": "overtime", "seconds": 694, "score": 123450,
 			"level": 52, "kills": 4321, "killer": "pie_boss", "damage": [], "weapons": [], "passives": [], "evolved": []})
+		# Left in 加班: 下班 (0.12.1).
 		Progress.add_run("sample03", {"at": 1797280000, "day": 20800, "job": "coder", "result": "quit", "seconds": 754,
 			"level": 31, "kills": 1820, "killer": "", "damage": [], "weapons": [], "passives": [], "evolved": []})
+		# The other two of 0.12.1's endings, for 历史战绩's page: left early, and out of time.
+		Progress.add_run("sample04", {"at": 1797270000, "day": 20800, "job": "coder", "result": "quit", "seconds": 205, "score": 6120,
+			"level": 9, "kills": 260, "killer": "bug", "damage": [], "weapons": [], "passives": [], "evolved": []})
+		Progress.add_run("sample05", {"at": 1797260000, "day": 20799, "job": "coder", "result": "full", "seconds": 1200, "score": 154210,
+			"level": 60, "kills": 9876, "killer": "", "damage": [], "weapons": [], "passives": [], "evolved": []})
 	for arg in OS.get_cmdline_user_args():
 		var value := arg.get_slice("=", 1)
 		if arg.begins_with("--seconds="):
@@ -186,6 +197,8 @@ func _initialize() -> void:
 			_die_at = float(value)
 		elif arg.begins_with("--restart-at="):
 			_restart_at = float(value)
+		elif arg.begins_with("--clock-out-at="):
+			_clock_out_at = float(value)
 		elif arg.begins_with("--pause-at="):
 			_pause_at = float(value)
 		elif arg.begins_with("--lang="):
@@ -286,6 +299,24 @@ func _process(_delta: float) -> bool:
 		print("[smoke] restarting at %.1fs" % _game.elapsed)
 		_plan_before_restart = _plan_text()
 		_game.restart()
+		return false
+	# 早退 / 下班 (0.12.1): pause, let the pause screen build, press the button it shows by then.
+	if _clock_out_at >= 0.0 and _clock_out_frames < 0 and _game.state == Game.State.PLAYING and _game.elapsed >= _clock_out_at:
+		_clock_out_frames = 0
+		_game.set_paused(true)
+		return false
+	if _clock_out_frames >= 0 and _game.state == Game.State.PAUSED:
+		_clock_out_frames += 1
+		if _clock_out_frames < 3:
+			return false
+		var label := "下班" if _game.lasted_shift() else "早退"
+		var button := _button_with(_game.hud._pause_holder, label)
+		if button == null:
+			_clock_out_problem = "no %s on the pause screen at %.1f s" % [label, _game.elapsed]
+			_game.clock_out()
+		else:
+			print("[smoke] pressing %s at %.1fs" % [label, _game.elapsed])
+			button.pressed.emit()
 		return false
 	match _game.state:
 		Game.State.TITLE:
@@ -654,6 +685,28 @@ func _report() -> int:
 	# The kill check above already covers the fresh run working after a restart.
 	if _restart_at >= 0.0 and _restarts == 0:
 		problems.append("restart never happened")
+	# How a run ends, by how and when (RunHistory.ENDINGS, 0.12.1), the kept ones from before too.
+	for case: Array in [["died", 300, "laid_off"], ["died", 700, "burned_out"], ["overtime", 650, "burned_out"], ["quit", 300, "left_early"],
+		["quit", 700, "clocked_out"], ["full", 600, "clocked_out"], ["full", Game.MAX_SECONDS, "all_nighter"], ["full", 3600, "all_nighter"], ["win", 700, "win"]]:
+		if RunHistory.ending_of(case[0], case[1]) != case[2]:
+			problems.append("%s at %d s reads %s, not %s" % [case[0], case[1], RunHistory.ending_of(case[0], case[1]), case[2]])
+	if _clock_out_at >= 0.0:
+		var due := "clocked_out" if _game.lasted_shift() else "left_early"
+		if _clock_out_problem != "":
+			problems.append(_clock_out_problem)
+		if _game.state != Game.State.ENDED or not _game.left_run or _game.ending() != due:
+			problems.append("clocked out at %.1f s: %s, left %s, %s" % [_clock_out_at, Game.State.keys()[_game.state], _game.left_run, _game.ending()])
+		else:
+			# On the result screen, its title saying so.
+			var prefix := tr("下班" if due == "clocked_out" else "早退") + " · "
+			var titled := _game.hud._end_holder.find_children("", "Label", true, false).any(func(label: Label) -> bool: return label.text.begins_with(prefix))
+			if not titled:
+				problems.append("the result screen has no %s title" % prefix)
+			# And 历史战绩 lists it so (a test run leaves no trace).
+			var kept: Dictionary = Progress.runs().get(_game.run_id, {})
+			if not TestMode.on and _game.elapsed >= RunHistory.MIN_SECONDS and (kept.get("result", "") != "quit"
+				or RunHistory.ending_of(kept.get("result", ""), float(kept.get("seconds", 0))) != due):
+				problems.append("the run kept as %s" % [kept])
 	# 今日局 (0.4.3): a run of the same day draws the same weather and bosses, and is the day's job.
 	if _restarts > 0 and Daily.seed_text() != "random" and _plan_text() != _plan_before_restart:
 		problems.append("the fresh run drew %s, the first %s" % [_plan_text(), _plan_before_restart])
@@ -853,6 +906,9 @@ func _report() -> int:
 func _outcome() -> String:
 	if _game.state != Game.State.ENDED:
 		return "timeout"
+	# Left from the pause screen (0.12.1).
+	if _game.left_run:
+		return _game.ending()
 	# Only MAX_SECONDS ends it by itself (Game.full_run, 0.12.0; ten minutes in 0.11.0, the full hour
 	# 0.3.0–0.10.11).
 	if _game.full_run():

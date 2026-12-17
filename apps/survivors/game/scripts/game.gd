@@ -37,10 +37,11 @@ enum State { TITLE, PLAYING, PAUSED, LEVEL_UP, ENDED }
 ## (下班, 加班 after); .78–0.3.28 nothing new came after it and the run was won when the last enemy left
 ## went down (a clear, timed for the board); until .77 it was won the moment the clock reached it.
 const SHIFT_SECONDS := 600.0
-## The longest a run can last (0.12.0): it ends by itself there, 下班了！ Out of reach in play, since
-## 加班 makes everything about 33 times tougher by 20:00; kept so that a run's length stays within
-## what the server takes (SCORE_MAX_MS, nakama/modules/survivors.lua).
-const MAX_SECONDS := 1800.0
+## The longest a run can last: it ends by itself there, 通宵 (RunHistory.ENDINGS). 20:00 since 0.12.1
+## (the user: 不用到 30，最多 20; 30:00 in 0.12.0), where 加班 has made everything about 33 times
+## tougher, past what anyone lasts. Within what the server takes (SCORE_MAX_MS, 30 minutes,
+## nakama/modules/survivors.lua).
+const MAX_SECONDS := 1200.0
 ## .78–0.3.28's 加班 (the user: 10:00 后所有怪加一下数值; 屏幕也可以变红之类的，提升紧张度), while clearing up
 ## after 10:00: every enemy faster each 30-second tier, all damage to the player ×1.5 then +0.3 a
 ## tier, bosses walking only BossKits.OVERTIME_WALK_SECONDS between attacks, speed caps rising late;
@@ -195,6 +196,8 @@ var score := 0
 var left_at_end := -1
 ## Past the ten minutes, in 加班 (0.12.0, _start_overtime).
 var overtime := false
+## Ended by the player, from the pause screen's 早退 / 下班 (clock_out, 0.12.1), not by going down.
+var left_run := false
 ## This run is 无尽模式 (ENDLESS_LINES), as last picked on the 出发 page.
 var endless := false
 ## The 出发 page's demo is playing (PREVIEW_CROWD); `_previewed` once it has, so 上班 starts afresh.
@@ -1452,8 +1455,17 @@ func set_endless(on: bool) -> void:
 	spawner.replan()
 
 
-## The result screen's 回主页 (换职业 until .46) and the pause screen's 下班: back to the title screen (to pick another
-## job or map), a run still going counted as given up.
+## The pause screen's 早退 (before the ten minutes are over) or 下班 (in 加班): the run ends there, on
+## the result screen like one that went down (0.12.1, the user: 所有下班都给结算页; straight back to
+## the title screen until then, as 回主页 still does).
+func clock_out() -> void:
+	if (state != State.PLAYING and state != State.PAUSED) or dying:
+		return
+	_end_run(true)
+
+
+## The result screen's 回主页 (换职业 until .46; the pause screen's 下班 until 0.12.1): back to the title
+## screen (to pick another job or map), a run still going counted as given up.
 func change_job() -> void:
 	_record_given_up()
 	achievements.finish()
@@ -1719,27 +1731,37 @@ func lasted_shift() -> bool:
 	return elapsed >= SHIFT_SECONDS
 
 
+## How this run ended, or would if it ended now (RunHistory.ENDINGS, 0.12.1): 被裁, 早退, 累倒, 下班 or
+## 通宵, by how it ended and whether it lasted the ten minutes.
+func ending() -> String:
+	return RunHistory.ending_of("quit" if left_run else "full" if full_run() else "died", elapsed)
+
+
 ## Whether this run lasted to MAX_SECONDS and so ended by itself, not by going down (0.12.0; the ten
 ## minutes in 0.11.0, the full hour 0.3.0–0.10.11).
 func full_run() -> bool:
 	return elapsed >= MAX_SECONDS
 
 
-func _end_run() -> void:
+## `left`: by the player (clock_out, 0.12.1), not by going down or running out its time.
+func _end_run(left := false) -> void:
 	if state == State.ENDED:
 		return
 	state = State.ENDED
+	left_run = left
 	# A run that lasted Leaderboard.MIN_SECONDS goes on the boards (the result screen sends it, and
 	# asks for a 昵称 first when there is none).
 	Leaderboard.record_run(self)
-	# One that went down in 加班 kept apart (0.12.0): 历史战绩 says so (RunHistory.RESULTS).
-	RunHistory.record(self, "full" if full_run() else "overtime" if lasted_shift() else "died")
+	# What 历史战绩 tells the endings apart by, with how long it lasted (RunHistory.ending_of): one that
+	# went down in 加班 kept apart since 0.12.0, as the 0.12.0 game shows it.
+	RunHistory.record(self, "quit" if left else "full" if full_run() else "overtime" if lasted_shift() else "died")
 	get_tree().paused = true
 	# Before the run's data goes out and the result screen is built: both list what it earned.
 	achievements.finish()
-	# Only MAX_SECONDS ends a run without going down (0.12.0; the ten minutes in 0.11.0, the full hour
-	# 0.3.0–0.10.11). The run's data tells one that went down in 加班 by `won`.
-	var result := "full" if full_run() else "died"
+	# Only MAX_SECONDS ends a run by itself (0.12.0; the ten minutes in 0.11.0, the full hour
+	# 0.3.0–0.10.11). One left from the pause screen says restart as before 0.12.1, when it went
+	# straight to the title screen; `won` tells each before the ten minutes from one after.
+	var result := "restart" if left else "full" if full_run() else "died"
 	telemetry.finish(result)
 	Sound.stop_music()
 	# The cheer for one that lasted the ten minutes, even if 加班 got it in the end.

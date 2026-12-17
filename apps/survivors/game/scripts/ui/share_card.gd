@@ -89,9 +89,14 @@ const KILLER_ROASTS := {
 }
 ## By how long the run lasted: under EARLY_SECONDS, short of the ten minutes, and all of them (with
 ## the lines for past twenty minutes 0.4.1–0.10.11 but the one about a whole night).
-const EARLY_ROASTS := ["试用期都没过", "入职第一天就被优化了"]
-const MIDDLE_ROASTS := ["项目黄了，但经验还在", "再融一轮，下次撑更久"]
+## 入职 %s就被裁了 says how long the run lasted (0.12.1, the user: 这里不用第一天，用具体时间; 入职第一天
+## 就被优化了 until then, which said 被优化 again under the headline 被优化了…).
+const EARLY_ROASTS := ["试用期都没过", "入职 %s就被裁了"]
+# 大厂 words since 0.12.1 (项目黄了 and 再融一轮 were the startup's, before the 大厂 rename).
+const MIDDLE_ROASTS := ["被裁了，但经验还在", "更新下简历，下次撑更久"]
 # Two lines named 上市敲钟 and the 10 minutes until 0.4.6 (the user: 10 min 这个也去掉吧 → 都推荐来).
+## A run left before the ten minutes were over (早退, 0.12.1).
+const LEFT_EARLY_ROASTS := ["早退一时爽，绩效火葬场", "工位还热着，人先溜了"]
 const FULL_ROASTS := ["熬到期权能卖了", "比大多数创业公司活得都久", "建议把这段写进简历", "老板都走了，你还在卷", "卷到最后的人，就是你"]
 const EARLY_SECONDS := 180.0
 ## The soco-st picture by how the run went (0.7.1, the user: 图都做; picture_for): the run so far
@@ -119,17 +124,18 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
 	var best := _best_weapon(game)
 	var killer := game.telemetry.last_hurt_by
-	# Lasted the ten minutes (0.12.0: going down in 加班 after, as a rule; the only run that didn't
-	# go down until then). `full` for one that ended by itself (Game.full_run).
+	# Lasted the ten minutes, whichever way it ended after (0.12.0); `ending` says which
+	# (RunHistory.ENDINGS, 0.12.1).
 	var survived := game.lasted_shift()
+	var ending := game.ending()
 	var standing := _company_standing(game, ongoing)
 	return {
-		"survived": survived, "full": game.full_run(), "day": game.run_day, "seconds": floori(game.elapsed), "job": game.player.job,
+		"survived": survived, "ending": ending, "day": game.run_day, "seconds": floori(game.elapsed), "job": game.player.job,
 		"level": game.level, "card": game.rules.card, "rule": game.rules.rule, "score": game.score, "kills": game.kills,
 		"best": best, "best_evolved": best != "" and game.upgrades.is_evolved(best),
 		"best_percent": roundi(100.0 * game.damage_by_source[best] / _total_damage(game)) if best != "" else 0,
 		"killer": killer, "picture": picture_for(game, ongoing),
-		"roast": ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game.elapsed, survived, killer),
+		"roast": ONGOING_ROASTS[randi() % ONGOING_ROASTS.size()] if ongoing else _roast(game.elapsed, survived, killer, ending),
 		"company": Companies.mine(), "company_rank": int(standing.get("rank", 0)),
 		# 0.10.2: the player's own place that day, and the run against the company's average.
 		"rank": _rank(game, ongoing), "company_players": int(standing.get("players", 0)),
@@ -254,10 +260,7 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	# The bell for a run that lasted its ten minutes; one that went down before goes without.
 	if survived and not ongoing:
 		headline.add_child(UiKit.icon("bell", 32 * SCALE))
-	# One that went down in 加班 (0.12.0) says how long it lasted there: 加班 2:34. 下班了！ is for one
-	# that ended by itself (`full`: its ten minutes in 0.11.0, which a kept one may be).
-	var headline_text := tr("还在搬砖…") if ongoing else tr("下班了！") if facts.get("full", false) \
-		else tr("加班 %s") % clock_text(maxi(0, int(facts["seconds"]) - int(Game.SHIFT_SECONDS))) if survived else tr("项目黄了…")
+	var headline_text := tr("还在搬砖…") if ongoing else headline_of(str(facts.get("ending", "laid_off")), int(facts["seconds"]))
 	# 32 until 0.10.2: the number under it is the card's headline now.
 	var headline_label := UiKit.label(headline_text, 24 * SCALE, "heavy")
 	headline_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -337,8 +340,9 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	var killer: String = facts["killer"]
 	if Spawner.ENEMY_TYPES.has(killer) and not ongoing:
 		column.add_child(UiKit.gap(8 * SCALE))
-		# 差点送走我的 only after a run that ended by itself: one that went down in 加班 has its 凶手.
-		column.add_child(_culprit(Spawner.ENEMY_TYPES[killer], facts.get("full", false)))
+		# 差点送走我的 after a run that didn't go down (left, or ran out its time): one that went down
+		# in 加班 has its 凶手 as any other.
+		column.add_child(_culprit(Spawner.ENEMY_TYPES[killer], not ended_down(str(facts.get("ending", "laid_off")))))
 
 	column.add_child(UiKit.gap(10 * SCALE))
 	var roast := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(14, 10, 14, 10) * SCALE))
@@ -409,7 +413,32 @@ static func grade(level: int) -> String:
 
 ## The soco-st picture for how the run went (PICTURES); the end screen shows it too.
 static func picture_for(game: Game, ongoing: bool = false) -> String:
-	return picture_of(game.lasted_shift(), game.telemetry.last_hurt_by, game.runs_before, ongoing)
+	# A run left early is tired, not beaten by whatever touched it last (0.12.1).
+	var killer := "" if game.ending() == "left_early" else game.telemetry.last_hurt_by
+	return picture_of(game.lasted_shift(), killer, game.runs_before, ongoing)
+
+
+## The card's headline for a run that ended (RunHistory.ENDINGS, 0.12.1): 被优化了… for one laid off
+## (the user: 被裁不是项目黄了吧 → 用被优化了吧; 项目黄了… from the startup days until then),
+## 早退了… for one left early, how long 加班 lasted for one down there (0.12.0: 加班 2:34), 下班了！
+## for one clocked out, 通宵了！ for one that ran out its time.
+static func headline_of(ending: String, seconds: int) -> String:
+	match ending:
+		"left_early":
+			return TranslationServer.translate("早退了…")
+		"burned_out":
+			return TranslationServer.translate("加班 %s") % clock_text(maxi(0, seconds - int(Game.SHIFT_SECONDS)))
+		"clocked_out", "win":
+			return TranslationServer.translate("下班了！")
+		"all_nighter":
+			return TranslationServer.translate("通宵了！")
+	return TranslationServer.translate("被优化了…")
+
+
+## Whether a run of `ending` went down (laid off, or down in 加班), so has a 凶手 rather than whoever
+## came closest.
+static func ended_down(ending: String) -> bool:
+	return ending == "laid_off" or ending == "burned_out"
 
 
 ## The same from a run's numbers (a kept run's card, RunHistory): `turn` picks among the kind's
@@ -497,7 +526,9 @@ static func _total_damage(game: Game) -> float:
 
 ## A boss's lines alone; a regular enemy's (0.5.11) together with the ones for how long the run went,
 ## since most runs end on the crowd and 试用期都没过 should still come up.
-static func _roast(elapsed: float, survived: bool, killer: String) -> String:
+static func _roast(elapsed: float, survived: bool, killer: String, ending: String = "") -> String:
+	if ending == "left_early":
+		return LEFT_EARLY_ROASTS[randi() % LEFT_EARLY_ROASTS.size()]
 	var lines: Array = EARLY_ROASTS
 	if survived:
 		lines = FULL_ROASTS
@@ -506,7 +537,15 @@ static func _roast(elapsed: float, survived: bool, killer: String) -> String:
 	if not survived and KILLER_ROASTS.has(killer):
 		var boss: bool = Spawner.ENEMY_TYPES.has(killer) and Spawner.ENEMY_TYPES[killer].get("elite", false)
 		lines = KILLER_ROASTS[killer] if boss else KILLER_ROASTS[killer] + lines
-	return lines[randi() % lines.size()]
+	var line: String = lines[randi() % lines.size()]
+	# One with the time in it comes out translated here (the card's tr finds no key for it after and
+	# leaves it as it is).
+	if line.contains("%s"):
+		var whole := floori(elapsed)
+		var lasted := TranslationServer.translate("%d 分 %d 秒") % [floori(whole / 60.0), whole % 60] if whole >= 60 \
+			else TranslationServer.translate("%d 秒") % whole
+		return TranslationServer.translate(line) % lasted
+	return line
 
 
 ## A fact on cream: a small caption over its value.
