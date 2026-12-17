@@ -91,8 +91,8 @@ count for that company and are further down. A run's answer says the player's pl
   survivors_board       {map, mode: "company_staff", company} -> {company, rank, avg_ms, players,
                         records: [{rank, user, name, ms, me, avatar}], me: {...} | nil}
 
-分数榜 from 0.11.0 (the user: 改成最多 10min，排行用分数，分数由击杀怪决定; 总榜改成历史最高): a run lasts ten
-minutes at most and is ranked by its score, what the enemies it killed are worth (the game counts
+分数榜 from 0.11.0 (the user: 改成最多 10min，排行用分数，分数由击杀怪决定; 总榜改成历史最高): a run lasted ten
+minutes at most (half an hour since 0.12.0's 加班, SCORE_MAX_MS) and is ranked by its score, what the enemies it killed are worth (the game counts
 it). Mode "score" has two boards a map: score_day_<map>, each player's best that day, started over
 at 00:00 UTC, and score_best_<map>, each player's best ever (mode "score_best" to read it). A run
 still counts from two minutes on and for the day it was started; one from the day before goes on
@@ -100,7 +100,8 @@ the best alone. The company a player's runs count for that day is kept in daily_
 daily_best did. The companies' and a company's own boards come from the score board when asked for
 with board = "score" (avg_score, top_score and score in place of avg_ms, top_ms and ms). The boards
 ranking how long (daily_, total_) stay for a page still on an older build, and are no longer shown.
-Deploy this before a 0.11.0 client: a server without mode "score" takes it as no mode.
+Deploy this before a 0.11.0 client: a server without mode "score" takes it as no mode; and before a
+0.12.0 one: a server from 0.11.0 turns down a run past ten minutes.
 
   survivors_submit      mode "score": {map, score, ms, job, run, day, company} -> {ok, rank, best_score,
                         total_rank, total_score, company, company_rank, company_avg_score,
@@ -183,10 +184,12 @@ local DAILY_BEST_TRIES = 3
 -- A 今日局 run counts from two minutes on, on both boards (0.4.3, the user: 卡一个最低门槛，低于的不计入;
 -- 2 分钟: the first boss comes then); the job boards' minute stays for clients before it.
 local DAILY_MIN_MS = 120000
--- A score run (0.11.0) lasts ten minutes at most (the game ends it there), and can't have made more
--- than this many points a second: everything that comes in ten minutes is worth about 85,000, 140 a
--- second, and the busiest stretch on a day with 30% more enemies about 300.
-local SCORE_MAX_MS = 600000
+-- A score run (0.11.0) lasts half an hour at most (the game's Game.MAX_SECONDS; since 0.12.0 the run
+-- goes on past ten minutes into 加班, far harder, and ends when the player goes down, within minutes;
+-- 0.11.0 ended it at ten), and can't have made more than this many points a second: everything that
+-- comes in ten minutes is worth about 85,000, 140 a second, and the busiest stretch on a day with 30%
+-- more enemies about 300.
+local SCORE_MAX_MS = 1800000
 local SCORE_PER_SECOND = 500
 
 -- 大厂榜 (0.9.0): the companies a player can be at, the game's ids (BayArea.BRANDS, and Companies.EXTRA's
