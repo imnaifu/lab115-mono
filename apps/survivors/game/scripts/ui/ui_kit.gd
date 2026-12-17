@@ -87,6 +87,15 @@ static func shrink_within(line: Label, max_width: float, smallest: int) -> void:
 		line.add_theme_font_size_override("font_size", maxi(smallest, floori(font_size * max_width / width)))
 
 
+## A multiplier as it reads after a ×: 2, 2.3, 2.6, 3 (no 3.0), whole from 10 on (0.12.0's 加班).
+static func times_text(times: float) -> String:
+	if times >= 10.0:
+		return str(roundi(times))
+	var tenths := roundi(times * 10.0)
+	var whole := floori(tenths / 10.0)
+	return str(whole) if tenths % 10 == 0 else "%d.%d" % [whole, tenths % 10]
+
+
 ## How wide `line`'s text draws on one line, translated as it will show; the widest of its lines
 ## when it has line breaks of its own.
 static func text_width(line: Label) -> float:

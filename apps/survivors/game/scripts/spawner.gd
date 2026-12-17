@@ -2,7 +2,7 @@ class_name Spawner
 extends RefCounted
 ## Decides what spawns and when: a steady trickle whose mix shifts over the run, plus
 ## scripted events at fixed times: enemy rings closing in, the map's weather, and a boss every
-## BOSS_EVERY from 2:00, singles but for the 8:00 one (BossKits.DOUBLE_ORDER).
+## BOSS_EVERY from 2:00, singles but for the 8:00 one (BossKits.DOUBLE_ORDER) and those in 加班.
 
 ## The most enemies out at once; past it the trickle waits (the scripted rings still come). The
 ## same on every device from 66 (the user: 手机电脑都最多 200); until then a computer allowed 260
@@ -29,12 +29,25 @@ const LATE_SPAWN_STEP := 0.5
 ## How much tougher every enemy gets a minute (.40: 0.2 until then; the user wanted it harder
 ## after .39 made it much easier). The first minute's Bug still takes two of a job weapon's 7s.
 const HP_PER_MINUTE := 0.25
-## A boss comes every this many seconds from the first of BossKits.SLOT_AT, as long as the run lasts
-## (Game.RUN_SECONDS, 0.11.0): four, at 2:00, 4:00, 6:00 and 8:00, as strong as their place in the run
-## (BossKits.strength) times the health of the moment, as every enemy. 0.3.29–0.10.11 they went on to
+## A boss comes every this many seconds from the first of BossKits.SLOT_AT, as long as the run lasts:
+## at 2:00, 4:00, 6:00 and 8:00, as strong as their place in the run (BossKits.strength) times the
+## health of the moment, as every enemy, and on in 加班 (0.12.0), all doubles there (10:00, 12:00…).
+## 0.11.0 ended the run at 10:00 (Game.SHIFT_SECONDS) after those four. 0.3.29–0.10.11 they went on to
 ## the full hour, and enemies' health climbed faster past 10:00, 20:00 and 30:00 (ENDLESS_HP_STEPS,
 ## 无尽模式's from 0.3.0).
 const BOSS_EVERY := 120.0
+## 加班 (0.12.0, the user: 十分钟后也不结束游戏，而是直接加大难度，很大的那种; picked B of three: ×1.5 then
+## +10% every 30 s, this, ×2 then +25% and 1.5 times the crowd): from Game.SHIFT_SECONDS every enemy's
+## health (hp_scale_at, bosses too) and every hit on the player (Game.hurt_player) at once
+## OVERTIME_JUMP times, and OVERTIME_GROWTH times more every OVERTIME_STEP_SECONDS, compounding
+## (overtime_times): ×2 at 10:00, ×2.6 at 11:00, ×3.5 at 12:00, ×4.6 at 13:00, ×33 at 20:00; the crowd OVERTIME_SPAWN
+## times as many (rate_at; MAX_ALIVE unchanged). By DESIGN.md 2.8's formula, set against 0.10.11's
+## 加班 (+25% health a minute on top from 10:00): −5.4 at 11:00, −8.1 at 12:00, far past what it was
+## fitted on, so it only says how much harder it is than A (−2.7, −4.3). No test bot run.
+const OVERTIME_JUMP := 2.0
+const OVERTIME_GROWTH := 1.15
+const OVERTIME_STEP_SECONDS := 30.0
+const OVERTIME_SPAWN := 1.25
 ## What killing one is worth (points_of, Game.score, 0.11.0): a regular enemy its `xp` times
 ## POINTS_PER_XP, so the harder to kill the more (10 for a 消息红点, 100 for a 周报), a boss by its kind.
 ## Not a point a kill (what 击杀 counts): a boss would be worth as much as a 消息红点, and the best
@@ -282,19 +295,22 @@ func _draw_weather() -> Dictionary:
 
 ## The run's `count` bosses in the order they come, drawn with the day's seed: singles, and a double
 ## at BossKits.DOUBLE_ORDER (0.11.0, the user: 只有八分钟是双技能; a single and a double in turn from
-## 0.8.9, 2:00 出单技能 boss，4:00 出双，6:00 出单，随机). Neither kind comes
+## 0.8.9, 2:00 出单技能 boss，4:00 出双，6:00 出单，随机) and for every one in 加班 (is_double_at, 0.12.0). Neither kind comes
 ## again till all eight of it have (nor the last of one round first in the next), and two singles
 ## in a row are never of the same attack kind (近战 / 定点 / 远程), so a run's singles differ. Until
 ## 0.8.9 (.99, the user picked boss 随机) each of the four slots drew from the five maps' line-ups,
 ## and every boss past 8:00 from all twenty, repeats and all.
+## 加班's (0.12.0) come from a stream of their own (Daily.stream), so the ten minutes' bosses and every
+## draw after them on spawn_rng (the crowd's mix) are what they were in 0.11.0, on any day.
 func _draw_bosses(count: int) -> Array[String]:
+	var overtime_rng := Daily.stream("overtime_bosses")
 	var bosses: Array[String] = []
 	var singles_left: Array = []
 	var doubles_left: Array = []
 	var last_single := ""
 	var last_double := ""
 	for order in count:
-		var double := order == BossKits.DOUBLE_ORDER
+		var double := is_double_at(order)
 		var left: Array = doubles_left if double else singles_left
 		if left.is_empty():
 			left.append_array(BossKits.DOUBLES if double else BossKits.SINGLES)
@@ -306,7 +322,8 @@ func _draw_bosses(count: int) -> Array[String]:
 			pool = left.filter(func(id: String) -> bool: return id != last)
 		if pool.is_empty():
 			pool = left
-		var pick: String = pool[_game.spawn_rng.randi() % pool.size()]
+		var rng := overtime_rng if _game.rules.boss_time(order) >= Game.SHIFT_SECONDS else _game.spawn_rng
+		var pick: String = pool[rng.randi() % pool.size()]
 		left.erase(pick)
 		if double:
 			last_double = pick
@@ -326,11 +343,12 @@ func spawn_rate() -> float:
 
 
 ## spawn_rate() `seconds` into a run on a map spawning `map_spawn` times as many (static so the
-## 官网 can chart it).
+## 官网 can chart it). OVERTIME_SPAWN times as many in 加班 (0.12.0).
 static func rate_at(seconds: float, map_spawn: float) -> float:
 	var steps := floorf(seconds / SPAWN_STEP_SECONDS)
 	var late_steps := maxf(0.0, steps - LATE_SPAWN_FROM / SPAWN_STEP_SECONDS)
-	return (SPAWN_START + SPAWN_STEP * (steps - late_steps) + LATE_SPAWN_STEP * late_steps) * map_spawn
+	var rate := (SPAWN_START + SPAWN_STEP * (steps - late_steps) + LATE_SPAWN_STEP * late_steps) * map_spawn
+	return rate * OVERTIME_SPAWN if seconds >= Game.SHIFT_SECONDS else rate
 
 
 ## Enemy HP multiplier so late enemies keep up with upgraded weapons: 1 + HP_PER_MINUTE a minute
@@ -340,9 +358,18 @@ func hp_scale() -> float:
 	return hp_scale_at(_game.elapsed, Maps.difficulty("hp"))
 
 
-## hp_scale() `seconds` into a run on a map whose enemies have `map_hp` times the health.
+## hp_scale() `seconds` into a run on a map whose enemies have `map_hp` times the health, times
+## 加班's (overtime_times, 0.12.0).
 static func hp_scale_at(seconds: float, map_hp: float) -> float:
-	return (1.0 + seconds / 60.0 * HP_PER_MINUTE) * map_hp
+	return (1.0 + seconds / 60.0 * HP_PER_MINUTE) * map_hp * overtime_times(seconds)
+
+
+## How much tougher 加班 makes every enemy and every hit on the player `seconds` into a run: 1 before
+## the ten minutes are over, then OVERTIME_JUMP, OVERTIME_GROWTH times more each OVERTIME_STEP_SECONDS.
+static func overtime_times(seconds: float) -> float:
+	if seconds < Game.SHIFT_SECONDS:
+		return 1.0
+	return OVERTIME_JUMP * pow(OVERTIME_GROWTH, floorf((seconds - Game.SHIFT_SECONDS) / OVERTIME_STEP_SECONDS))
 
 
 ## The points for killing a `type_name` (Game.score): see POINTS_PER_XP.
@@ -354,8 +381,11 @@ static func points_of(type_name: String) -> int:
 
 func tick(delta: float) -> void:
 	# Every event, bosses included, goes out on time. .3–.66 held a boss back while three were
-	# out (MAX_BOSSES_OUT); .67 took that out (the user: 场上最多三个限制去掉).
-	while _next_event < _events.size() and _game.elapsed >= _events[_next_event]["at"]:
+	# out (MAX_BOSSES_OUT); .67 took that out (the user: 场上最多三个限制去掉). Not while the game
+	# stands still (0.12.0, the user picked it): a cut-in can't play then, so
+	# the 10:00 boss, coming the frame 加班's cut-in starts, got a line only. Held, it comes the
+	# frame after, its own cut-in and all; the clock stood still meanwhile, so it is still on time.
+	while _next_event < _events.size() and _game.elapsed >= _events[_next_event]["at"] and not _game.is_frozen():
 		_run_event(_events[_next_event])
 		_next_event += 1
 
@@ -398,11 +428,18 @@ func seconds_to_next_boss() -> float:
 	return -1.0
 
 
-## The run's bosses, for the run's data: seconds and type, e.g. 120:deadline,480:pie_boss.
+## Whether the `order`-th boss of the run (0 at 2:00) is a double: the 8:00 one, and every one in
+## 加班 (0.12.0), whose bosses are its toughest.
+func is_double_at(order: int) -> bool:
+	return order == BossKits.DOUBLE_ORDER or _game.rules.boss_time(order) >= Game.SHIFT_SECONDS
+
+
+## The run's bosses, for the run's data: seconds and type, e.g. 120:deadline,480:pie_boss. Those of
+## the ten minutes only: 加班's (`extra`) are planned to MAX_SECONDS, far past where any run gets.
 func boss_rolls() -> String:
 	var parts := PackedStringArray()
 	for event in _events:
-		if event["kind"] == "elite":
+		if event["kind"] == "elite" and not event.get("extra", false):
 			parts.append("%d:%s" % [roundi(event["at"]), event["type"]])
 	return ",".join(parts)
 
@@ -425,15 +462,19 @@ func _plan_events() -> Array[Dictionary]:
 	events.append({"at": weather["at"], "kind": "map_event", "id": weather["id"], "seconds": weather["seconds"],
 		"count": 0, "text": weather["text"]})
 	# One every BOSS_EVERY from 2:00 until the run is over, each as strong as its place in the run
-	# (BossKits.strength, 0.8.9), at the day's rule's time (老板视察, Rules, 0.4.5). None at 10:00
-	# itself: the run ends there (0.11.0). 0.3.20 (the user: 不要叫首领，改成互联网词汇): 空降 for a boss.
+	# (BossKits.strength, 0.8.9), at the day's rule's time (老板视察, Rules, 0.4.5): on into 加班, 10:00
+	# included, to MAX_SECONDS (0.12.0; 0.11.0 ended the run at 10:00, with none then). 0.3.20 (the
+	# user: 不要叫首领，改成互联网词汇): 空降 for a boss.
 	var count := 0
-	while _game.rules.boss_time(count) < Game.RUN_SECONDS:
+	while _game.rules.boss_time(count) < Game.MAX_SECONDS:
 		count += 1
 	var bosses := _draw_bosses(count)
 	for order in count:
-		events.append({"at": _game.rules.boss_time(order), "kind": "elite", "type": bosses[order], "count": 1,
-			"stats": BossKits.strength(order), "text": "空降：%s"})
+		var at := _game.rules.boss_time(order)
+		events.append({"at": at, "kind": "elite", "type": bosses[order], "count": 1,
+			"stats": BossKits.strength(order, at >= Game.SHIFT_SECONDS), "text": "空降：%s",
+			# 加班's: not in the run's data (boss_rolls).
+			"extra": at >= Game.SHIFT_SECONDS})
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
 	return events
 

@@ -11,9 +11,10 @@ extends RefCounted
 ## minute (bots on .33's curve), which a run started late is levelled up to with random cards.
 ## The first four bosses' minutes (.45, BossKits.SLOT_AT: started there, it walks on at once; a
 ## single at 2:00, 4:00 and 6:00, a double at 8:00 since 0.11.0); .34-.44 had 0 / 3 / 5 / 7 / 9.
-## Six won't fit a phone's row.
-const START_MINUTES := [0, 2, 4, 6, 8]
-const LEVEL_AT_MINUTE := [1, 4, 8, 11, 15, 19, 23, 27, 31, 35]
+## And 10:00 since 0.12.0 (the user picked it, to try 加班 at once), at the level of the curve's +4
+## a minute; six fit a phone's row as bare minutes (Hud._test_row), not as 0:00.
+const START_MINUTES := [0, 2, 4, 6, 8, 10]
+const LEVEL_AT_MINUTE := [1, 4, 8, 11, 15, 19, 23, 27, 31, 35, 39]
 
 static var on := false
 static var start_minute := 0
@@ -33,6 +34,6 @@ static func check() -> void:
 		on = query is String and (query as String).contains("debug=1")
 
 
-## The level reached by `minute` (0-9), for a run started there.
+## The level reached by `minute` (0-10), for a run started there.
 static func level_at(minute: int) -> int:
 	return LEVEL_AT_MINUTE[clampi(minute, 0, LEVEL_AT_MINUTE.size() - 1)]

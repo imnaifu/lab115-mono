@@ -29,8 +29,9 @@ const SLOT_ROWS_MAX := 3
 ## The title screen's cast standing on a line: art, height, how high it hops from.
 const TITLE_SIZE := 44
 ## What the game is about, on home.
-## With what to do in it since 0.11.0 (the user: 目前看游戏确实没啥目标).
-const THEME_LINE := "在大厂撑 10 分钟，打 Bug、打老板，拿高分"
+## With what to do in it since 0.11.0 (the user: 目前看游戏确实没啥目标), and 加班 after the ten
+## minutes since 0.12.0.
+const THEME_LINE := "撑过 10 分钟还要加班，打 Bug、打老板，拿高分"
 ## The smallest a level-up card's name (17 upright) goes to share its row with the card's tags.
 const CARD_NAME_SMALLER := 15
 ## The logo's badge left of the name on the home screen (0.5.8): its height and the gap after it,
@@ -114,6 +115,13 @@ var _top_bar: Control
 var _xp_bar: ProgressBar
 var _level_label: Label
 var _time_label: Label
+## What follows the clock: / 10:00, then 加班 in red once the ten minutes are over (0.12.0), with how
+## much tougher it has made everything so far (加班 ×2.6, the user picked it, so the climb shows);
+## and the room as wide before the clock, which keeps it in the middle.
+var _shift_label: Label
+var _clock_balance: Control
+## The 加班 multiplier _shift_label shows (Spawner.overtime_times), 0 before 加班.
+var _shown_overtime_times := 0.0
 var _center_column: VBoxContainer
 var _next_boss_pill: Control
 var _next_boss_time: Label
@@ -358,6 +366,8 @@ func _process(delta: float) -> void:
 	# level-up panel says so, so there is no separate 晋升 banner any more.
 	_level_label.text = Maps.rank_of(game.level)
 	_time_label.text = _clock_text(game.elapsed)
+	if game.overtime:
+		_show_overtime_clock()
 	_score_label.text = Leaderboard.score_text(game.score)
 	_update_next_boss()
 	_update_ultimate()
@@ -659,20 +669,20 @@ func _build_top_bar() -> void:
 	clock_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_center_column.add_child(clock_row)
 	_time_label = UiKit.label("00:00", 24, "display")
-	var length_label := UiKit.label("/ " + _clock_text(Game.RUN_SECONDS), 12, "display")
+	_shift_label = UiKit.label("/ " + _clock_text(Game.SHIFT_SECONDS), 12, "display")
 	# As much room before the clock as the length takes after it: the clock stays in the middle, off
 	# the weapons' second row on a phone held upright.
-	var balance := Control.new()
-	balance.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	clock_row.add_child(balance)
+	_clock_balance = Control.new()
+	_clock_balance.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_row.add_child(_clock_balance)
 	clock_row.add_child(_time_label)
-	length_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	clock_row.add_child(length_label)
-	for clock_label: Label in [_time_label, length_label]:
+	_shift_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	clock_row.add_child(_shift_label)
+	for clock_label: Label in [_time_label, _shift_label]:
 		clock_label.add_theme_constant_override("outline_size", 7)
 		clock_label.add_theme_color_override("font_outline_color", Art.PAPER)
 		clock_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	balance.custom_minimum_size.x = length_label.get_minimum_size().x
+	_clock_balance.custom_minimum_size.x = _shift_label.get_minimum_size().x
 
 	# The next boss's countdown: a moment to get ready (Survivor.io shows one).
 	_next_boss_pill = UiKit.panel(UiKit.box(Art.PAPER, Art.BOSS_RED, UiKit.OUTLINE, UiKit.PILL, Vector4(8, 1, 8, 2)))
@@ -1527,9 +1537,10 @@ func _test_row() -> Control:
 	var label := UiKit.label("测试", 13, "strong", Art.BOSS_RED)
 	label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	row.add_child(label)
+	# Bare minutes: six of 0:00 don't fit a phone's row beside 无敌 (10:00 came in 0.12.0).
 	var minutes := []
 	for minute: int in TestMode.START_MINUTES:
-		minutes.append("%d:00" % minute)
+		minutes.append(str(minute))
 	var picker := UiKit.segmented(minutes, TestMode.START_MINUTES.find(TestMode.start_minute), func(index: int) -> void:
 		TestMode.start_minute = TestMode.START_MINUTES[index]
 		_show_title.call_deferred(), Art.PAPER_SUNK, 30.0)
@@ -2401,12 +2412,15 @@ func _show_end() -> void:
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.add_child(right)
 
-	# The score is the headline (0.11.0; how long it lasted 0.4.1–0.10.11), after 下班了！ for a run
-	# that lasted its ten minutes. No GAME OVER / FULL HOUR kicker over it since 0.5.3 (the user:
-	# 这个页面太多东西了): the title says the run is over.
+	# The score is the headline (0.11.0; how long it lasted 0.4.1–0.10.11), after how long a run that
+	# went down in 加班 lasted there (0.12.0: 加班 2:34), or 下班了！ for one that ended by itself (its
+	# ten minutes in 0.11.0, MAX_SECONDS since). No GAME OVER / FULL HOUR kicker over it since 0.5.3
+	# (the user: 这个页面太多东西了): the title says the run is over.
 	var title_text := tr("%s 分") % Leaderboard.score_text(game.score)
 	if game.full_run():
 		title_text = tr("下班了！") + " " + title_text
+	elif game.lasted_shift():
+		title_text = tr("加班 %s") % _clock_text(game.elapsed - Game.SHIFT_SECONDS) + " · " + title_text
 	var title := UiKit.label(title_text, 30, "heavy")
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2507,8 +2521,9 @@ func _show_end() -> void:
 	_fit_to_screen(_end_holder)
 
 
-## Who ended the run and how, on pink (or, after the ten minutes, who came closest), with the next
-## run's tip (_end_advice) under it when there is one (0.5.3; a card of its own until then).
+## Who ended the run and how, on pink (or, after one that ended by itself, who came closest), with
+## the next run's tip (_end_advice) under it when there is one (0.5.3; a card of its own until then).
+## One that went down in 加班 (0.12.0) has its 凶手 as any other.
 func _culprit_row(advice: Array) -> Control:
 	var survived := game.full_run()
 	var killer := game.telemetry.last_hurt_by
@@ -2564,7 +2579,8 @@ func _culprit_row(advice: Array) -> Control:
 ## live data's early deaths were mostly one-weapon builds). None when nothing in particular went
 ## wrong (0.5.3: the catch-all 差一点。试试多拿撸铁或降噪耳机 said little and took a card).
 func _end_advice() -> Array:
-	if game.full_run():
+	# Nothing after the ten minutes: going down in 加班 is how such a run ends (0.12.0).
+	if game.lasted_shift():
 		return []
 	var weapons := game.player.weapons.size()
 	if weapons <= 2:
@@ -4734,6 +4750,21 @@ func _board_line(record: Dictionary) -> Control:
 	row.add_child(points)
 	# 举报 (.78–.96) is gone with changing names (.97, the user: 去掉).
 	return strip
+
+
+## The ten minutes are over (0.12.0): the clock goes on counting, in red, with 加班 after it in place
+## of / 10:00, so the player sees at a glance the run is past its shift and harder for it.
+## Every frame in 加班, changing only as the multiplier goes up (every 30 seconds).
+func _show_overtime_clock() -> void:
+	var times := Spawner.overtime_times(game.elapsed)
+	if is_equal_approx(times, _shown_overtime_times):
+		return
+	if _shown_overtime_times == 0.0:
+		for clock_label: Label in [_time_label, _shift_label]:
+			clock_label.add_theme_color_override("font_color", Art.BOSS_RED)
+	_shown_overtime_times = times
+	_shift_label.text = "%s ×%s" % [tr("加班"), UiKit.times_text(times)]
+	_clock_balance.custom_minimum_size.x = _shift_label.get_minimum_size().x
 
 
 func _clock_text(seconds_elapsed: float) -> String:

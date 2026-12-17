@@ -375,9 +375,13 @@ def difficulty_section(data: dict) -> str:
     map_hp = data["maps"][0]["difficulty"]["hp"]
     map_hp_note = f"；表里是每分钟的倍率，地图本身还要再 ×{number(map_hp)}" if map_hp != 1.0 else ""
     hp_growth = "每分钟 +" + percent(pacing["hp_per_minute"])
+    # 加班 (0.12.0): the table's last columns are its first minutes.
+    overtime = data["overtime"]
+    overtime_note = (f"{clock(data['shift_seconds'])} 起加班：怪物生命和受到的伤害一下子 ×{number(overtime['jump'])}，"
+                     f"之后每 {number(overtime['step_seconds'])} 秒再 +{percent(overtime['growth'] - 1)}，刷怪 ×{number(overtime['spawn'])}。")
     curve_card = f"""<article class="card"><h3>怪越来越多、越来越抗打</h3>
 <div class="scroll"><table class="nums">{minute_rows}</table></div>
-<p class="muted">每秒刷怪每 30 秒多 0.225 只、8:00 起每 30 秒多 0.5 只，一档一档往上涨（表里是那一分钟开头那一档）。怪物生命{hp_growth}，boss 也一样{map_hp_note}。场上到了 {pacing['max_alive']} 只就先停刷。</p></article>"""
+<p class="muted">每秒刷怪每 30 秒多 0.225 只、8:00 起每 30 秒多 0.5 只，一档一档往上涨（表里是那一分钟开头那一档）。怪物生命{hp_growth}，boss 也一样{map_hp_note}。{overtime_note}场上到了 {pacing['max_alive']} 只就先停刷。</p></article>"""
 
     start, wave_rows = 0.0, []
     for wave in pacing["waves"]:
@@ -399,12 +403,12 @@ def difficulty_section(data: dict) -> str:
     slot_rows = "".join(slot_rows)
     boss_every = number(pacing["boss_every"] / 60)
     bosses_card = f"""<article class="card"><h3>boss 排期</h3>
-<p class="muted">2:00 起每 {boss_every} 分钟来一个 boss，一局 {len(pacing['boss_slots'])} 个：2:00、4:00、6:00 是单技能，8:00 是双技能（单技能 {pacing['singles']} 个、双技能 {pacing['doubles']} 个，见<a href="#bestiary">怪物图鉴</a>）。来哪个每天抽一次，同一天每局一样；一局里不重复，接连两个单技能的攻击类别也不一样。
-生命、伤害、经验看出场时间，不看是哪个 boss，再乘上那一刻的生命倍率。
+<p class="muted">2:00 起每 {boss_every} 分钟来一个 boss：2:00、4:00、6:00 是单技能，8:00 是双技能，{clock(data['shift_seconds'])} 起加班里每个都是双技能，一直来到倒下（单技能 {pacing['singles']} 个、双技能 {pacing['doubles']} 个，见<a href="#bestiary">怪物图鉴</a>）。来哪个每天抽一次，同一天每局一样；10 分钟里不重复，接连两个单技能的攻击类别也不一样。
+生命、伤害、经验看出场时间，不看是哪个 boss，再乘上那一刻的生命倍率；加班的 boss 和 8:00 那个一样，生命也乘上加班的倍率。
 boss 朝你走 {number(pacing['walk_seconds'])} 秒（在屏幕里才算），出一招，再走，一直循环。攻击只有三类：近战（它自己冲、扫、跳、砸）、定点（地上出红色区域，到时间炸）、远程（发子弹）。
 单技能 boss 只有一招；双技能 boss 两类两招轮流出，血掉到一半进二阶段：近战更宽更远、定点范围更大、远程更密。没打死的 boss 不会走，下一个照样到点来，场上的 boss 不限个数。</p>
 <div class="scroll"><table class="nums"><tr><th>时间</th><th>类型</th><th>出场生命</th><th>伤害</th><th>经验</th><th>分数</th></tr>{slot_rows}</table></div>
-<p class="muted">出场生命已经乘上那一刻的生命倍率和地图的倍率。伤害是碰到它的伤害，招式的伤害见<a href="#bestiary">怪物图鉴</a>。</p></article>"""
+<p class="muted">出场生命已经乘上那一刻的生命倍率和地图的倍率，表里列到加班的头两个。伤害是碰到它的伤害，招式的伤害见<a href="#bestiary">怪物图鉴</a>，加班时都还要乘上加班的倍率。</p></article>"""
     return section("difficulty", "难度", "一局越往后越难：怪越刷越多、越来越抗打，每两分钟来一个 boss。",
                    # One under the other, each the whole row (0.8.8, the user: 有些可以水平拉满，上下顺序
                    # 排列): side by side each was 1500 tall, the outer two mostly empty.
@@ -484,7 +488,7 @@ def maps_section(data: dict) -> str:
 <p class="muted">{esc(hard)} · 职级 {esc(game_map['rank_prefix'])}1、{esc(game_map['rank_prefix'])}2…</p>
 <p><b>分区</b>：{esc('、'.join(game_map['districts']))}</p>
 <div class="soco-set side">{soco("weather_wind", 38, "下班高峰")}{soco("weather_rain", 42, "茶水间漏水")}</div><p><b>突发事件</b>（{clock(event['at'])} 起，持续 {number(event['seconds'])} 秒，每天从 {len(data['weathers'])} 种里抽一种）：</p><ul>{weathers}</ul>
-<p><b>boss</b>：2:00 起每 2 分钟一个，前三个单技能、8:00 双技能（每天换），见<a href="#difficulty">boss 排期</a>和<a href="#bestiary">怪物图鉴</a></p>
+<p><b>boss</b>：2:00 起每 2 分钟一个，前三个单技能、8:00 和加班里的都是双技能（每天换），见<a href="#difficulty">boss 排期</a>和<a href="#bestiary">怪物图鉴</a></p>
 <p>{landmarks_link}<a href="#bestiary">怪物 ›</a></p></article>""")
     # Only 硅谷 is on offer since .99 (Maps.ORDER), so the text speaks of the one map and the
     # 还在装修 line goes when nothing is coming (Maps.COMING_SOON empty).
@@ -528,7 +532,7 @@ def bestiary_section(data: dict) -> str:
         panels.append(f'<div class="panel" data-panel="{index}"><div class="grid wide">{elites}</div></div>')
     total = sum(len(group["enemies"]) for group in groups)
     speeds = [job["speed"] for job in data["jobs"]]
-    return section("bestiary", "怪物图鉴", f"一共 {total} 种。boss 分单技能和双技能两类，2:00 起每 {number(data['pacing']['boss_every'] / 60)} 分钟来一个，前三个单技能、8:00 双技能（每天换），招式固定；生命和伤害看出场时间，见<a href=\"#difficulty\">boss 排期</a>。"
+    return section("bestiary", "怪物图鉴", f"一共 {total} 种。boss 分单技能和双技能两类，2:00 起每 {number(data['pacing']['boss_every'] / 60)} 分钟来一个，前三个单技能、8:00 和 10:00 起加班里的都是双技能（每天换），招式固定；生命和伤害看出场时间，见<a href=\"#difficulty\">boss 排期</a>。"
                    f"boss 的伤害还要减去你的护甲；距离是游戏里的像素，人物每秒走 {span(speeds)}。",
                    f'<h3 class="sub">小怪</h3><div class="grid">{mobs}</div><h3 class="sub">boss</h3><div class="tabs">{"".join(tabs)}</div>{"".join(panels)}',
                    soco("boss_pie_boss", 104, "老板") + soco("boss_ai", 104, "AI") + soco("boss_server_elite", 96, "服务器"))
@@ -559,7 +563,7 @@ def _boss_card(enemy: dict) -> str:
             ("二阶段", lines.get("phase2", "")), ("打死你", lines.get("kill", "")), ("被打死", lines.get("death", ""))]
     said_html = "".join(f"<li><span class=\"said\">{esc(when)}</span>「{esc(words)}」</li>" for when, words in said if words)
     # Which maps it comes on only while there's more than one (0.7.0: no map's name for the one).
-    where = ("双技能 · 8:00 出场" if enemy["double"] else "单技能 · 2:00、4:00、6:00 出场") + (
+    where = ("双技能 · 8:00、加班里出场" if enemy["double"] else "单技能 · 2:00、4:00、6:00 出场") + (
         f' · {esc("、".join(enemy["maps"]))}' if len(enemy["maps"]) > 1 else "")
     return f"""<article class="card boss"><div class="head">{art(enemy['art'], 64, enemy['name'])}<div><h3>{esc(enemy['name'])}</h3>
 <p class="muted">{where}</p></div></div><p>{esc(enemy['note'])}</p>
@@ -601,15 +605,17 @@ def faq_section(data: dict) -> str:
 def how_section(data: dict) -> str:
     mob_points = [enemy["points"] for group in data["enemy_groups"] for enemy in group["enemies"] if "boss" not in group["name"]]
     rows = "".join(f'<li><span class="at">{clock(e["at"])}</span>{esc(e["text"])}</li>' for e in data["events"])
-    # The run ends there (0.11.0).
-    rows += f'<li><span class="at">{clock(data["run_seconds"])}</span>下班，这局结束</li>'
+    # 加班 from there (0.12.0; the run ended there in 0.11.0).
+    overtime = data["overtime"]
+    rows += (f'<li><span class="at">{clock(data["shift_seconds"])}</span>加班：怪物生命和伤害 ×{number(overtime["jump"])}，'
+             f'之后每 {number(overtime["step_seconds"])} 秒再 +{percent(overtime["growth"] - 1)}；每 2 分钟一个双技能 boss，一直到倒下</li>')
     if len(data["jobs"]) == 1:
         board = "<li>排行榜：按分数排，撑过 2 分钟才上榜；每人留最好的一次，结算页写你的名次</li>"
     else:
         board = "<li>排行榜：都按分数排。今日榜每天清零，每人留当天最高的一次；总榜是每人的历史最高分；撑过 2 分钟才上榜。结算页写你在两个榜的名次；排行榜页还能看昨天的今日榜</li>"
     return section("how", "怎么玩", "", f"""<div class="grid wide how">
-<article class="card"><h3>10 分钟，比谁分高</h3><ul>
-<li>一局最多 {clock(data["run_seconds"])}，到点自动结束；中途倒下也算，分数照记</li>
+<article class="card"><h3>10 分钟 + 加班，比谁分高</h3><ul>
+<li>一局 {number(data["shift_seconds"] / 60)} 分钟，到点不结束、开始加班：怪一下子难打一倍、伤害翻倍，还越来越狠，一直打到倒下；什么时候倒下分数都照记</li>
 <li>分数只看打死了什么：小怪按难打程度 {min(mob_points)}–{max(mob_points)} 分，单技能 boss {data["boss_points"][0]:,} 分，双技能 boss {data["boss_points"][1]:,} 分，每种多少分见<a href="#bestiary">怪物图鉴</a></li>
 <li>武器全自动攻击，你只管走位</li>
 <li>打死的怪掉经验星星，走近才会吸过来</li>
@@ -618,7 +624,7 @@ def how_section(data: dict) -> str:
 <li>每两分钟来一个 boss，每天随机抽，打掉和升级一样选一张卡</li>
 <li>今日局：每天换一局，同一天每一局的职业、突发事件、boss 和规则卡都一样，升级卡每局都重新抽</li>
 <li>没有局外成长：同一天大家的开局都一样，比的是这一局怎么选</li>
-<li>越往后怪越多、越难打，也越值分：刷怪每 30 秒涨一档，8:00 起涨得快一倍多，不会突然跳；怪的生命每分钟 +25%；打满 10 分钟、分数到 1 万、3 万、6 万都有成就</li>
+<li>越往后怪越多、越难打，也越值分：刷怪每 30 秒涨一档，8:00 起涨得快一倍多，10 分钟里不会突然跳；怪的生命每分钟 +25%，加班后再翻倍往上涨；打满 10 分钟、分数到 1 万、3 万、6 万都有成就</li>
 {board}
 <li>只有一个模式</li></ul>
 <h3>操作</h3><ul><li>手机：按住屏幕任意处拖动</li><li>电脑：WASD 或方向键</li></ul></article>
@@ -747,9 +753,9 @@ def build(data: dict, art_dir: pathlib.Path) -> str:
     page = f"""<!doctype html>
 <html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>大厂幸存者 · Tech Survivors</title>
-<meta name="description" content="大厂幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，10 分钟里看你能拿多少分。职业、属性、武器、被动、升级、掉落、地图、难度和怪物图鉴。">
-<meta property="og:title" content="大厂幸存者 Tech Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，10 分钟里看你能拿多少分。打开网页就能玩。">
-<meta property="og:image" content="https://survivors.lab115.com/index.png"><meta property="og:url" content="https://survivors.lab115.com/guide/">
+<meta name="description" content="大厂幸存者：割草类 roguelike，躲开 Bug、会议和 Deadline，撑过 10 分钟还要加班，看你能拿多少分。职业、属性、武器、被动、升级、掉落、地图、难度和怪物图鉴。">
+<meta property="og:title" content="大厂幸存者 Tech Survivors"><meta property="og:description" content="躲开 Bug、会议和 Deadline，撑过 10 分钟还要加班，看你能拿多少分。打开网页就能玩。">
+<meta property="og:image" content="https://survivors.lab115.com/index.png?v=2"><meta property="og:url" content="https://survivors.lab115.com/guide/">
 <meta name="theme-color" content="#f7c948">
 <link rel="icon" href="/play/index.icon.png"><link rel="apple-touch-icon" href="/play/index.apple-touch-icon.png">
 <style>{STYLE}</style></head><body>
@@ -758,7 +764,7 @@ def build(data: dict, art_dir: pathlib.Path) -> str:
 <a class="play" href="{PLAY_URL}">开始玩</a></div></nav>
 <main><header class="hero"><div class="hero-art">{hero_arts}</div>
 <h1>{hero_logo}大厂幸存者</h1><div class="en">TECH SURVIVORS</div>
-<p class="tagline">躲开 Bug、会议和 Deadline，10 分钟里看你能拿多少分。<br>打开网页就能玩，手机单手、电脑键盘都行。</p>
+<p class="tagline">躲开 Bug、会议和 Deadline，撑过 10 分钟还要加班，看你能拿多少分。<br>打开网页就能玩，手机单手、电脑键盘都行。</p>
 <a class="btn primary" href="{PLAY_URL}">开始搬砖</a>
 <span class="version">版本 {esc(data['version'])} · 本页内容由游戏数据生成</span></header>
 {body}</main>

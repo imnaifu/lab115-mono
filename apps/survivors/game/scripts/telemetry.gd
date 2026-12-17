@@ -95,6 +95,11 @@ extends RefCounted
 ##   is out of `parcels_dropped` (come down), not comparable with 0.4.5's; rooms and desks come on
 ##   the clock too (a room every 3 minutes from 2:45, a desk every 3 from 0:45; 2:30 and 1:00 until 0.10.7), so `rooms_won`,
 ##   `rooms_lost` and `desks` aren't either.
+##   From 0.12.0 (加班 past 10:00, the user: 十分钟后也不结束游戏，而是直接加大难度): the run goes on past 10:00
+##   with every enemy's health and every hit on the player ×2, then ×1.15 more every 30 s, 1.25 times
+##   the crowd and a double boss every two minutes (Spawner.overtime_times): `seconds` goes past 600
+##   again (to 1800 at most, `result` full there, which no run reaches), a run that went down in 加班
+##   is `result` died with `won` true, and `bosses` still lists only the ten minutes' bosses.
 ##   From 0.11.0 (ten minutes at most, ranked by score): run_end has `score` (Game.score, the points of
 ##   everything killed); `seconds` stops at 600 and four bosses come in place of one every two
 ##   minutes (five under 老板视察), the 4:00 one a single now, and all but the 2:00 one with 1.2 times the health.
@@ -136,7 +141,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.11.0"
+const VERSION := "0.12.0"
 const TIMELINE_SECONDS := 30.0
 ## run_end's `fps_timeline` (0.5.12): the frames per second in each stretch this long of the run.
 const FPS_WINDOW_SECONDS := 30.0
@@ -383,10 +388,10 @@ func _summary(result: String) -> Dictionary:
 		# Enemies still up at 10:00, -1 for a run that ended before (.78–0.3.28: a win cleared them and
 		# its `seconds` was the clear time; 0.3.29: 10:00 is the win, `seconds` how long it lasted).
 		"left_at_end": _game.left_at_end,
-		# Lasted ten minutes, as in every version (0.3.29–0.10.11 the run then went on). Since 0.11.0
-		# it ends there, with `result` full (the full hour 0.3.0–0.10.11); the others are died,
-		# restart and quit.
-		"won": _game.full_run(),
+		# Lasted ten minutes, as in every version (0.3.29–0.10.11 and since 0.12.0 the run then went
+		# on). 0.11.0 ended it there, with `result` full (the full hour 0.3.0–0.10.11, 30:00 since
+		# 0.12.0); the others are died, restart and quit.
+		"won": _game.lasted_shift(),
 		"mode": "endless" if _game.endless else "normal",
 		"job": player.job,
 		"day": _game.run_day,

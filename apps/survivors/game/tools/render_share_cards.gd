@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders the 战绩图 (ShareCard) for a handful of made-up runs, to look at its layout without
 ## playing one to each ending: with and without a company, placed and not, alone at the company,
-## all ten minutes, a run still going, one kept from before 0.11.0 (no score), and the longest names in English. Writes share_<case>.png
+## all ten minutes, gone down in 加班 (0.12.0), in English too, a run still going, one kept from before 0.11.0 (no score), and the longest names in English. Writes share_<case>.png
 ## and prints each one's text (ShareCard.text_of). It sets text, which needs a renderer: run it on
 ## the virtual screen.
 ##
@@ -21,7 +21,11 @@ const CASES := [
 	["no_company", "zh", false, {"rank": 7}],
 	["plain", "zh", false, {}],
 	["no_score", "zh", false, {"score": -1}],
-	["full_run", "zh", false, {"survived": true, "score": 78540, "seconds": 600, "level": 40, "picture": "end_cheer", "roast": "卷到最后的人，就是你", "company": "bytehop", "company_rank": 1, "rank": 1, "company_players": 6, "company_delta": 41230}],
+	# A 0.11.0 run kept from when ten minutes ended it (`full`): 下班了！
+	["full_run", "zh", false, {"survived": true, "full": true, "score": 78540, "seconds": 600, "level": 40, "picture": "end_cheer", "roast": "卷到最后的人，就是你", "company": "bytehop", "company_rank": 1, "rank": 1, "company_players": 6, "company_delta": 41230}],
+	# Gone down in 加班 (0.12.0): 加班 2:34, the bell, and its 凶手.
+	["overtime", "zh", false, {"survived": true, "score": 84210, "seconds": 754, "level": 42, "killer": "pie_boss", "picture": "end_cheer", "roast": "老板都走了，你还在卷", "company": "bytehop", "company_rank": 1, "rank": 1, "company_players": 6, "company_delta": 46900}],
+	["overtime_english", "en", false, {"survived": true, "score": 84210, "seconds": 754, "level": 42, "killer": "pie_boss", "picture": "end_cheer", "roast": "老板都走了，你还在卷"}],
 	["ongoing", "zh", true, {"company": "bytehop", "picture": "end_working", "roast": "还在搬砖，你能拿多少分？"}],
 	["english", "en", false, {"job": "data_scientist", "level": 30, "company": "goggle", "company_rank": 12, "rank": 104, "staff_rank": 14, "company_players": 40, "score": 108540, "company_delta": -20480, "roast": "建议把这段写进简历"}],
 ]

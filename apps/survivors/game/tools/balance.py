@@ -58,7 +58,8 @@ def predict(stats: dict, job_avg: dict, pacing: dict, difficulty: dict, params: 
     """The pass rate for a player with `stats` (the dump's Player numbers, before the job's) on a map
     of `difficulty`, the jobs averaged."""
     p = params
-    last = pacing["minutes"][-1]
+    # The ten minutes' end without 加班's jump (0.12.0: the minutes table runs on into 加班).
+    last = pacing["shift_end"]
     enemy_hp = last["hp"] * difficulty["hp"] / p["ref_hp_at_10"]
     spawn = last["rate"] * difficulty["spawn"] / p["ref_spawn_at_10"]
     output = stats["might"] / stats["cooldown_scale"] / (enemy_hp * spawn ** p["s"])
@@ -78,7 +79,7 @@ def main(path: str) -> None:
     job_avg = {key: sum(job[key] for job in jobs) / len(jobs) for key in ("hp", "speed", "armor")}
     stats = data["stats"]
     pacing = data["pacing"]
-    print(f"version {data['version']}  ·  10:00 怪物生命 ×{pacing['minutes'][-1]['hp']}  刷怪 {pacing['minutes'][-1]['rate']}/秒")
+    print(f"version {data['version']}  ·  10:00 怪物生命 ×{pacing['shift_end']['hp']}  刷怪 {pacing['shift_end']['rate']}/秒")
     print("PARAMS " + ", ".join(f"{key}={value}" for key, value in PARAMS.items()))
     # One profile since 0.4.0: every run starts the same.
     print(f"\n{'地图':6}{'开局':>14}")

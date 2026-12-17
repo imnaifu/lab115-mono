@@ -25,15 +25,22 @@ signal death_started
 ## CHEST (the year-end bonus's dialog) and REVIVE (返聘's) went with them in 0.4.0.
 enum State { TITLE, PLAYING, PAUSED, LEVEL_UP, ENDED }
 
-## How long a run lasts at most (0.11.0, the user: 目前看游戏确实没啥目标，改成最多 10min，排行用分数，分数由
-## 击杀怪决定): it ends by itself there, 下班了！, and what counts is `score`, the points of everything
-## killed (Spawner.points_of). Going down earlier costs nothing but the time left to score in, and
-## lasting the ten minutes earns nothing by itself.
+## The ten-minute shift (0.11.0, the user: 目前看游戏确实没啥目标，改成最多 10min，排行用分数，分数由击杀怪决定):
+## what counts is `score`, the points of everything killed (Spawner.points_of). Going down earlier
+## costs nothing but the time left to score in, and lasting the ten minutes earns nothing by itself.
+## Since 0.12.0 (the user: 十分钟后也不结束游戏，而是直接加大难度，很大的那种) the run doesn't end there:
+## 加班 starts (_start_overtime), every enemy much tougher and every hit much harder, more so every
+## 30 seconds (Spawner.overtime_times), so the run goes on until the player goes down, within a few
+## minutes. 0.11.0 ended it there, 下班了！.
 ## 0.4.1–0.10.11 there was no such goal (the user then: 去掉 10min 的概念，撑的越久越好): a run went on to the
 ## full hour at most and the boards ranked how long. 0.3.29–0.4.0 it was won at 10:00 and went on
 ## (下班, 加班 after); .78–0.3.28 nothing new came after it and the run was won when the last enemy left
 ## went down (a clear, timed for the board); until .77 it was won the moment the clock reached it.
-const RUN_SECONDS := 600.0
+const SHIFT_SECONDS := 600.0
+## The longest a run can last (0.12.0): it ends by itself there, 下班了！ Out of reach in play, since
+## 加班 makes everything about 33 times tougher by 20:00; kept so that a run's length stays within
+## what the server takes (SCORE_MAX_MS, nakama/modules/survivors.lua).
+const MAX_SECONDS := 1800.0
 ## .78–0.3.28's 加班 (the user: 10:00 后所有怪加一下数值; 屏幕也可以变红之类的，提升紧张度), while clearing up
 ## after 10:00: every enemy faster each 30-second tier, all damage to the player ×1.5 then +0.3 a
 ## tier, bosses walking only BossKits.OVERTIME_WALK_SECONDS between attacks, speed caps rising late;
@@ -55,7 +62,7 @@ const ALLY_SEEK := 400.0
 ## user: 最多 60min 就好 → 60:00 自动结束), the server's longest.
 ## Since 0.3.29 (the user: 只留一个模式，无尽模式去掉，代码可以先留着) the 出发 page has no switch and every
 ## run is the one mode (`endless` stays false); its rules past 10:00 were every run's until 0.11.0
-## (RUN_SECONDS), and this code is left for the record.
+## (SHIFT_SECONDS), and this code is left for the record.
 ## The 出发 page's demo (0.2.1, the user: 选职业下面只用职业名和武器和数值，然后下面加个能动的动画，模拟用户
 ##在玩，要展示普通攻击和技能; picked 和局内一模一样的效果): while the page is up this very game plays
 ## on behind it (`previewing`, still the title state), shown in a small view of its world under the
@@ -186,6 +193,8 @@ var kills := 0
 var score := 0
 ## How many enemies were still up when the ten minutes ran out (-1 in a run that ended before).
 var left_at_end := -1
+## Past the ten minutes, in 加班 (0.12.0, _start_overtime).
+var overtime := false
 ## This run is 无尽模式 (ENDLESS_LINES), as last picked on the 出发 page.
 var endless := false
 ## The 出发 page's demo is playing (PREVIEW_CROWD); `_previewed` once it has, so 上班 starts afresh.
@@ -413,14 +422,16 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	_apply_daylight()
-	# A run goes on until the player goes down, or the ten minutes are over (0.11.0).
-	if elapsed >= RUN_SECONDS:
-		elapsed = RUN_SECONDS
-		left_at_end = hostile_count()
+	# A run goes on until the player goes down: past the ten minutes into 加班 (0.12.0; 0.11.0 ended
+	# it there), and to MAX_SECONDS at the very most.
+	if elapsed >= MAX_SECONDS:
+		elapsed = MAX_SECONDS
 		# Checked now, not at the next of its half-second checks: the run ends this frame.
 		achievements.tick(Achievements.CHECK_GAP)
 		_end_run()
 		return
+	if elapsed >= SHIFT_SECONDS and not overtime:
+		_start_overtime()
 	nap_left = maxf(0.0, nap_left - delta)
 	if not has_moved and player.velocity.length_squared() > 1.0:
 		has_moved = true
@@ -545,8 +556,9 @@ func hurt_player(amount: float, by: String, how: String = "contact") -> void:
 	telemetry.last_hurt_by = by
 	telemetry.last_hurt_how = how
 	var hp_before := player.hp
-	# OKR (0.4.5): a boss past its time hurts more.
-	player.take_damage(amount * rules.damage_times(by))
+	# OKR (0.4.5): a boss past its time hurts more. And 加班 (0.12.0) makes every hit harder, the crowd's
+	# and the bosses' alike, before the armour takes its share.
+	player.take_damage(amount * rules.damage_times(by) * Spawner.overtime_times(elapsed))
 	if player.hp < hp_before:
 		achievements.on_hurt()
 	# Crossing under LOW_HP_SHARE (still standing): a line about it (0.5.11).
@@ -777,6 +789,11 @@ func freeze(seconds: float, then: Callable) -> SceneTreeTimer:
 	var timer := get_tree().create_timer(seconds, false, false, true)
 	timer.timeout.connect(_thaw.bind(then))
 	return timer
+
+
+## Whether the game stands still for a cut-in, a 技能 or a corner (freeze), for what waits it out.
+func is_frozen() -> bool:
+	return _frozen
 
 
 func _thaw(then: Callable) -> void:
@@ -1678,9 +1695,34 @@ func _dismiss_ally(enemy: Enemy) -> void:
 	_corpses.append(enemy)
 
 
-## Whether this run lasted its ten minutes (RUN_SECONDS): it ended there by itself.
+## The ten minutes are over (0.12.0): 加班 starts. What was still up is counted, and lasting the ten
+## minutes is judged at this very moment, ahead of 加班's hits: the achievements (满血, 稳如老狗 go by
+## the health now) and the totals, saved at once so that a page closed in 加班 keeps them
+## (Achievements.reach_shift). Then a cut-in says how much harder it gets (a line at the top when
+## none can play), ahead of the 10:00 boss's, which says its name in a line then.
+func _start_overtime() -> void:
+	overtime = true
+	left_at_end = hostile_count()
+	achievements.tick(Achievements.CHECK_GAP)
+	achievements.reach_shift()
+	Sound.play("alarm")
+	# One line: the cut-in's band has room for its title and a line, not two.
+	var harder := tr("怪物生命、伤害 ×%s，每 %d 秒再 +%d%%") % [UiKit.times_text(Spawner.OVERTIME_JUMP), roundi(Spawner.OVERTIME_STEP_SECONDS),
+		roundi((Spawner.OVERTIME_GROWTH - 1.0) * 100.0)]
+	if not play_cut_in(Jobs.data(player.job)["art"], tr("加班！"), harder):
+		announce(tr("加班！") + harder)
+
+
+## Whether this run lasted its ten minutes (SHIFT_SECONDS), into 加班 (0.12.0; where it ended in
+## 0.11.0): what the achievements and totals for the ten minutes go by.
+func lasted_shift() -> bool:
+	return elapsed >= SHIFT_SECONDS
+
+
+## Whether this run lasted to MAX_SECONDS and so ended by itself, not by going down (0.12.0; the ten
+## minutes in 0.11.0, the full hour 0.3.0–0.10.11).
 func full_run() -> bool:
-	return elapsed >= RUN_SECONDS
+	return elapsed >= MAX_SECONDS
 
 
 func _end_run() -> void:
@@ -1690,15 +1732,18 @@ func _end_run() -> void:
 	# A run that lasted Leaderboard.MIN_SECONDS goes on the boards (the result screen sends it, and
 	# asks for a 昵称 first when there is none).
 	Leaderboard.record_run(self)
-	RunHistory.record(self, "full" if full_run() else "died")
+	# One that went down in 加班 kept apart (0.12.0): 历史战绩 says so (RunHistory.RESULTS).
+	RunHistory.record(self, "full" if full_run() else "overtime" if lasted_shift() else "died")
 	get_tree().paused = true
 	# Before the run's data goes out and the result screen is built: both list what it earned.
 	achievements.finish()
-	# A run that lasted its ten minutes ended there, not by going down (the full hour 0.3.0–0.10.11).
+	# Only MAX_SECONDS ends a run without going down (0.12.0; the ten minutes in 0.11.0, the full hour
+	# 0.3.0–0.10.11). The run's data tells one that went down in 加班 by `won`.
 	var result := "full" if full_run() else "died"
 	telemetry.finish(result)
 	Sound.stop_music()
-	Sound.play("win" if full_run() else "lose")
+	# The cheer for one that lasted the ten minutes, even if 加班 got it in the end.
+	Sound.play("win" if lasted_shift() else "lose")
 	run_ended.emit()
 
 

@@ -110,6 +110,8 @@ var _boss_hp_share := 1.0
 ## The boss attacks seen this run, by shape (Game.boss_move), and the bosses that reached their
 ## second phase: the report shows a double's both attacks coming and its phase two.
 var _boss_moves := {}
+## Every cut-in of the run: [art, the run's clock then] (0.12.0: the 10:00 boss's comes after 加班's).
+var _cut_ins := []
 var _summoned: Array[Enemy] = []
 var _from_minute := 0
 var _weather := false
@@ -165,8 +167,9 @@ func _initialize() -> void:
 		Progress.set_stat("top_level", 52)
 		Progress.add_run("sample01", {"at": 1797300000, "day": 20801, "job": "coder", "result": "died", "seconds": 312, "score": 10240,
 			"level": 14, "kills": 420, "killer": "bug", "damage": [], "weapons": [], "passives": [], "evolved": []})
-		Progress.add_run("sample02", {"at": 1797290000, "day": 20801, "job": "coder", "result": "full", "seconds": 600, "score": 123450,
-			"level": 52, "kills": 4321, "killer": "", "damage": [], "weapons": [], "passives": [], "evolved": []})
+		# Gone down in 加班 (0.12.0): its own pill.
+		Progress.add_run("sample02", {"at": 1797290000, "day": 20801, "job": "coder", "result": "overtime", "seconds": 694, "score": 123450,
+			"level": 52, "kills": 4321, "killer": "pie_boss", "damage": [], "weapons": [], "passives": [], "evolved": []})
 		Progress.add_run("sample03", {"at": 1797280000, "day": 20800, "job": "coder", "result": "quit", "seconds": 754,
 			"level": 31, "kills": 1820, "killer": "", "damage": [], "weapons": [], "passives": [], "evolved": []})
 	for arg in OS.get_cmdline_user_args():
@@ -379,6 +382,7 @@ func _process(_delta: float) -> bool:
 			if _from_minute > 0:
 				_game._fast_forward(_from_minute)
 			_game.boss_move.connect(func(form: String) -> void: _boss_moves[form] = _boss_moves.get(form, 0) + 1)
+			_game.cut_in.connect(func(art: String, _title: String, _line: String) -> void: _cut_ins.append([art, _game.elapsed]))
 			for i in _bosses.size():
 				var side := Vector2.from_angle(TAU * i / _bosses.size()) * 110.0
 				var boss := _game.spawn_enemy(_bosses[i], _game.player.position + side)
@@ -657,14 +661,30 @@ func _report() -> int:
 		problems.append("played as %s on a day of %s" % [_game.player.job, Daily.job()])
 	if _reroll_problem != "":
 		problems.append(_reroll_problem)
-	# The crowd's curve never jumps (0.4.6: no 1.5 times at 10:00, a steeper climb from 8:00): no
-	# 30-second step of the run adds more than LATE_SPAWN_STEP.
-	for step in range(1, int(Game.RUN_SECONDS / Spawner.SPAWN_STEP_SECONDS) + 1):
+	# The crowd's curve never jumps in the ten minutes (0.4.6: no 1.5 times at 10:00, a steeper climb
+	# from 8:00): no 30-second step of them adds more than LATE_SPAWN_STEP.
+	for step in range(1, int(Game.SHIFT_SECONDS / Spawner.SPAWN_STEP_SECONDS)):
 		var at := step * Spawner.SPAWN_STEP_SECONDS
 		var rise := Spawner.rate_at(at, 1.0) - Spawner.rate_at(at - Spawner.SPAWN_STEP_SECONDS, 1.0)
 		if rise > Spawner.LATE_SPAWN_STEP + 0.001:
 			problems.append("the crowd jumps by %.2f a second at %.0f s" % [rise, at])
 			break
+	# 加班 (0.12.0) is the jump: nothing before 10:00, then OVERTIME_JUMP times the health and hits
+	# and OVERTIME_SPAWN times the crowd, OVERTIME_GROWTH times more every OVERTIME_STEP_SECONDS.
+	var shift := Game.SHIFT_SECONDS
+	var plain_rate := Spawner.SPAWN_START + Spawner.SPAWN_STEP * Spawner.LATE_SPAWN_FROM / Spawner.SPAWN_STEP_SECONDS \
+		+ Spawner.LATE_SPAWN_STEP * (shift - Spawner.LATE_SPAWN_FROM) / Spawner.SPAWN_STEP_SECONDS
+	if Spawner.overtime_times(shift - 0.1) != 1.0 or not is_equal_approx(Spawner.overtime_times(shift), Spawner.OVERTIME_JUMP) \
+		or not is_equal_approx(Spawner.overtime_times(shift + Spawner.OVERTIME_STEP_SECONDS * 2.0), Spawner.OVERTIME_JUMP * pow(Spawner.OVERTIME_GROWTH, 2.0)):
+		problems.append("加班 is ×%.2f / ×%.2f / ×%.2f at 9:59.9, 10:00, 11:00" % [Spawner.overtime_times(shift - 0.1),
+			Spawner.overtime_times(shift), Spawner.overtime_times(shift + Spawner.OVERTIME_STEP_SECONDS * 2.0)])
+	# How the multiplier reads after a × (the cut-in, the clock's 加班 ×2.6).
+	for pair: Array in [[2.0, "2"], [2.3, "2.3"], [2.645, "2.6"], [3.0417, "3"], [9.96, "10"], [10.7, "11"]]:
+		if UiKit.times_text(pair[0]) != pair[1]:
+			problems.append("×%s reads ×%s, not ×%s" % [pair[0], UiKit.times_text(pair[0]), pair[1]])
+	if not is_equal_approx(Spawner.hp_scale_at(shift, 1.0), (1.0 + shift / 60.0 * Spawner.HP_PER_MINUTE) * Spawner.OVERTIME_JUMP) \
+		or not is_equal_approx(Spawner.rate_at(shift, 1.0), plain_rate * Spawner.OVERTIME_SPAWN):
+		problems.append("at 10:00 health ×%.2f and %.2f a second" % [Spawner.hp_scale_at(shift, 1.0), Spawner.rate_at(shift, 1.0)])
 	# 拆快递, 会议之王 and 午休达人 count over all runs (0.4.7): the run's share goes into the saved
 	# totals when it ends (finished here when the test ran out of time rather than the run), and the
 	# 成就 page shows how far along each is.
@@ -713,17 +733,35 @@ func _report() -> int:
 		problems.append("%d points for %d kills in %.0f s" % [_game.score, _game.kills, _game.elapsed])
 	if Achievements.best_score() < _game.score:
 		problems.append("best score %d with %d this run" % [Achievements.best_score(), _game.score])
-	# Ten minutes and the run is over by itself (0.11.0): 打满, with 敲钟上市 and no job opened by it
-	# (Jobs.OPEN).
-	if _game.elapsed > Game.RUN_SECONDS + 1.0:
+	# Ten minutes and the run goes on into 加班 (0.12.0; 0.11.0 ended it there), to MAX_SECONDS at
+	# most: 敲钟上市 and the ten minutes' totals in at 10:00, and no job opened by it (Jobs.OPEN).
+	if _game.elapsed > Game.MAX_SECONDS + 1.0:
 		problems.append("the run went on to %.1f s" % _game.elapsed)
-	if _game.full_run() != (_game.elapsed >= Game.RUN_SECONDS):
-		problems.append("full_run is %s at %.1f s" % [_game.full_run(), _game.elapsed])
-	if _game.full_run():
-		if _game.state != Game.State.ENDED:
-			problems.append("ten minutes up and the run not ended")
+	if _game.lasted_shift() != (_game.elapsed >= Game.SHIFT_SECONDS) or _game.full_run() != (_game.elapsed >= Game.MAX_SECONDS):
+		problems.append("lasted_shift %s, full_run %s at %.1f s" % [_game.lasted_shift(), _game.full_run(), _game.elapsed])
+	if _game.lasted_shift():
+		if not _game.overtime or _game.left_at_end < 0:
+			problems.append("ten minutes up and no 加班 (left at the end %d)" % _game.left_at_end)
+		if not _game.achievements._shift_counted:
+			problems.append("ten minutes and their totals not in")
 		if not Progress.has_achievement("ipo"):
 			problems.append("ten minutes and no 敲钟上市")
+		# 加班's achievements by how long it lasted, and the clock saying how tough it is so far.
+		for id: String in Achievements.OVERTIME_AT:
+			if _game.elapsed - Game.SHIFT_SECONDS >= Achievements.OVERTIME_AT[id] + Achievements.CHECK_GAP and not Progress.has_achievement(id):
+				problems.append("%.0f s of 加班 and no %s" % [_game.elapsed - Game.SHIFT_SECONDS, id])
+		if not _game.hud._shift_label.text.begins_with(tr("加班") + " ×"):
+			problems.append("加班 and the clock says %s" % _game.hud._shift_label.text)
+		# The 10:00 boss with its own cut-in, after 加班's (its event held while the game stood still).
+		var shift_cut_ins := _cut_ins.filter(func(entry: Array) -> bool: return entry[1] >= Game.SHIFT_SECONDS and entry[1] < Game.SHIFT_SECONDS + 2.0)
+		print("[smoke] cut-ins from 10:00: %s" % ", ".join(shift_cut_ins.map(func(entry: Array) -> String: return "%s@%.2f" % entry)))
+		if _game.elapsed >= Game.SHIFT_SECONDS + 2.0:
+			for event: Dictionary in _game.spawner._events:
+				if event["kind"] != "elite" or not is_equal_approx(event["at"], Game.SHIFT_SECONDS):
+					continue
+				var art: String = Spawner.ENEMY_TYPES[event["type"]]["art"]
+				if not _cut_ins.any(func(entry: Array) -> bool: return entry[0] == art and entry[1] >= Game.SHIFT_SECONDS):
+					problems.append("the 10:00 boss (%s) came without its cut-in" % event["type"])
 		if not TestMode.on and Jobs.open_jobs() != Jobs.OPEN:
 			problems.append("ten minutes and jobs open beyond Jobs.OPEN: %s" % [Jobs.open_jobs()])
 		# Every boss planned came (a run started later skipped the ones before).
@@ -766,24 +804,31 @@ func _report() -> int:
 	if not weathers.has(_game.spawner.weather["id"]):
 		problems.append("weather %s isn't any map's" % _game.spawner.weather["id"])
 	# The run's bosses (0.8.9): one every 2 minutes at the day's rule's times (老板视察) while the run
-	# lasts, singles but for the 8:00 one (0.11.0), each as strong as its place (BossKits.strength),
-	# none twice, no two singles in a row of the same attack kind.
+	# lasts, to MAX_SECONDS (0.12.0), singles but for the 8:00 one (0.11.0) and those in 加班, each as
+	# strong as its place (BossKits.strength; 加班's as the 8:00 one), none twice in the ten minutes,
+	# never the same as the last of its kind, no two singles in a row of the same attack kind.
 	var planned: Array = _game.spawner._events.filter(func(event: Dictionary) -> bool: return event["kind"] == "elite")
 	var order_text := PackedStringArray()
-	if _game.rules.boss_time(planned.size()) < Game.RUN_SECONDS or _game.rules.boss_time(planned.size() - 1) >= Game.RUN_SECONDS:
-		problems.append("%d bosses planned for ten minutes" % planned.size())
+	if _game.rules.boss_time(planned.size()) < Game.MAX_SECONDS or _game.rules.boss_time(planned.size() - 1) >= Game.MAX_SECONDS:
+		problems.append("%d bosses planned to %.0f s" % [planned.size(), Game.MAX_SECONDS])
 	var last_single := ""
+	var last_double := ""
 	for order in planned.size():
 		var event: Dictionary = planned[order]
+		var in_overtime: bool = event["at"] >= Game.SHIFT_SECONDS
 		order_text.append(event["type"])
 		if not is_equal_approx(event["at"], _game.rules.boss_time(order)):
 			problems.append("boss %d at %.0f s, not %.0f" % [order, event["at"], _game.rules.boss_time(order)])
-		if BossKits.is_double(event["type"]) != (order == BossKits.DOUBLE_ORDER):
+		if BossKits.is_double(event["type"]) != (order == BossKits.DOUBLE_ORDER or in_overtime):
 			problems.append("boss %d (%s) is the wrong kind" % [order, event["type"]])
-		if event.get("stats", {}) != BossKits.strength(order):
+		if event.get("stats", {}) != BossKits.strength(order, in_overtime) or event.get("extra", false) != in_overtime:
 			problems.append("boss %d (%s) isn't as strong as its place" % [order, event["type"]])
-		if order_text.slice(0, order).has(event["type"]):
+		if not in_overtime and order_text.slice(0, order).has(event["type"]):
 			problems.append("boss %s comes twice" % event["type"])
+		if BossKits.is_double(event["type"]):
+			if event["type"] == last_double:
+				problems.append("double %s twice in a row" % event["type"])
+			last_double = event["type"]
 		if not BossKits.is_double(event["type"]):
 			if last_single != "" and BossKits.kind_of(event["type"]) == BossKits.kind_of(last_single):
 				problems.append("two %s singles in a row (%s, %s)" % [BossKits.kind_of(event["type"]), last_single, event["type"]])
@@ -808,11 +853,13 @@ func _report() -> int:
 func _outcome() -> String:
 	if _game.state != Game.State.ENDED:
 		return "timeout"
-	# Ten minutes end it by themselves (Game.full_run, 0.11.0; the full hour 0.3.0–0.10.11).
+	# Only MAX_SECONDS ends it by itself (Game.full_run, 0.12.0; ten minutes in 0.11.0, the full hour
+	# 0.3.0–0.10.11).
 	if _game.full_run():
 		return "full_run"
-	# Every other run ends going down since 0.4.1 ("victory" for one past 10:00 0.3.29–0.4.0).
-	return "died"
+	# Every other run ends going down since 0.4.1 ("victory" for one past 10:00 0.3.29–0.4.0), in 加班
+	# or before it (0.12.0).
+	return "overtime" if _game.lasted_shift() else "died"
 
 
 ## The words on every button under `root`, as set (before translation).

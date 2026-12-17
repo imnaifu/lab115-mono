@@ -25,7 +25,7 @@ const CAST := [
 const OFFICES := [[100, Vector2(66, 330), true], [100, Vector2(536, 330), false]]
 const BADGE_HEIGHT := 176
 const TITLE_SIZE := 64
-const TAGLINE := "躲开 Bug、会议和 Deadline，看你能撑多久"
+const TAGLINE := "躲开 Bug、会议和 Deadline，加班也要拿高分"
 ## The band the badge and the name are centred in, clear of the cast.
 const BRAND_TOP := 26
 const BRAND_HEIGHT := 200

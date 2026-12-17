@@ -11,9 +11,10 @@
 			tip: '小贴士',
 			booting: '下载完了，正在开机…',
 			// Kept to what the game has now (0.4.2): no 打卡, 培训, 年终奖 or 无尽模式 since 0.4.0 and
-			// no clear since 0.4.1; ten minutes and a score since 0.11.0.
+			// no clear since 0.4.1; ten minutes and a score since 0.11.0, 加班 after them since 0.12.0.
 			tips: [
 				'一局 10 分钟，打死的怪越难打，分越高',
+				'10 分钟后不结束，开始加班：怪更硬、打人更疼，能多拿一分是一分',
 				'武器全自动攻击，你只管走位',
 				'技能靠击杀充能，充满了点右上角就能放',
 				'每两分钟来一个 boss，打掉有 1000 分起，还能选一张卡',
@@ -34,6 +35,7 @@
 			booting: 'Downloaded. Booting up…',
 			tips: [
 				'A run is 10 minutes; the tougher the enemy, the more points',
+				'Past 10 minutes comes overtime: tougher enemies, harder hits, every point counts',
 				'Weapons fire on their own; you just move',
 				'Kills charge your skill; tap the button top right when it\'s full',
 				'A boss every two minutes: 1,000 points or more, and a card to pick',

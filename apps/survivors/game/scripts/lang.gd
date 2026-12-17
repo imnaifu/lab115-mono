@@ -11,7 +11,7 @@ const LANGUAGES := ["zh", "en"]
 const EN := {
 	# Title and HUD
 	"大厂幸存者": "Tech Survivors",
-	"在大厂撑 10 分钟，打 Bug、打老板，拿高分": "10 minutes in big tech: beat bugs, score high",
+	"撑过 10 分钟还要加班，打 Bug、打老板，拿高分": "10 min, then overtime: beat bugs, score high",
 	"开始搬砖": "Clock In",
 	"设置": "Settings",
 	"按数字键或点卡片选择": "Press a number key or tap a card",
@@ -1435,6 +1435,14 @@ const EN := {
 	"0.4.0 起重新开榜。按撑了多久排，越久越前；撑过 1 分钟就上榜。每人留最好的一次": "Fresh boards since 0.4.0. Ranked by how long you lasted, longest first; a minute gets you on the board. Each player's best run counts",
 	"比谁撑得久": "Who lasts longest",
 	"%s 分": "%s pts",
+	# 加班 past 10:00 (0.12.0)
+	"加班！": "Overtime!",
+	"怪物生命、伤害 ×%s，每 %d 秒再 +%d%%": "HP & damage ×%s, per %d s +%d%%",
+	"加班 %s": "Overtime %s",
+	"自愿加班": "Voluntary Overtime",
+	"加班撑过 1 分钟": "Last 1 minute of overtime",
+	"最后一个走": "Last One Out",
+	"加班撑过 3 分钟": "Last 3 minutes of overtime",
 	# 0.4.3: 今日局 (the day's seed and job), the day's board and the total, two minutes to count
 	"%d 月 %d 日": "%d/%d",
 	"%s 的今日局": "Daily run · %s",

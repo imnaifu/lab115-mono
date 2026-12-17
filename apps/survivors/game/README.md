@@ -1,6 +1,6 @@
 # survivors
 
-大厂幸存者（Tech Survivors，`0.7.0` 起；`0.4.2`–`0.6.x` 和 `.18` 以前叫「硅谷幸存者」Silicon Valley Survivors，`.19`–`0.4.1` 叫「大厂幸存者」Big Tech Survivors；`project.godot` 的 `config/name` 一直是「硅谷幸存者」，存档目录按它定，别改）—— Godot 4 做的割草类 roguelike（Vampire Survivors 风）。武器全自动攻击，你只管走位、捡经验、升级三选一，躲开 Bug、会议和 Deadline，一局最多 10 分钟，比打怪拿的分（`0.11.0` 起；`0.4.1`–`0.10.11` 没有时限、比撑多久）。中英双语，电脑和手机（触屏摇杆）都能玩。
+大厂幸存者（Tech Survivors，`0.7.0` 起；`0.4.2`–`0.6.x` 和 `.18` 以前叫「硅谷幸存者」Silicon Valley Survivors，`.19`–`0.4.1` 叫「大厂幸存者」Big Tech Survivors；`project.godot` 的 `config/name` 一直是「硅谷幸存者」，存档目录按它定，别改）—— Godot 4 做的割草类 roguelike（Vampire Survivors 风）。武器全自动攻击，你只管走位、捡经验、升级三选一，躲开 Bug、会议和 Deadline，比打怪拿的分：一局 10 分钟，到点不结束、进入难得多的加班，打到倒下为止（`0.12.0` 起；`0.11.0` 到 10 分钟就结束，`0.4.1`–`0.10.11` 没有时限、比撑多久）。中英双语，电脑和手机（触屏摇杆）都能玩。
 
 线上：<https://survivors.lab115.com>。这个目录是游戏的 Godot 工程；上一级 `apps/survivors/` 的 Dockerfile 在部署时从这里导出 Web 版并用 nginx 提供（见那里的 README）。
 
@@ -126,9 +126,10 @@ assets/avatar-parts/   # 拼头像的部件（0.8.0，notion-avatar 的 Noto 风
 线上每一局都会匿名上报到自建的 Umami（stats.lab115.com，和 daily 共用一个实例），用来看难度和平衡：
 - `game_ready`：每次打开页面、开始画面出来时发一次，带 `load_ms`（从开始加载页面算起的毫秒数）。有浏览量没有它的，就是加载时流失的人；`.30` 起还带 `from`、`runs_before`、`lang`，好按来源和新老玩家看谁在开始画面就走了。
 - `run_start`：职业（`job`）、设备（手机 / 电脑）、屏幕尺寸、横竖屏、语言、陀螺仪（`0.8.10` 起不带）/ 音效 / 音乐开关、这台设备之前玩过几局、`from`（链接上的 `?from=`，战绩图二维码带进来的是 `share`），页面打开后的第一局还带 `page_ms`（开局时距离打开页面多久）；`.19` 起带 `stamps`、`achievements`（这台设备打过几个卡、拿了几个成就：打卡有永久加成，比强度时要按它分开看），`.20` 起带 `map`（`sv` 硅谷 / `bj` 北京），`.28` 起带 `cloud`（这台设备云存档的状态：`synced` / `offline` / `connecting` / `disabled` / `off`，用来看微信等内置浏览器里连不连得上；不带账号），`.30` 起带 `page_run`（这一局是这次打开页面的第几局，2 以上就是「再来一局」）。
-- `run_end`：职业（`job`）、结局（`died` / `full` 打满 10 分钟（`0.11.0` 前是撑满 60 分钟）/ `win`（`0.3.29`–`0.4.0`：撑过 10:00 后倒下）/ `restart` 从暂停页重开或结算页回主页（`.46` 前叫换职业） / `quit` 中途关页面）、存活秒数、等级、击杀、最后伤到玩家的怪（死了就是凶手）和那一下是怎么打中的（`killer_how`：contact / charge / bullet / pie）、武器和被动等级、进化了的武器（`evolved`）、各武器伤害占比（`dmg_*`，百分比，只有打出过伤害的才有）、选卡顺序（专属武器的方向卡记成 `prd:b` 这样）、`offered`（每张卡被拿出来几次，和选卡顺序一起算选中率）、`chests`（年终奖开出的绩效：`angel` / `series_a` / `ipo` 是绩效 B / A / S，沿用钱袋时代的 id）、`.46` 起的 `chest_upgrades`（年终奖送的升级，按顺序的卡 id，写法同 `picks`）、每 30 秒一个「秒:等级/血量/敌人数」的时间线、遇到和打掉的 boss 数、结束时所在的区（`district`）、平均和最差帧率；`.19` 起带 `new_stamps`、`new_achievements`（这局新打卡的地标和新拿的成就，逗号分隔），`.20` 起带 `map`，`.21` 起带 `boss_rolls`（这局的 boss 排期：出场秒数、种类、`+` 额外招式、`!` 词条，如 `62:layoff+quake!996`），`.27` 起带 `luck`（结束时的运气）、`rarities`（这局拿到的升级按稀有度计数，普通,优秀,稀有,史诗,传说，如 `14,5,2,1,0`）和 `lucky_cards`（运气多给了一张卡的升级次数），`.96` 起带 `rerolls`（这局刷新了几次升级卡，刷出来的卡也算进 `offered`；买了几级刷新在 `run_start` 的 `training` 里，如 `reroll:2`）。每局带一个随机 id，用来去重。
+- `run_end`：职业（`job`）、结局（`died` / `full` 自己结束（`0.12.0` 起撑满 30 分钟、实际到不了，`0.11.0` 是打满 10 分钟，更早是撑满 60 分钟）/ `win`（`0.3.29`–`0.4.0`：撑过 10:00 后倒下）/ `restart` 从暂停页重开或结算页回主页（`.46` 前叫换职业） / `quit` 中途关页面）、存活秒数、等级、击杀、最后伤到玩家的怪（死了就是凶手）和那一下是怎么打中的（`killer_how`：contact / charge / bullet / pie）、武器和被动等级、进化了的武器（`evolved`）、各武器伤害占比（`dmg_*`，百分比，只有打出过伤害的才有）、选卡顺序（专属武器的方向卡记成 `prd:b` 这样）、`offered`（每张卡被拿出来几次，和选卡顺序一起算选中率）、`chests`（年终奖开出的绩效：`angel` / `series_a` / `ipo` 是绩效 B / A / S，沿用钱袋时代的 id）、`.46` 起的 `chest_upgrades`（年终奖送的升级，按顺序的卡 id，写法同 `picks`）、每 30 秒一个「秒:等级/血量/敌人数」的时间线、遇到和打掉的 boss 数、结束时所在的区（`district`）、平均和最差帧率；`.19` 起带 `new_stamps`、`new_achievements`（这局新打卡的地标和新拿的成就，逗号分隔），`.20` 起带 `map`，`.21` 起带 `boss_rolls`（这局的 boss 排期：出场秒数、种类、`+` 额外招式、`!` 词条，如 `62:layoff+quake!996`），`.27` 起带 `luck`（结束时的运气）、`rarities`（这局拿到的升级按稀有度计数，普通,优秀,稀有,史诗,传说，如 `14,5,2,1,0`）和 `lucky_cards`（运气多给了一张卡的升级次数），`.96` 起带 `rerolls`（这局刷新了几次升级卡，刷出来的卡也算进 `offered`；买了几级刷新在 `run_start` 的 `training` 里，如 `reroll:2`）。每局带一个随机 id，用来去重。
 - **`0.4.0` 起**（去掉局外成长）：`run_start` 不再带 `stamps`、`revives`、`training`、`salary`；`run_end` 不再带 `chests`、`chest_upgrades`、`salary`、`red_packets`、`new_stamps`、`checkins`、`forms`、`revive`、`revive_at`，加 `boss_picks`（这局 boss 和会议室给的选卡拿了几次）。上面两条里提到这些字段的是 `0.3.x` 及以前的数据。
-- **`0.11.0` 起**（一局最多 10 分钟，比分数）：`run_end` 多 `score`（这局的分数）；`won` 还是撑到了 10:00，这时 `result` 一定是 `full`。
+- **`0.12.0` 起**（10:00 后加班）：局不在 10:00 结束，`seconds` 又会超过 600（最多 1800）；在加班里倒下的局 `result` 是 `died`、`won` 是 true；`bosses` 只列 10 分钟里的 boss。
+- **`0.11.0`**（一局最多 10 分钟，比分数）：`run_end` 多 `score`（这局的分数）；`won` 还是撑到了 10:00，这时 `result` 一定是 `full`。
 - **`0.4.1`–`0.10.11`**（去掉 10 分钟的通关）：`run_end` 的 `result` 不再有 `win`，倒下都是 `died`；`won` 字段还在，意思不变：这局撑过了 10:00（要数撑过 10 分钟的局就看它）。
 - **`0.5.12` 起**：`run_end` 加 `fps_timeline`，每 30 秒一段的「平均 / 最低」帧率，用 `;` 隔开（`58/41;57/39`），第 n 段是 30·(n−1) 到 30·n 秒，最后一段是这局结束时那段、跑到哪算到哪，`-` 是那段一秒都没采到（开局 5 秒不采）；和 `fps_avg`、`fps_worst` 一起看卡在哪个时候。
 - `load_abandoned`（`.30`，网页发）：游戏还没加载出来（没到 `game_ready`）页面就被切走或关掉，带 `ms`（等了多久）和 `progress`（下载到百分之几，不知道时是 -1）。手机只是临时切到别的 App 也会发，同一个 `page` 后面有 `game_ready` 的就是回来了。连统计脚本都还没加载好时存进 localStorage，下次打开再补发。
@@ -184,7 +185,7 @@ godot --always-on-top --fixed-fps 60 --path . -s tests/smoke_test.gd -- --window
 cd apps/survivors/game
 godot --headless --path . --import                                                       # 首次或新增脚本后，生成类缓存
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610          # 普通一局
-godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610 --god    # 无敌跑满 10 分钟，压测性能
+godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=610 --god    # 无敌跑满 10 分钟，压测性能（--seconds=760 再看两分钟加班）
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=180 --view=25d   # 用 2.5D 画面玩一局（0.8.16 起默认是平面画面）。帧耗时只在测试模式打：游戏本身加 --debug --meter，网页 ?debug=1&meter=1
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=90 --restart-at=40   # 验证重开
 godot --headless --fixed-fps 60 --path . -s tests/smoke_test.gd -- --seconds=180 --god --all-weapons=5   # 职业能拿的武器全满级，看各自的伤害占比

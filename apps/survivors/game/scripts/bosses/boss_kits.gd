@@ -7,7 +7,7 @@ extends RefCounted
 ## 主要看 boss 机制，不是名字) there are two kinds of boss, eight each: SINGLES with one attack, each
 ## of its own shape, and DOUBLES with two of two kinds taken in turn, no two with the same pair. A run
 ## has one every 2 minutes from 2:00 (Spawner), all singles but the 8:00 one (DOUBLE_ORDER, 0.11.0;
-## a single and a double in turn until then); which one, the day's draw. Until 0.8.9 there were five maps' line-ups of four (three singles, then a double at
+## a single and a double in turn until then) and those in 加班 (0.12.0, past 10:00); which one, the day's draw. Until 0.8.9 there were five maps' line-ups of four (three singles, then a double at
 ## 8:00), each slot drawn from the five; the four that only repeated another's shape went
 ## (末位淘汰 = 巨石应用's slam, 连环会 = AI's aimed bullets, 亚太区优化 = 法务审核's fan, 全员大会 =
 ## CEO 演讲's dash + 老板画饼's ring) and their tuned attacks became four singles' second ones.
@@ -21,11 +21,12 @@ extends RefCounted
 ## `lines` are its bubbles: on arrival, with every ATTACK_LINE_EVERY-th attack (per attack), on
 ## its second phase, on killing the player (the result screen) and on going down.
 
-## When a run's four bosses come (Spawner): 2:00, 4:00, 6:00, 8:00. Under 老板视察 (Rules) each is
-## 30 s sooner, which lets a fifth in at 9:30.
+## When the ten minutes' four bosses come (Spawner): 2:00, 4:00, 6:00, 8:00. Under 老板视察 (Rules)
+## each is 30 s sooner, which lets a fifth in at 9:30. More come in 加班 (0.12.0), every two minutes.
 const SLOT_AT := [120.0, 240.0, 360.0, 480.0]
 ## Which of them is a double (0.11.0, the user: 只有八分钟是双技能), counting from 0: the 8:00 one, the
-## run's last. Every other boss is a single.
+## ten minutes' last. Every other boss before 10:00 is a single; those in 加班 are doubles (0.12.0,
+## Spawner.is_double_at).
 const DOUBLE_ORDER := 3
 ## A double's second phase comes once it is down to this share of its health (0.8.9; until then
 ## at 9:00 by the clock).
@@ -242,9 +243,11 @@ static func kind_of(type_id: String) -> String:
 
 
 ## The `order`-th boss of a run's numbers (0 at 2:00, 1 at 4:00, …), before the minute's and the
-## map's health multipliers: the four SLOT_STATS, and a fifth (老板视察's, at 9:30) as the 6:00 one, the
-## strongest single there is.
-static func strength(order: int) -> Dictionary:
+## map's health multipliers (加班's too): the four SLOT_STATS, a fifth (老板视察's, at 9:30) as the 6:00
+## one, the strongest single there is, and one in 加班 (`overtime`, 0.12.0, a double) as the 8:00 one.
+static func strength(order: int, overtime := false) -> Dictionary:
+	if overtime:
+		return SLOT_STATS[DOUBLE_ORDER]
 	return SLOT_STATS[order if order < SLOT_STATS.size() else 2]
 
 

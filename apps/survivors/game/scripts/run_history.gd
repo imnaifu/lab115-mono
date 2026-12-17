@@ -13,13 +13,16 @@ const RESULTS := {
 	"win": ["通关", Color("4caf6a"), Color.WHITE],
 	"died": ["被裁", Art.BOSS_RED, Color.WHITE],
 	"quit": ["下班", Art.PAPER_SUNK, Art.INK_MUTED],
-	# A run that lasted its ten minutes (Game.full_run; the full hour until 0.11.0).
+	# A run that ended by itself (Game.full_run): its ten minutes in 0.11.0, the full hour until then,
+	# 30:00 since 0.12.0, which no run reaches.
 	"full": ["打满", Color("4caf6a"), Color.WHITE],
+	# One that lasted the ten minutes and went down in 加班 (0.12.0, Game.lasted_shift).
+	"overtime": ["加班", Art.BRAND_DEEP, Art.INK],
 }
 
 
-## Keeps the run `game` is playing, which ended as `result` (died / full, or quit when it was given
-## up from the pause screen). Nothing in 测试模式, whose runs leave no trace.
+## Keeps the run `game` is playing, which ended as `result` (died / overtime / full, or quit when it
+## was given up from the pause screen). Nothing in 测试模式, whose runs leave no trace.
 static func record(game: Game, result: String) -> void:
 	if TestMode.on or game.elapsed < MIN_SECONDS:
 		return
@@ -103,9 +106,11 @@ static func best_of(entries_listed: Array) -> String:
 ## the run on screen. A run kept before 0.8.17 has no day or rules: the day it ended stands in.
 static func card_facts(entry: Dictionary) -> Dictionary:
 	var seconds := int(entry.get("seconds", 0))
-	var survived: bool = str(entry.get("result", "")) in ["full", "win"]
+	var result := str(entry.get("result", ""))
+	# Lasted the ten minutes: one that went down in 加班 (0.12.0) too.
+	var survived: bool = result in ["full", "win", "overtime"]
 	# A run given up has no culprit, whoever touched the player last.
-	var killer := str(entry.get("killer", "")) if str(entry.get("result", "")) == "died" else ""
+	var killer := str(entry.get("killer", "")) if result in ["died", "overtime"] else ""
 	var best := ""
 	var best_percent := 0
 	for source: Array in entry.get("damage", []):
@@ -117,7 +122,7 @@ static func card_facts(entry: Dictionary) -> Dictionary:
 	if day < 0:
 		day = floori(int(entry.get("at", 0)) / float(Daily.DAY_SECONDS))
 	return {
-		"survived": survived, "day": day, "seconds": seconds, "job": str(entry.get("job", "")),
+		"survived": survived, "full": result == "full", "day": day, "seconds": seconds, "job": str(entry.get("job", "")),
 		"level": int(entry.get("level", 1)), "card": str(entry.get("card", "")), "rule": str(entry.get("rule", "")),
 		"score": score_of(entry), "kills": int(entry.get("kills", 0)), "best": best, "best_evolved": (entry.get("evolved", []) as Array).has(best),
 		"best_percent": best_percent, "killer": killer,

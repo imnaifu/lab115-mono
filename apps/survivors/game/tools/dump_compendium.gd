@@ -13,6 +13,9 @@ extends SceneTree
 const LUCK_SHOWN := [0.0, 30.0, 60.0, 100.0, 150.0, 200.0]
 ## How far the site's XP curve goes.
 const XP_LEVELS := 50
+## How many minutes of 加班 the site's tables go into (0.12.0): its first two, past which hardly any
+## run gets.
+const OVERTIME_MINUTES_SHOWN := 2
 
 
 func _initialize() -> void:
@@ -27,7 +30,10 @@ func _initialize() -> void:
 	Progress.reset()
 	var data := {
 		"version": Telemetry.VERSION,
-		"run_seconds": Game.RUN_SECONDS,
+		# The ten minutes, then 加班 (0.12.0; the run ended there in 0.11.0, `run_seconds`).
+		"shift_seconds": Game.SHIFT_SECONDS,
+		"overtime": {"jump": Spawner.OVERTIME_JUMP, "growth": Spawner.OVERTIME_GROWTH,
+			"step_seconds": Spawner.OVERTIME_STEP_SECONDS, "spawn": Spawner.OVERTIME_SPAWN},
 		"boss_points": [Spawner.BOSS_POINTS, Spawner.DOUBLE_BOSS_POINTS],
 		"jobs": _jobs(),
 		"weapon_types": _weapon_types(),
@@ -342,8 +348,8 @@ func _weathers() -> Array:
 	return weathers
 
 
-## A run's schedule: the rings (Spawner.EVENTS) and the four bosses' times (each map's own bosses).
-## Four, and the run ends at ten minutes (0.11.0).
+## A run's schedule: the rings (Spawner.EVENTS) and the ten minutes' four bosses' times (each map's
+## own bosses); 加班 after them (0.12.0) the site words itself.
 func _events() -> Array:
 	var events := []
 	for event: Dictionary in Spawner.EVENTS:
@@ -427,8 +433,8 @@ func _xp() -> Array:
 ## strength (BossKits.SLOT_STATS, whichever map's boss it is) and rhythm.
 func _pacing() -> Dictionary:
 	var minutes := []
-	# Every minute of the ten a run lasts (0.11.0; on to 60:00 0.8.6–0.10.11).
-	for minute: int in range(0, int(Game.RUN_SECONDS / 60.0) + 1):
+	# Every minute of the ten, and two of 加班 (0.12.0; ten alone in 0.11.0, on to 60:00 0.8.6–0.10.11).
+	for minute: int in range(0, int(Game.SHIFT_SECONDS / 60.0) + OVERTIME_MINUTES_SHOWN + 1):
 		minutes.append({"minute": minute, "rate": Spawner.rate_at(minute * 60.0, 1.0), "hp": Spawner.hp_scale_at(minute * 60.0, 1.0)})
 	var waves := []
 	for wave: Dictionary in Spawner.WAVES:
@@ -436,15 +442,26 @@ func _pacing() -> Dictionary:
 		for id: String in wave["mix"]:
 			mix.append({"id": id, "name": Spawner.ENEMY_TYPES[id]["name"], "art": Spawner.ENEMY_TYPES[id]["art"], "weight": wave["mix"][id]})
 		waves.append({"until": wave["until"], "mix": mix})
-	# The bosses' strength by when they come (BossKits.strength, 0.8.9).
+	# The bosses' strength by when they come (BossKits.strength, 0.8.9): the ten minutes' four, and
+	# 加班's first ones (0.12.0), doubles all.
 	var slots := []
-	for order: int in BossKits.SLOT_AT.size():
-		var at: float = BossKits.SLOT_AT[order]
-		var stats: Dictionary = BossKits.strength(order)
-		slots.append({"at": at, "double": order == BossKits.DOUBLE_ORDER, "hp": stats["hp"], "hp_then": stats["hp"] * Spawner.hp_scale_at(at, 1.0),
+	var order := 0
+	while true:
+		var at: float = BossKits.SLOT_AT[0] + order * Spawner.BOSS_EVERY
+		if at > Game.SHIFT_SECONDS + OVERTIME_MINUTES_SHOWN * 60.0:
+			break
+		var overtime := at >= Game.SHIFT_SECONDS
+		var double := order == BossKits.DOUBLE_ORDER or overtime
+		var stats: Dictionary = BossKits.strength(order, overtime)
+		slots.append({"at": at, "double": double, "overtime": overtime, "hp": stats["hp"], "hp_then": stats["hp"] * Spawner.hp_scale_at(at, 1.0),
 			"damage": stats["damage"], "xp": stats["xp"], "speed": stats["speed"],
-			"points": Spawner.DOUBLE_BOSS_POINTS if order == BossKits.DOUBLE_ORDER else Spawner.BOSS_POINTS})
-	return {"minutes": minutes, "waves": waves, "boss_slots": slots, "walk_seconds": BossKits.WALK_SECONDS,
+			"points": Spawner.DOUBLE_BOSS_POINTS if double else Spawner.BOSS_POINTS})
+		order += 1
+	# Where the ten minutes end, without 加班's jump (0.12.0): the 10:00 of the table above is 加班's
+	# first moment, while tools/balance.py's formula was fitted on this.
+	var shift_end := {"rate": Spawner.rate_at(Game.SHIFT_SECONDS, 1.0) / Spawner.OVERTIME_SPAWN,
+		"hp": Spawner.hp_scale_at(Game.SHIFT_SECONDS, 1.0) / Spawner.overtime_times(Game.SHIFT_SECONDS)}
+	return {"minutes": minutes, "shift_end": shift_end, "waves": waves, "boss_slots": slots, "walk_seconds": BossKits.WALK_SECONDS,
 		"phase_two_health": BossKits.PHASE_TWO_HEALTH, "singles": BossKits.SINGLES.size(), "doubles": BossKits.DOUBLES.size(),
 		"hp_per_minute": Spawner.HP_PER_MINUTE,
 		"boss_every": Spawner.BOSS_EVERY, "max_alive": Spawner.MAX_ALIVE}

@@ -42,6 +42,12 @@ const LIST := [
 	{"id": "steady_win", "tier": "gold", "art": "ach_shield_heart", "group": "生存", "name": "稳如老狗", "text": "打满 10 分钟，生命一直在一半以上"},
 	{"id": "no_passives", "tier": "gold", "art": "frugality", "group": "生存", "name": "极简主义", "text": "不拿任何被动打满 10 分钟"},
 	{"id": "title_free", "tier": "gold", "art": "moneybag", "group": "生存", "name": "财务自由", "text": "一局升到 45 级「财务自由」"},
+	# How long 加班 lasts (0.12.0, the user picked 加班 achievements as a goal there besides the score),
+	# gold both: past the one run in ten that makes the ten minutes, every enemy is twice as tough
+	# and more so every 30 seconds (Spawner.overtime_times). In the art of 0.3.29's 加班 and 通宵 (20:00
+	# and 30:00, RETIRED), the long runs before them.
+	{"id": "overtime_1", "tier": "gold", "art": "deadline", "group": "生存", "name": "自愿加班", "text": "加班撑过 1 分钟"},
+	{"id": "overtime_3", "tier": "gold", "art": "night_page", "group": "生存", "name": "最后一个走", "text": "加班撑过 3 分钟"},
 	# What the boards rank by (0.11.0), about 4, 6½ and 9 minutes of killing everything that comes; named
 	# after the grades of a performance review.
 	{"id": "score_10k", "tier": "bronze", "art": "thumbs_up_sign", "group": "战斗", "name": "符合预期", "text": "一局拿到 10000 分"},
@@ -169,6 +175,8 @@ const ESTIMATED_RATES := {
 	"first_skill": 60.0, "legend_card": 40.0, "full_passives": 20.0, "legend_3": 5.0, "skills_100": 3.0, "weapons_all_max": 0.3,
 	"ipo_coder": 3.0, "ipo_pm": 3.0, "ipo_designer": 3.0, "ipo_ops": 3.0, "ipo_data_scientist": 3.0,
 	"score_10k": 50.0, "score_30k": 15.0, "score_60k": 3.0,
+	# 0.12.0's.
+	"overtime_1": 1.0, "overtime_3": 0.1,
 	"first_parcel": 70.0, "first_room": 50.0, "first_nap": 60.0, "weathers_all": 2.0, "layoff_dodge": 10.0,
 	"cards_all": 3.0, "cards_ipo": 0.3, "ebike_hit": 35.0, "shuttle_10": 5.0, "corner_5": 8.0, "nap_boss": 10.0,
 }
@@ -177,6 +185,8 @@ const UNTOUCHED_SECONDS := 180.0
 const KILLS_IN_A_RUN := 1000
 ## The score achievements by the points they take (0.11.0).
 const SCORE_AT := {"score_10k": 10000, "score_30k": 30000, "score_60k": 60000}
+## The 加班 achievements by the seconds past the ten minutes they take (0.12.0).
+const OVERTIME_AT := {"overtime_1": 60.0, "overtime_3": 180.0}
 ## 0.3.14's run goals. 两千人斩 since 0.11.0 (3000 until then, its id): about 2,350 enemies come in ten
 ## minutes, and the live runs near 10:00 had 1,550-2,630.
 const KILLS_BIG_RUN := 2000
@@ -215,6 +225,9 @@ var _boss_kills := 0
 ## Health went under STEADY_SHARE this run (稳如老狗, 0.3.18).
 var _below_half := false
 var _finished := false
+## The ten minutes' totals are in (_count_shift, 0.12.0): at 10:00, or at finish() for a run that
+## somehow skipped it.
+var _shift_counted := false
 ## 0.8.0's, this run's share of what's counted across runs (added in at finish()): the weapons taken
 ## all the way (十八般武艺), the weathers lived through (风雨无阻), the 规则卡 used and lasted the ten
 ## minutes with (规则), legendary cards taken, times hit by a shuttle and screensaver corners.
@@ -409,9 +422,10 @@ func tick(delta: float) -> void:
 		_unlock("boss_kills_200")
 	if player.hp < player.max_hp * STEADY_SHARE:
 		_below_half = true
-	# The run's ten minutes over (0.11.0, the tick Game gives as they end; fifteen 0.4.6–0.10.11, and
-	# twenty for 全员加班), after the health check just above: 稳如老狗 on all of them.
-	if _game.full_run():
+	# The run's ten minutes over (0.11.0; fifteen 0.4.6–0.10.11, and twenty for 全员加班), after the
+	# health check just above: 稳如老狗 on all of them. The tick Game gives as they end, before 加班's
+	# first hit (0.12.0, Game._start_overtime), judges them; later ones find them unlocked already.
+	if _game.lasted_shift():
 		_unlock("ipo")
 		if _game.upgrades.passive_levels.is_empty():
 			_unlock("no_passives")
@@ -423,6 +437,9 @@ func tick(delta: float) -> void:
 			Progress.set_stat("endless_jobs", jobs)
 		if jobs.size() >= Jobs.ORDER.size():
 			_unlock("endless_all_jobs")
+	for id: String in OVERTIME_AT:
+		if _game.elapsed - Game.SHIFT_SECONDS >= OVERTIME_AT[id]:
+			_unlock(id)
 	var maxed := player.weapons.filter(_maxed)
 	if not maxed.is_empty():
 		_unlock("max_weapon")
@@ -482,10 +499,10 @@ func _tick_more(player: Player) -> void:
 	if card != "":
 		if _union("cards_used", {card: true}).size() >= data("cards_all")["goal"]:
 			_unlock("cards_all")
-		if _game.full_run() and _union("cards_ipo", {card: true}).size() >= data("cards_ipo")["goal"]:
+		if _game.lasted_shift() and _union("cards_ipo", {card: true}).size() >= data("cards_ipo")["goal"]:
 			_unlock("cards_ipo")
 	# Each job's ten minutes, on the days it comes round.
-	if _game.full_run():
+	if _game.lasted_shift():
 		_unlock("ipo_" + player.job)
 
 
@@ -578,9 +595,23 @@ static func _maxed(weapon: Weapon) -> bool:
 	return weapon.level >= Upgrades.MAX_LEVEL
 
 
-## A run that lasted its ten minutes (finish()) into the totals: each job's `wins` (职业满贯's until
-## 0.4.6) and each map's, which open the next map.
-func _count_full_run() -> void:
+## The ten minutes are over and 加班 starts (Game._start_overtime, 0.12.0): their totals go in and are
+## saved at once (as the achievements just unlocked for them were), so a page closed in 加班, which
+## never reaches finish(), keeps them.
+func reach_shift() -> void:
+	_count_shift()
+	Progress.save()
+
+
+## A run that lasted its ten minutes into the totals, once (reach_shift, or finish() for one that
+## got past without it): each job's `wins` (职业满贯's until 0.4.6) and each map's, which open the
+## next map, and the 规则卡 lasted them with.
+func _count_shift() -> void:
+	if _shift_counted:
+		return
+	_shift_counted = true
+	if _game.rules.card != "":
+		Progress.set_stat("cards_ipo", _union("cards_ipo", {_game.rules.card: true}))
 	var wins: Dictionary = Progress.stat("wins", {})
 	wins[_game.player.job] = wins.get(_game.player.job, 0) + 1
 	Progress.set_stat("wins", wins)
@@ -590,15 +621,15 @@ func _count_full_run() -> void:
 	Progress.set_stat("map_wins", map_wins)
 
 
-## The run is over (gone down, its ten minutes up or given up): the run's kills, bosses and the rest
-## go into the totals. Only once, however it ended.
+## The run is over (gone down, in 加班 or before, MAX_SECONDS up or given up): the run's kills, bosses
+## and the rest go into the totals. Only once, however it ended.
 func finish() -> void:
 	if _finished:
 		return
 	_finished = true
 	_unlock("first_day")
-	if _game.full_run():
-		_count_full_run()
+	if _game.lasted_shift():
+		_count_shift()
 	Progress.set_stat("runs", Progress.stat("runs", 0) + 1)
 	Progress.set_stat("boss_kills", Progress.stat("boss_kills", 0) + _boss_kills)
 	if Progress.stat("runs", 0) >= data("runs_50")["goal"]:
@@ -642,8 +673,6 @@ func finish() -> void:
 	Progress.set_stat("weathers", _union("weathers", _weathers))
 	if _game.rules.card != "":
 		Progress.set_stat("cards_used", _union("cards_used", {_game.rules.card: true}))
-		if _game.full_run():
-			Progress.set_stat("cards_ipo", _union("cards_ipo", {_game.rules.card: true}))
 	Progress.set_stat("shuttle_hits", Progress.stat("shuttle_hits", 0) + _shuttle_hits)
 	Progress.set_stat("corners", Progress.stat("corners", 0) + _corners)
 	_check_everything()

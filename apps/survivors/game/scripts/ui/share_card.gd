@@ -119,11 +119,12 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
 	var best := _best_weapon(game)
 	var killer := game.telemetry.last_hurt_by
-	# Only a run that lasted its ten minutes ends without going down.
-	var survived := game.full_run()
+	# Lasted the ten minutes (0.12.0: going down in 加班 after, as a rule; the only run that didn't
+	# go down until then). `full` for one that ended by itself (Game.full_run).
+	var survived := game.lasted_shift()
 	var standing := _company_standing(game, ongoing)
 	return {
-		"survived": survived, "day": game.run_day, "seconds": floori(game.elapsed), "job": game.player.job,
+		"survived": survived, "full": game.full_run(), "day": game.run_day, "seconds": floori(game.elapsed), "job": game.player.job,
 		"level": game.level, "card": game.rules.card, "rule": game.rules.rule, "score": game.score, "kills": game.kills,
 		"best": best, "best_evolved": best != "" and game.upgrades.is_evolved(best),
 		"best_percent": roundi(100.0 * game.damage_by_source[best] / _total_damage(game)) if best != "" else 0,
@@ -250,12 +251,17 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	headline.alignment = BoxContainer.ALIGNMENT_CENTER
 	headline.add_theme_constant_override("separation", 8 * SCALE)
 	column.add_child(headline)
-	# The bell for a run that lasted its ten minutes; one that went down goes without.
+	# The bell for a run that lasted its ten minutes; one that went down before goes without.
 	if survived and not ongoing:
 		headline.add_child(UiKit.icon("bell", 32 * SCALE))
-	var headline_text := "还在搬砖…" if ongoing else "下班了！" if survived else "项目黄了…"
+	# One that went down in 加班 (0.12.0) says how long it lasted there: 加班 2:34. 下班了！ is for one
+	# that ended by itself (`full`: its ten minutes in 0.11.0, which a kept one may be).
+	var headline_text := tr("还在搬砖…") if ongoing else tr("下班了！") if facts.get("full", false) \
+		else tr("加班 %s") % clock_text(maxi(0, int(facts["seconds"]) - int(Game.SHIFT_SECONDS))) if survived else tr("项目黄了…")
 	# 32 until 0.10.2: the number under it is the card's headline now.
-	headline.add_child(UiKit.label(headline_text, 24 * SCALE, "heavy"))
+	var headline_label := UiKit.label(headline_text, 24 * SCALE, "heavy")
+	headline_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	headline.add_child(headline_label)
 
 	column.add_child(UiKit.gap(2 * SCALE))
 	# The score with the run's picture beside it (0.7.1), as tall as the number and its caption, so
@@ -331,7 +337,8 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	var killer: String = facts["killer"]
 	if Spawner.ENEMY_TYPES.has(killer) and not ongoing:
 		column.add_child(UiKit.gap(8 * SCALE))
-		column.add_child(_culprit(Spawner.ENEMY_TYPES[killer], survived))
+		# 差点送走我的 only after a run that ended by itself: one that went down in 加班 has its 凶手.
+		column.add_child(_culprit(Spawner.ENEMY_TYPES[killer], facts.get("full", false)))
 
 	column.add_child(UiKit.gap(10 * SCALE))
 	var roast := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(14, 10, 14, 10) * SCALE))
@@ -402,7 +409,7 @@ static func grade(level: int) -> String:
 
 ## The soco-st picture for how the run went (PICTURES); the end screen shows it too.
 static func picture_for(game: Game, ongoing: bool = false) -> String:
-	return picture_of(game.full_run(), game.telemetry.last_hurt_by, game.runs_before, ongoing)
+	return picture_of(game.lasted_shift(), game.telemetry.last_hurt_by, game.runs_before, ongoing)
 
 
 ## The same from a run's numbers (a kept run's card, RunHistory): `turn` picks among the kind's
@@ -514,8 +521,8 @@ func _fact(caption: String, value: Control) -> Control:
 	return cell
 
 
-## Who ended the run (or, after the ten minutes, came closest), with its face on a pink disc.
-func _culprit(data: Dictionary, survived: bool) -> Control:
+## Who ended the run (or, after one that ended by itself, came closest), with its face on a pink disc.
+func _culprit(data: Dictionary, ended_itself: bool) -> Control:
 	var cell := UiKit.panel(UiKit.box(Art.PAPER_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(10, 7, 10, 7) * SCALE))
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 10 * SCALE)
@@ -531,7 +538,7 @@ func _culprit(data: Dictionary, survived: bool) -> Control:
 	text.add_theme_constant_override("separation", 0)
 	text.alignment = BoxContainer.ALIGNMENT_CENTER
 	row.add_child(text)
-	text.add_child(UiKit.label("差点送走我的" if survived else "凶手", 11 * SCALE, "muted"))
+	text.add_child(UiKit.label("差点送走我的" if ended_itself else "凶手", 11 * SCALE, "muted"))
 	text.add_child(UiKit.label(data["name"], 15 * SCALE, "heavy"))
 	return cell
 
