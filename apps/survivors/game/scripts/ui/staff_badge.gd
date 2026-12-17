@@ -7,24 +7,21 @@ extends VBoxContainer
 
 signal photo_pressed
 
-## The lanyard and clip, drawn like the face as the game runs, in the logo's colours. Since 0.8.11
-## (the user: 网页 favicon 和首页的还有个人的工牌都不一样) the logo's own (logo_badge.svg) in its
-## units, where the card is 248 across: the loop as wide as there, a little lower, the clip 60 × 44
-## hanging over the card's top (LANYARD_OVERLAP). Until then a small flat loop and a
-## clip that stopped short of the card; the box keeps the outline's top inside (0.8.10, the user:
-## 工牌上面的拉链被截断了).
-const LANYARD_SVG := """<svg xmlns="http://www.w3.org/2000/svg" viewBox="176 10 160 160">
-<g fill="none" stroke-linecap="round" stroke-linejoin="round">
-<path d="M236 140 L206 74 Q256 18 306 74 L276 140" stroke="#2f3542" stroke-width="22"/>
-<path d="M236 140 L206 74 Q256 18 306 74 L276 140" stroke="#5b9cff" stroke-width="10"/>
-</g>
-<rect x="226" y="118" width="60" height="44" rx="11" fill="#dfe4ea" stroke="#2f3542" stroke-width="7"/>
+## The lanyard and clip, drawn like the face as the game runs, in the logo's colours: a short strap
+## going up out of a clip that bites the card's top edge. Since 0.10.11 (the user: 工牌的上面的那个太大了，
+## 太奇怪了 → of two smaller ones, the one without the loop, its strap a little bigger). From 0.8.11 it
+## was the logo's own loop in the logo's proportions (logo_badge.svg), 65% of the card across: fine
+## beside the name on home, huge on a card this size. The box keeps the outlines inside (0.8.10, the
+## user: 工牌上面的拉链被截断了).
+const LANYARD_SVG := """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
+<rect x="31" y="5" width="38" height="66" rx="8" fill="#5b9cff" stroke="#2f3542" stroke-width="8"/>
+<rect x="18" y="55" width="64" height="40" rx="11" fill="#dfe4ea" stroke="#2f3542" stroke-width="8"/>
 </svg>"""
-## The lanyard picture's width and height as shares of the card's width (its viewBox over 248).
-const LANYARD_SHARE := 160.0 / 248.0
-## How much of the lanyard picture's height lies over the card: the 8 empty units under the clip
-## and 11 of the clip's 44, which cover the top of the band as on the logo.
-const LANYARD_OVERLAP := 0.12
+## The lanyard picture's width and height as shares of the card's width.
+const LANYARD_SHARE := 0.28
+## How much of the lanyard picture's height lies over the card: enough of the clip to hold it, not so
+## much that it reaches the company's name on the band.
+const LANYARD_OVERLAP := 0.14
 const BORDER := 3
 
 static var _lanyard: Texture2D
@@ -65,10 +62,11 @@ func _init(width: float, photo_size: float) -> void:
 	card.add_child(inside)
 
 	# The band: the game's name in white on the logo's blue, the card's top corners rounded.
-	var band_style := UiKit.box(Art.BLUE, Art.INK, 0, 0, Vector4(10, 6, 10, 6))
-	band_style.corner_radius_top_left = UiKit.RADIUS_LG - BORDER
-	band_style.corner_radius_top_right = UiKit.RADIUS_LG - BORDER
-	band_style.border_width_bottom = BORDER
+	# With the card's outline drawn again on it (0.10.11): the band lies over the card's own, which
+	# left the blue without an edge.
+	var band_style := UiKit.box(Art.BLUE, Art.INK, BORDER, 0, Vector4(10, 6, 10, 6))
+	band_style.corner_radius_top_left = UiKit.RADIUS_LG
+	band_style.corner_radius_top_right = UiKit.RADIUS_LG
 	var band := UiKit.panel(band_style)
 	inside.add_child(band)
 	var game_name := UiKit.label("大厂幸存者", 13 if width >= 180.0 else 11, "heavy", Art.PAPER)
@@ -119,7 +117,7 @@ func _init(width: float, photo_size: float) -> void:
 	column.add_child(_lines)
 
 	# The lanyard, hung on the card's top edge and standing up out of it. The card's last child, so
-	# it is drawn after the band and its clip covers the band's top, as on the logo. Until 0.10.4 it
+	# it is drawn after the band and its clip covers the band's top. Until 0.10.4 it
 	# sat above the card with z_index 1 for that, which also put it over every page opened on top
 	# of the badge's own (the user's screenshot: the lanyard across the 云存档 page).
 	# `hook` takes the card's whole rect (the card's style has no padding), which leaves the
