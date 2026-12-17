@@ -5,11 +5,10 @@
 # language's "privacy" block (English is the authoritative version).
 
 STORE = "https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm"
-# The Microsoft Edge Add-ons page. Empty until the item passes review and the
-# page exists; while empty the site has no Edge button at all. Once set,
-# visitors on Edge get this link (and the "add_edge" label) on every install
-# button, see STORE_JS in build.py.
-EDGE_STORE = ""
+# The Microsoft Edge Add-ons page (listed since 2026-12). Visitors on Edge get
+# this link (and the "add_edge" label) on every install button, see STORE_JS
+# in build.py; set it to "" and the site has no Edge button at all.
+EDGE_STORE = "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl"
 # The public GitHub page (README and issues only, no source). Linked from the
 # footer, llms.txt and the structured data, so search engines and AI
 # assistants treat the two as the same product.

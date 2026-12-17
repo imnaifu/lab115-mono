@@ -84,7 +84,7 @@
         <summary aria-label="言語: 日本語"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></svg><span>日本語</span><svg class="chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
         <ul><li><a href="/guide/save-images/" hreflang="en" lang="en">English</a></li><li><a href="/zh/guide/save-images/" hreflang="zh-CN" lang="zh-CN">简体中文</a></li><li><a href="/zh-tw/guide/save-images/" hreflang="zh-TW" lang="zh-TW">繁體中文</a></li><li><a href="/ko/guide/save-images/" hreflang="ko" lang="ko">한국어</a></li><li><a href="/ja/guide/save-images/" hreflang="ja" lang="ja" aria-current="page">日本語</a></li><li><a href="/vi/guide/save-images/" hreflang="vi" lang="vi">Tiếng Việt</a></li></ul>
       </details>
-      <a class="sk-btn sk-btn--primary sk-btn--sm" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=header" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="header">Chrome に追加</a>
+      <a class="sk-btn sk-btn--primary sk-btn--sm" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=header" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="header" data-edge-label="Edge に追加">Chrome に追加</a>
     </div>
   </header>
 
@@ -93,7 +93,7 @@
       <ol class="sk-crumbs"><li><a href="/ja/">ホーム</a></li><li>使い方ガイド</li></ol>
       <h1>小紅書（RED）の投稿の画像をまとめて保存する方法</h1>
       <p class="lead">画像を 1 枚ずつ右クリックで保存するのは手間がかかり、Live Photos は動きが失われます。無料の Chrome 拡張機能 RedNote Exporter なら、投稿の画像をまとめて、投稿タイトルの名前が付いたフォルダに保存できます。</p>
-      <p class="guide-cta"><a class="sk-btn sk-btn--primary" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=guide" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="guide">Chrome に追加</a></p>
+      <p class="guide-cta"><a class="sk-btn sk-btn--primary" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=guide" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="guide" data-edge-label="Edge に追加">Chrome に追加</a></p>
 
       <h2>手順</h2>
       <ol class="guide-steps"><li><strong>拡張機能をインストール</strong><p>Chrome ウェブストアで RedNote Exporter を Chrome に追加します。無料です。</p></li><li><strong>投稿を開く</strong><p>rednote.com または xiaohongshu.com で投稿をクリックしてページ上に開きます。</p></li><li><strong>サイドパネルを開く</strong><p>ツールバーの拡張機能アイコンをクリックします。<strong>「投稿をダウンロード」</strong>タブに、投稿のすべての画像がチェックボックス付きで表示されます。</p></li><li><strong>選んでダウンロード</strong><p><strong>「すべて選択」</strong>を押すか、必要な画像だけにチェックを入れて、<strong>「ダウンロード」</strong>を押します。</p></li></ol>
@@ -104,7 +104,7 @@
 
       <div class="summary guide-close">
         <p>インストールしたら、小紅書の投稿を開いて拡張機能のアイコンをクリックするだけ。</p>
-        <p><a class="sk-btn sk-btn--primary" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=guide_end" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="guide_end">Chrome に追加</a></p>
+        <p><a class="sk-btn sk-btn--primary" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=guide_end" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="guide_end" data-edge-label="Edge に追加">Chrome に追加</a></p>
       </div>
 
       <h2>ほかのガイド</h2>
@@ -128,6 +128,11 @@
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
       document.querySelectorAll("details.lang-menu[open]").forEach(function (d) { d.open = false; d.querySelector("summary").focus(); });
+    });
+  </script>
+  <script>
+    if (/ Edg\//.test(navigator.userAgent)) document.querySelectorAll("a[data-edge-label]").forEach(function (a) {
+      a.href = "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl"; a.textContent = a.dataset.edgeLabel; a.setAttribute("data-umami-event-store", "edge");
     });
   </script>
 </body>

@@ -84,7 +84,7 @@
         <summary aria-label="語言: 繁體中文"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></svg><span>繁體中文</span><svg class="chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
         <ul><li><a href="/guide/save-video/" hreflang="en" lang="en">English</a></li><li><a href="/zh/guide/save-video/" hreflang="zh-CN" lang="zh-CN">简体中文</a></li><li><a href="/zh-tw/guide/save-video/" hreflang="zh-TW" lang="zh-TW" aria-current="page">繁體中文</a></li><li><a href="/ko/guide/save-video/" hreflang="ko" lang="ko">한국어</a></li><li><a href="/ja/guide/save-video/" hreflang="ja" lang="ja">日本語</a></li><li><a href="/vi/guide/save-video/" hreflang="vi" lang="vi">Tiếng Việt</a></li></ul>
       </details>
-      <a class="sk-btn sk-btn--primary sk-btn--sm" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=header" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="header">加到 Chrome</a>
+      <a class="sk-btn sk-btn--primary sk-btn--sm" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=header" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="header" data-edge-label="加到 Edge">加到 Chrome</a>
     </div>
   </header>
 
@@ -93,7 +93,7 @@
       <ol class="sk-crumbs"><li><a href="/zh-tw/">首頁</a></li><li>使用教學</li></ol>
       <h1>小紅書影片怎麼下載到電腦</h1>
       <p class="lead">小紅書網頁版沒有下載按鈕。裝一個免費的 Chrome 擴充功能「小紅書匯出工具」，點幾下就能把筆記裡的影片存成 MP4。不用註冊帳號，影片從小紅書直接下載到你的電腦。</p>
-      <p class="guide-cta"><a class="sk-btn sk-btn--primary" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=guide" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="guide">加到 Chrome</a></p>
+      <p class="guide-cta"><a class="sk-btn sk-btn--primary" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=guide" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="guide" data-edge-label="加到 Edge">加到 Chrome</a></p>
 
       <h2>操作步驟</h2>
       <ol class="guide-steps"><li><strong>安裝擴充功能</strong><p>在 Chrome 線上應用程式商店把「小紅書匯出工具（RedNote Exporter）」加到 Chrome，免費。</p></li><li><strong>打開影片筆記</strong><p>進入 xiaohongshu.com 或 rednote.com，點開要儲存的那篇筆記，讓它在頁面上打開。</p></li><li><strong>打開側邊欄</strong><p>點工具列上的擴充功能圖示，側邊欄會打開在<strong>「下載單篇資源」</strong>頁，列出這篇筆記的影片、圖片和內文。</p></li><li><strong>勾選影片並下載</strong><p>保持影片勾選，取消不需要的，點<strong>「下載所選」</strong>。MP4 會存到「下載」資料夾裡以筆記標題命名的資料夾中。</p></li></ol>
@@ -104,7 +104,7 @@
 
       <div class="summary guide-close">
         <p>裝好後打開任意一篇小紅書筆記，點一下擴充功能圖示就能用。</p>
-        <p><a class="sk-btn sk-btn--primary" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=guide_end" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="guide_end">加到 Chrome</a></p>
+        <p><a class="sk-btn sk-btn--primary" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=guide_end" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="guide_end" data-edge-label="加到 Edge">加到 Chrome</a></p>
       </div>
 
       <h2>更多教學</h2>
@@ -128,6 +128,11 @@
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
       document.querySelectorAll("details.lang-menu[open]").forEach(function (d) { d.open = false; d.querySelector("summary").focus(); });
+    });
+  </script>
+  <script>
+    if (/ Edg\//.test(navigator.userAgent)) document.querySelectorAll("a[data-edge-label]").forEach(function (a) {
+      a.href = "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl"; a.textContent = a.dataset.edgeLabel; a.setAttribute("data-umami-event-store", "edge");
     });
   </script>
 </body>

@@ -34,7 +34,7 @@
         <button type="submit" class="sk-btn sk-btn--primary">Gửi</button>
       </form>
       <p class="bye-thanks" role="status" hidden>Cảm ơn bạn, chúng tôi đọc mọi câu trả lời.</p>
-      <p class="bye-back">Bạn đổi ý? <a href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=bye" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="bye">Thêm lại vào Chrome</a></p>
+      <p class="bye-back">Bạn đổi ý? <a href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=bye" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="bye" data-edge-label="Thêm lại vào Edge">Thêm lại vào Chrome</a></p>
     </article>
   </main>
   <script>
@@ -69,6 +69,11 @@
         thanks.hidden = false;
       });
     })();
+  </script>
+  <script>
+    if (/ Edg\//.test(navigator.userAgent)) document.querySelectorAll("a[data-edge-label]").forEach(function (a) {
+      a.href = "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl"; a.textContent = a.dataset.edgeLabel; a.setAttribute("data-umami-event-store", "edge");
+    });
   </script>
 </body>
 </html>

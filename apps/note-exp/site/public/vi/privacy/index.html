@@ -34,7 +34,7 @@
         <summary aria-label="Ngôn ngữ: Tiếng Việt"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18"/><path d="M12 3a14 14 0 0 1 0 18a14 14 0 0 1 0-18z"/></svg><span>Tiếng Việt</span><svg class="chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9l6 6 6-6"/></svg></summary>
         <ul><li><a href="/privacy/" hreflang="en" lang="en">English</a></li><li><a href="/zh/privacy/" hreflang="zh-CN" lang="zh-CN">简体中文</a></li><li><a href="/zh-tw/privacy/" hreflang="zh-TW" lang="zh-TW">繁體中文</a></li><li><a href="/ko/privacy/" hreflang="ko" lang="ko">한국어</a></li><li><a href="/ja/privacy/" hreflang="ja" lang="ja">日本語</a></li><li><a href="/vi/privacy/" hreflang="vi" lang="vi" aria-current="page">Tiếng Việt</a></li></ul>
       </details>
-      <a class="sk-btn sk-btn--primary sk-btn--sm" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=header" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="header">Thêm vào Chrome</a>
+      <a class="sk-btn sk-btn--primary sk-btn--sm" href="https://chromewebstore.google.com/detail/rednote-exporter/peadpgjojnooldamfigkfbdiahhffjlm?utm_source=rednote.lab115.com&amp;utm_medium=website&amp;utm_campaign=header" rel="noopener" data-umami-event="add_to_chrome" data-umami-event-where="header" data-edge-label="Thêm vào Edge">Thêm vào Chrome</a>
     </div>
   </header>
 
@@ -127,6 +127,11 @@
     document.addEventListener("keydown", function (e) {
       if (e.key !== "Escape") return;
       document.querySelectorAll("details.lang-menu[open]").forEach(function (d) { d.open = false; d.querySelector("summary").focus(); });
+    });
+  </script>
+  <script>
+    if (/ Edg\//.test(navigator.userAgent)) document.querySelectorAll("a[data-edge-label]").forEach(function (a) {
+      a.href = "https://microsoftedge.microsoft.com/addons/detail/ffhlobpakaflkanhpponcdbkhhjodbcl"; a.textContent = a.dataset.edgeLabel; a.setAttribute("data-umami-event-store", "edge");
     });
   </script>
 </body>
