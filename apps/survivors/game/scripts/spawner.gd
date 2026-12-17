@@ -503,8 +503,10 @@ func _cut_in_for(event: Dictionary, line: String) -> bool:
 				said = "「%s」" % tr(arrive) if arrive != "" else ""
 			return _game.play_cut_in(ENEMY_TYPES[type_id]["art"], title, said)
 		"map_event":
-			var cut := line.find("！")
+			# Either 「！」 or 「!」 (0.10.10): the English lines have the second, so the whole line went
+			# up as the title and ran off both sides of a phone held upright.
+			var cut := maxi(line.find("！"), line.find("!"))
 			var title := line.substr(0, cut + 1) if cut >= 0 else line
-			var rest := line.substr(cut + 1) if cut >= 0 else ""
+			var rest := line.substr(cut + 1).strip_edges() if cut >= 0 else ""
 			return _game.play_cut_in("event_" + str(event["id"]), title, rest)
 	return false

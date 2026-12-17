@@ -28,6 +28,10 @@ const SLOT_SIZE := 19.0
 const SLOT_ROWS_MAX := 3
 ## The title screen's cast standing on a line: art, height, how high it hops from.
 const TITLE_SIZE := 44
+## What the game is about, on home.
+const THEME_LINE := "在大厂上班，扛住 Bug、会议和老板"
+## The smallest a level-up card's name (17 upright) goes to share its row with the card's tags.
+const CARD_NAME_SMALLER := 15
 ## The logo's badge left of the name on the home screen (0.5.8): its height and the gap after it,
 ## as shares of the name's font size, so the two shrink together when the name has to.
 const TITLE_BADGE_HEIGHT := 1.4
@@ -36,6 +40,9 @@ const TITLE_BADGE_GAP := 0.3
 const TITLE_OFFICE_MIN_HEIGHT := 72.0
 ## The room kept clear at each side of the screen by the banner under the announcements (_badge).
 const BADGE_MARGIN := 12.0
+## The same for a line at the top (_show_toast) and a boss hint at the bottom, with the room inside
+## their own edges.
+const TOAST_MARGIN := 28.0
 const TITLE_OFFICE_MAX_HEIGHT := 190.0
 const LOW_HP_RATIO := 0.35
 ## How red the screen's edges flash for a hit just taken (of the low-health vignette's full red).
@@ -357,10 +364,12 @@ func _process(delta: float) -> void:
 	_update_boss_bar()
 	# The announcements drop in under whatever the centre column shows right now.
 	_toast.offset_top = _center_column.position.y + _center_column.size.y + 6.0
-	_badge.offset_top = _toast.offset_top + 34.0
 	# On a phone a wide banner would cover the 大招 button and its countdown (.93): below that
-	# column then.
+	# column then. A wide announcement too (0.10.10: the one saying where that button is).
 	var column := _top_right.get_global_rect()
+	if _toast.get_global_rect().end.x > column.position.x - 4.0:
+		_toast.offset_top = maxf(_toast.offset_top, column.end.y + 6.0)
+	_badge.offset_top = _toast.offset_top + maxf(34.0, _toast.size.y + 6.0)
 	if _badge.get_global_rect().end.x > column.position.x - 4.0:
 		_badge.offset_top = maxf(_badge.offset_top, column.end.y + 6.0)
 
@@ -532,10 +541,16 @@ func _release_touch() -> void:
 	game.player.touch_direction = Vector2.ZERO
 
 
+## Since 0.10.10 (a Reddit player on a phone: the control felt sluggish, the movements felt slow) the
+## base comes along with a finger dragged past its rim, and the player is at full speed from
+## FULL_SPEED_AT of the way out. Until then the base stayed where the finger landed, so after a 120 px
+## drag it took 128 px back before the player turned round, and half a drag was half the speed.
 class Joystick extends Control:
 	const RADIUS := 48.0
 	const KNOB_RADIUS := 20.0
 	const DEAD_ZONE := 0.15
+	## The share of RADIUS from which the player walks at full speed; nearer in, slower.
+	const FULL_SPEED_AT := 0.5
 
 	var origin := Vector2.ZERO
 	var knob := Vector2.ZERO
@@ -548,7 +563,10 @@ class Joystick extends Control:
 		queue_redraw()
 
 	func drag(at: Vector2) -> void:
-		knob = origin + (at - origin).limit_length(RADIUS)
+		# Past the rim the base follows, so turning back is measured from the finger, not from where
+		# it first landed.
+		origin = at - (at - origin).limit_length(RADIUS)
+		knob = at
 		queue_redraw()
 
 	func end() -> void:
@@ -557,7 +575,7 @@ class Joystick extends Control:
 
 	func direction() -> Vector2:
 		var offset := (knob - origin) / RADIUS
-		return offset if offset.length() > DEAD_ZONE else Vector2.ZERO
+		return (offset / FULL_SPEED_AT).limit_length(1.0) if offset.length() > DEAD_ZONE else Vector2.ZERO
 
 	func _draw() -> void:
 		if not active:
@@ -1023,6 +1041,9 @@ func _build_toast() -> void:
 
 func _show_toast(text: String, hold := 1.8) -> void:
 	_toast_label.text = text
+	# Wrapped within the screen (0.10.10): the programmer's 技能 hint in English, 555 px, ran off both
+	# sides of a phone held upright.
+	UiKit.wrap_within(_toast_label, _root.size.x - TOAST_MARGIN * 2.0)
 	# Back to a zero-width anchor point, so the box regrows around the centre for the new text.
 	_toast.offset_left = 0
 	_toast.offset_right = 0
@@ -1170,6 +1191,9 @@ func _on_boss_move(ability: String) -> void:
 		return
 	_warned[ability] = true
 	_warning_label.text = BossKits.HINTS[ability]
+	# Wrapped within the screen (0.10.10): three of them ran off an upright phone in English. The 20
+	# is the warning sign before it.
+	UiKit.wrap_within(_warning_label, _root.size.x - TOAST_MARGIN * 2.0 - 20.0)
 	_warning.offset_left = 0
 	_warning.offset_right = 0
 	_warning.visible = true
@@ -1301,9 +1325,16 @@ func _show_title() -> void:
 	_title_heading = _heading("大厂幸存者", TITLE_SIZE if portrait else 40)
 	title_row.add_child(_title_heading)
 	_size_title(TITLE_SIZE if portrait else 40)
+	# What the game is about (0.10.10: a Reddit player asked what the theme was, and nothing said it),
+	# under the name upright; sideways there's no room for another line (see _today_job).
+	if portrait:
+		column.add_child(UiKit.gap(10))
+		var theme_line := UiKit.label(THEME_LINE, 14, "strong", Art.INK)
+		theme_line.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		column.add_child(theme_line)
 	# The day's job since 0.4.3 (今日局, the user: 每天固定职业), the jobs' faces to pick from in 测试模式
 	# only (0.4.1–0.4.2 while more than one was open). Sideways the page is 360 high: the gaps tighten.
-	column.add_child(UiKit.gap(32 if portrait else 6))
+	column.add_child(UiKit.gap(18 if portrait else 6))
 	column.add_child(_job_picker(portrait) if Jobs.can_pick() else _today_job(portrait))
 	# The day's 今日规则 under its job (0.4.5); none in a test's --rule=none.
 	if Rules.RULES.has(game.rules.rule):
@@ -1437,7 +1468,10 @@ func _home_tile(art: String, title: String, status: String, action: Callable, wi
 	var name_label := UiKit.label(title, title_size, "heavy", Art.INK)
 	name_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	content.add_child(name_label)
-	var status_label := UiKit.label(status, 11, "muted")
+	var status_size := 11
+	while status_size > 9 and Art.font().get_string_size(status, HORIZONTAL_ALIGNMENT_LEFT, -1, status_size).x > width - 14.0:
+		status_size -= 1
+	var status_label := UiKit.label(status, status_size, "muted")
 	status_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	status_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status_label.clip_text = true
@@ -1571,7 +1605,8 @@ func _today_job(portrait: bool) -> Control:
 	# home page is 360 high and has no room for another line.
 	var day_text := tr("%s 的今日局") % Daily.date_text()
 	if not portrait:
-		day_text = "%s · %s" % [day_text, tr(Daily.tagline())]
+		# A player's first few runs get what the game is about here instead of the day's line.
+		day_text = "%s · %s" % [day_text, tr(THEME_LINE if game.runs_before < MOVE_HINT_RUNS else Daily.tagline())]
 	var day := UiKit.label(day_text, 13, "strong", Art.INK_MUTED)
 	day.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	day.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1639,8 +1674,8 @@ func _rule_pill(portrait: bool) -> Control:
 
 
 ## The run's 规则卡 and the day's 今日规则 (0.4.5, Rules), a line each: picture, what it is, its name and
-## what it does (the pause screen).
-func _rules_box() -> Control:
+## what it does (the pause screen, `room` wide).
+func _rules_box(room: float) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -1656,12 +1691,31 @@ func _rules_box() -> Control:
 		row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		box.add_child(row)
 		row.add_child(UiKit.icon(entry["art"], 18.0))
-		row.add_child(UiKit.tag(row_data[0], Art.BRAND_SOFT, Art.INK))
+		var tag := UiKit.tag(row_data[0], Art.BRAND_SOFT, Art.INK)
 		var line := UiKit.label(Rules.line_of(entry), 12, "body", Art.INK)
 		line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		line.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		line.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		row.add_child(line)
+		# The 30 is the icon and the gaps.
+		if Art.font().get_string_size(line.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x <= room - _tag_width(tag) - 30.0:
+			row.add_child(tag)
+			row.add_child(line)
+			continue
+		# Too long for the line beside the tag (English ones took up to four, 0.10.10): the name goes
+		# beside the tag and what it does under both, at the full width.
+		var lines := VBoxContainer.new()
+		lines.add_theme_constant_override("separation", 0)
+		lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		row.add_child(lines)
+		var heading := HBoxContainer.new()
+		heading.add_theme_constant_override("separation", 6)
+		heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lines.add_child(heading)
+		heading.add_child(tag)
+		heading.add_child(UiKit.label(entry["name"], 12, "strong", Art.INK))
+		line.text = tr(entry["text"])
+		lines.add_child(line)
 	return box
 
 
@@ -1998,10 +2052,27 @@ func _make_card(choice: Dictionary, index: int, portrait: bool, narrow: bool, cr
 		name_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		text_column.add_child(name_row)
 		name_row.add_child(name_label)
+		# The tags go on a row of their own when the name leaves them no room (0.10.10): in English
+		# they pushed the card past the screen, and the whole panel shrank to fit, to 78% at worst.
+		# The name is set a little smaller first, which keeps most on one row.
+		var name_room := card.custom_minimum_size.x - edge * 2.0 - well.custom_minimum_size.x - 12.0
+		var tags_width := 0.0
+		for tag: Control in [badge, type_tag]:
+			if tag != null:
+				tags_width += 8.0 + _tag_width(tag)
+		var tag_row := name_row
+		if UiKit.text_width(name_label) * CARD_NAME_SMALLER / 17.0 + tags_width <= name_room:
+			UiKit.shrink_within(name_label, name_room - tags_width, CARD_NAME_SMALLER)
+		else:
+			UiKit.shrink_within(name_label, name_room, 13)
+			tag_row = HBoxContainer.new()
+			tag_row.add_theme_constant_override("separation", 8)
+			tag_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			text_column.add_child(tag_row)
 		if badge != null:
-			name_row.add_child(badge)
+			tag_row.add_child(badge)
 		if type_tag != null:
-			name_row.add_child(type_tag)
+			tag_row.add_child(type_tag)
 		text_column.add_child(description)
 		if numbers != null:
 			text_column.add_child(numbers)
@@ -2050,6 +2121,15 @@ func _make_card(choice: Dictionary, index: int, portrait: bool, narrow: bool, cr
 		corner.offset_top = -11
 		card.add_child(corner)
 	return card
+
+
+## How wide one of a card's tags (UiKit.tag) or its row of level dots (UiKit.level_dots) draws, before
+## it's on screen to be measured.
+func _tag_width(tag: Control) -> float:
+	var words := tag.get_child(0) as Label
+	if words != null:
+		return UiKit.text_width(words) + 14.0
+	return tag.get_child_count() * 10.0 - 3.0
 
 
 ## A card's name; a job weapon's direction card adds the direction: 「激光笔 · 更宽」.
@@ -2138,7 +2218,7 @@ func _show_pause() -> void:
 	header.add_child(UiKit.filler())
 	header.add_child(UiKit.label(_clock_text(game.elapsed), 13, "display"))
 	# The run's 规则卡 and the day's 今日规则 (0.4.5).
-	column.add_child(_rules_box())
+	column.add_child(_rules_box(dialog.custom_minimum_size.x - 36.0))
 
 	var build := VBoxContainer.new()
 	build.add_theme_constant_override("separation", 6)
@@ -2248,6 +2328,9 @@ func _chip_grid(entries: Array, fill: Color) -> Control:
 	grid.add_theme_constant_override("h_separation", 6)
 	grid.add_theme_constant_override("v_separation", 6)
 	grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	# Two across the pause card: 32 + 36 px of it are margins upright, and sideways the stats beside
+	# the chips leave them 296.
+	var chip_width := ((_root.size.x - 68.0 if _is_portrait() else 296.0) - 6.0) / 2.0
 	for entry: Array in entries:
 		var chip := UiKit.panel(UiKit.box(Art.BRAND_SOFT if entry[3] else fill, Color.TRANSPARENT, 0, 10, Vector4(6, 4, 8, 4)))
 		chip.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -2266,6 +2349,9 @@ func _chip_grid(entries: Array, fill: Color) -> Control:
 		var level_text: String = "★" if entry[3] else (entry[1] if entry[1] is String else "Lv %d" % entry[1])
 		var level_label := UiKit.label(level_text, 11, "display")
 		level_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+		# Set smaller rather than cut off (0.10.10: 「ANC Headpho」). 42 is the icon, the gaps and the
+		# chip's own edges.
+		UiKit.shrink_within(name_label, chip_width - 42.0 - UiKit.text_width(level_label), 9)
 		row.add_child(level_label)
 		grid.add_child(chip)
 	return grid
@@ -2420,7 +2506,8 @@ func _culprit_row(advice: Array) -> Control:
 	face.add_child(face_centre)
 	face_centre.add_child(UiKit.icon(data["art"], 22))
 	row.add_child(face)
-	row.add_child(UiKit.label("差点送走我的" if survived else "凶手", 14, "muted"))
+	var caption := "差点送走我的" if survived else "凶手"
+	row.add_child(UiKit.label(caption, 14, "muted"))
 	var name_label := UiKit.label(data["name"], 14, "heavy")
 	name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(name_label)
@@ -2430,7 +2517,18 @@ func _culprit_row(advice: Array) -> Control:
 		var how := game.telemetry.last_hurt_how
 		var cause: String = tr("「%s」") % tr(last_word) if last_word != "" \
 			else tr(KILL_CAUSES.get(how, "被 boss 撞倒" if data.get("elite", false) else "被围殴"))
-		row.add_child(UiKit.label(cause, 12, "strong", Art.BOSS_RED))
+		var cause_label := UiKit.label(cause, 12, "strong", Art.BOSS_RED)
+		# On a line of its own when the three don't fit one (0.10.10): a boss's last words in English
+		# widened the card past the screen, and the whole page shrank to fit, to 62% at worst.
+		var card_width := _root.size.x - 32.0 if _is_portrait() else (_root.size.x - 68.0) / 2.0
+		# The face, the gaps and the card's edges.
+		var taken := 34.0 + 10.0 * 3.0 + 24.0
+		taken += Art.font().get_string_size(tr(caption), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x + UiKit.text_width(name_label)
+		if taken + UiKit.text_width(cause_label) <= card_width:
+			row.add_child(cause_label)
+		else:
+			cause_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+			rows.add_child(cause_label)
 	if not advice.is_empty():
 		rows.add_child(_advice_row(advice))
 	return row_panel
@@ -2516,6 +2614,7 @@ func _damage_ranking() -> Control:
 	list.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	card.add_child(list)
 	list.add_child(UiKit.label("伤害排行", 13, "strong", Art.INK_MUTED))
+	var names: Array[Label] = []
 	for entry: Array in entries:
 		var source_name: String = Upgrades.weapon_name(entry[0], game.upgrades.is_evolved(entry[0])) \
 			if Upgrades.WEAPONS.has(entry[0]) else Upgrades.PASSIVES[entry[0]]["name"]
@@ -2537,7 +2636,19 @@ func _damage_ranking() -> Control:
 		percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		row.add_child(percent)
 		list.add_child(row)
+		names.append(name_label)
+	_same_width(names)
 	return card
+
+
+## The names before a list of bars as wide as the widest, so the bars start level (0.10.10: English
+## Screensaver pushed its own bar in).
+func _same_width(names: Array[Label]) -> void:
+	var widest := 0.0
+	for name_label in names:
+		widest = maxf(widest, UiKit.text_width(name_label))
+	for name_label in names:
+		name_label.custom_minimum_size.x = maxf(name_label.custom_minimum_size.x, ceilf(widest))
 
 
 ## A share of the whole as a bar: sky fill with an ink edge on a sunk track.
@@ -2947,7 +3058,11 @@ func _stat_cell(caption: String, value: String) -> Control:
 func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 	# The tiers at a glance, hardest first, each with its medal (0.7.1): 白金 0/3, 黄金 1/8, ...
 	var tally_note := UiKit.panel(UiKit.box(Art.SKY_LIGHT, Color.TRANSPARENT, 0, UiKit.RADIUS_MD, Vector4(12, 6, 12, 6)))
-	var tallies := HFlowContainer.new()
+	# All four on a row, or two and two where they don't fit (0.10.10: English left Bronze alone on
+	# the second).
+	var tallies := GridContainer.new()
+	tallies.columns = 4
+	var tallies_width := 0.0
 	tallies.add_theme_constant_override("h_separation", 14)
 	tallies.add_theme_constant_override("v_separation", 4)
 	tally_note.add_child(tallies)
@@ -2960,6 +3075,9 @@ func _fill_achievements(body: VBoxContainer, portrait: bool) -> void:
 		tally_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		tally.add_child(tally_label)
 		tallies.add_child(tally)
+		tallies_width += 22.0 + 4.0 + Art.font().get_string_size(tally_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 14.0
+	if tallies_width - 14.0 > _root.size.x - (32.0 if portrait else 48.0) - 24.0 - 8.0:
+		tallies.columns = 2
 	body.add_child(tally_note)
 	for group: String in Achievements.GROUPS:
 		# A group with nothing shown gets no heading (职业 since 0.4.6: its 敲钟 and 职业满贯 retired).
@@ -3671,6 +3789,7 @@ func _history_details(entry: Dictionary) -> Control:
 			chip_row.add_child(level)
 			build.add_child(chip)
 		details.add_child(build)
+	var names: Array[Label] = []
 	for source: Array in entry.get("damage", []):
 		var share_row := HBoxContainer.new()
 		share_row.add_theme_constant_override("separation", 8)
@@ -3684,6 +3803,8 @@ func _history_details(entry: Dictionary) -> Control:
 		percent.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 		share_row.add_child(percent)
 		details.add_child(share_row)
+		names.append(source_label)
+	_same_width(names)
 	var share := UiKit.secondary_button("生成战绩图", _make_share_image.bind(RunHistory.card_facts(entry)), 36.0, 13)
 	share.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	details.add_child(share)
@@ -4507,6 +4628,14 @@ func _company_line(entry: Dictionary, mine: bool) -> Control:
 		Leaderboard.time_text(int(entry.get("top_ms", 0)))], 11, "muted")
 	detail.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	detail.clip_text = true
+	# Set smaller before it's cut (0.10.10: the time at its end was gone in English). 160 is the rest
+	# of the line and the page's edges, less the average's width.
+	var detail_room := _root.size.x - (160.0 if _is_portrait() else 176.0) - Art.display_font(900).get_string_size(
+		Leaderboard.time_text(int(entry.get("avg_ms", 0))), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+	var detail_size := 11
+	while detail_size > 9 and Art.font().get_string_size(detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, detail_size).x > detail_room:
+		detail_size -= 1
+	detail.add_theme_font_size_override("font_size", detail_size)
 	names.add_child(detail)
 	var average := UiKit.label(Leaderboard.time_text(int(entry.get("avg_ms", 0))), 14, "display", Art.INK)
 	average.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED

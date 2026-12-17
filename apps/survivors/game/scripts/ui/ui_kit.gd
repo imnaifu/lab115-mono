@@ -87,9 +87,15 @@ static func shrink_within(line: Label, max_width: float, smallest: int) -> void:
 		line.add_theme_font_size_override("font_size", maxi(smallest, floori(font_size * max_width / width)))
 
 
-## How wide `line`'s text draws on one line, translated as it will show.
+## How wide `line`'s text draws on one line, translated as it will show; the widest of its lines
+## when it has line breaks of its own.
 static func text_width(line: Label) -> float:
-	return line.get_theme_font("font").get_string_size(line.atr(line.text), HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+	var font := line.get_theme_font("font")
+	var font_size := line.get_theme_font_size("font_size")
+	var widest := 0.0
+	for part in line.atr(line.text).split("\n"):
+		widest = maxf(widest, font.get_string_size(part, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x)
+	return widest
 
 
 static func label(text: String, font_size: int, style: String = "body", color: Color = Color.TRANSPARENT) -> Label:
@@ -182,8 +188,11 @@ static func segmented(options: Array, selected: int, on_pick: Callable, track: C
 	row.add_theme_constant_override("separation", 4)
 	holder.add_child(row)
 	var group := ButtonGroup.new()
+	# With room at the sides (0.10.10): English Companies touched both ends of its pill.
 	var empty := StyleBoxEmpty.new()
-	var picked := box(Art.INK, Color.TRANSPARENT, 0, PILL)
+	empty.content_margin_left = 8.0
+	empty.content_margin_right = 8.0
+	var picked := box(Art.INK, Color.TRANSPARENT, 0, PILL, Vector4(8, 0, 8, 0))
 	for i in options.size():
 		var option := Button.new()
 		option.text = options[i]
