@@ -1,6 +1,7 @@
 class_name Companies
 extends RefCounted
-## Which company the player says they're at (0.9.0, the user: 公司对抗榜 … 加一个「今日各厂平均存活」榜):
+## Which company the player says they're at (0.9.0, the user: 公司对抗榜 … 加一个「今日各厂平均存活」榜; the average
+## score since 0.11.0):
 ## one of the map's parody 大厂 (BayArea.BRANDS, China's and the overseas ones alike whatever the
 ## language, the user picked one board of all 25) or one of EXTRA, for those at none of them. It
 ## is on their 工牌's band, goes with every run to the boards (Leaderboard: the server averages

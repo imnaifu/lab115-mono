@@ -113,8 +113,6 @@ var _boss_moves := {}
 var _summoned: Array[Enemy] = []
 var _from_minute := 0
 var _weather := false
-## Kills by Game.TEN_MINUTES (-1 before): past it the crowd must keep dying (0.3.29).
-var _kills_at_clock := -1
 var _luck := 0.0
 var _share := false
 var _hold_hp := -1.0
@@ -161,12 +159,13 @@ func _initialize() -> void:
 		Progress.set_stat("longest", 59 * 60 + 59)
 		Progress.set_stat("kills", 98765)
 		Progress.set_stat("most_kills", 4321)
+		Progress.set_stat("best_score", 123450)
 		Progress.set_stat("runs", 456)
 		# And 个人's 最高职级 and latest runs (0.9.1): three kept runs, the longest not the newest.
 		Progress.set_stat("top_level", 52)
-		Progress.add_run("sample01", {"at": 1797300000, "day": 20801, "job": "coder", "result": "died", "seconds": 312,
+		Progress.add_run("sample01", {"at": 1797300000, "day": 20801, "job": "coder", "result": "died", "seconds": 312, "score": 10240,
 			"level": 14, "kills": 420, "killer": "bug", "damage": [], "weapons": [], "passives": [], "evolved": []})
-		Progress.add_run("sample02", {"at": 1797290000, "day": 20801, "job": "coder", "result": "full", "seconds": 3599,
+		Progress.add_run("sample02", {"at": 1797290000, "day": 20801, "job": "coder", "result": "full", "seconds": 600, "score": 123450,
 			"level": 52, "kills": 4321, "killer": "", "damage": [], "weapons": [], "passives": [], "evolved": []})
 		Progress.add_run("sample03", {"at": 1797280000, "day": 20800, "job": "coder", "result": "quit", "seconds": 754,
 			"level": 31, "kills": 1820, "killer": "", "damage": [], "weapons": [], "passives": [], "evolved": []})
@@ -443,8 +442,6 @@ func _process(_delta: float) -> bool:
 				# Without a window there is nothing to capture; just exercise the pause screen once.
 				_pause_shot_taken = _shot_dir == ""
 	_peak_enemies = maxi(_peak_enemies, _game.enemies.size())
-	if _kills_at_clock < 0 and _game.elapsed >= Game.TEN_MINUTES:
-		_kills_at_clock = _game.kills
 	for at: int in REPORT_TIMES:
 		if _game.elapsed >= at and not _levels_at.has(at):
 			_levels_at[at] = _game.level
@@ -661,8 +658,8 @@ func _report() -> int:
 	if _reroll_problem != "":
 		problems.append(_reroll_problem)
 	# The crowd's curve never jumps (0.4.6: no 1.5 times at 10:00, a steeper climb from 8:00): no
-	# 30-second step up to the full hour adds more than LATE_SPAWN_STEP.
-	for step in range(1, int(Game.ENDLESS_MAX_SECONDS / Spawner.SPAWN_STEP_SECONDS) + 1):
+	# 30-second step of the run adds more than LATE_SPAWN_STEP.
+	for step in range(1, int(Game.RUN_SECONDS / Spawner.SPAWN_STEP_SECONDS) + 1):
 		var at := step * Spawner.SPAWN_STEP_SECONDS
 		var rise := Spawner.rate_at(at, 1.0) - Spawner.rate_at(at - Spawner.SPAWN_STEP_SECONDS, 1.0)
 		if rise > Spawner.LATE_SPAWN_STEP + 0.001:
@@ -710,28 +707,30 @@ func _report() -> int:
 	# banner (about 11 seconds sideways at BannerPlane.SPEED): PLANE_RIDE_MOST at the most.
 	if parcels_about > ceili((PLANE_RIDE_MOST + MapObjects.PARCEL_DROP_WARN + MapObjects.PARCEL_WAITS) / objects.plans["parcel"]["every"]):
 		problems.append("%d parcels about at once" % parcels_about)
-	# 敲钟上市 on fifteen minutes (0.4.6; ten 0.4.1–0.4.5).
-	if _game.elapsed >= Achievements.IPO_SECONDS + Achievements.CHECK_GAP and not Progress.has_achievement("ipo"):
-		problems.append("past 15:00 and no 敲钟上市")
-	# Past 10:00 (0.4.1: no win, the run simply going on; won there 0.3.29–0.4.0): the ten minutes
-	# counted, no job opened by it (Jobs.OPEN), the crowd still coming, a fifth boss at 10:00
-	# (Spawner.ENDLESS_BOSS_EVERY), and no 加班 alarm: the clock stays as it was (0.4.6).
-	if _game.elapsed >= Game.TEN_MINUTES:
-		if not _game.past_ten:
-			problems.append("past 10:00 and past_ten not set")
-		if _game.hud._time_label.has_theme_color_override("font_color"):
-			problems.append("past 10:00 and the clock turned colour")
+	# The score (0.11.0) is the points of what was killed: ten at least for each, and never as many as
+	# the server would turn down (its SCORE_PER_SECOND, 500 a second of the run).
+	if _game.score < _game.kills * Spawner.POINTS_PER_XP or _game.score > _game.elapsed * 500.0:
+		problems.append("%d points for %d kills in %.0f s" % [_game.score, _game.kills, _game.elapsed])
+	if Achievements.best_score() < _game.score:
+		problems.append("best score %d with %d this run" % [Achievements.best_score(), _game.score])
+	# Ten minutes and the run is over by itself (0.11.0): 打满, with 敲钟上市 and no job opened by it
+	# (Jobs.OPEN).
+	if _game.elapsed > Game.RUN_SECONDS + 1.0:
+		problems.append("the run went on to %.1f s" % _game.elapsed)
+	if _game.full_run() != (_game.elapsed >= Game.RUN_SECONDS):
+		problems.append("full_run is %s at %.1f s" % [_game.full_run(), _game.elapsed])
+	if _game.full_run():
+		if _game.state != Game.State.ENDED:
+			problems.append("ten minutes up and the run not ended")
+		if not Progress.has_achievement("ipo"):
+			problems.append("ten minutes and no 敲钟上市")
 		if not TestMode.on and Jobs.open_jobs() != Jobs.OPEN:
-			problems.append("past 10:00 and jobs open beyond Jobs.OPEN: %s" % [Jobs.open_jobs()])
-		if _game.elapsed >= Game.TEN_MINUTES + 30.0:
-			if _game.kills - _kills_at_clock < 50:
-				problems.append("only %d down in the %.0f s after 10:00" % [_game.kills - _kills_at_clock, _game.elapsed - Game.TEN_MINUTES])
-			# The fifth comes at 10:00 (a run started later skipped it and may meet none).
-			if _from_minute * 60.0 <= Game.TEN_MINUTES and _game.telemetry._bosses_seen < 5 - range(5).filter(func(order: int) -> bool: return _game.rules.boss_time(order) < _from_minute * 60.0).size():
-				problems.append("no boss after the fourth (%d seen)" % _game.telemetry._bosses_seen)
-		print("[smoke] 加班: %d down since 10:00, %d out now, %d bosses seen" % [_game.kills - maxi(_kills_at_clock, 0), _game.enemies.size(), _game.telemetry._bosses_seen])
-	elif _game.past_ten:
-		problems.append("past_ten before 10:00")
+			problems.append("ten minutes and jobs open beyond Jobs.OPEN: %s" % [Jobs.open_jobs()])
+		# Every boss planned came (a run started later skipped the ones before).
+		var skipped := range(BossKits.SLOT_AT.size()).filter(func(order: int) -> bool: return _game.rules.boss_time(order) < _from_minute * 60.0).size()
+		if _game.telemetry._bosses_seen < BossKits.SLOT_AT.size() - skipped:
+			problems.append("only %d bosses in ten minutes" % _game.telemetry._bosses_seen)
+	print("[smoke] score %d: %d down, %d bosses seen, %d still up" % [_game.score, _game.kills, _game.telemetry._bosses_seen, _game.enemies.size()])
 	# The job's pair is first due at level 3 (skipped when a test starts later): past it, the check
 	# must have run.
 	if _game.level > 3 and _from_minute == 0 and not _reroll_checked:
@@ -741,7 +740,7 @@ func _report() -> int:
 	if _game.boss_picks + _game.queued_boss_picks + 1 < _game.telemetry._bosses_killed:
 		problems.append("%d bosses down but only %d picks" % [_game.telemetry._bosses_killed, _game.boss_picks + _game.queued_boss_picks])
 	# The two kinds (0.8.9): a single has one attack, a double two of two kinds; every boss's own
-	# numbers are its kind's first one's (a single the 2:00 one's, a double the 4:00 one's), and the
+	# numbers are its kind's first one's (a single the 2:00 one's, a double the 8:00 one's), and the
 	# singles' shapes all differ, as do the doubles' pairs.
 	var shapes := {}
 	for kind_ids: Array in [BossKits.SINGLES, BossKits.DOUBLES]:
@@ -755,7 +754,9 @@ func _report() -> int:
 				problems.append("%s attacks as %s does" % [boss_id, shapes[shape]])
 			shapes[shape] = boss_id
 			var data: Dictionary = Spawner.ENEMY_TYPES[boss_id]
-			var stats: Dictionary = BossKits.SLOT_STATS[1 if double else 0]
+			var stats: Dictionary = BossKits.SLOT_STATS[BossKits.DOUBLE_ORDER if double else 0]
+			if Spawner.points_of(boss_id) != (2000 if double else 1000):
+				problems.append("%s is worth %d points" % [boss_id, Spawner.points_of(boss_id)])
 			if data["hp"] != stats["hp"] or data["speed"] != stats["speed"] or data["damage"] != stats["damage"] or data["xp"] != stats["xp"]:
 				problems.append("%s isn't as its kind's first (BossKits.SLOT_STATS)" % boss_id)
 	if BossKits.KITS.size() != BossKits.SINGLES.size() + BossKits.DOUBLES.size():
@@ -764,28 +765,29 @@ func _report() -> int:
 	var weathers := Maps.weathers().map(func(weather: Dictionary) -> String: return weather["id"])
 	if not weathers.has(_game.spawner.weather["id"]):
 		problems.append("weather %s isn't any map's" % _game.spawner.weather["id"])
-	# The run's bosses (0.8.9): one every 2 minutes at the day's rule's times (老板视察), a single
-	# then a double in turn, each as strong as its place (BossKits.strength), no repeat of a kind
-	# till all its eight have come, no two singles in a row of the same attack kind.
+	# The run's bosses (0.8.9): one every 2 minutes at the day's rule's times (老板视察) while the run
+	# lasts, singles but for the 8:00 one (0.11.0), each as strong as its place (BossKits.strength),
+	# none twice, no two singles in a row of the same attack kind.
 	var planned: Array = _game.spawner._events.filter(func(event: Dictionary) -> bool: return event["kind"] == "elite")
 	var order_text := PackedStringArray()
+	if _game.rules.boss_time(planned.size()) < Game.RUN_SECONDS or _game.rules.boss_time(planned.size() - 1) >= Game.RUN_SECONDS:
+		problems.append("%d bosses planned for ten minutes" % planned.size())
+	var last_single := ""
 	for order in planned.size():
 		var event: Dictionary = planned[order]
 		order_text.append(event["type"])
 		if not is_equal_approx(event["at"], _game.rules.boss_time(order)):
 			problems.append("boss %d at %.0f s, not %.0f" % [order, event["at"], _game.rules.boss_time(order)])
-		if BossKits.is_double(event["type"]) != (order % 2 == 1):
+		if BossKits.is_double(event["type"]) != (order == BossKits.DOUBLE_ORDER):
 			problems.append("boss %d (%s) is the wrong kind" % [order, event["type"]])
 		if event.get("stats", {}) != BossKits.strength(order):
 			problems.append("boss %d (%s) isn't as strong as its place" % [order, event["type"]])
-		var round_start := order - (order / 2) % 8 * 2
-		for earlier in range(round_start, order, 2):
-			if planned[earlier]["type"] == event["type"]:
-				problems.append("boss %s again before its round of eight was out" % event["type"])
-		if order >= 2 and order % 2 == 0 and BossKits.kind_of(event["type"]) == BossKits.kind_of(planned[order - 2]["type"]):
-			# Allowed only when the round's last singles left no other kind.
-			if (order / 2) % 8 < 6:
-				problems.append("two %s singles in a row (%s, %s)" % [BossKits.kind_of(event["type"]), planned[order - 2]["type"], event["type"]])
+		if order_text.slice(0, order).has(event["type"]):
+			problems.append("boss %s comes twice" % event["type"])
+		if not BossKits.is_double(event["type"]):
+			if last_single != "" and BossKits.kind_of(event["type"]) == BossKits.kind_of(last_single):
+				problems.append("two %s singles in a row (%s, %s)" % [BossKits.kind_of(event["type"]), last_single, event["type"]])
+			last_single = event["type"]
 	print("[smoke] boss order=%s" % ",".join(order_text.slice(0, 10)))
 	if not _summoned.is_empty():
 		var phases := PackedStringArray()
@@ -806,9 +808,9 @@ func _report() -> int:
 func _outcome() -> String:
 	if _game.state != Game.State.ENDED:
 		return "timeout"
-	# The full hour (Game.full_hour, 0.3.0) ends it by itself.
-	if _game.full_hour():
-		return "full_hour"
+	# Ten minutes end it by themselves (Game.full_run, 0.11.0; the full hour 0.3.0–0.10.11).
+	if _game.full_run():
+		return "full_run"
 	# Every other run ends going down since 0.4.1 ("victory" for one past 10:00 0.3.29–0.4.0).
 	return "died"
 
@@ -908,16 +910,16 @@ func _company_problems() -> Array:
 		found.append("the 战绩图 doesn't say the company")
 	# The 大厂 tab from a server's answer: a line a company, the unknown one left out.
 	var answer_kept: Dictionary = hud._board_answer
-	hud._board_answer = {"mine": "bytehop", "champion": {"id": "goggle", "avg_ms": 300000, "players": 2}, "companies": [
-		{"id": "bytehop", "rank": 1, "avg_ms": 421000, "players": 3, "top_name": "测试", "top_ms": 600500},
-		{"id": "jobless", "rank": 2, "avg_ms": 200000, "players": 1, "top_name": "测试二", "top_ms": 200000},
-		{"id": "no_such_company", "rank": 3, "avg_ms": 1, "players": 1, "top_name": "", "top_ms": 1}]}
+	hud._board_answer = {"mine": "bytehop", "champion": {"id": "goggle", "avg_score": 30000, "players": 2}, "companies": [
+		{"id": "bytehop", "rank": 1, "avg_score": 42100, "players": 3, "top_name": "测试", "top_score": 60050},
+		{"id": "jobless", "rank": 2, "avg_score": 20000, "players": 1, "top_name": "测试二", "top_score": 20000},
+		{"id": "no_such_company", "rank": 3, "avg_score": 1, "players": 1, "top_name": "", "top_score": 1}]}
 	var body := VBoxContainer.new()
 	hud.add_child(body)
 	hud._fill_company_board(body)
 	var texts: Array = body.find_children("", "Label", true, false).map(func(label: Label) -> String: return label.text)
 	# 我的公司, the champion's note, and two lines. No button there changes the company (0.10.8).
-	if body.get_child_count() != 4 or not texts.has(Leaderboard.time_text(421000)) or not texts.has(Companies.name_of("jobless")):
+	if body.get_child_count() != 4 or not texts.has(Leaderboard.score_text(42100)) or not texts.has(Companies.name_of("jobless")):
 		found.append("the 大厂 tab drew %d rows: %s" % [body.get_child_count(), str(texts)])
 	if _button_with(body, "换公司") != null or _button_with(body, "选公司") != null or _button_with(body, "厂内榜") == null:
 		found.append("the 大厂 tab's buttons are %s" % str(_button_texts(body)))
@@ -935,23 +937,23 @@ func _company_problems() -> Array:
 	# 厂内榜 (0.10.0): a company's own list from a server's answer, in place of the companies: the
 	# heading, its standing, three of the list, … and the player's own line further down.
 	hud._board_staff = "bytehop"
-	hud._staff_answer = {"company": "bytehop", "rank": 1, "avg_ms": 421000, "players": 25, "records": [
-		{"rank": 1, "user": "u1", "name": "测试", "ms": 600500, "me": false, "avatar": ""},
-		{"rank": 2, "user": "u2", "name": "测试二", "ms": 500000, "me": false, "avatar": ""},
-		{"rank": 3, "user": "u3", "name": "测试三", "ms": 400000, "me": false, "avatar": ""}],
-		"me": {"rank": 24, "user": "u9", "name": "我自己", "ms": 130000, "me": true, "avatar": ""}}
+	hud._staff_answer = {"company": "bytehop", "rank": 1, "avg_score": 42100, "players": 25, "records": [
+		{"rank": 1, "user": "u1", "name": "测试", "score": 60050, "me": false, "avatar": ""},
+		{"rank": 2, "user": "u2", "name": "测试二", "score": 50000, "me": false, "avatar": ""},
+		{"rank": 3, "user": "u3", "name": "测试三", "score": 40000, "me": false, "avatar": ""}],
+		"me": {"rank": 24, "user": "u9", "name": "我自己", "score": 13000, "me": true, "avatar": ""}}
 	var staff_body := VBoxContainer.new()
 	hud.add_child(staff_body)
 	hud._fill_company_board(staff_body)
 	var staff_texts: Array = staff_body.find_children("", "Label", true, false).map(func(label: Label) -> String: return label.text)
-	if staff_body.get_child_count() != 7 or not staff_texts.has("我自己") or not staff_texts.has("24") or not staff_texts.has(Leaderboard.time_text(600500)):
+	if staff_body.get_child_count() != 7 or not staff_texts.has("我自己") or not staff_texts.has("24") or not staff_texts.has(Leaderboard.score_text(60050)):
 		found.append("the 厂内榜 drew %d rows: %s" % [staff_body.get_child_count(), str(staff_texts)])
 	staff_body.queue_free()
 	hud._board_staff = ""
 	hud._staff_answer = {}
 	hud._board_answer = answer_kept
 	var standing_kept: Dictionary = Leaderboard.last_company
-	Leaderboard.last_company = {"run": _game.run_id, "id": "bytehop", "rank": 2, "avg_ms": 300000, "players": 3, "companies": 5, "mine_ms": 200000}
+	Leaderboard.last_company = {"run": _game.run_id, "id": "bytehop", "rank": 2, "avg_score": 30000, "players": 3, "companies": 5, "mine_score": 20000}
 	var line: String = hud._company_result()
 	if not line.contains(Companies.name_of("bytehop")) or not line.contains(tr("你拖了后腿")):
 		found.append("the result screen's company line is '%s'" % line)
@@ -966,21 +968,21 @@ func _company_problems() -> Array:
 	# 0.10.2: the company's head count for the run-against-average cell, the player's own place when
 	# this run is the one holding it, and the text to paste.
 	var rank_kept := Leaderboard.last_rank
-	var best_kept := Leaderboard.last_best_ms
+	var best_kept := Leaderboard.last_best_score
 	Leaderboard.last_rank = 3
-	Leaderboard.last_best_ms = 0
+	Leaderboard.last_best_score = 0
 	var card_facts: Dictionary = ShareCard.facts_of(_game)
 	if card_facts["rank"] != 3 or card_facts["company_players"] != 3:
 		found.append("the 战绩图 has rank %s and %s at the company" % [card_facts["rank"], card_facts["company_players"]])
 	var pasted := ShareCard.text_of(card_facts)
 	if not pasted.contains(Companies.name_of("bytehop")) or not pasted.contains(ShareCard.TEXT_LINK) or pasted.count("\n") != 2:
 		found.append("the result text is '%s'" % pasted)
-	# An earlier, longer run holds the day's place: this run's card doesn't claim it.
-	Leaderboard.last_best_ms = roundi(_game.elapsed * 1000.0) + 60000
+	# An earlier run with more points holds the day's place: this run's card doesn't claim it.
+	Leaderboard.last_best_score = _game.score + 10
 	if ShareCard.facts_of(_game)["rank"] != 0:
 		found.append("the 战绩图 claims a place an earlier run holds")
 	Leaderboard.last_rank = rank_kept
-	Leaderboard.last_best_ms = best_kept
+	Leaderboard.last_best_score = best_kept
 	Leaderboard.last_company = standing_kept
 	Progress.set_profile("company", kept)
 	print("[smoke] 大厂 %d to pick from, kept and shown OK" % listed.size() if found.is_empty() else "[smoke] 大厂: %s" % str(found))

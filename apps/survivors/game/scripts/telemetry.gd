@@ -44,8 +44,8 @@ extends RefCounted
 ##   rates), `chests` (the ratings year-end bonuses landed on: angel / series_a / ipo, from .27 shown
 ##   as 绩效 B / A / S; from .63 also seed, 绩效 C), `evolved` (weapons evolved), a
 ##   `timeline` of
-##   "seconds:level/HP/enemies" every 30 s to 10:00 (from 0.3.30 `timeline_late` goes on past it,
-##   every 60 s, about to 40:00 within MAX_TEXT; `timeline` alone stopped near 17:00), bosses met and killed, the `district` the run ended
+##   "seconds:level/HP/enemies" every 30 s (0.3.30–0.10.11 to 10:00 only, `timeline_late` going on
+##   past it every 60 s), bosses met and killed, the `district` the run ended
 ##   in, and frames per second (average and worst second; from 0.5.12 also `fps_timeline`, each
 ##   FPS_WINDOW_SECONDS of the run's "average/worst", e.g. 58/41;57/39, the n-th the stretch up to
 ##   30·n seconds, "-" for one with no second sampled (the first 5 seconds aren't), the last the
@@ -95,6 +95,9 @@ extends RefCounted
 ##   is out of `parcels_dropped` (come down), not comparable with 0.4.5's; rooms and desks come on
 ##   the clock too (a room every 3 minutes from 2:45, a desk every 3 from 0:45; 2:30 and 1:00 until 0.10.7), so `rooms_won`,
 ##   `rooms_lost` and `desks` aren't either.
+##   From 0.11.0 (ten minutes at most, ranked by score): run_end has `score` (Game.score, the points of
+##   everything killed); `seconds` stops at 600 and four bosses come in place of one every two
+##   minutes (five under 老板视察), the 4:00 one a single now, and all but the 2:00 one with 1.2 times the health.
 ##   From 0.8.7 (a 刷新 for every boss down, 锦鲤 +30 a level, luck uncapped and 锦鲤's alone): a run has
 ##   more 刷新 to spend, so `rerolls` isn't comparable with 0.8.6's; `luck` can pass 170 (265 at
 ##   most) and comes only from 锦鲤 (no desk card), so it reads straight as how much 锦鲤 was taken.
@@ -133,11 +136,8 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.10.11"
+const VERSION := "0.11.0"
 const TIMELINE_SECONDS := 30.0
-## Past 10:00 (0.3.30, the user: ok — a 24-minute run's timeline was cut at 17:00): a sample a minute,
-## into a field of its own.
-const LATE_TIMELINE_SECONDS := 60.0
 ## run_end's `fps_timeline` (0.5.12): the frames per second in each stretch this long of the run.
 const FPS_WINDOW_SECONDS := 30.0
 const SNAPSHOT_SECONDS := 10.0
@@ -163,7 +163,6 @@ var _lucky_cards := 0
 ## Level-ups redrawn with a 刷新 (.96, Game.reroll_upgrade).
 var _rerolls := 0
 var _timeline := PackedStringArray()
-var _timeline_late := PackedStringArray()
 var _next_sample := TIMELINE_SECONDS
 var _snapshot_left := SNAPSHOT_SECONDS
 var _fps_sum := 0.0
@@ -285,13 +284,8 @@ func tick(delta: float) -> void:
 		_window_count = 0
 		_window_worst = INF
 	if _game.elapsed >= _next_sample:
-		var late := _game.elapsed > Game.TEN_MINUTES
-		_next_sample += LATE_TIMELINE_SECONDS if late else TIMELINE_SECONDS
-		var sample := "%d:%d/%d/%d" % [roundi(_game.elapsed), _game.level, ceili(_game.player.hp), _game.enemies.size()]
-		if late:
-			_timeline_late.append(sample)
-		else:
-			_timeline.append(sample)
+		_next_sample += TIMELINE_SECONDS
+		_timeline.append("%d:%d/%d/%d" % [roundi(_game.elapsed), _game.level, ceili(_game.player.hp), _game.enemies.size()])
 	_snapshot_left -= delta
 	if _snapshot_left <= 0.0:
 		_snapshot_left = SNAPSHOT_SECONDS
@@ -389,10 +383,10 @@ func _summary(result: String) -> Dictionary:
 		# Enemies still up at 10:00, -1 for a run that ended before (.78–0.3.28: a win cleared them and
 		# its `seconds` was the clear time; 0.3.29: 10:00 is the win, `seconds` how long it lasted).
 		"left_at_end": _game.left_at_end,
-		# Past 10:00 (Game.past_ten). 0.3.29–0.4.0 that was the win and `result` was win for one that
-		# went down after; since 0.4.1 there is no win, `result` is died (or full, restart, quit) and
-		# this alone tells a run lasted ten minutes.
-		"won": _game.past_ten,
+		# Lasted ten minutes, as in every version (0.3.29–0.10.11 the run then went on). Since 0.11.0
+		# it ends there, with `result` full (the full hour 0.3.0–0.10.11); the others are died,
+		# restart and quit.
+		"won": _game.full_run(),
 		"mode": "endless" if _game.endless else "normal",
 		"job": player.job,
 		"day": _game.run_day,
@@ -404,6 +398,7 @@ func _summary(result: String) -> Dictionary:
 		"seconds": roundi(_game.elapsed),
 		"level": _game.level,
 		"kills": _game.kills,
+		"score": _game.score,
 		"killer": last_hurt_by,
 		"killer_how": last_hurt_how,
 		"hp": ceili(player.hp),
@@ -421,7 +416,6 @@ func _summary(result: String) -> Dictionary:
 		"evolved": ",".join(evolved),
 		"district": Maps.current.district_of(Vector2i((player.position / City.BLOCK).floor())),
 		"timeline": ";".join(_timeline).left(MAX_TEXT),
-		"timeline_late": ";".join(_timeline_late).left(MAX_TEXT),
 		"bosses_seen": _bosses_seen,
 		"bosses_killed": _bosses_killed,
 		"peak_enemies": _peak_enemies,

@@ -13,8 +13,8 @@ const RESULTS := {
 	"win": ["通关", Color("4caf6a"), Color.WHITE],
 	"died": ["被裁", Art.BOSS_RED, Color.WHITE],
 	"quit": ["下班", Art.PAPER_SUNK, Art.INK_MUTED],
-	# A run that lasted the full hour (Game.full_hour).
-	"full": ["撑满", Color("4caf6a"), Color.WHITE],
+	# A run that lasted its ten minutes (Game.full_run; the full hour until 0.11.0).
+	"full": ["打满", Color("4caf6a"), Color.WHITE],
 }
 
 
@@ -53,6 +53,8 @@ static func record(game: Game, result: String) -> void:
 		"seconds": roundi(game.elapsed),
 		"level": game.level,
 		"kills": game.kills,
+		# The points the boards rank by (0.11.0); a run kept before has none (score_of).
+		"score": game.score,
 		"killer": game.telemetry.last_hurt_by,
 		"card": game.rules.card,
 		"rule": game.rules.rule,
@@ -81,6 +83,22 @@ static func entries() -> Array:
 	return list
 
 
+## A kept run's score, -1 for one from before 0.11.0: those show how long they lasted instead.
+static func score_of(entry: Dictionary) -> int:
+	return int(entry.get("score", -1))
+
+
+## The run marked 最佳 among `entries`: the highest score, or in a list with none from 0.11.0 on the
+## longest; its id, "" in an empty one.
+static func best_of(entries_listed: Array) -> String:
+	var best := {}
+	for entry: Dictionary in entries_listed:
+		var ranks := [score_of(entry), int(entry.get("seconds", 0))]
+		if best.is_empty() or ranks > [score_of(best), int(best.get("seconds", 0))]:
+			best = entry
+	return str(best.get("id", ""))
+
+
 ## What the 战绩图 says about a kept run (ShareCard.build_from), as ShareCard.facts_of gives for
 ## the run on screen. A run kept before 0.8.17 has no day or rules: the day it ended stands in.
 static func card_facts(entry: Dictionary) -> Dictionary:
@@ -101,9 +119,9 @@ static func card_facts(entry: Dictionary) -> Dictionary:
 	return {
 		"survived": survived, "day": day, "seconds": seconds, "job": str(entry.get("job", "")),
 		"level": int(entry.get("level", 1)), "card": str(entry.get("card", "")), "rule": str(entry.get("rule", "")),
-		"kills": int(entry.get("kills", 0)), "best": best, "best_evolved": (entry.get("evolved", []) as Array).has(best),
+		"score": score_of(entry), "kills": int(entry.get("kills", 0)), "best": best, "best_evolved": (entry.get("evolved", []) as Array).has(best),
 		"best_percent": best_percent, "killer": killer,
-		"picture": ShareCard.picture_of(seconds, survived, killer, int(entry.get("turn", 0))),
+		"picture": ShareCard.picture_of(survived, killer, int(entry.get("turn", 0))),
 		"roast": ShareCard._roast(seconds, survived, killer),
 		"company": str(entry.get("company", "")),
 	}

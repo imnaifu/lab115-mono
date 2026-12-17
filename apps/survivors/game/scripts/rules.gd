@@ -214,10 +214,10 @@ func spawn_times() -> float:
 	return _rule_value("spawn", 1.0)
 
 
-## When the `order`-th boss of the run comes (Spawner, 0.8.9): one every Spawner.ENDLESS_BOSS_EVERY
+## When the `order`-th boss of the run comes (Spawner, 0.8.9): one every Spawner.BOSS_EVERY
 ## from the first of BossKits.SLOT_AT, the day's rule's `boss_early` sooner.
 func boss_time(order: int) -> float:
-	return BossKits.SLOT_AT[0] + order * Spawner.ENDLESS_BOSS_EVERY - _rule_value("boss_early", 0.0)
+	return BossKits.SLOT_AT[0] + order * Spawner.BOSS_EVERY - _rule_value("boss_early", 0.0)
 
 
 ## Each ring's enemies times this (Spawner).

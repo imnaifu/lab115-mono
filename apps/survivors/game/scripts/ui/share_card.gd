@@ -11,7 +11,8 @@ extends SubViewport
 ## Since 0.10.2 (the user: 图片改的酷炫点，吸引人竞争一点，把公司也加上) it reads as a match report
 ## rather than a report card: a band in the company's colour with its name in large type, the
 ## player's place on the day's board stamped on it, how the run did against the company's average,
-## and a dare by the QR code (你能撑过 07:42 吗？). The same facts make a few lines of text to paste
+## and a dare by the QR code (你能超过 12,340 分吗？). Since 0.11.0 the headline number is the score,
+## how long the run lasted under it; a run kept from before has none and keeps its clock. The same facts make a few lines of text to paste
 ## where an image is a bother (text_of; the page's 复制文字).
 
 const SIZE := Vector2i(720, 1280)
@@ -86,18 +87,15 @@ const KILLER_ROASTS := {
 	"ep_expiry": ["准证到期，人也到期了"],
 	"thunderstorm": ["被午后雷暴劈中"],
 }
-## By how long the run lasted (0.4.1: no win, so no lines about falling short of 10:00 — 倒在了 IPO
-## 前夜, 就差最后几分钟 — and none about 下班): under EARLY_SECONDS, under 10:00, past it, and past
-## ENDLESS_SECONDS (or the full hour).
+## By how long the run lasted: under EARLY_SECONDS, short of the ten minutes, and all of them (with
+## the lines for past twenty minutes 0.4.1–0.10.11 but the one about a whole night).
 const EARLY_ROASTS := ["试用期都没过", "入职第一天就被优化了"]
 const MIDDLE_ROASTS := ["项目黄了，但经验还在", "再融一轮，下次撑更久"]
 # Two lines named 上市敲钟 and the 10 minutes until 0.4.6 (the user: 10 min 这个也去掉吧 → 都推荐来).
-const LONG_ROASTS := ["熬到期权能卖了", "比大多数创业公司活得都久", "建议把这段写进简历"]
-const ENDLESS_ROASTS := ["老板都走了，你还在卷", "卷到最后的人，就是你", "通宵到天亮，工位就是家"]
+const FULL_ROASTS := ["熬到期权能卖了", "比大多数创业公司活得都久", "建议把这段写进简历", "老板都走了，你还在卷", "卷到最后的人，就是你"]
 const EARLY_SECONDS := 180.0
-const ENDLESS_SECONDS := 1200.0
 ## The soco-st picture by how the run went (0.7.1, the user: 图都做; picture_for): the run so far
-## (paused), the full hour or past ENDLESS_SECONDS, a boss's kill, the rest. Two of each where
+## (paused), the ten minutes lasted, a boss's kill, the rest. Two of each where
 ## soco-st draws a man and a woman alike, taken in turn by the run's number: no job is said to be
 ## either.
 const PICTURES := {
@@ -107,7 +105,7 @@ const PICTURES := {
 	"down": ["end_tired", "end_tired_f"],
 }
 ## Shared from the pause screen, mid-run.
-const ONGOING_ROASTS := ["还在搬砖，你能撑多久？", "人还在，项目也还在", "先截个图，万一待会儿没了"]
+const ONGOING_ROASTS := ["还在搬砖，你能拿多少分？", "人还在，项目也还在", "先截个图，万一待会儿没了"]
 
 
 ## Lays the card out for the run `game` just finished, or with `ongoing` for the run so far (the
@@ -121,12 +119,12 @@ func build(game: Game, theme: Theme, ongoing: bool = false) -> void:
 static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
 	var best := _best_weapon(game)
 	var killer := game.telemetry.last_hurt_by
-	# Only the full hour ends without going down (0.4.1: no win before it).
-	var survived := game.full_hour()
+	# Only a run that lasted its ten minutes ends without going down.
+	var survived := game.full_run()
 	var standing := _company_standing(game, ongoing)
 	return {
 		"survived": survived, "day": game.run_day, "seconds": floori(game.elapsed), "job": game.player.job,
-		"level": game.level, "card": game.rules.card, "rule": game.rules.rule, "kills": game.kills,
+		"level": game.level, "card": game.rules.card, "rule": game.rules.rule, "score": game.score, "kills": game.kills,
 		"best": best, "best_evolved": best != "" and game.upgrades.is_evolved(best),
 		"best_percent": roundi(100.0 * game.damage_by_source[best] / _total_damage(game)) if best != "" else 0,
 		"killer": killer, "picture": picture_for(game, ongoing),
@@ -134,7 +132,7 @@ static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
 		"company": Companies.mine(), "company_rank": int(standing.get("rank", 0)),
 		# 0.10.2: the player's own place that day, and the run against the company's average.
 		"rank": _rank(game, ongoing), "company_players": int(standing.get("players", 0)),
-		"company_delta_ms": roundi(game.elapsed * 1000.0) - int(standing.get("avg_ms", 0)),
+		"company_delta": game.score - int(standing.get("avg_score", 0)),
 		"staff_rank": _staff_rank(standing),
 	}
 
@@ -252,32 +250,39 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	headline.alignment = BoxContainer.ALIGNMENT_CENTER
 	headline.add_theme_constant_override("separation", 8 * SCALE)
 	column.add_child(headline)
-	# The bell for the full hour; one that went down goes without (0.3.29–0.4.0 the 10:00 win had
-	# it too, 敲钟上市！).
+	# The bell for a run that lasted its ten minutes; one that went down goes without.
 	if survived and not ongoing:
 		headline.add_child(UiKit.icon("bell", 32 * SCALE))
-	var headline_text := "还在搬砖…" if ongoing else "撑满 60 分钟！" if survived else "项目黄了…"
-	# 32 until 0.10.2: the clock under it is the card's headline number now.
+	var headline_text := "还在搬砖…" if ongoing else "下班了！" if survived else "项目黄了…"
+	# 32 until 0.10.2: the number under it is the card's headline now.
 	headline.add_child(UiKit.label(headline_text, 24 * SCALE, "heavy"))
 
 	column.add_child(UiKit.gap(2 * SCALE))
-	# The clock with the run's picture beside it (0.7.1), as tall as the clock and its caption, so
+	# The score with the run's picture beside it (0.7.1), as tall as the number and its caption, so
 	# the card grows no taller. 56 → 64 in 0.10.2.
 	var clock_row := HBoxContainer.new()
 	clock_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	clock_row.add_theme_constant_override("separation", 12 * SCALE)
 	column.add_child(clock_row)
-	clock_row.add_child(UiKit.illustration(facts["picture"], 74 * SCALE))
+	var picture := UiKit.illustration(facts["picture"], 74 * SCALE)
+	clock_row.add_child(picture)
 	var clock_column := VBoxContainer.new()
 	clock_column.add_theme_constant_override("separation", -4 * SCALE)
 	clock_column.alignment = BoxContainer.ALIGNMENT_CENTER
 	clock_row.add_child(clock_column)
-	var seconds: int = facts["seconds"]
-	var clock := clock_text(seconds)
-	clock_column.add_child(_centered(UiKit.label(clock, 64 * SCALE, "display")))
-	# What the big clock is (0.4.1; 离上市还差 3:21 under 10:00 and 10:00 下班，又加班 2:10 past it
-	# until then).
-	clock_column.add_child(_centered(UiKit.label("存活时间", 13 * SCALE, "muted")))
+	# A run kept from before 0.11.0 has no score (RunHistory.score_of): its clock, as it was made.
+	var clock := clock_text(facts["seconds"])
+	var points := int(facts.get("score", -1))
+	var score_shown := Leaderboard.score_text(points)
+	var headline_number := _centered(UiKit.label(score_shown if points >= 0 else clock, 64 * SCALE, "display"))
+	headline_number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	# 12,340 is wider than 07:42: what the picture leaves of the card's 286 inside its padding (the
+	# pictures differ: the three cheering one is wide).
+	UiKit.shrink_within(headline_number, (286.0 - 12.0) * SCALE - picture.custom_minimum_size.x, 34 * SCALE)
+	clock_column.add_child(headline_number)
+	var number_caption := _centered(UiKit.label(tr("分 · 撑了 %s") % clock if points >= 0 else tr("存活时间"), 13 * SCALE, "muted"))
+	number_caption.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	clock_column.add_child(number_caption)
 
 	# The company's day (0.9.0's 今日大厂榜第 3, a grey line until 0.10.2): where it stands, and this
 	# run against its average, the part a colleague will want to answer. A kept run's card
@@ -303,11 +308,11 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 			place_row.add_child(_middle(staff_place))
 		company_row.add_child(_fact("今日大厂榜", place_row))
 		if int(facts.get("company_players", 0)) > 1:
-			var delta_ms := int(facts.get("company_delta_ms", 0))
-			var delta_seconds := roundi(absi(delta_ms) / 1000.0)
-			var delta := UiKit.label("%s%d:%02d" % ["+" if delta_ms >= 0 else "−", floori(delta_seconds / 60.0), delta_seconds % 60],
-				20 * SCALE, "display", Art.GREEN_INK if delta_ms >= 0 else Art.BOSS_RED)
-			company_row.add_child(_fact("比公司平均" if delta_ms >= 0 else "拖了公司后腿", delta))
+			var ahead := int(facts.get("company_delta", 0))
+			var delta := UiKit.label(("+" if ahead >= 0 else "−") + Leaderboard.score_text(absi(ahead)),
+				20 * SCALE, "display", Art.GREEN_INK if ahead >= 0 else Art.BOSS_RED)
+			delta.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+			company_row.add_child(_fact("比公司平均" if ahead >= 0 else "拖了公司后腿", delta))
 		else:
 			company_row.add_child(_fact("全厂就你一个", UiKit.label("平均全靠你", 15 * SCALE, "heavy")))
 
@@ -356,11 +361,11 @@ func build_from(facts: Dictionary, theme: Theme, ongoing: bool = false) -> void:
 	footer_text.add_theme_constant_override("separation", 2 * SCALE)
 	footer_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	footer.add_child(footer_text)
-	# A dare in place of 扫码一起搬砖 (0.10.2): the time to beat, said to whoever is looking at the
-	# image. A run still going keeps the old line: its time isn't final.
-	var dare := UiKit.label("扫码一起搬砖" if ongoing else "你能撑满 60 分钟吗？" if survived else tr("你能撑过 %s 吗？") % clock, 16 * SCALE, "heavy")
-	if not ongoing and not survived:
-		dare.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	# A dare in place of 扫码一起搬砖 (0.10.2): the score to beat, said to whoever is looking at the
+	# image. A run still going keeps the old line: its score isn't final.
+	var dare_text := tr("你能超过 %s 分吗？") % score_shown if points >= 0 else tr("你能撑过 %s 吗？") % clock
+	var dare := UiKit.label(tr("扫码一起搬砖") if ongoing else dare_text, 16 * SCALE, "heavy")
+	dare.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	dare.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	footer_text.add_child(dare)
 	var address := UiKit.label("survivors.lab115.com", 12 * SCALE, "display", Art.INK_MUTED)
@@ -397,16 +402,16 @@ static func grade(level: int) -> String:
 
 ## The soco-st picture for how the run went (PICTURES); the end screen shows it too.
 static func picture_for(game: Game, ongoing: bool = false) -> String:
-	return picture_of(game.elapsed, game.full_hour(), game.telemetry.last_hurt_by, game.runs_before, ongoing)
+	return picture_of(game.full_run(), game.telemetry.last_hurt_by, game.runs_before, ongoing)
 
 
 ## The same from a run's numbers (a kept run's card, RunHistory): `turn` picks among the kind's
 ## pictures (Game.runs_before).
-static func picture_of(elapsed: float, survived: bool, killer: String, turn: int, ongoing: bool = false) -> String:
+static func picture_of(survived: bool, killer: String, turn: int, ongoing: bool = false) -> String:
 	var kind := "down"
 	if ongoing:
 		kind = "ongoing"
-	elif survived or elapsed >= ENDLESS_SECONDS:
+	elif survived:
 		kind = "long"
 	elif Spawner.ENEMY_TYPES.has(killer) and Spawner.ENEMY_TYPES[killer].get("elite", false):
 		kind = "boss"
@@ -427,12 +432,12 @@ static func _company_standing(game: Game, ongoing: bool) -> Dictionary:
 
 
 ## The player's place on the day's board, when this run is the one holding it: the board keeps a
-## player's best of the day, so after a shorter run the place belongs to an earlier one and the
-## card, which shows this run's time, doesn't claim it. 0 for none.
+## player's best of the day, so after a lower score the place belongs to an earlier run and the
+## card, which shows this run's, doesn't claim it. 0 for none.
 static func _rank(game: Game, ongoing: bool) -> int:
 	if ongoing or Leaderboard.last_rank <= 0:
 		return 0
-	return Leaderboard.last_rank if roundi(game.elapsed * 1000.0) >= Leaderboard.last_best_ms else 0
+	return Leaderboard.last_rank if game.score >= Leaderboard.last_best_score else 0
 
 
 ## 07:42, the card's clock.
@@ -441,19 +446,22 @@ static func clock_text(seconds: int) -> String:
 
 
 ## The run in a few lines to paste into a chat (0.10.2, the user: 分享支持图片和文字): the day, who
-## lasted how long and where that put them, and a dare with the link.
+## scored what and where that put them, and a dare with the link. A run kept from before 0.11.0
+## has no score: how long it lasted.
 static func text_of(facts: Dictionary, ongoing: bool = false) -> String:
 	var who := TranslationServer.translate(Jobs.data(facts["job"])["name"])
 	var company_name := Companies.name_of(str(facts.get("company", "")))
 	if company_name != "":
 		who = company_name + " " + who
-	var result: String = TranslationServer.translate("%s，已经撑了 %s" if ongoing else "%s，撑了 %s") % [who, clock_text(int(facts["seconds"]))]
+	var points := int(facts.get("score", -1))
+	var result: String = TranslationServer.translate("%s，已经拿了 %s 分" if ongoing else "%s，拿了 %s 分") % [who, Leaderboard.score_text(points)] \
+		if points >= 0 else TranslationServer.translate("%s，撑了 %s") % [who, clock_text(int(facts["seconds"]))]
 	if int(facts.get("rank", 0)) > 0:
 		result += TranslationServer.translate("，今日第 %d 名") % int(facts["rank"])
 	return "\n".join([
 		TranslationServer.translate("大厂幸存者") + " · " + Daily.date_text(facts["day"]),
 		result,
-		TranslationServer.translate("你能撑过我吗？") + " " + TEXT_LINK,
+		TranslationServer.translate("你能超过我吗？") + " " + TEXT_LINK,
 	])
 
 
@@ -484,10 +492,8 @@ static func _total_damage(game: Game) -> float:
 ## since most runs end on the crowd and 试用期都没过 should still come up.
 static func _roast(elapsed: float, survived: bool, killer: String) -> String:
 	var lines: Array = EARLY_ROASTS
-	if survived or elapsed >= ENDLESS_SECONDS:
-		lines = ENDLESS_ROASTS
-	elif elapsed >= Game.TEN_MINUTES:
-		lines = LONG_ROASTS
+	if survived:
+		lines = FULL_ROASTS
 	elif elapsed >= EARLY_SECONDS:
 		lines = MIDDLE_ROASTS
 	if not survived and KILLER_ROASTS.has(killer):
@@ -508,7 +514,7 @@ func _fact(caption: String, value: Control) -> Control:
 	return cell
 
 
-## Who ended the run (or, after the full hour, came closest), with its face on a pink disc.
+## Who ended the run (or, after the ten minutes, came closest), with its face on a pink disc.
 func _culprit(data: Dictionary, survived: bool) -> Control:
 	var cell := UiKit.panel(UiKit.box(Art.PAPER_SOFT, Color.TRANSPARENT, 0, 12 * SCALE, Vector4(10, 7, 10, 7) * SCALE))
 	var row := HBoxContainer.new()

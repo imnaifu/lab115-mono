@@ -25,25 +25,20 @@ signal death_started
 ## CHEST (the year-end bonus's dialog) and REVIVE (返聘's) went with them in 0.4.0.
 enum State { TITLE, PLAYING, PAUSED, LEVEL_UP, ENDED }
 
-## No 10:00 goal since 0.4.1 (the user: 去掉 10min 的概念，撑的越久越好，超过 10min 才解锁全职业): a run
-## goes on until the player goes down, gives up or lasts ENDLESS_MAX_SECONDS, and how long is all
-## that counts (the boards, the result screen). Nothing happens at ten minutes any more (0.4.6, the
-## user: 10 min 这个也去掉吧 → 都推荐来): only some totals are counted there, unannounced (`past_ten`,
-## reach_ten_minutes(): each job's and map's, the map's opening the next one, Maps; the run's data,
-## `won`). Its achievements moved to fifteen minutes or went (Achievements.IPO_SECONDS), the crowd's
-## step to 1.5 times there became a steeper climb from 8:00 (Spawner.LATE_SPAWN_FROM), and the
-## alarm light went (加班, 0.3.29–0.4.5: a tier every 30 seconds past 10:00, the red light at the
-## screen's sides and the red clock; the hurried music too until 0.4.1). Bosses come every two
-## minutes after the fourth (Spawner.ENDLESS_BOSS_EVERY).
-## 0.3.29–0.4.0 the run was won there (下班, a cut-in, 加班 after); .78–0.3.28 nothing new came after
-## it and the run was won when the last enemy left went down (a clear, timed for the board), dying
-## while clearing up a loss; until .77 it was won the moment the clock reached it.
-const TEN_MINUTES := 600.0
+## How long a run lasts at most (0.11.0, the user: 目前看游戏确实没啥目标，改成最多 10min，排行用分数，分数由
+## 击杀怪决定): it ends by itself there, 下班了！, and what counts is `score`, the points of everything
+## killed (Spawner.points_of). Going down earlier costs nothing but the time left to score in, and
+## lasting the ten minutes earns nothing by itself.
+## 0.4.1–0.10.11 there was no such goal (the user then: 去掉 10min 的概念，撑的越久越好): a run went on to the
+## full hour at most and the boards ranked how long. 0.3.29–0.4.0 it was won at 10:00 and went on
+## (下班, 加班 after); .78–0.3.28 nothing new came after it and the run was won when the last enemy left
+## went down (a clear, timed for the board); until .77 it was won the moment the clock reached it.
+const RUN_SECONDS := 600.0
 ## .78–0.3.28's 加班 (the user: 10:00 后所有怪加一下数值; 屏幕也可以变红之类的，提升紧张度), while clearing up
 ## after 10:00: every enemy faster each 30-second tier, all damage to the player ×1.5 then +0.3 a
 ## tier, bosses walking only BossKits.OVERTIME_WALK_SECONDS between attacks, speed caps rising late;
 ## 0.3.29–0.4.5 only the red alarm light and (until 0.4.1) the hurried music were left. All gone in
-## 0.4.6 (see TEN_MINUTES; DESIGN.md 2.7).
+## 0.4.6 (DESIGN.md 2.7).
 ## The relabelled crowd (Enemy.make_ally): how often one fighting another trades blows, and how far
 ## it looks for one to go after.
 const ALLY_FIGHT_EVERY := 0.5
@@ -52,16 +47,15 @@ const ALLY_SEEK := 400.0
 ## picked on the 出发 page (Settings "endless"), open from the first run. Since 0.3.0 (the user:
 ## 无尽模式去掉十分钟的描述，就是怪一直线性加下去) it has no 10:00 at all: no clock-out, no clear and no
 ## 加班 (clearing() stays off), the crowd's curve simply goes on and a boss comes
-## every two minutes after the fourth (Spawner.ENDLESS_BOSS_EVERY), until the player goes down or
+## every two minutes after the fourth, until the player goes down or
 ## clocks out. 0.2.0–0.2.3 played the usual run to 10:00 and then spawned 1.5 times more with the
 ## 加班 tiers. Kept apart from the usual mode (the user's call): never a win, so no map opened, no
 ## 敲钟 achievement and nothing on the clear boards; it has its own boards ranking how long a run
-## lasted (Leaderboard) and its own achievements (Achievements.ENDLESS_AT). It ends by itself at
-## ENDLESS_MAX_SECONDS (0.3.0, the user: 最多 60min 就好 → 60:00 自动结束), as 撑满, the server's longest.
+## lasted (Leaderboard) and its own achievements. It ended by itself at the full hour (0.3.0, the
+## user: 最多 60min 就好 → 60:00 自动结束), the server's longest.
 ## Since 0.3.29 (the user: 只留一个模式，无尽模式去掉，代码可以先留着) the 出发 page has no switch and every
-## run is the one mode (`endless` stays false); its rules past 10:00 (the bosses, the health, the hour)
-## are every run's now, and this code is left for the record.
-const ENDLESS_MAX_SECONDS := 3600.0
+## run is the one mode (`endless` stays false); its rules past 10:00 were every run's until 0.11.0
+## (RUN_SECONDS), and this code is left for the record.
 ## The 出发 page's demo (0.2.1, the user: 选职业下面只用职业名和武器和数值，然后下面加个能动的动画，模拟用户
 ##在玩，要展示普通攻击和技能; picked 和局内一模一样的效果): while the page is up this very game plays
 ## on behind it (`previewing`, still the title state), shown in a small view of its world under the
@@ -188,10 +182,10 @@ var screen_turned := false
 var state := State.TITLE
 var elapsed := 0.0
 var kills := 0
-## How many enemies were still up at TEN_MINUTES (-1 before then), and whether the run lasted past
-## it (0.3.29–0.4.0 that was the win, `won`; still sent as `won` in the run's data).
+## What the kills are worth so far (Spawner.points_of), the number the boards rank by (0.11.0).
+var score := 0
+## How many enemies were still up when the ten minutes ran out (-1 in a run that ended before).
 var left_at_end := -1
-var past_ten := false
 ## This run is 无尽模式 (ENDLESS_LINES), as last picked on the 出发 page.
 var endless := false
 ## The 出发 page's demo is playing (PREVIEW_CROWD); `_previewed` once it has, so 上班 starts afresh.
@@ -419,19 +413,17 @@ func _process(delta: float) -> void:
 		return
 	elapsed += delta
 	_apply_daylight()
-	# A run goes on until the player goes down, or the full hour (every run since 0.3.29).
-	if elapsed >= ENDLESS_MAX_SECONDS:
-		elapsed = ENDLESS_MAX_SECONDS
+	# A run goes on until the player goes down, or the ten minutes are over (0.11.0).
+	if elapsed >= RUN_SECONDS:
+		elapsed = RUN_SECONDS
+		left_at_end = hostile_count()
 		# Checked now, not at the next of its half-second checks: the run ends this frame.
 		achievements.tick(Achievements.CHECK_GAP)
 		_end_run()
 		return
-	if elapsed >= TEN_MINUTES and not endless and not past_ten:
-		reach_ten_minutes()
 	nap_left = maxf(0.0, nap_left - delta)
 	if not has_moved and player.velocity.length_squared() > 1.0:
 		has_moved = true
-	# Past TEN_MINUTES the crowd and the bosses keep coming (0.3.29; .78–0.3.28 nothing did).
 	spawner.tick(delta)
 	rules.tick()
 	telemetry.tick(delta)
@@ -904,6 +896,7 @@ func _kill(enemy: Enemy) -> void:
 		enemy.visible = false
 		_corpses.append(enemy)
 		return
+	score += Spawner.points_of(enemy.type_name)
 	ultimates.on_killed(enemy)
 	enemies.erase(enemy)
 	telemetry.on_enemy_killed(enemy)
@@ -1457,9 +1450,9 @@ func change_job() -> void:
 ## until 0.4.4); one that already ended was recorded then, and the title screen has no run to record.
 func _record_given_up() -> void:
 	if state == State.PLAYING or state == State.PAUSED:
-		# On its board too once it lasted a minute (.96, the user: 下班也算), sent now since no result
+		# On its board too once it lasted Leaderboard.MIN_SECONDS (.96, the user: 下班也算), sent now since no result
 		# screen follows; not awaited: it finishes on the Cloud node, which outlives the scene.
-		if Leaderboard.record_run(self, past_ten) and Leaderboard.online() and Leaderboard.has_name():
+		if Leaderboard.record_run(self) and Leaderboard.online() and Leaderboard.has_name():
 			Leaderboard.submit()
 		RunHistory.record(self, "quit")
 
@@ -1685,37 +1678,27 @@ func _dismiss_ally(enemy: Enemy) -> void:
 	_corpses.append(enemy)
 
 
-## The run reached TEN_MINUTES (0.4.1; 下班 and the win 0.3.29–0.4.0): nothing said about the time
-## itself, the ten minutes' totals in at once (saved, so a page closed later keeps them; its
-## achievements until 0.4.6). Never in 无尽模式 (0.3.0), which has no 10:00.
-func reach_ten_minutes() -> void:
-	past_ten = true
-	left_at_end = hostile_count()
-	achievements.reach_ten_minutes()
-
-
-## Whether this run lasted the full hour (ENDLESS_MAX_SECONDS): it ended there by itself.
-func full_hour() -> bool:
-	return elapsed >= ENDLESS_MAX_SECONDS
+## Whether this run lasted its ten minutes (RUN_SECONDS): it ended there by itself.
+func full_run() -> bool:
+	return elapsed >= RUN_SECONDS
 
 
 func _end_run() -> void:
 	if state == State.ENDED:
 		return
 	state = State.ENDED
-	# A run that lasted a minute (.96) goes on its job's board (Leaderboard; the result screen sends
-	# it, and asks for a 昵称 first when there is none).
-	Leaderboard.record_run(self, past_ten)
-	RunHistory.record(self, "full" if full_hour() else "died")
+	# A run that lasted Leaderboard.MIN_SECONDS goes on the boards (the result screen sends it, and
+	# asks for a 昵称 first when there is none).
+	Leaderboard.record_run(self)
+	RunHistory.record(self, "full" if full_run() else "died")
 	get_tree().paused = true
 	# Before the run's data goes out and the result screen is built: both list what it earned.
 	achievements.finish()
-	# A run that lasted the full hour ended there, not by going down (0.3.0). Every other run ends
-	# by going down since 0.4.1 (`win` 0.3.29–0.4.0: one that went down past 10:00).
-	var result := "full" if full_hour() else "died"
+	# A run that lasted its ten minutes ended there, not by going down (the full hour 0.3.0–0.10.11).
+	var result := "full" if full_run() else "died"
 	telemetry.finish(result)
 	Sound.stop_music()
-	Sound.play("win" if full_hour() else "lose")
+	Sound.play("win" if full_run() else "lose")
 	run_ended.emit()
 
 

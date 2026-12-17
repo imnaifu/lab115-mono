@@ -4,9 +4,8 @@ extends RefCounted
 ## more: since 0.4.0 none pays anything (the user: 成就保留，不给任何东西只是成就; 工资 by tier .96–0.3.38).
 ##
 ## One of these follows a run: tick() checks what can be seen any time (minutes survived,
-## kills, weapons carried, fifteen minutes), the on_* calls what happens at a moment,
-## reach_ten_minutes() counts the ten minutes into the totals (its achievements until 0.4.6), and
-## finish() adds the run to the running totals.
+## kills, weapons carried, the score), the on_* calls what happens at a moment, and finish() adds the
+## run to the running totals.
 
 ## Shown in this order on the 成就 page, grouped, each with its picture and its tier (TIERS, set
 ## by hand from how hard it is, not from the live rates, so a tier doesn't shift as they come in).
@@ -34,21 +33,20 @@ const LIST := [
 	{"id": "days_30", "tier": "gold", "art": "ach_medal", "group": "上班", "name": "全勤奖", "text": "30 个不同的日子都上过班", "goal": 30},
 	{"id": "runs_200", "tier": "gold", "art": "ach_cake", "group": "上班", "name": "十年老员工", "text": "累计打 200 局", "goal": 200},
 	{"id": "top1", "tier": "gold", "art": "icon_trophy", "group": "上班", "name": "今日第一", "text": "拿到今日榜第 1 名"},
-	# 20 / 30 / 60 minutes from 0.3.0 (the user: 成就改难点了 → 20 30 60; 11 / 12 / 15 until then); the
-	# ids keep the old minutes, as some have earned them already. 加班 their own group until 0.8.0.
 	{"id": "two_minutes", "tier": "bronze", "art": "align_call", "group": "生存", "name": "熬过晨会", "text": "一局撑过 2 分钟"},
 	{"id": "probation", "tier": "bronze", "art": "stock_options", "group": "生存", "name": "转正", "text": "一局撑过 5 分钟"},
 	{"id": "title_senior", "tier": "bronze", "art": "kpi", "group": "生存", "name": "升资深", "text": "一局升到 10 级「资深」"},
-	{"id": "ipo", "tier": "silver", "art": "bell", "group": "生存", "name": "敲钟上市", "text": "撑过 15 分钟"},
-	{"id": "endless_11", "tier": "silver", "art": "deadline", "group": "生存", "name": "加班", "text": "撑到 20:00"},
+	{"id": "ipo", "tier": "silver", "art": "bell", "group": "生存", "name": "敲钟上市", "text": "打满 10 分钟"},
 	{"id": "untouched", "tier": "silver", "art": "firewall", "group": "生存", "name": "毫发无损", "text": "开局 3 分钟一滴血没掉"},
 	{"id": "title_director", "tier": "silver", "art": "one_on_one", "group": "生存", "name": "升总监", "text": "一局升到 25 级「总监」"},
-	{"id": "endless_12", "tier": "gold", "art": "night_page", "group": "生存", "name": "通宵", "text": "撑到 30:00"},
-	# 死亡行军 since 0.8.8 (996 before: a China-only number; 通宵 is already 30:00's).
-	{"id": "endless_15", "tier": "gold", "art": "icon_infinity", "group": "生存", "name": "死亡行军", "text": "撑满 60 分钟"},
-	{"id": "steady_win", "tier": "gold", "art": "ach_shield_heart", "group": "生存", "name": "稳如老狗", "text": "前 15 分钟生命一直在一半以上"},
-	{"id": "no_passives", "tier": "gold", "art": "frugality", "group": "生存", "name": "极简主义", "text": "不拿任何被动撑过 15 分钟"},
-	{"id": "title_free", "tier": "gold", "art": "moneybag", "group": "生存", "name": "财务自由", "text": "一局升到 50 级「财务自由」"},
+	{"id": "steady_win", "tier": "gold", "art": "ach_shield_heart", "group": "生存", "name": "稳如老狗", "text": "打满 10 分钟，生命一直在一半以上"},
+	{"id": "no_passives", "tier": "gold", "art": "frugality", "group": "生存", "name": "极简主义", "text": "不拿任何被动打满 10 分钟"},
+	{"id": "title_free", "tier": "gold", "art": "moneybag", "group": "生存", "name": "财务自由", "text": "一局升到 45 级「财务自由」"},
+	# What the boards rank by (0.11.0), about 4, 6½ and 9 minutes of killing everything that comes; named
+	# after the grades of a performance review.
+	{"id": "score_10k", "tier": "bronze", "art": "thumbs_up_sign", "group": "战斗", "name": "符合预期", "text": "一局拿到 10000 分"},
+	{"id": "score_30k", "tier": "silver", "art": "ach_medal", "group": "战斗", "name": "超出预期", "text": "一局拿到 30000 分"},
+	{"id": "score_60k", "tier": "gold", "art": "icon_trophy", "group": "战斗", "name": "远超预期", "text": "一局拿到 60000 分"},
 	{"id": "hundred", "tier": "bronze", "art": "bug", "group": "战斗", "name": "开张", "text": "一局打死 100 个怪"},
 	{"id": "kills_1k", "tier": "bronze", "art": "techdebt", "group": "战斗", "name": "小试牛刀", "text": "累计打死 1000 个怪", "goal": 1000},
 	{"id": "first_boss", "tier": "bronze", "art": "chest", "group": "战斗", "name": "初战告捷", "text": "打掉第一个 boss"},
@@ -57,8 +55,7 @@ const LIST := [
 	{"id": "all_bosses", "tier": "silver", "art": "ai_boss", "group": "战斗", "name": "boss 克星", "text": "打掉过 10 种 boss", "goal": 10},
 	{"id": "ten_thousand", "tier": "silver", "art": "skull", "group": "战斗", "name": "万人斩", "text": "累计打死 10000 个怪", "goal": 10000},
 	{"id": "boss_kills_50", "tier": "silver", "art": "elimination", "group": "战斗", "name": "boss 收割机", "text": "累计打掉 50 个 boss", "goal": 50},
-	{"id": "three_thousand", "tier": "gold", "art": "ach_skull_pile", "group": "战斗", "name": "三千人斩", "text": "一局打死 3000 个怪"},
-	{"id": "endless_bosses", "tier": "gold", "art": "investor", "group": "战斗", "name": "加班费", "text": "一局打掉 10 个 boss"},
+	{"id": "three_thousand", "tier": "gold", "art": "ach_skull_pile", "group": "战斗", "name": "两千人斩", "text": "一局打死 2000 个怪"},
 	# 16 since 0.8.9 (20 before; four bosses that only repeated another's attacks went, BossKits).
 	{"id": "bosses_every", "tier": "gold", "art": "ach_magnifier", "group": "战斗", "name": "老板全见过", "text": "16 种 boss 每种都打掉过", "goal": 16},
 	{"id": "kills_100k", "tier": "gold", "art": "ach_skull_crown", "group": "战斗", "name": "十万人斩", "text": "累计打死 100000 个怪", "goal": 100000},
@@ -75,12 +72,12 @@ const LIST := [
 	{"id": "all_max", "tier": "gold", "art": "monitors", "group": "武器和技能", "name": "全栈专家", "text": "一局 6 把武器全部满级"},
 	{"id": "weapons_all_max", "tier": "gold", "art": "gear", "group": "武器和技能", "name": "十八般武艺", "text": "15 把武器每把都升满过", "goal": 15},
 	# One a job, for the day it comes round (0.8.0; each job's 敲钟 at ten minutes went in 0.4.6).
-	{"id": "ipo_coder", "tier": "silver", "art": "coder", "group": "职业", "name": "资深程序员", "text": "用程序员撑过 15 分钟", "job": "coder"},
-	{"id": "ipo_pm", "tier": "silver", "art": "pm", "group": "职业", "name": "资深产品经理", "text": "用产品经理撑过 15 分钟", "job": "pm"},
-	{"id": "ipo_designer", "tier": "silver", "art": "designer", "group": "职业", "name": "资深设计师", "text": "用设计师撑过 15 分钟", "job": "designer"},
-	{"id": "ipo_ops", "tier": "silver", "art": "ops", "group": "职业", "name": "资深运维", "text": "用运维撑过 15 分钟", "job": "ops"},
-	{"id": "ipo_data_scientist", "tier": "silver", "art": "data_scientist", "group": "职业", "name": "资深数据科学家", "text": "用数据科学家撑过 15 分钟", "job": "data_scientist"},
-	{"id": "endless_all_jobs", "tier": "gold", "art": "ach_night_office", "group": "职业", "name": "全员加班", "text": "5 个职业都撑到 20:00", "goal": 5},
+	{"id": "ipo_coder", "tier": "silver", "art": "coder", "group": "职业", "name": "资深程序员", "text": "用程序员打满 10 分钟", "job": "coder"},
+	{"id": "ipo_pm", "tier": "silver", "art": "pm", "group": "职业", "name": "资深产品经理", "text": "用产品经理打满 10 分钟", "job": "pm"},
+	{"id": "ipo_designer", "tier": "silver", "art": "designer", "group": "职业", "name": "资深设计师", "text": "用设计师打满 10 分钟", "job": "designer"},
+	{"id": "ipo_ops", "tier": "silver", "art": "ops", "group": "职业", "name": "资深运维", "text": "用运维打满 10 分钟", "job": "ops"},
+	{"id": "ipo_data_scientist", "tier": "silver", "art": "data_scientist", "group": "职业", "name": "资深数据科学家", "text": "用数据科学家打满 10 分钟", "job": "data_scientist"},
+	{"id": "endless_all_jobs", "tier": "gold", "art": "ach_night_office", "group": "职业", "name": "全员加班", "text": "5 个职业都打满 10 分钟", "goal": 5},
 	{"id": "first_parcel", "tier": "bronze", "art": "parcel_locker", "group": "地图", "name": "第一个快递", "text": "开第一个快递"},
 	{"id": "first_room", "tier": "bronze", "art": "meeting", "group": "地图", "name": "第一次开会", "text": "打赢第一间紧急会议室"},
 	{"id": "first_nap", "tier": "bronze", "art": "nap_pod", "group": "地图", "name": "第一次午休", "text": "捡到一次午休"},
@@ -91,7 +88,7 @@ const LIST := [
 	{"id": "weathers_all", "tier": "silver", "art": "thunderstorm", "group": "地图", "name": "风雨无阻", "text": "5 种突发事件都撑过去", "goal": 5},
 	{"id": "layoff_dodge", "tier": "silver", "art": "layoff_box", "group": "地图", "name": "躲过裁员", "text": "大裁员时一个纸箱都没砸中你"},
 	{"id": "cards_all", "tier": "silver", "art": "card", "group": "规则", "name": "规则卡全收集", "text": "11 张规则卡每张都用过", "goal": 11},
-	{"id": "cards_ipo", "tier": "gold", "art": "reroll", "group": "规则", "name": "什么规则都行", "text": "11 张规则卡每张都撑过 15 分钟", "goal": 11},
+	{"id": "cards_ipo", "tier": "gold", "art": "reroll", "group": "规则", "name": "什么规则都行", "text": "11 张规则卡每张都打满 10 分钟", "goal": 11},
 	{"id": "train_hit", "tier": "bronze", "art": "shuttle", "group": "彩蛋", "name": "赶上了班车", "text": "被园区班车撞飞一次"},
 	{"id": "ebike_hit", "tier": "bronze", "art": "delivery_ebike", "group": "彩蛋", "name": "外卖先走", "text": "被外卖电动车撞飞一次"},
 	{"id": "corner", "tier": "bronze", "art": "screensaver", "group": "彩蛋", "name": "撞角了", "text": "屏保撞进屏幕角落一次"},
@@ -99,6 +96,11 @@ const LIST := [
 	{"id": "corner_5", "tier": "silver", "art": "icon_window", "group": "彩蛋", "name": "屏保大师", "text": "屏保累计撞角 5 次", "goal": 5},
 	{"id": "nap_boss", "tier": "silver", "art": "tea_time", "group": "彩蛋", "name": "趁老板午睡", "text": "午休定住全场时打掉一个 boss"},
 	# No longer earned (RETIRED, shown() leaves them out); kept for data() and the saves that have them.
+	# 20 / 30 / 60 minutes and ten bosses in a run, past what one can last since 0.11.0.
+	{"id": "endless_11", "tier": "silver", "art": "deadline", "group": "生存", "name": "加班", "text": "撑到 20:00"},
+	{"id": "endless_12", "tier": "gold", "art": "night_page", "group": "生存", "name": "通宵", "text": "撑到 30:00"},
+	{"id": "endless_15", "tier": "gold", "art": "icon_infinity", "group": "生存", "name": "死亡行军", "text": "撑满 60 分钟"},
+	{"id": "endless_bosses", "tier": "gold", "art": "investor", "group": "战斗", "name": "加班费", "text": "一局打掉 10 个 boss"},
 	{"id": "win_london", "tier": "gold", "art": "", "group": "生存", "name": "大本钟敲钟", "text": "在伦敦地图撑过 10 分钟"},
 	{"id": "win_seattle", "tier": "gold", "art": "", "group": "生存", "name": "太空针敲钟", "text": "在西雅图地图撑过 10 分钟"},
 	{"id": "win_singapore", "tier": "gold", "art": "", "group": "生存", "name": "鱼尾狮敲钟", "text": "在新加坡地图撑过 10 分钟"},
@@ -166,21 +168,18 @@ const ESTIMATED_RATES := {
 	"hundred": 85.0, "kills_1k": 50.0, "bosses_every": 0.5,
 	"first_skill": 60.0, "legend_card": 40.0, "full_passives": 20.0, "legend_3": 5.0, "skills_100": 3.0, "weapons_all_max": 0.3,
 	"ipo_coder": 3.0, "ipo_pm": 3.0, "ipo_designer": 3.0, "ipo_ops": 3.0, "ipo_data_scientist": 3.0,
+	"score_10k": 50.0, "score_30k": 15.0, "score_60k": 3.0,
 	"first_parcel": 70.0, "first_room": 50.0, "first_nap": 60.0, "weathers_all": 2.0, "layoff_dodge": 10.0,
 	"cards_all": 3.0, "cards_ipo": 0.3, "ebike_hit": 35.0, "shuttle_10": 5.0, "corner_5": 8.0, "nap_boss": 10.0,
 }
 const SURVIVE_SECONDS := 300.0
 const UNTOUCHED_SECONDS := 180.0
 const KILLS_IN_A_RUN := 1000
-## 敲钟上市, 极简主义 and 稳如老狗 on fifteen minutes (0.4.6, the user: 10 min 这个也去掉吧 → 都推荐来:
-## 留 3 个改成 15 分钟); ten until then, judged at 10:00 (Game.reach_ten_minutes), as were the ones
-## RETIRED with it. Earned at ten, they stay earned.
-const IPO_SECONDS := 900.0
-## The 无尽 group's achievements by the second a run must reach: only in 无尽模式 until 0.3.29, in
-## every run since (the user: 只留一个模式，无尽模式去掉 — runs go on past 10:00 now).
-const ENDLESS_AT := {"endless_11": 1200.0, "endless_12": 1800.0, "endless_15": 3600.0}
-## 0.3.14's run goals.
-const KILLS_BIG_RUN := 3000
+## The score achievements by the points they take (0.11.0).
+const SCORE_AT := {"score_10k": 10000, "score_30k": 30000, "score_60k": 60000}
+## 0.3.14's run goals. 两千人斩 since 0.11.0 (3000 until then, its id): about 2,350 enemies come in ten
+## minutes, and the live runs near 10:00 had 1,550-2,630.
+const KILLS_BIG_RUN := 2000
 const SKILLS_IN_A_RUN := 5
 ## 拆快递, 午休达人 and 会议之王 count over all runs since 0.4.7 (the user: 成就不应该几百几千个 → 改成累计的),
 ## in the saved stats `parcels_opened`, `naps` and `rooms_won` (their goals in ACHIEVEMENTS: about
@@ -188,17 +187,15 @@ const SKILLS_IN_A_RUN := 5
 ## they began to come on the clock), naps 3, rooms all of the map's 3 (6 on 全员开会 days; 3 won in
 ## 0.4.6).
 const BOSSES_IN_A_RUN := 4
-const ENDLESS_BOSSES := 10
-## 0.3.18's: the 无尽 time for 全员加班, the best rank for 榜上有名, the share of health 稳如老狗 never
+## 0.3.18's: the best rank for 榜上有名, the share of health 稳如老狗 never
 ## goes under (each job's wins for 职业满贯 until 0.4.6, the kills of each kind for 图鉴大师 until 0.4.4).
-const ENDLESS_JOB_SECONDS := 1200.0
 const TOP_RANK := 3
 const STEADY_SHARE := 0.5
 ## 0.8.0's: 熬过晨会's minutes, 开张's kills, the levels of 升资深, 升总监 and 财务自由 (Maps.TITLES), and
 ## 天选打工人's legendary cards.
 const EARLY_SECONDS := 120.0
 const KILLS_FIRST_RUN := 100
-const TITLE_LEVELS := {"title_senior": 10, "title_director": 25, "title_free": 50}
+const TITLE_LEVELS := {"title_senior": 10, "title_director": 25, "title_free": 45}
 const LEGENDS_IN_A_RUN := 3
 ## Seconds between the checks tick() makes.
 const CHECK_GAP := 0.5
@@ -213,15 +210,13 @@ var _check_left := 0.0
 var _hurt := false
 ## Boss types killed this run, added to the saved set when it ends.
 var _bosses := {}
-## Bosses killed this run (0.3.14: 四连斩, 加班费, boss 收割机).
+## Bosses killed this run (0.3.14: 四连斩, boss 收割机).
 var _boss_kills := 0
 ## Health went under STEADY_SHARE this run (稳如老狗, 0.3.18).
 var _below_half := false
 var _finished := false
-## Past 10:00 (reach_ten_minutes), its totals in.
-var _reached_ten := false
 ## 0.8.0's, this run's share of what's counted across runs (added in at finish()): the weapons taken
-## all the way (十八般武艺), the weathers lived through (风雨无阻), the 规则卡 used and lived fifteen
+## all the way (十八般武艺), the weathers lived through (风雨无阻), the 规则卡 used and lasted the ten
 ## minutes with (规则), legendary cards taken, times hit by a shuttle and screensaver corners.
 var _maxed_ids := {}
 var _weathers := {}
@@ -254,9 +249,11 @@ const RETIRED := [
 	# Those on lasting ten minutes, 0.4.6 (the user: 10 min 这个也去掉吧 → 都推荐来): each job's 敲钟 and
 	# 职业满贯 (全员加班 asks all five jobs already), 满血十分钟 and 极限上市 (the health at 10:00, a
 	# moment no longer there) and the other maps' 敲钟 (hidden anyway, Maps.ORDER). 敲钟上市, 极简主义
-	# and 稳如老狗 went to fifteen minutes instead (IPO_SECONDS).
+	# and 稳如老狗 went to fifteen minutes instead, and back to ten with the run's end in 0.11.0.
 	"win_coder", "win_pm", "win_designer", "win_ops", "win_data_scientist", "job_wins_3",
 	"full_hp_win", "close_call", "win_london", "win_seattle", "win_singapore", "win_beijing",
+	# Past what a ten-minute run can reach (0.11.0): 加班, 通宵, 死亡行军 and 加班费.
+	"endless_11", "endless_12", "endless_15", "endless_bosses",
 ]
 
 
@@ -382,8 +379,8 @@ func tick(delta: float) -> void:
 	var player := _game.player
 	if _game.elapsed >= SURVIVE_SECONDS:
 		_unlock("probation")
-	for id: String in ENDLESS_AT:
-		if _game.elapsed >= ENDLESS_AT[id]:
+	for id: String in SCORE_AT:
+		if _game.score >= SCORE_AT[id]:
 			_unlock(id)
 	if _game.elapsed >= UNTOUCHED_SECONDS and not _hurt:
 		_unlock("untouched")
@@ -396,8 +393,6 @@ func tick(delta: float) -> void:
 		_unlock("boss_kills_50")
 	if _boss_kills >= BOSSES_IN_A_RUN:
 		_unlock("all_four_bosses")
-	if _boss_kills >= ENDLESS_BOSSES:
-		_unlock("endless_bosses")
 	if _game.ultimates.casts >= SKILLS_IN_A_RUN:
 		_unlock("skill_five")
 	# Over all runs since 0.4.7, counting this run's share.
@@ -414,14 +409,14 @@ func tick(delta: float) -> void:
 		_unlock("boss_kills_200")
 	if player.hp < player.max_hp * STEADY_SHARE:
 		_below_half = true
-	# Fifteen minutes (0.4.6), after the health check just above: 稳如老狗 on all of them.
-	if _game.elapsed >= IPO_SECONDS:
+	# The run's ten minutes over (0.11.0, the tick Game gives as they end; fifteen 0.4.6–0.10.11, and
+	# twenty for 全员加班), after the health check just above: 稳如老狗 on all of them.
+	if _game.full_run():
 		_unlock("ipo")
 		if _game.upgrades.passive_levels.is_empty():
 			_unlock("no_passives")
 		if not _below_half:
 			_unlock("steady_win")
-	if _game.elapsed >= ENDLESS_JOB_SECONDS:
 		var jobs: Array = (Progress.stat("endless_jobs", []) as Array).duplicate()
 		if not jobs.has(player.job):
 			jobs.append(player.job)
@@ -482,15 +477,15 @@ func _tick_more(player: Player) -> void:
 			_unlock("layoff_dodge")
 	if _union("weathers", _weathers).size() >= data("weathers_all")["goal"]:
 		_unlock("weathers_all")
-	# The 规则卡 taken (at the start), and fifteen minutes with it.
+	# The 规则卡 taken (at the start), and the ten minutes lasted with it.
 	var card := _game.rules.card
 	if card != "":
 		if _union("cards_used", {card: true}).size() >= data("cards_all")["goal"]:
 			_unlock("cards_all")
-		if _game.elapsed >= IPO_SECONDS and _union("cards_ipo", {card: true}).size() >= data("cards_ipo")["goal"]:
+		if _game.full_run() and _union("cards_ipo", {card: true}).size() >= data("cards_ipo")["goal"]:
 			_unlock("cards_ipo")
-	# Each job's fifteen minutes, on the days it comes round.
-	if _game.elapsed >= IPO_SECONDS:
+	# Each job's ten minutes, on the days it comes round.
+	if _game.full_run():
 		_unlock("ipo_" + player.job)
 
 
@@ -583,15 +578,9 @@ static func _maxed(weapon: Weapon) -> bool:
 	return weapon.level >= Upgrades.MAX_LEVEL
 
 
-## 10:00 (Game.reach_ten_minutes; 下班, the win, 0.3.29–0.4.0): the ten minutes into the totals, each
-## job's `wins` (职业满贯's until 0.4.6) and each map's (which open the next map), saved at once so a
-## page closed later keeps them. Its achievements were judged here 0.4.1–0.4.5 (the user's pick then:
-## 改成在撑过 10 分钟那一刻判定); since 0.4.6 three are on fifteen minutes (tick) and the rest RETIRED.
-## Once a run; finish() does it for a run that never got here (a test's).
-func reach_ten_minutes() -> void:
-	if _reached_ten:
-		return
-	_reached_ten = true
+## A run that lasted its ten minutes (finish()) into the totals: each job's `wins` (职业满贯's until
+## 0.4.6) and each map's, which open the next map.
+func _count_full_run() -> void:
 	var wins: Dictionary = Progress.stat("wins", {})
 	wins[_game.player.job] = wins.get(_game.player.job, 0) + 1
 	Progress.set_stat("wins", wins)
@@ -599,18 +588,17 @@ func reach_ten_minutes() -> void:
 	var map_wins: Dictionary = Progress.stat("map_wins", {})
 	map_wins[Maps.current_id] = int(map_wins.get(Maps.current_id, 0)) + 1
 	Progress.set_stat("map_wins", map_wins)
-	Progress.save()
 
 
-## The run is over (gone down, the full hour or given up): the run's kills, bosses and the rest go
-## into the totals. Ten minutes was counted at reach_ten_minutes(). Only once, however it ended.
+## The run is over (gone down, its ten minutes up or given up): the run's kills, bosses and the rest
+## go into the totals. Only once, however it ended.
 func finish() -> void:
 	if _finished:
 		return
 	_finished = true
 	_unlock("first_day")
-	if _game.past_ten:
-		reach_ten_minutes()
+	if _game.full_run():
+		_count_full_run()
 	Progress.set_stat("runs", Progress.stat("runs", 0) + 1)
 	Progress.set_stat("boss_kills", Progress.stat("boss_kills", 0) + _boss_kills)
 	if Progress.stat("runs", 0) >= data("runs_50")["goal"]:
@@ -628,6 +616,8 @@ func finish() -> void:
 	# whole seconds, and the most kills in a run; counts, so two devices' saves merge to the larger.
 	Progress.set_stat("worked", int(Progress.stat("worked", 0)) + floori(_game.elapsed))
 	Progress.set_stat("most_kills", maxi(int(Progress.stat("most_kills", 0)), _game.kills))
+	# 0.11.0's, for 个人's 最高分 (best_score); a count, so two devices' saves merge to the larger.
+	Progress.set_stat("best_score", maxi(int(Progress.stat("best_score", 0)), _game.score))
 	# 0.9.1's, for 个人's 最高职级 (top_level): the highest level reached in a run; a count, so two
 	# devices' saves merge to the larger.
 	Progress.set_stat("top_level", maxi(int(Progress.stat("top_level", 0)), _game.level))
@@ -652,7 +642,7 @@ func finish() -> void:
 	Progress.set_stat("weathers", _union("weathers", _weathers))
 	if _game.rules.card != "":
 		Progress.set_stat("cards_used", _union("cards_used", {_game.rules.card: true}))
-		if _game.elapsed >= IPO_SECONDS:
+		if _game.full_run():
 			Progress.set_stat("cards_ipo", _union("cards_ipo", {_game.rules.card: true}))
 	Progress.set_stat("shuttle_hits", Progress.stat("shuttle_hits", 0) + _shuttle_hits)
 	Progress.set_stat("corners", Progress.stat("corners", 0) + _corners)
@@ -698,6 +688,11 @@ static func most_kills() -> int:
 	for summary: Dictionary in Progress.runs().values():
 		most = maxi(most, int(summary.get("kills", 0)))
 	return most
+
+
+## The most points in one run (个人's 最高分), 0 for a save with none played since 0.11.0.
+static func best_score() -> int:
+	return int(Progress.stat("best_score", 0))
 
 
 ## The highest level reached in one run (个人's 最高职级, 0.9.1): kept since 0.9.1 (`top_level`),

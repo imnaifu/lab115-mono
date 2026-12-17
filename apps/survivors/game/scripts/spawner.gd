@@ -2,7 +2,7 @@ class_name Spawner
 extends RefCounted
 ## Decides what spawns and when: a steady trickle whose mix shifts over the run, plus
 ## scripted events at fixed times: enemy rings closing in, the map's weather, and a boss every
-## ENDLESS_BOSS_EVERY from 2:00, a single then a double in turn (BossKits, 0.8.9).
+## BOSS_EVERY from 2:00, singles but for the 8:00 one (BossKits.DOUBLE_ORDER).
 
 ## The most enemies out at once; past it the trickle waits (the scripted rings still come). The
 ## same on every device from 66 (the user: 手机电脑都最多 200); until then a computer allowed 260
@@ -29,25 +29,19 @@ const LATE_SPAWN_STEP := 0.5
 ## How much tougher every enemy gets a minute (.40: 0.2 until then; the user wanted it harder
 ## after .39 made it much easier). The first minute's Bug still takes two of a job weapon's 7s.
 const HP_PER_MINUTE := 0.25
-## Every run since 0.3.29 (无尽模式's rules, but a steeper crowd late: LATE_SPAWN_STEP) — 无尽模式 (Game.endless): the curve simply goes on (0.3.0, the user: 无尽模式去掉十分钟的描述，就是怪一直
-## 线性加下去; picked 沿用普通曲线一直延长): 6.0 a second at 10:00, 8.25 at 15:00, 10.5 at 20:00 (0.3.23), health
-## +25% a minute as ever, MAX_ALIVE unchanged. 0.2.0–0.2.3 jumped to 1.5 times the curve at 10:00
-## and 0.25 more every 30 seconds. And past the last of the four bosses (BossKits.SLOT_AT) one
-## more comes every ENDLESS_BOSS_EVERY seconds (the user picked 每 2 分钟接着来一个), up to
-## ENDLESS_BOSSES_UNTIL (Game.ENDLESS_MAX_SECONDS: a run ends there): until 0.8.9 any map's boss at
-## any slot, drawn evenly, as strong as its own slot; since, a single and a double in turn as all
-## the bosses (_draw_bosses), as strong as their place in the run (BossKits.strength). Times the
-## health of the moment, as every enemy.
-const ENDLESS_BOSS_EVERY := 120.0
-const ENDLESS_BOSSES_UNTIL := 3600.0
-## Every run's since 0.3.29 — 无尽模式's health grows faster later (0.3.0, the user: 20 后更快，30 后再更快, after the balance bot
-## with the crowd's curve alone lasted 14–60+ minutes once past 10:00, median about half an hour):
-## from each [minute, extra] on, `extra` more a minute on top of HP_PER_MINUTE: +25% a minute until
-## 20:00 (×6 then), +50% to 30:00 (×11), +100% after (×21 at 40:00, ×41 at 60:00) — until 0.3.30, below.
-## 0.3.30 (the user, after a live run lasting 15 minutes of 加班 at full health: 太容易了，怪血量加一点
-## → picked +25% a minute from 10:00): [10, 0.25] added, so +50% a minute from 10:00, +75% from 20:00,
-## +125% from 30:00: ×6.0 at 15:00 (4.75 before), ×8.5 at 20:00 (6.0), ×12.25 at 25:00 (8.5).
-const ENDLESS_HP_STEPS := [[10.0, 0.25], [20.0, 0.25], [30.0, 0.5]]
+## A boss comes every this many seconds from the first of BossKits.SLOT_AT, as long as the run lasts
+## (Game.RUN_SECONDS, 0.11.0): four, at 2:00, 4:00, 6:00 and 8:00, as strong as their place in the run
+## (BossKits.strength) times the health of the moment, as every enemy. 0.3.29–0.10.11 they went on to
+## the full hour, and enemies' health climbed faster past 10:00, 20:00 and 30:00 (ENDLESS_HP_STEPS,
+## 无尽模式's from 0.3.0).
+const BOSS_EVERY := 120.0
+## What killing one is worth (points_of, Game.score, 0.11.0): a regular enemy its `xp` times
+## POINTS_PER_XP, so the harder to kill the more (10 for a 消息红点, 100 for a 周报), a boss by its kind.
+## Not a point a kill (what 击杀 counts): a boss would be worth as much as a 消息红点, and the best
+## way to a high score would be walking away from it.
+const POINTS_PER_XP := 10
+const BOSS_POINTS := 1000
+const DOUBLE_BOSS_POINTS := 2000
 
 ## `size` is the art's frame height in logical pixels, `radius` the body used for hits and
 ## crowd spacing, `color` the puff left behind on death. Radii are smaller than the art on
@@ -151,7 +145,7 @@ const ENEMY_TYPES := {
 	# (BossKits.SINGLES / DOUBLES, 0.8.9). A boss is as strong as when it comes (BossKits.strength,
 	# 0.8.9: Spawner._plan_events puts that on its event, so these numbers are only met by one called
 	# up by hand, the smoke test's --boss): a single as the first single (2:00), a double as the
-	# first double (4:00), the smoke test checks. Health before the minute's and the map's
+	# 8:00 one (4:00's until 0.11.0), the smoke test checks. Health before the minute's and the map's
 	# multipliers, contact damage before the map's. Until 0.8.9 they came in five maps' line-ups of
 	# four, each as strong as its slot; the four that went (末位淘汰, 连环会, 亚太区优化, 全员大会) only
 	# repeated another's attack shapes. 0.8.6 (the user: 大厂梗去重 → go) turned the deleted maps'
@@ -175,23 +169,23 @@ const ENEMY_TYPES := {
 	"gdpr": {"name": "法务总监", "art": "boss_legal", "size": 58.0, "color": Color("c98a4b"),
 		"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	"pie_boss": {"name": "老板画饼", "art": "boss_pie", "size": 58.0, "color": Color("f2c46b"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+		"hp": 3600.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	"scone_boss": {"name": "HRBP", "art": "boss_hrbp", "size": 58.0, "color": Color("a9b3c4"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+		"hp": 3600.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	"kaya_boss": {"name": "事业群总裁", "art": "boss_bu_president", "size": 58.0, "color": Color("e8504a"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+		"hp": 3600.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	# CEO 演讲 since 0.8.8 (年会讲话 before: the year-end party speech is an East Asian thing).
 	"annual_party": {"name": "CEO", "art": "boss_ceo", "size": 58.0, "color": Color("ff5d5d"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+		"hp": 3600.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	"juanwang": {"name": "卷王经理", "art": "boss_grind_manager", "size": 58.0, "color": Color("ffd36b"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
+		"hp": 3600.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 15.0, "knockback_resist": 1.0, "elite": true},
 	"parachute_boss": {"name": "空降高管", "art": "parachute_boss", "size": 52.0, "color": Color("d9d1f2"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
+		"hp": 3600.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
 	# 季度汇报 PPT since 0.8.8 (述职 PPT before: 述职 is China's; a quarterly review deck is everyone's).
 	"ppt": {"name": "战略总监", "art": "boss_strategy", "size": 54.0, "color": Color("f0a35e"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
+		"hp": 3600.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 14.0, "knockback_resist": 1.0, "elite": true},
 	"server_elite": {"name": "技术 VP", "art": "boss_vp_eng", "size": 54.0, "color": Color("a9b3c4"),
-		"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60, "radius": 13.0, "knockback_resist": 1.0, "elite": true},
+		"hp": 3600.0, "speed": 42.0, "damage": 26.0, "xp": 100, "radius": 13.0, "knockback_resist": 1.0, "elite": true},
 }
 
 ## What a regular enemy says as it goes down (0.5.11, the user: 游戏能多一些梗), now and then
@@ -270,7 +264,7 @@ func _init(game: Game) -> void:
 
 
 ## The 出发 page's 普通 / 无尽 switch flipped (Game.set_endless, on the title screen, nothing run yet):
-## the schedule again for the mode, since only 无尽模式 has bosses past the fourth.
+## the schedule again for the mode.
 func replan() -> void:
 	_events = _plan_events()
 	_next_event = 0
@@ -286,8 +280,9 @@ func _draw_weather() -> Dictionary:
 	return pool[_game.spawn_rng.randi() % pool.size()]
 
 
-## The run's `count` bosses in the order they come (0.8.9, the user: 2:00 出单技能 boss，4:00 出双，
-## 6:00 出单，随机): a single, a double, a single…, drawn with the day's seed. Neither kind comes
+## The run's `count` bosses in the order they come, drawn with the day's seed: singles, and a double
+## at BossKits.DOUBLE_ORDER (0.11.0, the user: 只有八分钟是双技能; a single and a double in turn from
+## 0.8.9, 2:00 出单技能 boss，4:00 出双，6:00 出单，随机). Neither kind comes
 ## again till all eight of it have (nor the last of one round first in the next), and two singles
 ## in a row are never of the same attack kind (近战 / 定点 / 远程), so a run's singles differ. Until
 ## 0.8.9 (.99, the user picked boss 随机) each of the four slots drew from the five maps' line-ups,
@@ -299,7 +294,7 @@ func _draw_bosses(count: int) -> Array[String]:
 	var last_single := ""
 	var last_double := ""
 	for order in count:
-		var double := order % 2 == 1
+		var double := order == BossKits.DOUBLE_ORDER
 		var left: Array = doubles_left if double else singles_left
 		if left.is_empty():
 			left.append_array(BossKits.DOUBLES if double else BossKits.SINGLES)
@@ -345,14 +340,16 @@ func hp_scale() -> float:
 	return hp_scale_at(_game.elapsed, Maps.difficulty("hp"))
 
 
-## hp_scale() `seconds` into a run on a map whose enemies have `map_hp` times the health
-## (ENDLESS_HP_STEPS later on: 无尽模式's until 0.3.29, every run's since).
+## hp_scale() `seconds` into a run on a map whose enemies have `map_hp` times the health.
 static func hp_scale_at(seconds: float, map_hp: float) -> float:
-	var minutes := seconds / 60.0
-	var grown := minutes * HP_PER_MINUTE
-	for step: Array in ENDLESS_HP_STEPS:
-		grown += maxf(minutes - step[0], 0.0) * step[1]
-	return (1.0 + grown) * map_hp
+	return (1.0 + seconds / 60.0 * HP_PER_MINUTE) * map_hp
+
+
+## The points for killing a `type_name` (Game.score): see POINTS_PER_XP.
+static func points_of(type_name: String) -> int:
+	if BossKits.has(type_name):
+		return DOUBLE_BOSS_POINTS if BossKits.is_double(type_name) else BOSS_POINTS
+	return int(ENEMY_TYPES[type_name]["xp"]) * POINTS_PER_XP
 
 
 func tick(delta: float) -> void:
@@ -401,12 +398,11 @@ func seconds_to_next_boss() -> float:
 	return -1.0
 
 
-## The run's bosses, for the run's data: seconds and type, e.g. 120:deadline,240:pie_boss. The
-## first four only: the later ones (one every ENDLESS_BOSS_EVERY) are planned an hour ahead.
+## The run's bosses, for the run's data: seconds and type, e.g. 120:deadline,480:pie_boss.
 func boss_rolls() -> String:
 	var parts := PackedStringArray()
 	for event in _events:
-		if event["kind"] == "elite" and not event.get("extra", false):
+		if event["kind"] == "elite":
 			parts.append("%d:%s" % [roundi(event["at"]), event["type"]])
 	return ",".join(parts)
 
@@ -428,18 +424,16 @@ func _plan_events() -> Array[Dictionary]:
 		events.append(event)
 	events.append({"at": weather["at"], "kind": "map_event", "id": weather["id"], "seconds": weather["seconds"],
 		"count": 0, "text": weather["text"]})
-	# One every ENDLESS_BOSS_EVERY from 2:00 to ENDLESS_BOSSES_UNTIL (past the fourth, 无尽模式's
-	# until 0.3.29 and every run's since), each as strong as its place in the run (BossKits.strength,
-	# 0.8.9), at the day's rule's time (老板视察, Rules, 0.4.5). 0.3.20 (the user: 不要叫首领，改成
-	# 互联网词汇): 空降 for a boss; the 8:00 one came for its 终面 until 0.8.9, when it stopped being
-	# the last of a kind.
-	var count := floori((ENDLESS_BOSSES_UNTIL - BossKits.SLOT_AT[0]) / ENDLESS_BOSS_EVERY) + 1
+	# One every BOSS_EVERY from 2:00 until the run is over, each as strong as its place in the run
+	# (BossKits.strength, 0.8.9), at the day's rule's time (老板视察, Rules, 0.4.5). None at 10:00
+	# itself: the run ends there (0.11.0). 0.3.20 (the user: 不要叫首领，改成互联网词汇): 空降 for a boss.
+	var count := 0
+	while _game.rules.boss_time(count) < Game.RUN_SECONDS:
+		count += 1
 	var bosses := _draw_bosses(count)
 	for order in count:
 		events.append({"at": _game.rules.boss_time(order), "kind": "elite", "type": bosses[order], "count": 1,
-			"stats": BossKits.strength(order), "text": "空降：%s",
-			# Past the first four: not in the run's data (boss_rolls).
-			"extra": order >= BossKits.SLOT_AT.size()})
+			"stats": BossKits.strength(order), "text": "空降：%s"})
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
 	return events
 

@@ -13,7 +13,7 @@ extends RefCounted
 ## no result screen to ask for one).
 ## 无尽模式 (Game.endless, 0.2.0) has boards of its own (the server's endless_<map>): every run that
 ## lasted MIN_SECONDS, ranked by how long, the longest first, each player's best; a record there is
-## `cleared` when it lasted Game.TEN_MINUTES. The usual boards never see an endless run.
+## `cleared` when it lasted ten minutes. The usual boards never see an endless run.
 ## Since 0.3.29 (the user: 只留一个模式，无尽模式去掉) every run goes on the server's survive_<map> boards
 ## (MODE): how long it lasted, the longest first, each player's best, `cleared` from 10:00 (won), from
 ## a minute on. The clear and 无尽 boards stay on the server, no longer shown or written.
@@ -31,18 +31,23 @@ extends RefCounted
 ## Since 0.9.0 (大厂榜, Companies; the user: 加一个「今日各厂平均存活」榜) a run comes with the player's
 ## company, and the server averages each company's players' best that day (BOARD_COMPANY, made
 ## from the day board; a player's company for a day is the one their first run that day came with).
+## Since 0.11.0 (the user: 改成最多 10min，排行用分数，分数由击杀怪决定; 总榜改成历史最高) every board ranks by
+## score (Game.score), the highest first (MODE "score"): the day's (the server's score_day_<map>, each
+## player's best that day) and the total, now each player's best ever (score_best_<map>); the
+## companies' are averages of the day's. The boards that ranked how long stay on the server, no
+## longer shown. The server must know MODE "score" before a client sends it.
 
 ## How long a run must last to go on a board: two minutes since 0.4.3 (the user: 卡一个最低门槛，低于的
 ## 不计入; the first boss comes then), on both boards; a minute .96–0.4.2 (a won run went on whatever).
 const MIN_SECONDS := 120.0
-## The boards every run goes on: 今日局's since 0.4.3 (BOARD_DAY and BOARD_TOTAL; the jobs' 0.4.0–0.4.2,
-## survive_<map> and its jobs' 0.3.29-0.3.x).
-const MODE := "daily"
-## The boards to read (board()): the day's, and the days' bests added up; and since 0.5.3 (the
-## user: 榜单加个昨天) the day before's, which the server keeps after the day's board starts over.
-const BOARD_DAY := "daily"
+## The boards every run goes on: the score's since 0.11.0 (BOARD_DAY and BOARD_TOTAL; 今日局's two by
+## how long 0.4.3–0.10.11, the jobs' 0.4.0–0.4.2, survive_<map> and its jobs' 0.3.29-0.3.x).
+const MODE := "score"
+## The boards to read (board()): the day's, and everyone's best ever; and since 0.5.3 (the user:
+## 榜单加个昨天) the day before's, which the server keeps after the day's board starts over.
+const BOARD_DAY := "score"
 const BOARD_YESTERDAY := "yesterday"
-const BOARD_TOTAL := "total"
+const BOARD_TOTAL := "score_best"
 ## The day's companies (0.9.0), each one's players' best that day averaged.
 const BOARD_COMPANY := "company"
 
@@ -60,18 +65,18 @@ const ERRORS := {
 	"stale": "这一局太早了，榜已经换过了",
 }
 
-## The last run not on its board yet: {map, ms, job, run, cleared, mode, day}; empty when there is none.
+## The last run not on its board yet: {map, score, ms, job, run, mode, day, company}; empty when
+## there is none.
 static var pending := {}
 ## Where the last submitted run stands on the day's board (its player's best that day, 0 for a run
 ## from the day before, whose board has started over), 0 before. (last_job_rank, 0.3.7-0.3.x, went
 ## with the boards of every job; last_rank was the job board's 0.4.0–0.4.2.)
 static var last_rank := 0
-static var last_best_ms := 0
-## And on the total (0.4.3): its rank and the player's days' bests added up.
+static var last_best_score := 0
+## And on the total: the player's rank by their best ever.
 static var last_total_rank := 0
-static var last_total_ms := 0
 ## Where the player's company stood once the last submitted run counted (0.9.0): {run, id, rank,
-## avg_ms, players, companies (how many are ranked), mine_ms (the player's best that day),
+## avg_score, players, companies (how many are ranked), mine_score (the player's best that day),
 ## staff_rank (0.10.0: the player's place among their company's own, 0 from a server before it)};
 ## empty before, for a run without a company, and for one from the day before.
 static var last_company := {}
@@ -88,28 +93,25 @@ static func has_name() -> bool:
 	return cloud != null and cloud.display_name != ""
 
 
-## A run that ended, kept to submit when it counts (won, or lasted MIN_SECONDS; Game._end_run,
+## A run that ended, kept to submit when it counts (it lasted MIN_SECONDS; Game._end_run,
 ## Game._record_given_up); whether it does.
-static func record_run(game: Game, cleared: bool) -> bool:
+static func record_run(game: Game) -> bool:
 	last_rank = 0
-	last_best_ms = 0
+	last_best_score = 0
 	last_total_rank = 0
-	last_total_ms = 0
 	last_company = {}
-	if not cleared and game.elapsed < MIN_SECONDS:
+	if game.elapsed < MIN_SECONDS:
 		pending = {}
 		return false
-	pending = {"map": Maps.current_id, "ms": roundi(game.elapsed * 1000.0), "job": game.player.job,
-		"run": game.run_id, "cleared": cleared, "day": game.run_day}
+	pending = {"map": Maps.current_id, "score": game.score, "ms": roundi(game.elapsed * 1000.0), "job": game.player.job,
+		"run": game.run_id, "day": game.run_day, "mode": MODE}
 	# The player's company (0.9.0), when they have one: the server counts the run for it.
 	if Companies.mine() != "":
 		pending["company"] = Companies.mine()
-	# A server before 0.3.29 takes "survive" as no mode, its clear board (where nothing is won any more).
-	pending["mode"] = "endless" if game.endless else MODE
 	return true
 
 
-## Puts `pending` on its board. The server's answer ({ok, rank, best_ms} or {error}).
+## Puts `pending` on its board. The server's answer ({ok, rank, best_score} or {error}).
 static func submit() -> Dictionary:
 	if pending.is_empty():
 		return {"error": "invalid"}
@@ -117,15 +119,14 @@ static func submit() -> Dictionary:
 	if answer.get("ok", false):
 		# The day's board's rank and the player's best that day, then the total's (0.4.3).
 		last_rank = int(answer.get("rank", 0))
-		last_best_ms = int(answer.get("best_ms", 0))
+		last_best_score = int(answer.get("best_score", 0))
 		last_total_rank = int(answer.get("total_rank", 0))
-		last_total_ms = int(answer.get("total_ms", 0))
 		# The player's company's standing (0.9.0): a server before it says none.
 		if int(answer.get("company_rank", 0)) > 0:
 			last_company = {"run": str(pending.get("run", "")), "id": str(answer.get("company", "")),
-				"rank": int(answer["company_rank"]), "avg_ms": int(answer.get("company_avg_ms", 0)),
+				"rank": int(answer["company_rank"]), "avg_score": int(answer.get("company_avg_score", 0)),
 				"players": int(answer.get("company_players", 0)), "companies": int(answer.get("companies", 0)),
-				"mine_ms": last_best_ms, "staff_rank": int(answer.get("staff_rank", 0))}
+				"mine_score": last_best_score, "staff_rank": int(answer.get("staff_rank", 0))}
 		Telemetry.send_event("leaderboard", {"action": "submit", "map": pending["map"], "rank": last_rank, "mode": pending.get("mode", "normal")})
 		pending = {}
 	return answer
@@ -147,14 +148,13 @@ static func set_name(name: String) -> Dictionary:
 
 
 ## A map's board, BOARD_DAY, BOARD_YESTERDAY or BOARD_TOTAL (0.4.3; a job's 0.4.0–0.4.2): {records:
-## [{rank, user, name, ms, cleared, job, me}], me: {...} or null, name}. A total's `ms` is the days'
-## bests added up.
+## [{rank, user, name, score, ms, job, me, avatar}], me: {...} or null, name}.
 static func board(map_id: String, which: String) -> Dictionary:
 	if which == BOARD_COMPANY:
-		# {companies: [{id, rank, avg_ms, players, top_name, top_ms}], mine, champion: {id, avg_ms,
-		# players} or none}. A server before 0.9.0 takes the mode as its clear board and answers
-		# with records and no `mine`: taken as none.
-		var standings: Dictionary = await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": BOARD_COMPANY})
+		# {companies: [{id, rank, avg_score, players, top_name, top_score}], mine, champion: {id,
+		# avg_score, players} or none}. A server before 0.9.0 takes the mode as its clear board and
+		# answers with records and no `mine`: taken as none.
+		var standings: Dictionary = await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": BOARD_COMPANY, "board": MODE})
 		if standings.has("error") or standings.has("mine"):
 			return standings
 		return {"error": "offline"}
@@ -170,12 +170,12 @@ static func board(map_id: String, which: String) -> Dictionary:
 
 
 ## 厂内榜 (0.10.0, the user: 支持个公司内排名？): one company's players on today's day board, the
-## longest first: {company, rank, avg_ms, players (the company's standing), records: [{rank, user,
-## name, ms, me, avatar}] (the first 20), me: {...} when the player counts for it further down}.
+## highest first: {company, rank, avg_score, players (the company's standing), records: [{rank, user,
+## name, score, me, avatar}] (the first 20), me: {...} when the player counts for it further down}.
 ## A server before 0.10.0 takes the mode as its clear board and answers without `company`: taken
 ## as none.
 static func company_staff(map_id: String, company: String) -> Dictionary:
-	var answer: Dictionary = await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": "company_staff", "company": company})
+	var answer: Dictionary = await Cloud.shared().call_rpc("survivors_board", {"map": map_id, "mode": "company_staff", "company": company, "board": MODE})
 	if answer.has("error") or answer.has("company"):
 		return answer
 	return {"error": "offline"}
@@ -186,16 +186,11 @@ static func error_text(answer: Dictionary) -> String:
 	return ERRORS.get(str(answer.get("error", "offline")), ERRORS["offline"])
 
 
-## 11:23.4: how long a run lasted, in milliseconds, as the boards show every record since 0.4.1
-## (record_text until then put one that never reached 10:00 as 撑到 7:42).
-static func time_text(milliseconds: int) -> String:
-	var tenths := roundi(milliseconds / 100.0)
-	return "%d:%02d.%d" % [floori(tenths / 600.0), floori(tenths / 10.0) % 60, tenths % 10]
-
-
-## 3:12:45 (12:34 under an hour): the total's days added up (0.4.3), to the second.
-static func total_text(milliseconds: int) -> String:
-	var seconds := floori(milliseconds / 1000.0)
-	if seconds < 3600:
-		return "%d:%02d" % [floori(seconds / 60.0), seconds % 60]
-	return "%d:%02d:%02d" % [floori(seconds / 3600.0), floori(seconds / 60.0) % 60, seconds % 60]
+## 12,340: a score as it's shown everywhere (0.11.0), in both languages.
+static func score_text(points: int) -> String:
+	var digits := str(absi(points))
+	var grouped := ""
+	while digits.length() > 3:
+		grouped = "," + digits.right(3) + grouped
+		digits = digits.left(-3)
+	return ("-" if points < 0 else "") + digits + grouped

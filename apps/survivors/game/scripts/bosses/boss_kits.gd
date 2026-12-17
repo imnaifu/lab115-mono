@@ -6,8 +6,8 @@ extends RefCounted
 ## 双技能，2:00 出单技能 boss，4:00 出双，6:00 出单，随机 → 20 个 boss 看下有重复的缩减下，单双均分 →
 ## 主要看 boss 机制，不是名字) there are two kinds of boss, eight each: SINGLES with one attack, each
 ## of its own shape, and DOUBLES with two of two kinds taken in turn, no two with the same pair. A run
-## has one every 2 minutes from 2:00 (Spawner), a single, then a double, and so on; which one, the
-## day's draw. Until 0.8.9 there were five maps' line-ups of four (three singles, then a double at
+## has one every 2 minutes from 2:00 (Spawner), all singles but the 8:00 one (DOUBLE_ORDER, 0.11.0;
+## a single and a double in turn until then); which one, the day's draw. Until 0.8.9 there were five maps' line-ups of four (three singles, then a double at
 ## 8:00), each slot drawn from the five; the four that only repeated another's shape went
 ## (末位淘汰 = 巨石应用's slam, 连环会 = AI's aimed bullets, 亚太区优化 = 法务审核's fan, 全员大会 =
 ## CEO 演讲's dash + 老板画饼's ring) and their tuned attacks became four singles' second ones.
@@ -21,12 +21,14 @@ extends RefCounted
 ## `lines` are its bubbles: on arrival, with every ATTACK_LINE_EVERY-th attack (per attack), on
 ## its second phase, on killing the player (the result screen) and on going down.
 
-## When the first four bosses of a run come (Spawner): 2:00, 4:00, 6:00, 8:00; one every
-## Spawner.ENDLESS_BOSS_EVERY after (and 30 s sooner each under 老板视察, Rules).
+## When a run's four bosses come (Spawner): 2:00, 4:00, 6:00, 8:00. Under 老板视察 (Rules) each is
+## 30 s sooner, which lets a fifth in at 9:30.
 const SLOT_AT := [120.0, 240.0, 360.0, 480.0]
+## Which of them is a double (0.11.0, the user: 只有八分钟是双技能), counting from 0: the 8:00 one, the
+## run's last. Every other boss is a single.
+const DOUBLE_ORDER := 3
 ## A double's second phase comes once it is down to this share of its health (0.8.9; until then
-## at 9:00 by the clock, which a double at 4:00 would wait five minutes for and one past 9:00 met
-## at once).
+## at 9:00 by the clock).
 const PHASE_TWO_HEALTH := 0.5
 ## Before its second phase it stands still and can't be hurt for this long, and says so.
 const PHASE_TWO_GUARD := 1.0
@@ -37,18 +39,20 @@ const OVERTIME_WALK_SECONDS := 2.0
 const LINE_SECONDS := 2.2
 const ATTACK_LINE_EVERY := 3
 
-## Each of the first four bosses' numbers (2:00 a single, 4:00 a double, 6:00 a single, 8:00 a
-## double), before the map's and the minute's health multipliers (Spawner.hp_scale); strength()
-## goes on from there. A boss is as strong as when it comes, whichever it is (0.8.9; before, as its
-## own slot in its map's line-up, so one past 8:00 was anything from the 2:00 slot's to the 8:00's).
+## Each of the four bosses' numbers, before the map's and the minute's health multipliers
+## (Spawner.hp_scale). A boss is as strong as when it comes, whichever it is (0.8.9; before, as its
+## own slot in its map's line-up), so the 4:00 one turning single in 0.11.0 only lost an attack.
+## Health ×1.2 for all but the 2:00 one in 0.11.0 (the user: 难度整体加一点，或者 boss 难度加一点 → picked
+## the bosses alone; 1400 / 2200 / 3000 until then): most new players go down before 5:00, so the
+## first stays. A longer fight rather than a harder run: bosses are 5-7% of the health that comes in.
 ## Speed 42-44 from .76 (the user: boss 移动速度快一点，这样能更好的打到 boss; 30-32 before): near
 ## the player a boss walks at it, as quick as the quicker crowd, so it no longer drops behind the
 ## crowd, and still under the slowest job's 60.
 const SLOT_STATS := [
 	{"hp": 600.0, "speed": 42.0, "damage": 12.0, "xp": 30},
-	{"hp": 1400.0, "speed": 42.0, "damage": 20.0, "xp": 60},
-	{"hp": 2200.0, "speed": 44.0, "damage": 24.0, "xp": 90},
-	{"hp": 3000.0, "speed": 42.0, "damage": 26.0, "xp": 100},
+	{"hp": 1680.0, "speed": 42.0, "damage": 20.0, "xp": 60},
+	{"hp": 2640.0, "speed": 44.0, "damage": 24.0, "xp": 90},
+	{"hp": 3600.0, "speed": 42.0, "damage": 26.0, "xp": 100},
 ]
 ## The two kinds of boss (0.8.9), eight each. A single's attack shapes all differ (近战 3, 定点 3,
 ## 远程 2); so do the doubles' pairs (近战 + 定点 2, 近战 + 远程 2, 定点 + 远程 4).
@@ -237,13 +241,11 @@ static func kind_of(type_id: String) -> String:
 	return KITS[type_id]["attacks"][0]["kind"]
 
 
-## The `order`-th boss of a run's numbers (0 at 2:00, 1 at 4:00, …): the four SLOT_STATS, then a
-## single as the 6:00 one and a double as the 8:00 one (0.8.9), before the minute's and the map's
-## health multipliers. The 6:00 and 8:00 ones are the strongest of their kind there were; past 8:00
-## a boss was anything from the 2:00 slot's to the 8:00 one's until then, 1800 health on average,
-## 2600 now.
+## The `order`-th boss of a run's numbers (0 at 2:00, 1 at 4:00, …), before the minute's and the
+## map's health multipliers: the four SLOT_STATS, and a fifth (老板视察's, at 9:30) as the 6:00 one, the
+## strongest single there is.
 static func strength(order: int) -> Dictionary:
-	return SLOT_STATS[mini(order, 2 + order % 2)]
+	return SLOT_STATS[order if order < SLOT_STATS.size() else 2]
 
 
 ## What a boss does, for the 图鉴 and the site: each attack's kind, name and how to dodge it.

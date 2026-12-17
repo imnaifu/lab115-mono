@@ -83,7 +83,7 @@ const HEARTBEAT_FAST := 0.55
 ## speed-up, so it also goes up in pitch a little, like an old cartridge's hurry-up.
 const HURRY_SPEED := 1.05
 ## Each 加班 tier past the first played it a little faster again (+0.02 a tier up to 1.15) until
-## 0.4.6, when 加班 went (Game.TEN_MINUTES).
+## 0.4.6, when 加班 went (DESIGN.md 2.7).
 const HURRY_RAMP_SECONDS := 2.0
 ## The cue for a boss attack as it starts, by its form (BossKits): a melee or ranged one braces,
 ## a leap jumps, a placed one throws its shapes down. Going off and firing have their own

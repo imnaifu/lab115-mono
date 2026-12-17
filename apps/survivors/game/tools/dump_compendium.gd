@@ -27,7 +27,8 @@ func _initialize() -> void:
 	Progress.reset()
 	var data := {
 		"version": Telemetry.VERSION,
-		"ten_minutes": Game.TEN_MINUTES,
+		"run_seconds": Game.RUN_SECONDS,
+		"boss_points": [Spawner.BOSS_POINTS, Spawner.DOUBLE_BOSS_POINTS],
 		"jobs": _jobs(),
 		"weapon_types": _weapon_types(),
 		"weapons": _weapons(),
@@ -254,7 +255,7 @@ func _enemy_groups() -> Array:
 		for id: String in group["ids"]:
 			var type: Dictionary = Spawner.ENEMY_TYPES[id]
 			var entry := {"id": id, "name": type["name"], "art": type["art"], "elite": type.get("elite", false),
-				"hp": type["hp"], "speed": type["speed"], "damage": type["damage"], "xp": type["xp"],
+				"hp": type["hp"], "speed": type["speed"], "damage": type["damage"], "xp": type["xp"], "points": Spawner.points_of(id),
 				"ghostly": type.get("ghostly", false), "note": Bestiary.NOTES.get(id, ""),
 				"maps": Array(Bestiary.maps_of(id)), "moves": [], "double": BossKits.is_double(id),
 				"lines": BossKits.KITS[id]["lines"] if BossKits.has(id) else {}}
@@ -342,15 +343,15 @@ func _weathers() -> Array:
 
 
 ## A run's schedule: the rings (Spawner.EVENTS) and the four bosses' times (each map's own bosses).
-## The fourth isn't called 最后一战 since 0.8.6 (the user: 已经没有最后的说法了): more come after it.
+## Four, and the run ends at ten minutes (0.11.0).
 func _events() -> Array:
 	var events := []
 	for event: Dictionary in Spawner.EVENTS:
 		if event.has("text"):
 			events.append({"at": event["at"], "kind": event["kind"], "text": event["text"]})
-	# The first four bosses, a single then a double in turn (0.8.9); the site adds the rest.
+	# The four bosses: singles, then the 8:00 double (BossKits.DOUBLE_ORDER).
 	for order in BossKits.SLOT_AT.size():
-		events.append({"at": BossKits.SLOT_AT[order], "kind": "elite", "text": "双技能 boss" if order % 2 == 1 else "单技能 boss"})
+		events.append({"at": BossKits.SLOT_AT[order], "kind": "elite", "text": "双技能 boss" if order == BossKits.DOUBLE_ORDER else "单技能 boss"})
 	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a["at"] < b["at"])
 	return events
 
@@ -426,10 +427,8 @@ func _xp() -> Array:
 ## strength (BossKits.SLOT_STATS, whichever map's boss it is) and rhythm.
 func _pacing() -> Dictionary:
 	var minutes := []
-	# Every minute to 10:00, then sparser to the 60:00 a run can last (a run has no ten-minute end
-	# since 0.4.1, so the table shouldn't stop there: 0.8.6, the user: 10min 也没有了).
-	var sampled: Array = range(0, int(Game.TEN_MINUTES / 60.0) + 1) + [15, 20, 30, 45, int(Game.ENDLESS_MAX_SECONDS / 60.0)]
-	for minute: int in sampled:
+	# Every minute of the ten a run lasts (0.11.0; on to 60:00 0.8.6–0.10.11).
+	for minute: int in range(0, int(Game.RUN_SECONDS / 60.0) + 1):
 		minutes.append({"minute": minute, "rate": Spawner.rate_at(minute * 60.0, 1.0), "hp": Spawner.hp_scale_at(minute * 60.0, 1.0)})
 	var waves := []
 	for wave: Dictionary in Spawner.WAVES:
@@ -437,19 +436,18 @@ func _pacing() -> Dictionary:
 		for id: String in wave["mix"]:
 			mix.append({"id": id, "name": Spawner.ENEMY_TYPES[id]["name"], "art": Spawner.ENEMY_TYPES[id]["art"], "weight": wave["mix"][id]})
 		waves.append({"until": wave["until"], "mix": mix})
-	# The bosses' strength by when they come (BossKits.strength, 0.8.9): every one to 12:00, then
-	# every ten minutes (a single at :30 and :50, a double at :20, :40 and :00), as the curve's table.
+	# The bosses' strength by when they come (BossKits.strength, 0.8.9).
 	var slots := []
-	var shown_orders: Array = range(6) + [9, 14, 19, 24, 29]
-	for order: int in shown_orders:
-		var at: float = BossKits.SLOT_AT[0] + order * Spawner.ENDLESS_BOSS_EVERY
+	for order: int in BossKits.SLOT_AT.size():
+		var at: float = BossKits.SLOT_AT[order]
 		var stats: Dictionary = BossKits.strength(order)
-		slots.append({"at": at, "double": order % 2 == 1, "hp": stats["hp"], "hp_then": stats["hp"] * Spawner.hp_scale_at(at, 1.0),
-			"damage": stats["damage"], "xp": stats["xp"], "speed": stats["speed"]})
+		slots.append({"at": at, "double": order == BossKits.DOUBLE_ORDER, "hp": stats["hp"], "hp_then": stats["hp"] * Spawner.hp_scale_at(at, 1.0),
+			"damage": stats["damage"], "xp": stats["xp"], "speed": stats["speed"],
+			"points": Spawner.DOUBLE_BOSS_POINTS if order == BossKits.DOUBLE_ORDER else Spawner.BOSS_POINTS})
 	return {"minutes": minutes, "waves": waves, "boss_slots": slots, "walk_seconds": BossKits.WALK_SECONDS,
 		"phase_two_health": BossKits.PHASE_TWO_HEALTH, "singles": BossKits.SINGLES.size(), "doubles": BossKits.DOUBLES.size(),
-		"hp_per_minute": Spawner.HP_PER_MINUTE, "hp_steps": Spawner.ENDLESS_HP_STEPS,
-		"boss_every": Spawner.ENDLESS_BOSS_EVERY, "max_alive": Spawner.MAX_ALIVE}
+		"hp_per_minute": Spawner.HP_PER_MINUTE,
+		"boss_every": Spawner.BOSS_EVERY, "max_alive": Spawner.MAX_ALIVE}
 
 
 

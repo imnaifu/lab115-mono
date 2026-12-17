@@ -29,7 +29,8 @@ const SLOT_ROWS_MAX := 3
 ## The title screen's cast standing on a line: art, height, how high it hops from.
 const TITLE_SIZE := 44
 ## What the game is about, on home.
-const THEME_LINE := "在大厂上班，扛住 Bug、会议和老板"
+## With what to do in it since 0.11.0 (the user: 目前看游戏确实没啥目标).
+const THEME_LINE := "在大厂撑 10 分钟，打 Bug、打老板，拿高分"
 ## The smallest a level-up card's name (17 upright) goes to share its row with the card's tags.
 const CARD_NAME_SMALLER := 15
 ## The logo's badge left of the name on the home screen (0.5.8): its height and the gap after it,
@@ -161,7 +162,7 @@ var _boss_bar: Control
 var _boss_name: Label
 var _boss_more: Label
 var _boss_progress: ProgressBar
-var _kills_label: Label
+var _score_label: Label
 var _pause_button: Button
 var _weapon_slots: Array[Panel] = []
 var _passive_slots: Array[Panel] = []
@@ -357,7 +358,7 @@ func _process(delta: float) -> void:
 	# level-up panel says so, so there is no separate 晋升 banner any more.
 	_level_label.text = Maps.rank_of(game.level)
 	_time_label.text = _clock_text(game.elapsed)
-	_kills_label.text = str(game.kills)
+	_score_label.text = Leaderboard.score_text(game.score)
 	_update_next_boss()
 	_update_ultimate()
 	_update_weather()
@@ -649,13 +650,29 @@ func _build_top_bar() -> void:
 	_xp_bar.add_child(_level_label)
 	_center_column.add_child(_xp_bar)
 
-	# The clock in big digits with a white edge, no pill: it reads over any ground.
+	# The clock in big digits with a white edge, no pill: it reads over any ground. With how long the
+	# run lasts after it (0.11.0), so the end is in sight from the first second. Counting up, not
+	# down: the 规则卡 and the achievements name moments of the run (5:00 前…).
+	var clock_row := HBoxContainer.new()
+	clock_row.alignment = BoxContainer.ALIGNMENT_CENTER
+	clock_row.add_theme_constant_override("separation", 5)
+	clock_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_center_column.add_child(clock_row)
 	_time_label = UiKit.label("00:00", 24, "display")
-	_time_label.add_theme_constant_override("outline_size", 7)
-	_time_label.add_theme_color_override("font_outline_color", Art.PAPER)
-	_time_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	_time_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	_center_column.add_child(_time_label)
+	var length_label := UiKit.label("/ " + _clock_text(Game.RUN_SECONDS), 12, "display")
+	# As much room before the clock as the length takes after it: the clock stays in the middle, off
+	# the weapons' second row on a phone held upright.
+	var balance := Control.new()
+	balance.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	clock_row.add_child(balance)
+	clock_row.add_child(_time_label)
+	length_label.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	clock_row.add_child(length_label)
+	for clock_label: Label in [_time_label, length_label]:
+		clock_label.add_theme_constant_override("outline_size", 7)
+		clock_label.add_theme_color_override("font_outline_color", Art.PAPER)
+		clock_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	balance.custom_minimum_size.x = length_label.get_minimum_size().x
 
 	# The next boss's countdown: a moment to get ready (Survivor.io shows one).
 	_next_boss_pill = UiKit.panel(UiKit.box(Art.PAPER, Art.BOSS_RED, UiKit.OUTLINE, UiKit.PILL, Vector4(8, 1, 8, 2)))
@@ -724,16 +741,18 @@ func _build_top_bar() -> void:
 	buttons.size_flags_horizontal = Control.SIZE_SHRINK_END
 	buttons.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	right.add_child(buttons)
-	var kills := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, UiKit.OUTLINE, UiKit.PILL, Vector4(8, 3, 9, 3)))
-	kills.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var kills_row := HBoxContainer.new()
-	kills_row.add_theme_constant_override("separation", 3)
-	kills_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	kills.add_child(kills_row)
-	kills_row.add_child(UiKit.icon("skull", 12))
-	_kills_label = UiKit.label("0", 11, "display")
-	kills_row.add_child(_kills_label)
-	buttons.add_child(kills)
+	# The score (0.11.0) where the kills were: it is what the boards rank by.
+	var score_pill := UiKit.panel(UiKit.box(Art.PAPER, Art.INK, UiKit.OUTLINE, UiKit.PILL, Vector4(8, 3, 9, 3)))
+	score_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var score_row := HBoxContainer.new()
+	score_row.add_theme_constant_override("separation", 3)
+	score_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	score_pill.add_child(score_row)
+	score_row.add_child(UiKit.icon("icon_trophy", 12))
+	_score_label = UiKit.label("0", 11, "display")
+	_score_label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	score_row.add_child(_score_label)
+	buttons.add_child(score_pill)
 	# The 校准 button for tilt steering sat here until 0.8.10, when tilt went (the user: 陀螺仪能力去掉吧).
 	_pause_button = UiKit.round_button("pause", game.set_paused.bind(true))
 	buttons.add_child(_pause_button)
@@ -2382,10 +2401,12 @@ func _show_end() -> void:
 		right.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		body.add_child(right)
 
-	# How long it lasted is the headline (0.4.1, the user: 撑的越久越好): no win any more (IPO DAY,
-	# 加班到 12:34 for one past 10:00 0.3.29–0.4.0; 项目黄了… for the rest). No GAME OVER / FULL HOUR
-	# kicker over it since 0.5.3 (the user: 这个页面太多东西了): the title says the run is over.
-	var title_text := tr("撑满 60 分钟！") if game.full_hour() else tr("撑了 %s") % _clock_text(game.elapsed)
+	# The score is the headline (0.11.0; how long it lasted 0.4.1–0.10.11), after 下班了！ for a run
+	# that lasted its ten minutes. No GAME OVER / FULL HOUR kicker over it since 0.5.3 (the user:
+	# 这个页面太多东西了): the title says the run is over.
+	var title_text := tr("%s 分") % Leaderboard.score_text(game.score)
+	if game.full_run():
+		title_text = tr("下班了！") + " " + title_text
 	var title := UiKit.label(title_text, 30, "heavy")
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -2395,8 +2416,12 @@ func _show_end() -> void:
 	var title_row := HBoxContainer.new()
 	title_row.alignment = BoxContainer.ALIGNMENT_CENTER
 	title_row.add_theme_constant_override("separation", 10)
-	title_row.add_child(UiKit.illustration(ShareCard.picture_for(game), 56 if portrait else 48))
+	var picture_height := 56 if portrait else 48
+	var picture := UiKit.illustration(ShareCard.picture_for(game), picture_height)
+	title_row.add_child(picture)
 	title_row.add_child(title)
+	# One line: 下班了！ with five digits is wider than the column.
+	UiKit.shrink_within(title, (_root.size.x - 32.0 if portrait else (_root.size.x - 68.0) / 2.0) - picture.custom_minimum_size.x - 10.0, 18)
 	left.add_child(title_row)
 	# One line since 0.5.3: 第 52 局 · 设计师 · 精简编制 · 合围加倍. The date went (every run is the
 	# day's, 今日局), and the 规则卡 / 今日规则 line (0.4.5) folded in by name alone.
@@ -2416,16 +2441,17 @@ func _show_end() -> void:
 	var stats := HBoxContainer.new()
 	stats.add_theme_constant_override("separation", 8)
 	left.add_child(stats)
-	# The time is the title now (0.4.1): the cards are the rest (存活 first until then).
+	# The score is the title: the cards are the rest, how long it lasted first (0.11.0).
 	# The grade's caption is its title (0.5.11): L12 over 资深.
-	for stat: Array in [[Maps.title_of(game.level), Maps.rank_of(game.level)], ["击杀", str(game.kills)], ["打掉 boss", str(game.achievements.boss_kills())]]:
+	for stat: Array in [["存活", _clock_text(game.elapsed)], [Maps.title_of(game.level), Maps.rank_of(game.level)], ["击杀", str(game.kills)], ["打掉 boss", str(game.achievements.boss_kills())]]:
 		var card := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(4, 6, 4, 6)))
 		card.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var card_column := VBoxContainer.new()
 		card_column.add_theme_constant_override("separation", 0)
 		card_column.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		card.add_child(card_column)
-		var value := UiKit.label(stat[1], 22, "display")
+		# 20 since there are four (22 for three).
+		var value := UiKit.label(stat[1], 20, "display")
 		value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		value.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		card_column.add_child(value)
@@ -2481,10 +2507,10 @@ func _show_end() -> void:
 	_fit_to_screen(_end_holder)
 
 
-## Who ended the run and how, on pink (or, after the full hour, who came closest), with the next
+## Who ended the run and how, on pink (or, after the ten minutes, who came closest), with the next
 ## run's tip (_end_advice) under it when there is one (0.5.3; a card of its own until then).
 func _culprit_row(advice: Array) -> Control:
-	var survived := game.full_hour()
+	var survived := game.full_run()
 	var killer := game.telemetry.last_hurt_by
 	if not Spawner.ENEMY_TYPES.has(killer):
 		return null
@@ -2538,7 +2564,7 @@ func _culprit_row(advice: Array) -> Control:
 ## live data's early deaths were mostly one-weapon builds). None when nothing in particular went
 ## wrong (0.5.3: the catch-all 差一点。试试多拿撸铁或降噪耳机 said little and took a card).
 func _end_advice() -> Array:
-	if game.full_hour():
+	if game.full_run():
 		return []
 	var weapons := game.player.weapons.size()
 	if weapons <= 2:
@@ -2935,12 +2961,14 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 			_ask_name(func(_answer: Dictionary) -> void: _open_profile()), 36.0, 13))
 
 	var longest := Achievements.longest_seconds()
+	var best_score := Achievements.best_score()
 	if int(Progress.stat("runs", 0)) <= 0 and longest <= 0:
 		# Nobody's numbers yet: a line in place of a hyphen and four noughts.
 		beside.add_child(_collection_note("还没上过班，打一局就有数据了"))
 	else:
-		# 最长存活 is what the game is played for (both boards rank by it), so it leads; the grade
-		# reached is the other thing a run is remembered by. Sideways the totals go beside it
+		# 最高分 is what the game is played for (the boards rank by it since 0.11.0), so it leads, 最长存活
+		# in its place until the first run with one; the grade reached is the other thing a run is
+		# remembered by. Sideways the totals go beside it
 		# rather than under: the page is 360 high there.
 		var numbers: BoxContainer = VBoxContainer.new() if portrait else HBoxContainer.new()
 		numbers.add_theme_constant_override("separation", 8)
@@ -2952,8 +2980,8 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		lead_column.add_theme_constant_override("separation", 0)
 		lead_column.alignment = BoxContainer.ALIGNMENT_CENTER
 		lead.add_child(lead_column)
-		lead_column.add_child(UiKit.label("最长存活", 11, "muted"))
-		var lead_number := UiKit.label(_clock_text(longest) if longest > 0 else "-", 30, "display")
+		lead_column.add_child(UiKit.label("最高分" if best_score > 0 else "最长存活", 11, "muted"))
+		var lead_number := UiKit.label(Leaderboard.score_text(best_score) if best_score > 0 else _clock_text(longest) if longest > 0 else "-", 30, "display")
 		lead_number.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		lead_column.add_child(lead_number)
 		var top_level := Achievements.top_level()
@@ -2996,14 +3024,12 @@ func _fill_profile(body: VBoxContainer, portrait: bool) -> void:
 		heading_words.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		heading.add_child(heading_words)
 		heading.add_child(UiKit.secondary_button("全部  ›", _open_history, 30.0, 12))
-		var best_seconds := 0
-		for entry: Dictionary in entries:
-			best_seconds = maxi(best_seconds, int(entry.get("seconds", 0)))
+		var best_run := RunHistory.best_of(entries)
 		var latest := VBoxContainer.new()
 		latest.add_theme_constant_override("separation", 6)
 		rest_side.add_child(latest)
 		for entry: Dictionary in entries.slice(0, 3 if portrait else 1):
-			latest.add_child(_history_row(entry, int(entry.get("seconds", 0)) == best_seconds, true))
+			latest.add_child(_history_row(entry, entry["id"] == best_run, true))
 
 	if cloud != null and cloud.status != Cloud.Status.OFF:
 		# One line since 0.9.1 (a 设置 card before: a heading, the button, then how it stands, about
@@ -3659,16 +3685,23 @@ func _fill_history(body: VBoxContainer) -> void:
 		return
 	var longest := 0
 	var most_kills := 0
+	var top_score := -1
 	for entry: Dictionary in entries:
 		longest = maxi(longest, int(entry.get("seconds", 0)))
 		most_kills = maxi(most_kills, int(entry.get("kills", 0)))
-	body.add_child(_collection_note(tr("最近 %d 局 · 最长存活 %s · 最多击杀 %d") % [entries.size(), _clock_text(longest), most_kills]))
+		top_score = maxi(top_score, RunHistory.score_of(entry))
+	if top_score >= 0:
+		body.add_child(_collection_note(tr("最近 %d 局 · 最高 %s 分 · 最多击杀 %d") % [entries.size(), Leaderboard.score_text(top_score), most_kills]))
+	else:
+		body.add_child(_collection_note(tr("最近 %d 局 · 最长存活 %s · 最多击杀 %d") % [entries.size(), _clock_text(longest), most_kills]))
+	var best_run := RunHistory.best_of(entries)
 	for entry: Dictionary in entries:
-		body.add_child(_history_row(entry, int(entry.get("seconds", 0)) == longest))
+		body.add_child(_history_row(entry, entry["id"] == best_run))
 
 
-## One run of 历史战绩: the job's face and name (最佳 on the longest), how long it lasted, its grade
-## and kills, how it ended and when; opened, its details (_history_details).
+## One run of 历史战绩: the job's face and name (最佳 on the best, RunHistory.best_of), its score, how
+## long it lasted and its grade (its kills too for one from before 0.11.0, with no score), how it
+## ended and when; opened, its details (_history_details).
 ## `on_profile` (0.9.1) is the same row among 个人's latest runs: never opened there, and tapping
 ## it goes to the 历史战绩 page with this run opened.
 func _history_row(entry: Dictionary, best: bool, on_profile: bool = false) -> Control:
@@ -3710,7 +3743,11 @@ func _history_row(entry: Dictionary, best: bool, on_profile: bool = false) -> Co
 		best_pill.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		best_pill.add_child(UiKit.label("最佳", 10, "heavy"))
 		heading.add_child(best_pill)
-	var numbers := UiKit.label(tr("存活 %s · %s · 击杀 %d") % [_clock_text(int(entry.get("seconds", 0))), Maps.rank_of(int(entry.get("level", 1))), int(entry.get("kills", 0))], 11, "muted")
+	var lasted := _clock_text(int(entry.get("seconds", 0)))
+	var grade := Maps.rank_of(int(entry.get("level", 1)))
+	var run_score := RunHistory.score_of(entry)
+	var numbers := UiKit.label(tr("%s 分 · 存活 %s · %s") % [Leaderboard.score_text(run_score), lasted, grade] if run_score >= 0 \
+		else tr("存活 %s · %s · 击杀 %d") % [lasted, grade, int(entry.get("kills", 0))], 11, "muted")
 	numbers.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	words.add_child(numbers)
 	var ending := VBoxContainer.new()
@@ -4080,8 +4117,8 @@ func _send_clear() -> void:
 	if answer.get("ok", false):
 		# 榜上有名 (0.3.18): top 3 on the day's board since 0.4.3 (the job's 0.4.0–0.4.2).
 		game.achievements.on_board_rank(Leaderboard.last_rank)
-		# Just the two ranks since 0.5.3 (the user: 这个页面太多东西了): the day's best and the total's
-		# time added up are on the 排行榜 page (看榜).
+		# Just the two ranks since 0.5.3 (the user: 这个页面太多东西了): the player's best scores are on
+		# the 排行榜 page (看榜).
 		var total := tr("总榜第 %d 名") % Leaderboard.last_total_rank
 		# A run from the day before (past midnight, or held back for a 昵称): its day's board has
 		# started over, so only the total took it.
@@ -4133,7 +4170,7 @@ func _company_result() -> String:
 	var effect := "全厂就你一个，平均全靠你"
 	var players := int(standing.get("players", 0))
 	if players > 1:
-		effect = "你拉高了平均" if int(standing.get("mine_ms", 0)) >= int(standing.get("avg_ms", 0)) else "你拖了后腿"
+		effect = "你拉高了平均" if int(standing.get("mine_score", 0)) >= int(standing.get("avg_score", 0)) else "你拖了后腿"
 		# And the player's place among their own (厂内榜, 0.10.0), when the server says it.
 		if int(standing.get("staff_rank", 0)) > 0:
 			return tr("%s 大厂榜第 %d · 厂内第 %d/%d · %s") % [company_name, int(standing.get("rank", 0)), int(standing["staff_rank"]), players, tr(effect)]
@@ -4476,7 +4513,7 @@ func _fill_board(body: VBoxContainer, portrait: bool) -> void:
 
 
 ## The 大厂 tab (0.9.0): the player's company (changed on 个人 since 0.10.8), the company that led
-## yesterday, then the day's companies, each one's players' best today averaged, the longest first.
+## yesterday, then the day's companies, each one's players' best today averaged, the highest first.
 func _fill_company_board(body: VBoxContainer) -> void:
 	if _board_staff != "":
 		_fill_company_staff(body)
@@ -4510,8 +4547,8 @@ func _fill_company_board(body: VBoxContainer) -> void:
 		return
 	var champion: Variant = _board_answer.get("champion")
 	if champion is Dictionary and Companies.known(str(champion.get("id", ""))):
-		body.add_child(_collection_note(tr("昨天第一：%s · 平均存活 %s") % [Companies.name_of(str(champion["id"])),
-			Leaderboard.time_text(int(champion.get("avg_ms", 0)))]))
+		body.add_child(_collection_note(tr("昨天第一：%s · 平均 %s 分") % [Companies.name_of(str(champion["id"])),
+			Leaderboard.score_text(int(champion.get("avg_score", 0)))]))
 	# The server leaves `companies` out when there are none (an empty Lua table would come as {}).
 	var listed: Variant = _board_answer.get("companies", [])
 	var companies: Array = listed if listed is Array else []
@@ -4532,7 +4569,7 @@ func _open_company_staff(id: String) -> void:
 
 
 ## 厂内榜 (0.10.0, the user: 支持个公司内排名？): on the 大厂 tab in place of the companies, one
-## company's players on today's board, the longest first (the first 20, the server's count), lines
+## company's players on today's board, the highest first (the first 20, the server's count), lines
 ## as the day board's; the player's own under them when they count for it further down. Any
 ## company's can be looked at, not only the player's own. Today's only.
 func _fill_company_staff(body: VBoxContainer) -> void:
@@ -4572,7 +4609,7 @@ func _fill_company_staff(body: VBoxContainer) -> void:
 		body.add_child(_collection_note(tr("这家今天还没人上榜")))
 		return
 	var place := int(_staff_answer.get("rank", 0))
-	var standing := tr("今日大厂榜第 %d · 平均存活 %s · %d 人") % [place, Leaderboard.time_text(int(_staff_answer.get("avg_ms", 0))), int(_staff_answer.get("players", 0))]
+	var standing := tr("今日大厂榜第 %d · 平均 %s 分 · %d 人") % [place, Leaderboard.score_text(int(_staff_answer.get("avg_score", 0))), int(_staff_answer.get("players", 0))]
 	body.add_child(_collection_note(standing))
 	for record: Dictionary in records:
 		body.add_child(_board_line(record))
@@ -4591,7 +4628,7 @@ func _load_company_staff(map_id: String, company: String) -> void:
 
 
 ## One line of the 大厂 tab: rank, the company in its colour, how many of its players are on the
-## day's board and who lasted longest, and their average. Tapping it opens the company's own list
+## day's board and who scored highest, and their average. Tapping it opens the company's own list
 ## (厂内榜, 0.10.0), which the › at its end says.
 func _company_line(entry: Dictionary, mine: bool) -> Control:
 	var id := str(entry.get("id", ""))
@@ -4624,20 +4661,20 @@ func _company_line(entry: Dictionary, mine: bool) -> Control:
 	company_name.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	company_name.clip_text = true
 	names.add_child(company_name)
-	var detail := UiKit.label(tr("%d 人 · 最久 %s %s") % [int(entry.get("players", 0)), str(entry.get("top_name", "")),
-		Leaderboard.time_text(int(entry.get("top_ms", 0)))], 11, "muted")
+	var detail := UiKit.label(tr("%d 人 · 最高 %s %s") % [int(entry.get("players", 0)), str(entry.get("top_name", "")),
+		Leaderboard.score_text(int(entry.get("top_score", 0)))], 11, "muted")
 	detail.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	detail.clip_text = true
-	# Set smaller before it's cut (0.10.10: the time at its end was gone in English). 160 is the rest
+	# Set smaller before it's cut (0.10.10: the number at its end was gone in English). 160 is the rest
 	# of the line and the page's edges, less the average's width.
 	var detail_room := _root.size.x - (160.0 if _is_portrait() else 176.0) - Art.display_font(900).get_string_size(
-		Leaderboard.time_text(int(entry.get("avg_ms", 0))), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
+		Leaderboard.score_text(int(entry.get("avg_score", 0))), HORIZONTAL_ALIGNMENT_LEFT, -1, 14).x
 	var detail_size := 11
 	while detail_size > 9 and Art.font().get_string_size(detail.text, HORIZONTAL_ALIGNMENT_LEFT, -1, detail_size).x > detail_room:
 		detail_size -= 1
 	detail.add_theme_font_size_override("font_size", detail_size)
 	names.add_child(detail)
-	var average := UiKit.label(Leaderboard.time_text(int(entry.get("avg_ms", 0))), 14, "display", Art.INK)
+	var average := UiKit.label(Leaderboard.score_text(int(entry.get("avg_score", 0))), 14, "display", Art.INK)
 	average.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	row.add_child(average)
 	row.add_child(UiKit.label("›", 15, "strong", Art.INK_MUTED))
@@ -4661,7 +4698,7 @@ func _load_board(map_id: String, which: String) -> void:
 	_open_board()
 
 
-## One line of a board: rank, job, name, time.
+## One line of a board: rank, face, name, score.
 func _board_line(record: Dictionary) -> Control:
 	var mine: bool = record.get("me", false)
 	var strip := UiKit.panel(UiKit.box(Art.BRAND_SOFT if mine else Art.PAPER, Art.INK if mine else Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(10, 6, 10, 6)))
@@ -4692,13 +4729,9 @@ func _board_line(record: Dictionary) -> Control:
 	shown_name.clip_text = true
 	shown_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	row.add_child(shown_name)
-	# How long a run lasted, 12:34.5, all alike since 0.4.1 (0.3.29–0.4.0 one short of 10:00 muted,
-	# 撑到 7:42); on the total (0.4.3) the days' bests added up, 3:12:45.
-	var milliseconds := int(record.get("ms", 0))
-	var time_shown := Leaderboard.total_text(milliseconds) if _board_which == Leaderboard.BOARD_TOTAL else Leaderboard.time_text(milliseconds)
-	var time := UiKit.label(time_shown, 14, "display", Art.INK)
-	time.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	row.add_child(time)
+	var points := UiKit.label(Leaderboard.score_text(int(record.get("score", 0))), 14, "display", Art.INK)
+	points.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	row.add_child(points)
 	# 举报 (.78–.96) is gone with changing names (.97, the user: 去掉).
 	return strip
 

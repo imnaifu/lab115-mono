@@ -11,12 +11,12 @@
 			tip: '小贴士',
 			booting: '下载完了，正在开机…',
 			// Kept to what the game has now (0.4.2): no 打卡, 培训, 年终奖 or 无尽模式 since 0.4.0 and
-			// no clear since 0.4.1.
+			// no clear since 0.4.1; ten minutes and a score since 0.11.0.
 			tips: [
-				'没有通关，撑得越久越好',
+				'一局 10 分钟，打死的怪越难打，分越高',
 				'武器全自动攻击，你只管走位',
 				'技能靠击杀充能，充满了点右上角就能放',
-				'每两分钟来一个 boss，打掉和升级一样选一张卡',
+				'每两分钟来一个 boss，打掉有 1000 分起，还能选一张卡',
 				'每局能刷新一次升级卡',
 				'星星走近就会自动吸过来，捡满就升级',
 				'快递里有珍珠奶茶回血，午休让所有怪都定住',
@@ -33,10 +33,10 @@
 			tip: 'TIP',
 			booting: 'Downloaded. Booting up…',
 			tips: [
-				'There\'s no finish line: last as long as you can',
+				'A run is 10 minutes; the tougher the enemy, the more points',
 				'Weapons fire on their own; you just move',
 				'Kills charge your skill; tap the button top right when it\'s full',
-				'A boss every two minutes; beat one and pick a card, as on a level-up',
+				'A boss every two minutes: 1,000 points or more, and a card to pick',
 				'One reroll of the level-up cards a run',
 				'Walk close to stars and they fly to you; enough of them and you level up',
 				'Parcels hold bubble tea to heal, and naps that stop every enemy in its tracks',

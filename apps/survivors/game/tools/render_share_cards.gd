@@ -1,7 +1,7 @@
 extends SceneTree
 ## Renders the 战绩图 (ShareCard) for a handful of made-up runs, to look at its layout without
 ## playing one to each ending: with and without a company, placed and not, alone at the company,
-## the full hour, a run still going, and the longest names in English. Writes share_<case>.png
+## all ten minutes, a run still going, one kept from before 0.11.0 (no score), and the longest names in English. Writes share_<case>.png
 ## and prints each one's text (ShareCard.text_of). It sets text, which needs a renderer: run it on
 ## the virtual screen.
 ##
@@ -9,20 +9,21 @@ extends SceneTree
 
 const BASE := {
 	"survived": false, "day": 20803, "seconds": 462, "job": "coder", "level": 12, "card": "", "rule": "",
-	"kills": 482, "best": "keyboard", "best_evolved": false, "best_percent": 61, "killer": "deadline",
+	"score": 12340, "kills": 482, "best": "keyboard", "best_evolved": false, "best_percent": 61, "killer": "deadline",
 	"picture": "end_boss", "roast": "被小组长催上线催没了", "company": "", "company_rank": 0,
 }
 ## [name, language, ongoing, what differs from BASE]
 const CASES := [
-	["company_ahead", "zh", false, {"company": "bytehop", "company_rank": 2, "rank": 3, "company_players": 4, "company_delta_ms": 72000, "staff_rank": 3}],
-	["company_behind", "zh", false, {"company": "goggle", "company_rank": 5, "rank": 12, "company_players": 3, "company_delta_ms": -40000, "killer": "ping", "picture": "end_tired", "roast": "未读 99+，人已下线"}],
+	["company_ahead", "zh", false, {"company": "bytehop", "company_rank": 2, "rank": 3, "company_players": 4, "company_delta": 3120, "staff_rank": 3}],
+	["company_behind", "zh", false, {"company": "goggle", "company_rank": 5, "rank": 12, "company_players": 3, "company_delta": -1480, "killer": "ping", "picture": "end_tired", "roast": "未读 99+，人已下线"}],
 	["company_alone", "zh", false, {"company": "jobless", "company_rank": 1, "rank": 1, "company_players": 1}],
 	["company_unranked", "zh", false, {"company": "bytehop"}],
 	["no_company", "zh", false, {"rank": 7}],
 	["plain", "zh", false, {}],
-	["full_hour", "zh", false, {"survived": true, "seconds": 3600, "level": 40, "picture": "end_cheer", "roast": "卷到最后的人，就是你", "company": "bytehop", "company_rank": 1, "rank": 1, "company_players": 6, "company_delta_ms": 2400000}],
-	["ongoing", "zh", true, {"company": "bytehop", "picture": "end_working", "roast": "还在搬砖，你能撑多久？"}],
-	["english", "en", false, {"job": "data_scientist", "level": 30, "company": "goggle", "company_rank": 12, "rank": 104, "staff_rank": 14, "company_players": 40, "company_delta_ms": -72000, "roast": "建议把这段写进简历"}],
+	["no_score", "zh", false, {"score": -1}],
+	["full_run", "zh", false, {"survived": true, "score": 78540, "seconds": 600, "level": 40, "picture": "end_cheer", "roast": "卷到最后的人，就是你", "company": "bytehop", "company_rank": 1, "rank": 1, "company_players": 6, "company_delta": 41230}],
+	["ongoing", "zh", true, {"company": "bytehop", "picture": "end_working", "roast": "还在搬砖，你能拿多少分？"}],
+	["english", "en", false, {"job": "data_scientist", "level": 30, "company": "goggle", "company_rank": 12, "rank": 104, "staff_rank": 14, "company_players": 40, "score": 108540, "company_delta": -20480, "roast": "建议把这段写进简历"}],
 ]
 
 var _out := "user://"
