@@ -280,7 +280,7 @@ func _ready() -> void:
 	_build_vignette()
 	if Season.xmas():
 		# Over the world and under everything of the HUD's.
-		_root.add_child(Snow.new())
+		_root.add_child(Snow.new(Snow.RUN_SCALE))
 	_joystick = Joystick.new()
 	_joystick.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_joystick.mouse_filter = Control.MOUSE_FILTER_IGNORE
