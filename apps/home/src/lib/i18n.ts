@@ -35,7 +35,7 @@ const zh: Strings = {
   productBlurb: {
     daily: "每天早上替你读几十个博客和杂志，只留下值得聊的几篇",
     "rednote-exporter": "一键下载小红书笔记的图片和视频，笔记列表导出 CSV",
-    survivors: "躲开 Bug、会议和 Deadline，看你能撑多久。打开网页就能玩",
+    survivors: "躲开 Bug、会议和 Deadline，撑过 10 分钟还要加班，看你能拿多少分。打开网页就能玩",
   },
   productCta: {
     daily: "看今天的",
@@ -57,7 +57,7 @@ const en: Strings = {
     "rednote-exporter":
       "Save a RedNote post's images and videos in one click, and export note lists to CSV",
     survivors:
-      "Dodge bugs, meetings and deadlines, and see how long you last. Plays in the browser",
+      "Dodge bugs, meetings and deadlines for 10 minutes, then work overtime for a high score. Plays in the browser",
   },
   productCta: {
     daily: "Read today's",
