@@ -91,6 +91,24 @@ count for that company and are further down. A run's answer says the player's pl
   survivors_board       {map, mode: "company_staff", company} -> {company, rank, avg_ms, players,
                         records: [{rank, user, name, ms, me, avatar}], me: {...} | nil}
 
+分数榜 from 0.11.0 (the user: 改成最多 10min，排行用分数，分数由击杀怪决定; 总榜改成历史最高): a run lasts ten
+minutes at most and is ranked by its score, what the enemies it killed are worth (the game counts
+it). Mode "score" has two boards a map: score_day_<map>, each player's best that day, started over
+at 00:00 UTC, and score_best_<map>, each player's best ever (mode "score_best" to read it). A run
+still counts from two minutes on and for the day it was started; one from the day before goes on
+the best alone. The company a player's runs count for that day is kept in daily_company, as
+daily_best did. The companies' and a company's own boards come from the score board when asked for
+with board = "score" (avg_score, top_score and score in place of avg_ms, top_ms and ms). The boards
+ranking how long (daily_, total_) stay for a page still on an older build, and are no longer shown.
+Deploy this before a 0.11.0 client: a server without mode "score" takes it as no mode.
+
+  survivors_submit      mode "score": {map, score, ms, job, run, day, company} -> {ok, rank, best_score,
+                        total_rank, total_score, company, company_rank, company_avg_score,
+                        company_players, companies, staff_rank} | {error}
+  survivors_board       mode "score" (with day "yesterday" too) or "score_best": rows with `score`
+                        {map, mode: "company", board: "score", day} and
+                        {map, mode: "company_staff", board: "score", company}: as before, in scores
+
 Names are the account's display name. From .97 (the user: 去掉改昵称逻辑，新建昵称需要全局唯一，输入的
 时候校验) a player picks one once and keeps it, and no two players share one, ignoring case and
 spaces (name_key): survivors_name_check answers as the player types, survivors_set_name checks
@@ -144,16 +162,20 @@ local BLOCKED = {
 -- Each mode's boards (`mode` as the client sends it; none is normal): the clear boards, 无尽模式's
 -- (0.2.0) and from 0.3.29 the one mode's. All but the clear boards rank how long, the longest first.
 local MODES = { normal = "clear_", endless = "endless_", survive = "survive_", job = "job_", daily = "daily_",
-  total = "total_" }
-local LASTING = { endless = true, survive = true, job = true, daily = true, total = true }
+  total = "total_", score = "score_day_", score_best = "score_best_" }
+-- Ranked the highest first; the score boards' (0.11.0) scores are points, the others' how long.
+local LASTING = { endless = true, survive = true, job = true, daily = true, total = true, score = true,
+  score_best = true }
 -- Modes with no board of every job (0.4.0), only one a job.
 local JOB_ONLY = { job = true }
--- Modes with no job boards (0.4.3): 今日局's day board and its total.
-local NO_JOBS = { daily = true, total = true }
+-- Modes with no job boards (0.4.3): 今日局's day board and its total, and the score boards (0.11.0).
+local NO_JOBS = { daily = true, total = true, score = true, score_best = true }
+-- What a board's records count, as the answers name it (0.11.0): `ms`, or `score` on these.
+local SCORED = { score = true, score_best = true }
 -- How each board is kept: every player's best, but the total adds each day's gain (0.4.3).
 local OPERATORS = { total = "incr" }
--- Started over every day at 00:00 UTC (Nakama's cron is in UTC): the day board (0.4.3).
-local RESETS = { daily = "0 0 * * *" }
+-- Started over every day at 00:00 UTC (Nakama's cron is in UTC): the day boards (0.4.3, 0.11.0).
+local RESETS = { daily = "0 0 * * *", score = "0 0 * * *" }
 
 local DAY_MS = 86400000
 -- Rounds of read and write of a player's best that day when another run's write comes in between.
@@ -161,6 +183,11 @@ local DAILY_BEST_TRIES = 3
 -- A 今日局 run counts from two minutes on, on both boards (0.4.3, the user: 卡一个最低门槛，低于的不计入;
 -- 2 分钟: the first boss comes then); the job boards' minute stays for clients before it.
 local DAILY_MIN_MS = 120000
+-- A score run (0.11.0) lasts ten minutes at most (the game ends it there), and can't have made more
+-- than this many points a second: everything that comes in ten minutes is worth about 85,000, 140 a
+-- second, and the busiest stretch on a day with 30% more enemies about 300.
+local SCORE_MAX_MS = 600000
+local SCORE_PER_SECOND = 500
 
 -- 大厂榜 (0.9.0): the companies a player can be at, the game's ids (BayArea.BRANDS, and Companies.EXTRA's
 -- 其他公司 and 待业中).
@@ -449,6 +476,11 @@ local function staff_rank(staff, user_id, ms)
   return math.max(ahead, #top) + 1
 end
 
+-- What a board's records count, as its answers' fields are named: "score" (0.11.0) or "ms".
+local function unit_of(mode)
+  return SCORED[mode] and "score" or "ms"
+end
+
 -- The companies' standing on `map`'s day board (0.9.0), today's or with `yesterday` the day
 -- before's: {day, at, ranked, rows = {{id, rank, avg_ms, players, top_name, top_ms}}}, ranked
 -- ones first (the longest average first, then the most players), then those short of
@@ -457,10 +489,14 @@ end
 -- And since 0.10.0 each company's own players (厂内榜), `staff[company] = {top = {{user, ms}},
 -- scores = {ms}}`: the longest COMPANY_STAFF of them, and every one's score (longest first) so a
 -- player further down can still be told their place.
-local function company_board(map, yesterday, fresh)
+-- Since 0.11.0 made from either day board (`mode`: "daily", or "score" with avg_score, top_score
+-- and score in the fields' names), each kept on its own.
+local function company_board(map, mode, yesterday, fresh)
+  local unit = unit_of(mode)
   local today = day_of(nk.time())
   local day = yesterday and today - 1 or today
-  local cache_key = { collection = "company_board", key = map .. (yesterday and "_yesterday" or "_today"), user_id = SYSTEM_USER }
+  local cache_key = { collection = "company_board", key = map .. (SCORED[mode] and "_score" or "")
+    .. (yesterday and "_yesterday" or "_today"), user_id = SYSTEM_USER }
   if not fresh then
     local kept = nk.storage_read({ cache_key })[1]
     -- One kept by 0.9.0 has no staff: today's is made again, a day that's over needs none.
@@ -475,21 +511,21 @@ local function company_board(map, yesterday, fresh)
   local sums = {}
   local cursor = nil
   for _ = 1, COMPANY_PAGES do
-    local records, _, next_cursor = nk.leaderboard_records_list(board_id(map, "daily"), nil, COMPANY_PAGE, cursor, expiry)
+    local records, _, next_cursor = nk.leaderboard_records_list(board_id(map, mode), nil, COMPANY_PAGE, cursor, expiry)
     for _, record in ipairs(records or {}) do
       local company = (record.metadata or {}).company
       if COMPANIES[company] then
         local sum = sums[company]
         if sum == nil then
           -- The board comes longest first, so a company's first record is its longest.
-          sum = { id = company, total = 0, players = 0, top_user = record.owner_id, top_ms = record.score,
+          sum = { id = company, total = 0, players = 0, top_user = record.owner_id, top_score = record.score,
             top = {}, scores = {} }
           sums[company] = sum
         end
         sum.total = sum.total + record.score
         sum.players = sum.players + 1
         if #sum.top < COMPANY_STAFF then
-          table.insert(sum.top, { user = record.owner_id, ms = record.score })
+          table.insert(sum.top, { user = record.owner_id, [unit] = record.score })
         end
         table.insert(sum.scores, record.score)
       end
@@ -504,8 +540,8 @@ local function company_board(map, yesterday, fresh)
   local staff = {}
   for _, sum in pairs(sums) do
     staff[sum.id] = { top = sum.top, scores = sum.scores }
-    table.insert(rows, { id = sum.id, avg_ms = math.floor(sum.total / sum.players), players = sum.players,
-      top_user = sum.top_user, top_ms = sum.top_ms, rank = 0 })
+    table.insert(rows, { id = sum.id, ["avg_" .. unit] = math.floor(sum.total / sum.players), players = sum.players,
+      top_user = sum.top_user, ["top_" .. unit] = sum.top_score, rank = 0 })
     table.insert(top_users, sum.top_user)
   end
   local names = {}
@@ -519,8 +555,8 @@ local function company_board(map, yesterday, fresh)
     if one_ranked ~= other_ranked then
       return one_ranked
     end
-    if one.avg_ms ~= other.avg_ms then
-      return one.avg_ms > other.avg_ms
+    if one["avg_" .. unit] ~= other["avg_" .. unit] then
+      return one["avg_" .. unit] > other["avg_" .. unit]
     end
     if one.players ~= other.players then
       return one.players > other.players
@@ -611,7 +647,7 @@ local function submit_daily(context, entry)
   -- Where the player's company stands now, this run counted (made afresh, not from the kept
   -- board, which may be from before it). Not for a run from the day before, whose board is over.
   if company ~= nil and day == today then
-    local made, standings = pcall(company_board, map, false, true)
+    local made, standings = pcall(company_board, map, "daily", false, true)
     if made then
       answer.company = company
       answer.companies = standings.ranked
@@ -629,6 +665,73 @@ local function submit_daily(context, entry)
   return reply(answer)
 end
 
+-- A run ranked by score (mode "score", 0.11.0): on its day's board while that day lasts, and on the
+-- best-ever board. Both keep each player's best themselves, so unlike the old total nothing is
+-- added up and two runs sent at once can't count twice.
+local function submit_score(context, entry)
+  local map, score, ms, job, day = entry.map, tonumber(entry.score), tonumber(entry.ms), entry.job, tonumber(entry.day)
+  if not MAPS[map] or not JOBS[job] or day == nil or ms == nil or ms < DAILY_MIN_MS or ms > SCORE_MAX_MS
+    or score == nil or score < 0 or score > ms / 1000 * SCORE_PER_SECOND then
+    return reply({ error = "invalid" })
+  end
+  local today = day_of(nk.time())
+  day = math.floor(day)
+  if day ~= today and day ~= today - 1 then
+    return reply({ error = "stale" })
+  end
+  if display_name(context.user_id) == "" then
+    return reply({ error = "no_name" })
+  end
+  score = math.floor(score)
+  local company = COMPANIES[entry.company] and entry.company or nil
+  local metadata = { job = job, run = tostring(entry.run or ""), ms = math.floor(ms) }
+  local daily_record = nil
+  if day == today then
+    -- The company a player's runs count for that day is the first one a run of theirs came with
+    -- (0.9.0): claimed once (version "*"), so a run sent at the same time can't change it.
+    local company_key = { collection = "daily_company", key = map .. "_" .. day, user_id = context.user_id }
+    if company ~= nil then
+      pcall(nk.storage_write, { { collection = company_key.collection, key = company_key.key, user_id = context.user_id,
+        value = { company = company }, version = "*", permission_read = 0, permission_write = 0 } })
+    end
+    local kept = nk.storage_read({ company_key })[1]
+    company = kept ~= nil and COMPANIES[kept.value.company] and kept.value.company or company
+    metadata.company = company
+    nk.leaderboard_record_write(board_id(map, "score"), context.user_id, nil, score, 0, metadata)
+    daily_record = own_record(map, context.user_id, "score")
+    -- A best from before the player had a company keeps its metadata (see submit_daily): the
+    -- company is put on it, the subscore set to 1 because an unchanged record isn't written.
+    if company ~= nil and daily_record ~= nil and (daily_record.metadata or {}).company ~= company then
+      local kept_metadata = daily_record.metadata or {}
+      kept_metadata.company = company
+      nk.leaderboard_record_write(board_id(map, "score"), context.user_id, nil, daily_record.score, 1, kept_metadata, "set")
+      daily_record = own_record(map, context.user_id, "score")
+    end
+  end
+  nk.leaderboard_record_write(board_id(map, "score_best"), context.user_id, nil, score, 0,
+    { job = job, run = metadata.run, ms = metadata.ms, day = day })
+  local best_record = own_record(map, context.user_id, "score_best")
+  local day_best = daily_record and daily_record.score or score
+  local answer = { ok = true, rank = daily_record and daily_record.rank or 0, best_score = day_best,
+    total_rank = best_record and best_record.rank or 0, total_score = best_record and best_record.score or 0 }
+  if company ~= nil and day == today then
+    local made, standings = pcall(company_board, map, "score", false, true)
+    if made then
+      answer.company = company
+      answer.companies = standings.ranked
+      for _, row in ipairs(standings.rows) do
+        if row.id == company then
+          answer.company_rank, answer.company_avg_score, answer.company_players = row.rank, row.avg_score, row.players
+        end
+      end
+      answer.staff_rank = staff_rank(standings.staff[company], context.user_id, day_best)
+    else
+      nk.logger_warn("company score board: " .. tostring(standings))
+    end
+  end
+  return reply(answer)
+end
+
 local function submit(context, payload)
   local entry = decode(payload)
   local map, ms, job = entry.map, tonumber(entry.ms), entry.job
@@ -636,8 +739,11 @@ local function submit(context, payload)
   if mode == "daily" then
     return submit_daily(context, entry)
   end
-  -- The total is only ever added to by a 今日局 run's gain.
-  if mode == "total" then
+  if mode == "score" then
+    return submit_score(context, entry)
+  end
+  -- The total is only ever added to by a 今日局 run's gain, the best by a score run's.
+  if mode == "total" or mode == "score_best" then
     return reply({ error = "invalid" })
   end
   local lasting = LASTING[mode]
@@ -677,18 +783,24 @@ end
 -- survivors_board with mode "company" (0.9.0): the day's companies (yesterday's with day
 -- "yesterday"), the company the player's runs count for today (`mine`, "" before their first), and
 -- with today's the company that led yesterday (`champion`).
+-- The company a player's runs count for today on `mode`'s day board, or nil before their first one:
+-- kept with their best that day for "daily", on its own for "score" (0.11.0).
+local function company_today(map, mode, user_id)
+  local kept = nk.storage_read({ { collection = SCORED[mode] and "daily_company" or "daily_best",
+    key = map .. "_" .. day_of(nk.time()), user_id = user_id } })[1]
+  return kept ~= nil and COMPANIES[kept.value.company] and kept.value.company or nil
+end
+
 local function company_answer(context, asked)
   local map = asked.map
   if not MAPS[map] then
     return reply({ error = "invalid" })
   end
+  local mode = asked.board == "score" and "score" or "daily"
+  local avg_field = "avg_" .. unit_of(mode)
   local yesterday = asked.day == "yesterday"
-  local standings = company_board(map, yesterday, false)
-  local answer = { mine = "" }
-  local today_best = nk.storage_read({ { collection = "daily_best", key = map .. "_" .. day_of(nk.time()), user_id = context.user_id } })[1]
-  if today_best ~= nil and COMPANIES[today_best.value.company] then
-    answer.mine = today_best.value.company
-  end
+  local standings = company_board(map, mode, yesterday, false)
+  local answer = { mine = company_today(map, mode, context.user_id) or "" }
   -- An empty Lua table encodes as {}, not []: the client reads a missing `companies` as none.
   if #standings.rows > 0 then
     answer.companies = standings.rows
@@ -696,10 +808,10 @@ local function company_answer(context, asked)
   if yesterday then
     answer.day = "yesterday"
   else
-    local before = company_board(map, true, false)
+    local before = company_board(map, mode, true, false)
     local first = before.rows[1]
     if first ~= nil and first.rank == 1 then
-      answer.champion = { id = first.id, avg_ms = first.avg_ms, players = first.players }
+      answer.champion = { id = first.id, [avg_field] = first[avg_field], players = first.players }
     end
   end
   return reply(answer)
@@ -715,11 +827,13 @@ local function staff_answer(context, asked)
   if not MAPS[map] or not COMPANIES[company] then
     return reply({ error = "invalid" })
   end
-  local standings = company_board(map, false, false)
-  local answer = { company = company, rank = 0, avg_ms = 0, players = 0 }
+  local mode = asked.board == "score" and "score" or "daily"
+  local unit = unit_of(mode)
+  local standings = company_board(map, mode, false, false)
+  local answer = { company = company, rank = 0, ["avg_" .. unit] = 0, players = 0 }
   for _, row in ipairs(standings.rows) do
     if row.id == company then
-      answer.rank, answer.avg_ms, answer.players = row.rank, row.avg_ms, row.players
+      answer.rank, answer["avg_" .. unit], answer.players = row.rank, row["avg_" .. unit], row.players
     end
   end
   local staff = standings.staff[company]
@@ -739,21 +853,22 @@ local function staff_answer(context, asked)
   local records = {}
   for index, member in ipairs(top) do
     local name = names[member.user] or ""
-    table.insert(records, { rank = index, user = member.user, name = name ~= "" and name or HIDDEN_NAME, ms = member.ms,
+    table.insert(records, { rank = index, user = member.user, name = name ~= "" and name or HIDDEN_NAME, [unit] = member[unit],
       me = member.user == context.user_id, avatar = avatars[member.user] or "" })
   end
   -- An empty Lua table encodes as {}, not []: the client reads a missing `records` as none.
   if #records > 0 then
     answer.records = records
   end
-  local today_best = nk.storage_read({ { collection = "daily_best", key = map .. "_" .. day_of(nk.time()), user_id = context.user_id } })[1]
-  if staff ~= nil and today_best ~= nil and today_best.value.company == company then
-    local place = staff_rank(staff, context.user_id, tonumber(today_best.value.ms) or 0)
+  local own = staff ~= nil and company_today(map, mode, context.user_id) == company
+    and own_record(map, context.user_id, mode) or nil
+  if own ~= nil then
+    local place = staff_rank(staff, context.user_id, own.score)
     if place > #top then
       local name = display_name(context.user_id)
       local ok, account = pcall(nk.account_get_id, context.user_id)
       answer.me = { rank = place, user = context.user_id, name = name ~= "" and name or HIDDEN_NAME,
-        ms = tonumber(today_best.value.ms) or 0, me = true, avatar = ok and account and account.user.avatar_url or "" }
+        [unit] = own.score, me = true, avatar = ok and account and account.user.avatar_url or "" }
     end
   end
   return reply(answer)
@@ -771,7 +886,7 @@ local function board(context, payload)
   end
   -- A job's board (0.3.7) when one is asked for; anything else is the whole board.
   local job = JOBS[asked.job] and asked.job or nil
-  -- 今日局's boards (0.4.3) have no job boards.
+  -- 今日局's boards (0.4.3) and the score boards have no job boards.
   if NO_JOBS[mode] then
     job = nil
   end
@@ -782,7 +897,7 @@ local function board(context, payload)
   -- Yesterday's day board (0.5.3, the user: 榜单加个昨天): Nakama keeps a board's records after it
   -- starts over, under the time that day ended, today's 00:00 UTC (in seconds), and lists them when
   -- asked for that time instead of the current one (0).
-  local yesterday = mode == "daily" and asked.day == "yesterday"
+  local yesterday = RESETS[mode] ~= nil and asked.day == "yesterday"
   local expiry = yesterday and math.floor(day_of(nk.time()) * DAY_MS / 1000) or 0
   local records, owner_records = nk.leaderboard_records_list(board_id(map, mode, job), { context.user_id }, BOARD_SIZE, nil, expiry)
   records = records or {}
@@ -804,9 +919,14 @@ local function board(context, payload)
       name = HIDDEN_NAME
     end
     local metadata = record.metadata or {}
-    local ms, cleared = decoded(record.score, mode)
-    return { rank = record.rank, user = record.owner_id, name = name, ms = ms, cleared = cleared,
-      job = metadata.job or "", me = record.owner_id == context.user_id, avatar = avatars[record.owner_id] or "" }
+    local listed = { rank = record.rank, user = record.owner_id, name = name, job = metadata.job or "",
+      me = record.owner_id == context.user_id, avatar = avatars[record.owner_id] or "" }
+    if SCORED[mode] then
+      listed.score, listed.ms = record.score, metadata.ms or 0
+    else
+      listed.ms, listed.cleared = decoded(record.score, mode)
+    end
+    return listed
   end
   local rows = {}
   for index, record in ipairs(records) do
