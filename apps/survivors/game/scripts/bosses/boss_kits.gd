@@ -21,8 +21,9 @@ extends RefCounted
 ## `lines` are its bubbles: on arrival, with every ATTACK_LINE_EVERY-th attack (per attack), on
 ## its second phase, on killing the player (the result screen) and on going down.
 
-## When the ten minutes' four bosses come (Spawner): 2:00, 4:00, 6:00, 8:00. Under 老板视察 (Rules)
-## each is 30 s sooner, which lets a fifth in at 9:30. More come in 加班 (0.12.0), every two minutes.
+## When the ten minutes' four bosses come (Spawner): 2:00, 4:00, 6:00, 8:00 (0.4.5–0.12.1 the 今日规则
+## 老板视察 brought each 30 s sooner, which let a fifth in at 9:30). More come in 加班 (0.12.0), every
+## two minutes.
 const SLOT_AT := [120.0, 240.0, 360.0, 480.0]
 ## Which of them is a double (0.11.0, the user: 只有八分钟是双技能), counting from 0: the 8:00 one, the
 ## ten minutes' last. Every other boss before 10:00 is a single; those in 加班 are doubles (0.12.0,
@@ -243,8 +244,9 @@ static func kind_of(type_id: String) -> String:
 
 
 ## The `order`-th boss of a run's numbers (0 at 2:00, 1 at 4:00, …), before the minute's and the
-## map's health multipliers (加班's too): the four SLOT_STATS, a fifth (老板视察's, at 9:30) as the 6:00
-## one, the strongest single there is, and one in 加班 (`overtime`, 0.12.0, a double) as the 8:00 one.
+## map's health multipliers (加班's too): the four SLOT_STATS, a fifth before 10:00 (only 老板视察's at
+## 9:30 was, 0.4.5–0.12.1) as the 6:00 one, the strongest single there is, and one in 加班 (`overtime`,
+## 0.12.0, a double) as the 8:00 one.
 static func strength(order: int, overtime := false) -> Dictionary:
 	if overtime:
 		return SLOT_STATS[DOUBLE_ORDER]

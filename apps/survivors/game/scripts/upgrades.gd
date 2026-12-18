@@ -387,6 +387,16 @@ static func rarity_line(choice: Dictionary) -> String:
 	return ""
 
 
+## The weapons no job owns, in WEAPONS' order: the ones any job can pick up, and the 今日武器's pool
+## (Daily.weapon_for, 0.13.0).
+static func shared_weapons() -> Array[String]:
+	var ids: Array[String] = []
+	for weapon_id: String in WEAPONS:
+		if not WEAPONS[weapon_id].has("job"):
+			ids.append(weapon_id)
+	return ids
+
+
 ## The weapons a job can ever carry: every shared one plus its own.
 static func weapons_for(job: String) -> Array[String]:
 	var ids: Array[String] = []

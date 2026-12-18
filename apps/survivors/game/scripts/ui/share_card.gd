@@ -131,7 +131,7 @@ static func facts_of(game: Game, ongoing: bool = false) -> Dictionary:
 	var standing := _company_standing(game, ongoing)
 	return {
 		"survived": survived, "ending": ending, "day": game.run_day, "seconds": floori(game.elapsed), "job": game.player.job,
-		"level": game.level, "card": game.rules.card, "rule": game.rules.rule, "score": game.score, "kills": game.kills,
+		"level": game.level, "card": game.rules.card, "day_weapon": game.day_weapon, "score": game.score, "kills": game.kills,
 		"best": best, "best_evolved": best != "" and game.upgrades.is_evolved(best),
 		"best_percent": roundi(100.0 * game.damage_by_source[best] / _total_damage(game)) if best != "" else 0,
 		"killer": killer, "picture": picture_for(game, ongoing),

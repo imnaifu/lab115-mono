@@ -328,15 +328,17 @@ def drops_section(data: dict) -> str:
 
 
 def rules_section(data: dict) -> str:
-    """规则卡 and 今日规则 (0.4.5, Rules): what each one gives and takes."""
+    """规则卡 (0.4.5, Rules): what each one gives and takes; and the 今日武器 (0.13.0, Daily.weapon), the
+    day's shared weapon every run starts with (0.4.5–0.12.1 a 今日规则 here)."""
     def cards(entries: list) -> str:
         return "".join(f"""<article class="card small"><div class="head">{art(entry['art'], 44, entry['name'])}<div><h3>{esc(entry['name'])}</h3>
 <p class="muted">{esc(entry['text'])}</p></div></div></article>""" for entry in entries)
     body = (f'<h3 class="sub" id="rule-cards">规则卡</h3><p class="muted">点「开始搬砖」后先从 {data["card_choices"]} 张规则卡里选一张，这局一直有效，下一局可以换。'
             f'每张都是有得有失，一共 {len(data["rule_cards"])} 张：</p><div class="grid">{cards(data["rule_cards"])}</div>'
-            f'<h3 class="sub" id="daily-rules">今日规则</h3><p class="muted">每天一条，当天每局都一样，首页「开始搬砖」上面写着今天是哪条。一共 {len(data["daily_rules"])} 条：</p>'
-            f'<div class="grid">{cards(data["daily_rules"])}</div>')
-    return section("rules", "规则", "每局开局前选一张规则卡，再加上当天的今日规则，同一套武器也能玩出不一样的一局。", body)
+            f'<h3 class="sub" id="day-weapon">今日武器</h3><p class="muted">每天开局除了职业自带的专属武器，还多带一把 1 级的公共武器，当天每局都一样，首页「开始搬砖」上面写着今天是哪把。'
+            f'{len(data["daily_weapons"])} 把公共武器轮着来，每 {len(data["daily_weapons"])} 天每把轮一次，不会连着两天一样；之后升级时照样能升它，详见<a href="#weapons">武器</a>：</p>'
+            f'<div class="grid">{cards(data["daily_weapons"])}</div>')
+    return section("rules", "规则", "每天开局多带一把今日武器，每局开局前再选一张规则卡，同一套武器也能玩出不一样的一局。", body)
 
 
 def objects_section(data: dict) -> str:
@@ -350,7 +352,7 @@ def objects_section(data: dict) -> str:
     cards = [
         card("parcel", "快递", f"{clock(objects['parcel_first'])} 起每 {number(objects['parcel_every'])} 秒来一架拖着横幅的小飞机，飞到你身边上空扔下一个，挂着降落伞飘下来，地上先出黄圈；落地后留 {number(objects['parcel_waits'])} 秒，最后几秒会闪，没开就没了。碰一下就开：一块磁铁，把屏幕里的经验都吸过来。"),
         card("nap", "午休", f"{clock(objects['nap_first'])} 起每 {number(objects['nap_every'] / 60)} 分钟在你身边出现一个，留 {number(objects['nap_waits'])} 秒。碰一下：全图的怪（boss 也算，这期间新来的也算）原地停 {number(objects['nap_seconds'])} 秒；定住的怪贴身照样扣血，boss 已经落地的圈照样会炸。"),
-        card("takeout", "外卖", f"{clock(objects['takeout_first'])} 起每 {number(objects['takeout_every'])} 秒在你身边放下一袋，和快递错开半分钟；留 {number(objects['takeout_waits'])} 秒，最后几秒会闪。碰一下就拿：一杯珍珠奶茶，回 {number(data['drops']['heal_amount'])} 生命。今日规则「奶茶断供」那天不送。"),
+        card("takeout", "外卖", f"{clock(objects['takeout_first'])} 起每 {number(objects['takeout_every'])} 秒在你身边放下一袋，和快递错开半分钟；留 {number(objects['takeout_waits'])} 秒，最后几秒会闪。碰一下就拿：一杯珍珠奶茶，回 {number(data['drops']['heal_amount'])} 生命。"),
         card("pantry", "茶水间", f"{clock(objects['pantry_first'])} 起每 {number(objects['pantry_every'] / 60)} 分钟在你身边出现一个，等你 {number(objects['pantry_waits'])} 秒（人在圈里不算）。在圈里累计站满 {number(objects['pantry_charge'])} 秒（出圈会往回退），移速 +{percent(objects['pantry_speed'] - 1)}，持续 {number(objects['pantry_seconds'])} 秒。"),
         card("meeting_room", "紧急会议室", f"{clock(objects['room_first'])} 起每 {number(objects['room_every'] / 60)} 分钟在你身边出现一间，等你 {number(objects['room_waits'])} 秒（人在圈里不算），最后几秒会闪，不进就没了。站进圈里就开会：四周围上来 {objects['room_elites']} 个金色精英（当时的小怪，生命 ×{number(objects['room_elite_health'])}），"
              f"{number(objects['room_seconds'])} 秒内全打掉就选一张卡（和打掉 boss 一样）；没打完，精英留下，什么都不给。"),
@@ -360,7 +362,7 @@ def objects_section(data: dict) -> str:
     ]
     # One under the other, each the whole row (0.8.8, the user: 网站这种排版太细长了 → 有些可以水平拉满，
     # 上下顺序排列): side by side they were 200 wide and 500 tall.
-    return section("objects", "地图上的东西", "开局地图上什么都没有，快递、外卖、茶水间、午休、会议室、工位都是到点在你身边冒出来，就在屏幕里，过一会儿不用就没了。今日规则里有几条会让其中一样来得更勤。",
+    return section("objects", "地图上的东西", "开局地图上什么都没有，快递、外卖、茶水间、午休、会议室、工位都是到点在你身边冒出来，就在屏幕里，过一会儿不用就没了。",
                    f'<div class="grid rows">{"".join(cards)}</div>', soco("section_objects", 96, "快递"))
 
 
@@ -596,7 +598,7 @@ def faq_section(data: dict) -> str:
         ("不想要云存档了？", "「个人 → 云存档」里可以删除云存档，存档码当场作废，本机的进度保留。"),
         ("分享战绩有奖励吗？", "没有。结算页能生成战绩图，转发不给任何奖励。"),
         # 今日局 (0.4.3, Daily).
-        ("为什么不能选职业？", "每局都是今日局：同一天所有人用同一个职业，遇到同样的突发事件和 boss，比谁分高。每 5 天每个职业都会轮到一次。"),
+        ("为什么不能选职业？", "每局都是今日局：同一天所有人用同一个职业、带同一把今日武器，遇到同样的突发事件和 boss，比谁分高。每 5 天每个职业都会轮到一次。"),
     ]
     rows = "".join(f"<details><summary>{esc(question)}</summary><p>{esc(answer)}</p></details>" for question, answer in items)
     return section("faq", "问答", "", f'<div class="faq">{rows}</div>', soco("section_faq", 64))
@@ -620,9 +622,9 @@ def how_section(data: dict) -> str:
 <li>武器全自动攻击，你只管走位</li>
 <li>打死的怪掉经验星星，走近才会吸过来</li>
 <li>升级时三选一：拿武器还是拿被动</li>
-<li>开局前从 3 张<a href="#rules">规则卡</a>里选一张，这局一直有效；每天还有一条<a href="#daily-rules">今日规则</a></li>
+<li>开局带着职业的专属武器和当天的<a href="#day-weapon">今日武器</a>，再从 3 张<a href="#rules">规则卡</a>里选一张，这局一直有效</li>
 <li>每两分钟来一个 boss，每天随机抽，打掉和升级一样选一张卡</li>
-<li>今日局：每天换一局，同一天每一局的职业、突发事件、boss 和规则卡都一样，升级卡每局都重新抽</li>
+<li>今日局：每天换一局，同一天每一局的职业、今日武器、突发事件、boss 和规则卡都一样，升级卡每局都重新抽</li>
 <li>没有局外成长：同一天大家的开局都一样，比的是这一局怎么选</li>
 <li>越往后怪越多、越难打，也越值分：刷怪每 30 秒涨一档，8:00 起涨得快一倍多，10 分钟里不会突然跳；怪的生命每分钟 +25%，加班后再翻倍往上涨；打满 10 分钟、分数到 1 万、3 万、6 万都有成就</li>
 {board}

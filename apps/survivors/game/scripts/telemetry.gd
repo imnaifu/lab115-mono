@@ -95,6 +95,10 @@ extends RefCounted
 ##   is out of `parcels_dropped` (come down), not comparable with 0.4.5's; rooms and desks come on
 ##   the clock too (a room every 3 minutes from 2:45, a desk every 3 from 0:45; 2:30 and 1:00 until 0.10.7), so `rooms_won`,
 ##   `rooms_lost` and `desks` aren't either.
+##   From 0.13.0 (今日武器 in place of 今日规则, Daily.weapon): run_start and run_end have `day_weapon`
+##   (the shared weapon every run of the day starts with at level 1, an Upgrades.WEAPONS id) and no
+##   `rule`; with no rule the crowd, the rings, the bosses' times and the map's things are the same
+##   every day, and every run has two weapons from the start, so runs aren't comparable with 0.12.1's.
 ##   From 0.12.1 (the five endings, RunHistory.ENDINGS): the pause screen's 早退 / 下班 ends the run on
 ##   the result screen, `result` restart as its 重新开始 (and its 下班 before) gives, so `result` and
 ##   `won` tell them apart: died + not won 被裁, died + won 累倒, restart + not won 早退, restart + won
@@ -146,7 +150,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.12.1"
+const VERSION := "0.13.0"
 const TIMELINE_SECONDS := 30.0
 ## run_end's `fps_timeline` (0.5.12): the frames per second in each stretch this long of the run.
 const FPS_WINDOW_SECONDS := 30.0
@@ -242,9 +246,9 @@ func start() -> void:
 		"day": _game.run_day,
 		# The player's company (0.9.0, Companies), "" for none.
 		"company": Companies.mine(),
-		# The 规则卡 taken and the day's 今日规则 (0.4.5, Rules).
+		# The 规则卡 taken (0.4.5, Rules) and the day's 今日武器 (0.13.0; `rule`, the 今日规则, until then).
 		"card": _game.rules.card,
-		"rule": _game.rules.rule,
+		"day_weapon": _game.day_weapon,
 		"map": Maps.current_id,
 		"device": "phone" if Device.is_handheld() else "desktop",
 		"screen": "%dx%d" % [screen.x, screen.y],
@@ -402,7 +406,7 @@ func _summary(result: String) -> Dictionary:
 		"day": _game.run_day,
 		"company": Companies.mine(),
 		"card": _game.rules.card,
-		"rule": _game.rules.rule,
+		"day_weapon": _game.day_weapon,
 		"map": Maps.current_id,
 		"result": result,
 		"seconds": roundi(_game.elapsed),

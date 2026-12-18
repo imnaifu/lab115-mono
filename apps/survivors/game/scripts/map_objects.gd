@@ -15,8 +15,8 @@ extends Node2D
 ##   Upgrades.desk_choices), a golden desk's all 史诗 or 传说.
 ## Nothing lies on the map at the start since 0.4.6: all three come on the clock, by the player (the
 ## user: 快递改成定时空降 → 其他的也改成动态刷，不要一开局就定死 → 快递改成 30s 一个，一个持续 30s). Each
-## kind's first comes at its FIRST and one more every EVERY after (the day's rule may make one more
-## often: 奶茶断供, 全员开会, 工位翻倍; Rules.seconds_between), within the screen (_drop_spot), and waits
+## kind's first comes at its FIRST and one more every EVERY after (0.4.5–0.12.1 the day's rule could
+## make one more often: 奶茶断供, 全员开会, 工位翻倍), within the screen (_drop_spot), and waits
 ## its WAITS before it goes, blinking its last BLINK_SECONDS; a room's or a desk's clock stops while
 ## the player stands in it. A parcel first falls for PARCEL_DROP_WARN over a ring of PARCEL_DROP_RING
 ## on the ground (the parcels' warm yellow, not a boss move's red); since 0.8.11 (the user: 快递跟着
@@ -157,7 +157,7 @@ var game: Game
 var _things: Array[Dictionary] = []
 ## Seconds of play, for the glows (GLOW_SPEED).
 var _glow_clock := 0.0
-## Each kind's clock this run: {kind: {first, every (seconds, the day's rule's or EVERY), next (the
+## Each kind's clock this run: {kind: {first, every (seconds, EVERY; 0.4.5–0.12.1 the day's rule's could be sooner), next (the
 ## run time the next comes at)}}.
 var plans := {}
 ## How many of each kind came this run, used or not (the run's data: `parcels_dropped`).
@@ -186,17 +186,16 @@ func _init() -> void:
 
 
 func _ready() -> void:
-	# The day's rule may bring one kind more often (奶茶断供, 全员开会, 工位翻倍; Rules, 0.4.5).
+	# 0.4.5–0.12.1 the day's rule could bring one kind more often (奶茶断供, 全员开会, 工位翻倍), and
+	# 奶茶断供 kept the 外卖 away.
 	plans = {
-		"parcel": {"first": PARCEL_FIRST, "every": game.rules.seconds_between("parcel", PARCEL_EVERY)},
-		"room": {"first": ROOM_FIRST, "every": game.rules.seconds_between("room", ROOM_EVERY)},
-		"desk": {"first": DESK_FIRST, "every": game.rules.seconds_between("desk", DESK_EVERY)},
+		"parcel": {"first": PARCEL_FIRST, "every": PARCEL_EVERY},
+		"room": {"first": ROOM_FIRST, "every": ROOM_EVERY},
+		"desk": {"first": DESK_FIRST, "every": DESK_EVERY},
 		"pantry": {"first": PANTRY_FIRST, "every": PANTRY_EVERY},
 		"nap": {"first": NAP_FIRST, "every": NAP_EVERY},
+		"takeout": {"first": TAKEOUT_FIRST, "every": TAKEOUT_EVERY},
 	}
-	# No 外卖 on 奶茶断供's days: it is the only thing that holds a 珍珠奶茶.
-	if game.rules.parcels_heal():
-		plans["takeout"] = {"first": TAKEOUT_FIRST, "every": TAKEOUT_EVERY}
 	for kind: String in plans:
 		plans[kind]["next"] = plans[kind]["first"]
 

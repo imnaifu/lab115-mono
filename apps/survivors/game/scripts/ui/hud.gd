@@ -1365,10 +1365,11 @@ func _show_title() -> void:
 	# only (0.4.1–0.4.2 while more than one was open). Sideways the page is 360 high: the gaps tighten.
 	column.add_child(UiKit.gap(18 if portrait else 6))
 	column.add_child(_job_picker(portrait) if Jobs.can_pick() else _today_job(portrait))
-	# The day's 今日规则 under its job (0.4.5); none in a test's --rule=none.
-	if Rules.RULES.has(game.rules.rule):
+	# The day's 今日武器 under its job (0.13.0; 0.4.5–0.12.1 the 今日规则); none in a test's
+	# --day-weapon=none.
+	if game.day_weapon != "":
 		column.add_child(UiKit.gap(12 if portrait else 6))
-		column.add_child(_rule_pill(portrait))
+		column.add_child(_day_weapon_pill(portrait))
 	column.add_child(UiKit.gap(16 if portrait else 6))
 	# No map button since .99 (the user: 地图不用选择); 0.8.4 deleted the other maps and the picker.
 
@@ -1645,7 +1646,8 @@ func _today_job(portrait: bool) -> Control:
 		var tagline := UiKit.label(Daily.tagline(), 12, "body", Art.INK_MUTED)
 		tagline.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		holder.add_child(tagline)
-	# Sideways the face goes small into the name's line (0.4.5): the 今日规则 under it needs the room.
+	# Sideways the face goes small into the name's line (0.4.5): the 今日武器 under it (the 今日规则
+	# until 0.13.0) needs the room.
 	if portrait:
 		var face := UiKit.panel(UiKit.box(Art.BRAND_SOFT, Art.INK, UiKit.OUTLINE_HEAVY, UiKit.PILL))
 		face.custom_minimum_size = Vector2(face_size, face_size)
@@ -1670,23 +1672,31 @@ func _today_job(portrait: bool) -> Control:
 	return holder
 
 
-## The day's 今日规则 (0.4.5, Rules) as a pill: its picture, 今日规则 · its name, and what it does,
-## on a second line upright, on the same line sideways (the home page is 360 high there). On home
-## and over the 规则卡.
-func _rule_pill(portrait: bool) -> Control:
-	var rule: Dictionary = Rules.RULES[game.rules.rule]
+## The day's 今日武器 (0.13.0, Daily.weapon) as a pill: its picture, 今日武器 · its name, and what it
+## does at level 1, on a second line upright, on the same line sideways (the home page is 360 high
+## there). On home and over the 规则卡. 0.4.5–0.12.1 the same pill held the day's 今日规则.
+func _day_weapon_pill(portrait: bool) -> Control:
+	var entry := _day_weapon_entry()
 	var pill := UiKit.panel(UiKit.box(Art.PAPER, Art.LINE, UiKit.OUTLINE, UiKit.RADIUS_MD, Vector4(10, 6, 12, 6)))
 	pill.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
 	var row := HBoxContainer.new()
 	row.add_theme_constant_override("separation", 8)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	pill.add_child(row)
-	row.add_child(UiKit.icon(rule["art"], 24.0 if portrait else 18.0))
-	var name_text := tr("今日规则 · %s") % tr(rule["name"])
+	row.add_child(UiKit.icon(entry["art"], 24.0 if portrait else 18.0))
+	var name_text := tr("今日武器 · %s") % tr(entry["name"])
 	if not portrait:
-		var line := UiKit.label("%s：%s" % [name_text, tr(rule["text"])], 12, "strong", Art.INK)
+		var line := UiKit.label("%s：%s" % [name_text, tr(entry["text"])], 12, "strong", Art.INK)
 		line.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 		row.add_child(line)
+		# A weapon's line is longer than the rules' were (0.13.0): in English the 屏保's ran past a
+		# 640-wide screen. Set smaller to fit, and past the smallest size cut short with an ellipsis.
+		# The 84 is the screen's margins, the picture, the gap and the pill's padding.
+		var room := _root.size.x - 84.0
+		UiKit.shrink_within(line, room, 10)
+		if UiKit.text_width(line) > room:
+			line.custom_minimum_size.x = room
+			line.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		return pill
 	pill.custom_minimum_size.x = minf(312.0, _root.size.x - 48.0)
 	var lines := VBoxContainer.new()
@@ -1697,23 +1707,29 @@ func _rule_pill(portrait: bool) -> Control:
 	var title := UiKit.label(name_text, 13, "heavy", Art.INK)
 	title.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	lines.add_child(title)
-	var effect := UiKit.label(rule["text"], 12, "muted")
+	var effect := UiKit.label(entry["text"], 12, "muted")
 	effect.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	lines.add_child(effect)
 	return pill
 
 
-## The run's 规则卡 and the day's 今日规则 (0.4.5, Rules), a line each: picture, what it is, its name and
-## what it does (the pause screen, `room` wide).
+## The day's 今日武器 as a 规则卡-shaped entry (Rules.line_of): its picture, name and its level 1 line.
+func _day_weapon_entry() -> Dictionary:
+	var weapon: Dictionary = Upgrades.WEAPONS[game.day_weapon]
+	return {"art": weapon["art"], "name": weapon["name"], "text": weapon["levels"][0]}
+
+
+## The run's 规则卡 and the day's 今日武器 (0.13.0; the 今日规则 0.4.5–0.12.1), a line each: picture,
+## what it is, its name and what it does (the pause screen, `room` wide).
 func _rules_box(room: float) -> Control:
 	var box := VBoxContainer.new()
 	box.add_theme_constant_override("separation", 4)
 	box.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var rows := []
-	if Rules.RULES.has(game.rules.rule):
-		rows.append(["今日规则", Rules.RULES[game.rules.rule]])
 	if Rules.CARDS.has(game.rules.card):
-		rows.push_front(["规则卡", Rules.CARDS[game.rules.card]])
+		rows.append(["规则卡", Rules.CARDS[game.rules.card]])
+	if game.day_weapon != "":
+		rows.append(["今日武器", _day_weapon_entry()])
 	for row_data: Array in rows:
 		var entry: Dictionary = row_data[1]
 		var row := HBoxContainer.new()
@@ -1893,7 +1909,8 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 	# 干掉 boss 和升级一样，给选择), headed with what was beaten (Game.boss_offer_title).
 	var desk := game.desk_offer
 	var boss := game.boss_offer
-	# The 规则卡 before a run (0.4.5, Game.offer_rule_cards), under the day's 今日规则.
+	# The 规则卡 before a run (0.4.5, Game.offer_rule_cards), under the day's 今日武器 (0.13.0; the
+	# 今日规则 until then).
 	var rules := game.rule_offer
 	column.add_child(UiKit.kicker("RULES" if rules else "DESK" if desk else "BOSS DOWN" if boss else "PROMOTED", Art.BRAND_SOFT))
 	# Every level-up is a promotion to the next grade (.33). `game.level` already counts the
@@ -1929,9 +1946,9 @@ func _show_level_up(choices: Array, lucky: bool = false) -> void:
 	var standout := lucky or not milestone.is_empty()
 	sub_row.add_child(UiKit.label(sub_text, 13, "heavy" if standout else "body", Art.BRAND if standout else Art.BRAND_SOFT))
 	column.add_child(sub_row)
-	if rules and Rules.RULES.has(game.rules.rule):
+	if rules and game.day_weapon != "":
 		column.add_child(UiKit.gap(8 if portrait else 6))
-		column.add_child(_rule_pill(portrait))
+		column.add_child(_day_weapon_pill(portrait))
 	column.add_child(UiKit.gap(18 if portrait else 12))
 
 	var narrow := not portrait and choices.size() > 3
@@ -2247,7 +2264,7 @@ func _show_pause() -> void:
 	header.add_child(job_tag)
 	header.add_child(UiKit.filler())
 	header.add_child(UiKit.label(_clock_text(game.elapsed), 13, "display"))
-	# The run's 规则卡 and the day's 今日规则 (0.4.5).
+	# The run's 规则卡 and the day's 今日武器 (0.13.0; the 今日规则 0.4.5–0.12.1).
 	column.add_child(_rules_box(dialog.custom_minimum_size.x - 36.0))
 
 	var build := VBoxContainer.new()
@@ -2446,13 +2463,14 @@ func _show_end() -> void:
 	# One line: 下班 · 加班 02:34 with five digits is wider than the column.
 	UiKit.shrink_within(title, (_root.size.x - 32.0 if portrait else (_root.size.x - 68.0) / 2.0) - picture.custom_minimum_size.x - 10.0, 18)
 	left.add_child(title_row)
-	# One line since 0.5.3: 第 52 局 · 设计师 · 精简编制 · 合围加倍. The date went (every run is the
-	# day's, 今日局), and the 规则卡 / 今日规则 line (0.4.5) folded in by name alone.
+	# One line since 0.5.3: 第 52 局 · 设计师 · 无人机 · 精简编制. The date went (every run is the
+	# day's, 今日局), and the 规则卡 line (0.4.5) folded in by name alone; the day's 今日武器 (0.13.0)
+	# right after the job it starts next to (0.4.5–0.12.1 the 今日规则 after the card).
 	var sub_parts := PackedStringArray([tr("第 %d 局") % (game.runs_before + 1), tr(Jobs.data(game.player.job)["name"])])
+	if game.day_weapon != "":
+		sub_parts.append(tr(Upgrades.WEAPONS[game.day_weapon]["name"]))
 	if Rules.CARDS.has(game.rules.card):
 		sub_parts.append(tr(Rules.CARDS[game.rules.card]["name"]))
-	if Rules.RULES.has(game.rules.rule):
-		sub_parts.append(tr(Rules.RULES[game.rules.rule]["name"]))
 	if game.endless:
 		sub_parts.append(tr("无尽模式"))
 	var sub := UiKit.label(" · ".join(sub_parts), 13, "muted")
@@ -3831,8 +3849,10 @@ func _history_details(entry: Dictionary) -> Control:
 	var ending := RunHistory.ending_of(str(entry.get("result", "")), float(entry.get("seconds", 0)))
 	if Spawner.ENEMY_TYPES.has(killer) and ShareCard.ended_down(ending):
 		lines.append((tr("加班时被%s放倒") if ending == "burned_out" else tr("被%s裁掉")) % tr(Spawner.ENEMY_TYPES[killer]["name"]))
-	if Rules.RULES.has(str(entry.get("rule", ""))):
-		lines.append(Rules.summary_text(str(entry.get("card", "")), str(entry.get("rule", ""))))
+	# The 规则卡 and the day's 今日武器 (0.13.0). Runs kept before then have a 今日规则 (`rule`) instead,
+	# no longer shown since the rules went, and their card goes with it, as it did before.
+	if Upgrades.WEAPONS.has(str(entry.get("day_weapon", ""))):
+		lines.append(Rules.summary_text(str(entry.get("card", "")), str(entry.get("day_weapon", ""))))
 	if not lines.is_empty():
 		var words := UiKit.label("\n".join(lines), 12)
 		words.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED

@@ -62,10 +62,12 @@ func _initialize() -> void:
 			"desk_first": MapObjects.DESK_FIRST, "desk_every": MapObjects.DESK_EVERY, "desk_waits": MapObjects.DESK_WAITS,
 			"desk_golden_chance": MapObjects.DESK_GOLDEN_CHANCE, "desk_charge": MapObjects.DESK_CHARGE,
 			"desk_share": Upgrades.DESK_SHARE, "golden_desk_legendary": Upgrades.GOLDEN_DESK_LEGENDARY},
-		# 0.4.5: the 规则卡 (three on offer before each run) and the 今日规则 (one a day), Rules.
+		# 0.4.5: the 规则卡 (three on offer before each run), Rules. 0.13.0: the 今日武器's pool (one a day,
+		# Daily.weapon), each with its level 1 line, in place of 0.4.5–0.12.1's 今日规则.
 		"rule_cards": Rules.CARD_ORDER.map(func(id: String) -> Dictionary: return _rule_entry(id, Rules.CARDS[id])),
 		"card_choices": Rules.CARD_CHOICES,
-		"daily_rules": Rules.RULE_ORDER.map(func(id: String) -> Dictionary: return _rule_entry(id, Rules.RULES[id])),
+		"daily_weapons": Upgrades.shared_weapons().map(func(id: String) -> Dictionary: return _rule_entry(id,
+			{"name": Upgrades.WEAPONS[id]["name"], "art": Upgrades.WEAPONS[id]["art"], "text": Upgrades.WEAPONS[id]["levels"][0]})),
 		"stats": _stats(),
 		"rarities": _rarities(),
 		"luck": _luck(), "luck_per_point": Upgrades.LUCK_PER_POINT, "koi_step": Upgrades.STAT_STEPS["luck"],
@@ -87,7 +89,7 @@ func _initialize() -> void:
 	quit(0)
 
 
-## A 规则卡 or 今日规则 for the 官网: its id, name, picture and line (Rules).
+## A 规则卡 or a 今日武器 for the 官网: its id, name, picture and line (Rules; the weapon's level 1 one).
 func _rule_entry(id: String, entry: Dictionary) -> Dictionary:
 	return {"id": id, "name": entry["name"], "art": entry["art"], "text": entry["text"]}
 

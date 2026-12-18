@@ -50,10 +50,30 @@ static func job_for(day_number: int) -> String:
 	return rotation(Jobs.ORDER, "jobs", day_number)
 
 
+## The day's 今日武器 (0.13.0, in place of the 今日规则, which changed what a day's run could score; the
+## user: 去掉影响的规则 → 给我个新的每天变化的方案): every run of the day starts with it at level 1 next to the job's own
+## (Game._give_starting_weapons). One of the shared weapons (Upgrades.shared_weapons), each once in
+## every round of their number, never two days running (rotation). The weapons weren't evened out for
+## it (the user: 直接上，不用改), so some days start stronger than others.
+static func weapon_for(day_number: int) -> String:
+	return rotation(Upgrades.shared_weapons(), "weapons", day_number)
+
+
+## Today's (weapon_for); a test's --day-weapon=ID (Settings.overrides) instead, --day-weapon=none for
+## none at all (the job's weapon alone).
+static func weapon() -> String:
+	var forced: String = Settings.overrides.get("day_weapon", "")
+	if forced == "none":
+		return ""
+	if Upgrades.shared_weapons().has(forced):
+		return forced
+	return weapon_for(today())
+
+
 ## One of `items` for a day, each once in every round of items.size() days, in an order drawn from
 ## the round's number and `tag`; when a round would start with what ended the one before, its first
-## two swap, so nothing comes two days running. The day's job (job_for) and, since 0.4.5, the day's
-## rule (Rules.rule_for).
+## two swap, so nothing comes two days running. The day's job (job_for) and, since 0.13.0, the day's
+## weapon (weapon_for); 0.4.5–0.12.1 the day's 今日规则.
 static func rotation(items: Array, tag: String, day_number: int) -> Variant:
 	var round_size := items.size()
 	var round_index := floori(day_number / float(round_size))

@@ -254,7 +254,10 @@ var object_rng := RandomNumberGenerator.new()
 var event_rng := RandomNumberGenerator.new()
 ## The day this run is (Daily.today when the scene was laid out), its streams grown from that day's seed.
 var run_day := -1
-## The day's 今日规则 and the run's 规则卡 (0.4.5), and what they change as the run goes.
+## The day's 今日武器 (0.13.0, Daily.weapon): a shared weapon every run of the day starts with, next to
+## the job's own; "" in a test's --day-weapon=none.
+var day_weapon := ""
+## The run's 规则卡 (0.4.5), and what it changes as the run goes (0.4.5–0.12.1 the day's 今日规则 too).
 var rules: Rules
 ## Whether the cards on screen are the 规则卡 the run starts with (offer_rule_cards).
 var rule_offer := false
@@ -339,7 +342,7 @@ func _ready() -> void:
 	endless = false
 	# The day's seed and job before anything is drawn or built (0.4.3).
 	_seed_streams()
-	# The day's rule before the map's things and the schedule are laid out (0.4.5): it can change both.
+	day_weapon = Daily.weapon()
 	rules = Rules.new(self)
 
 	# The world is built from the map, so it is settled before anything else.
@@ -383,7 +386,7 @@ func _ready() -> void:
 	telemetry = Telemetry.new(self)
 	perks = Perks.new(self)
 	ultimates = Ultimates.new(self)
-	player.add_weapon(Upgrades.create_weapon(Jobs.data(player.job)["weapon"]))
+	_give_starting_weapons()
 
 	hud = Hud.new()
 	hud.game = self
@@ -1247,7 +1250,7 @@ static func xp_needed(at_level: int) -> int:
 
 
 func add_xp(amount: int) -> void:
-	# The card's and the rule's multipliers (0.4.5).
+	# The card's multiplier (跳槽, 0.4.5; 0.4.5–0.12.1 the day's rule's too).
 	xp += rules.scaled_xp(amount)
 	while xp >= xp_to_next():
 		xp -= xp_to_next()
@@ -1438,11 +1441,18 @@ func set_job(job_id: String) -> void:
 		weapon.queue_free()
 	player.weapons.clear()
 	player.setup_job(job_id)
-	player.add_weapon(Upgrades.create_weapon(Jobs.data(job_id)["weapon"]))
+	_give_starting_weapons()
 	inventory_changed.emit()
 	# The demo starts over with the new job: the last one's crowd, copy or servers go.
 	if previewing:
 		_clear_preview()
+
+
+## What every run starts with: the job's own weapon, then the day's 今日武器 at level 1 (0.13.0).
+func _give_starting_weapons() -> void:
+	player.add_weapon(Upgrades.create_weapon(Jobs.data(player.job)["weapon"]))
+	if day_weapon != "":
+		player.add_weapon(Upgrades.create_weapon(day_weapon))
 
 
 ## The 出发 page's 普通 / 无尽 switch: remembered for next time; nothing else changes before the run.

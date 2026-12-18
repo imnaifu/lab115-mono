@@ -79,7 +79,8 @@ static func record(game: Game, result: String) -> void:
 		"score": game.score,
 		"killer": game.telemetry.last_hurt_by,
 		"card": game.rules.card,
-		"rule": game.rules.rule,
+		# The day's 今日武器 (0.13.0); runs kept before have `rule`, the 今日规则, instead.
+		"day_weapon": game.day_weapon,
 		"damage": sources,
 		"weapons": weapons,
 		"passives": passives,
@@ -143,7 +144,7 @@ static func card_facts(entry: Dictionary) -> Dictionary:
 		day = floori(int(entry.get("at", 0)) / float(Daily.DAY_SECONDS))
 	return {
 		"survived": survived, "ending": ending, "day": day, "seconds": seconds, "job": str(entry.get("job", "")),
-		"level": int(entry.get("level", 1)), "card": str(entry.get("card", "")), "rule": str(entry.get("rule", "")),
+		"level": int(entry.get("level", 1)), "card": str(entry.get("card", "")), "day_weapon": str(entry.get("day_weapon", "")),
 		"score": score_of(entry), "kills": int(entry.get("kills", 0)), "best": best, "best_evolved": (entry.get("evolved", []) as Array).has(best),
 		"best_percent": best_percent, "killer": killer,
 		"picture": ShareCard.picture_of(survived, killer, int(entry.get("turn", 0))),

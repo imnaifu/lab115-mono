@@ -8,7 +8,7 @@ extends SceneTree
 ##   tools/godot_xvfb.sh OUT_DIR -s tools/render_share_cards.gd -- --out=/out
 
 const BASE := {
-	"survived": false, "ending": "laid_off", "day": 20803, "seconds": 462, "job": "coder", "level": 12, "card": "", "rule": "",
+	"survived": false, "ending": "laid_off", "day": 20803, "seconds": 462, "job": "coder", "level": 12, "card": "", "day_weapon": "",
 	"score": 12340, "kills": 482, "best": "keyboard", "best_evolved": false, "best_percent": 61, "killer": "deadline",
 	"picture": "end_boss", "roast": "被小组长催上线催没了", "company": "", "company_rank": 0,
 }

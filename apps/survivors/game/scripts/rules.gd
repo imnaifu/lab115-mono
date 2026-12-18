@@ -1,16 +1,18 @@
 class_name Rules
 extends RefCounted
-## 规则卡 and 今日规则 (0.4.5, the user: 规则都做). Two kinds of rule change a run, both from the day:
-## - 今日规则 (RULES): the day's twist on the world, one a day (rule_for), the same for everyone that
-##   day: more enemies and more stars, the bosses early but weaker, twice the desks… each gives
-##   something and takes something (the user's 有得有失). Home says which it is under 今日局.
-## - 规则卡 (CARDS): after 开始搬砖 the run waits on three of them, drawn from the day's seed (card_ids),
-##   and the player takes one for the run (Game.offer_rule_cards; again each run, 再来一局 too). Each
-##   trades one thing for another. The five that only move numbers are within ±0.3 logit of a plain
-##   run by the balance formula (DESIGN.md 2.8); all eleven were measured with the balance bot and
-##   four of them changed after it (DESIGN.md 2.18).
-## Neither is on the boards (the user: 榜不显示卡); both are in the run's data (Telemetry: `card`,
-## `rule`), on the pause and result screens and on the share image.
+## 规则卡 (0.4.5, the user: 规则都做): after 开始搬砖 the run waits on three of them, drawn from the day's
+## seed (card_ids), and the player takes one for the run (Game.offer_rule_cards; again each run, 再来一局
+## too). Each trades one thing for another. The five that only move numbers are within ±0.3 logit of a
+## plain run by the balance formula (DESIGN.md 2.8); all eleven were measured with the balance bot and
+## four of them changed after it (DESIGN.md 2.18). Not on the boards (the user: 榜不显示卡); in the run's
+## data (Telemetry: `card`), on the pause and result screens.
+##
+## 0.4.5–0.12.1 there was a 今日规则 too, one a day for everyone (more enemies, bosses early, twice the
+## desks…). 0.13.0 took all seven out (the user: 去掉影响的规则): with the boards ranking points since
+## 0.11.0, four of them changed what a day's run could score (内卷 30% more enemies, 合围加倍 twice the
+## rings, 需求变更 weaker enemies, 老板视察 every boss 30 s early and weaker), so a best score kept for
+## good (总榜) went to whoever played on the right day. The day's 今日武器 (Daily.weapon) took the
+## rule's place.
 ##
 ## The numbers each one changes are in its entry (the keys apply_card and the getters below read),
 ## its text written to match them: change one, change the other.
@@ -56,41 +58,7 @@ const CARD_ORDER := ["solo", "iron_bowl", "layoff", "lie_flat", "run", "lean", "
 ## How many 规则卡 a run picks from.
 const CARD_CHOICES := 3
 
-## The 今日规则: `name`, `art`, `text` (one line, on home and the pause screen), and what it changes:
-## `spawn` times the crowd's spawns, `xp` times every star, `mob_speed` / `mob_hp` times a regular
-## enemy's speed and health, `no_heal` no 外卖 (the 珍珠奶茶's, the parcels' until 0.8.17), `parcel_every` / `room_every` /
-## `desk_every` seconds between each coming by the player (MapObjects' PARCEL_EVERY / ROOM_EVERY /
-## DESK_EVERY otherwise; 0.4.5 `parcels`, `rooms` and `desks`, how many lay about the map from the
-## start: parcels 15 for 10, rooms 6 for 3, desks 6 for 3), `ring` times each ring's enemies
-## with `ring_magnet` a magnet by the player as one closes in, `boss_early` seconds sooner for
-## every boss (0.8.9: until then `boss_at`, the first four's times; the ones past 8:00 came as ever)
-## with `boss_hp` times their health.
-const RULES := {
-	"involution": {"name": "内卷", "art": "juanwang", "text": "怪多 30%，经验也多 30%",
-		"spawn": 1.3, "xp": 1.3},
-	"scope_change": {"name": "需求变更", "art": "scope_change", "text": "小怪移速 +15%，血量 −20%",
-		"mob_speed": 1.15, "mob_hp": 0.8},
-	# The 外卖 doesn't come (0.8.17: it holds the 珍珠奶茶 now) and the parcels come every 40 s where
-	# they come every 60 (until then: none in the parcels, which came every 20 s for 30).
-	"no_boba": {"name": "奶茶断供", "art": "boba", "text": "今天不送外卖，快递从每分钟一个变成每 40 秒一个",
-		"no_heal": true, "parcel_every": 40.0},
-	"double_ring": {"name": "合围加倍", "art": "at_here", "text": "合围的怪翻倍，每次合围身边掉一个磁铁",
-		"ring": 2, "ring_magnet": true},
-	"all_hands": {"name": "天天开会", "art": "meeting", "text": "会议室从每 3 分钟一间变成每 1.5 分钟一间",
-		"room_every": 90.0},
-	"inspection": {"name": "老板视察", "art": "inspection", "text": "每个 boss 都提前 30 秒来，血量 −20%",
-		"boss_early": 30.0, "boss_hp": 0.8},
-	"desks": {"name": "工位翻倍", "art": "monitors", "text": "工位从每 3 分钟一个变成每 1.5 分钟一个",
-		"desk_every": 90.0},
-}
-## The days' rotation (rule_for) and the 官网's order.
-const RULE_ORDER := ["involution", "scope_change", "no_boba", "double_ring", "all_hands", "inspection", "desks"]
-## Where the magnet a ring brings lands (`ring_magnet`): this far above the player.
-const RING_MAGNET_OFFSET := Vector2(0.0, -60.0)
-
 var _game: Game
-## The day's 今日规则 (RULES), settled as the scene is laid out.
-var rule := ""
 ## The 规则卡 taken this run (CARDS), "" until one is.
 var card := ""
 ## Whether 期权画饼's later damage (`vest_might`) has come.
@@ -101,23 +69,6 @@ var _xp_carry := 0.0
 
 func _init(game: Game) -> void:
 	_game = game
-	rule = rule_today()
-
-
-## The 今日规则 a day has: each once every RULE_ORDER.size() days, never two days running
-## (Daily.rotation). Only the date decides it, like the day's job.
-static func rule_for(day_number: int) -> String:
-	return Daily.rotation(RULE_ORDER, "rules", day_number)
-
-
-## Today's (rule_for); a test's --rule=ID (Settings.overrides) instead, --rule=none for none at all
-## (the balance bot's plain run to measure the rules against).
-static func rule_today() -> String:
-	if Settings.overrides.get("rule", "") == "none":
-		return ""
-	if Settings.overrides.has("rule") and RULES.has(Settings.overrides["rule"]):
-		return Settings.overrides["rule"]
-	return rule_for(Daily.today())
 
 
 ## The CARD_CHOICES 规则卡 on offer today, drawn from the day's seed (Daily.stream). A test's
@@ -147,18 +98,22 @@ static func card_choices() -> Array:
 	return choices
 
 
-## A card or rule by id, as one line: 「单兵作战 · 伤害 +40%，生命 -40」. Translated.
+## A card (or the pause screen's 今日武器, in the same shape) as one line: 「单兵作战 · 伤害 +25%，生命 -40」.
+## Translated.
 static func line_of(entry: Dictionary) -> String:
 	return "%s · %s" % [TranslationServer.translate(entry["name"]), TranslationServer.translate(entry["text"])]
 
 
-## The run's 规则卡 and the day's 今日规则 as one line, by name: 规则卡「单兵作战」· 今日规则「内卷」 (the
-## result screen, the share image). Translated.
-static func summary_text(card_id: String, rule_id: String) -> String:
-	var rule_name: String = TranslationServer.translate(RULES[rule_id]["name"]) if RULES.has(rule_id) else "-"
-	if not CARDS.has(card_id):
-		return TranslationServer.translate("今日规则「%s」") % rule_name
-	return TranslationServer.translate("规则卡「%s」· 今日规则「%s」") % [TranslationServer.translate(CARDS[card_id]["name"]), rule_name]
+## A run's 规则卡 and the day's 今日武器 as one line, by name: 规则卡「单兵作战」· 今日武器「无人机」 (a kept
+## run on 个人's list). Either may be missing (no card in a test; runs before 0.13.0 had no 今日武器).
+## Translated.
+static func summary_text(card_id: String, weapon_id: String) -> String:
+	var parts := PackedStringArray()
+	if CARDS.has(card_id):
+		parts.append(TranslationServer.translate("规则卡「%s」") % TranslationServer.translate(CARDS[card_id]["name"]))
+	if Upgrades.WEAPONS.has(weapon_id):
+		parts.append(TranslationServer.translate("今日武器「%s」") % TranslationServer.translate(Upgrades.WEAPONS[weapon_id]["name"]))
+	return " · ".join(parts)
 
 
 ## Takes `card_id` for the run: what it changes on the player goes on now; the rest is read as the
@@ -184,10 +139,6 @@ func _card_value(key: String, default: Variant) -> Variant:
 	return CARDS[card].get(key, default) if CARDS.has(card) else default
 
 
-func _rule_value(key: String, default: Variant) -> Variant:
-	return RULES[rule].get(key, default) if RULES.has(rule) else default
-
-
 ## Every frame of play (Game._process): 期权画饼's later damage when its time comes.
 func tick() -> void:
 	if _vested or not CARDS.has(card) or not CARDS[card].has("vest_at"):
@@ -198,42 +149,15 @@ func tick() -> void:
 		_game.announce(TranslationServer.translate("期权兑现！伤害 +%d%%") % roundi((CARDS[card]["vest_might"] + CARDS[card]["might"]) * 100.0))
 
 
-## `amount` of XP after the card's and the rule's multipliers, whole stars, the fractions carried.
+## `amount` of XP after the card's multiplier (跳槽), whole stars, the fractions carried.
 func scaled_xp(amount: int) -> int:
-	var times: float = _card_value("xp", 1.0) * _rule_value("xp", 1.0)
+	var times: float = _card_value("xp", 1.0)
 	if is_equal_approx(times, 1.0):
 		return amount
 	_xp_carry += amount * times
 	var whole := floori(_xp_carry)
 	_xp_carry -= whole
 	return whole
-
-
-## The crowd's spawns times this (Spawner.spawn_rate).
-func spawn_times() -> float:
-	return _rule_value("spawn", 1.0)
-
-
-## When the `order`-th boss of the run comes (Spawner, 0.8.9): one every Spawner.BOSS_EVERY
-## from the first of BossKits.SLOT_AT, the day's rule's `boss_early` sooner.
-func boss_time(order: int) -> float:
-	return BossKits.SLOT_AT[0] + order * Spawner.BOSS_EVERY - _rule_value("boss_early", 0.0)
-
-
-## Each ring's enemies times this (Spawner).
-func ring_times() -> int:
-	return _rule_value("ring", 1)
-
-
-## Seconds between one `kind` (parcel, room, desk) coming by the player and the next: the rule's
-## (`<kind>_every`), or `base` (MapObjects' EVERY).
-func seconds_between(kind: String, base: float) -> float:
-	return _rule_value(kind + "_every", base)
-
-
-## Whether the 外卖 comes with its 珍珠奶茶 (MapObjects; the parcels' until 0.8.17).
-func parcels_heal() -> bool:
-	return not _rule_value("no_heal", false)
 
 
 ## The most weapons the run may carry: the card's, or `base` (Upgrades.weapon_limit).
@@ -250,31 +174,15 @@ func flat_cards() -> bool:
 	return _card_value("flat", false)
 
 
-## A ring closing in (Spawner): the rule's magnet by the player.
-func on_ring() -> void:
-	if not _rule_value("ring_magnet", false):
-		return
-	var player := _game.player
-	_game.drop(Pickup.Kind.MAGNET, _game.city.resolve(player.position + RING_MAGNET_OFFSET, 6.0), 1)
 
-
-## An enemy just spawned (Game.spawn_enemy): the rule's change to a regular one's speed and health,
-## or a boss's health; and OKR's clock on a boss.
+## An enemy just spawned (Game.spawn_enemy): DDL's clock on a boss.
 func on_spawned(enemy: Enemy) -> void:
-	if enemy.is_elite:
-		var boss_hp: float = _rule_value("boss_hp", 1.0)
-		enemy.max_hp *= boss_hp
-		enemy.hp = enemy.max_hp
-		if CARDS.has(card) and CARDS[card].has("okr_seconds"):
-			# Pausable: the clock stops with the game (a level-up, the pause screen).
-			# The boss's id, not the boss: one killed and freed before the clock runs out can't be
-			# passed as an Enemy any more, and the call failed with an engine error before reaching
-			# _okr_late's own check.
-			_game.get_tree().create_timer(CARDS[card]["okr_seconds"], false).timeout.connect(_okr_late.bind(enemy.get_instance_id()))
-		return
-	enemy.speed *= _rule_value("mob_speed", 1.0)
-	enemy.max_hp *= _rule_value("mob_hp", 1.0)
-	enemy.hp = enemy.max_hp
+	if enemy.is_elite and CARDS.has(card) and CARDS[card].has("okr_seconds"):
+		# Pausable: the clock stops with the game (a level-up, the pause screen).
+		# The boss's id, not the boss: one killed and freed before the clock runs out can't be
+		# passed as an Enemy any more, and the call failed with an engine error before reaching
+		# _okr_late's own check.
+		_game.get_tree().create_timer(CARDS[card]["okr_seconds"], false).timeout.connect(_okr_late.bind(enemy.get_instance_id()))
 
 
 ## OKR's time up on a boss still standing: it hurts more from now on, and the player is told.

@@ -322,7 +322,7 @@ func _draw_bosses(count: int) -> Array[String]:
 			pool = left.filter(func(id: String) -> bool: return id != last)
 		if pool.is_empty():
 			pool = left
-		var rng := overtime_rng if _game.rules.boss_time(order) >= Game.SHIFT_SECONDS else _game.spawn_rng
+		var rng := overtime_rng if boss_time(order) >= Game.SHIFT_SECONDS else _game.spawn_rng
 		var pick: String = pool[rng.randi() % pool.size()]
 		left.erase(pick)
 		if double:
@@ -338,8 +338,8 @@ func _draw_bosses(count: int) -> Array[String]:
 ## spawned more on top from 5:00 on (+19% a minute, 12.3 a second by 10:00); .59 took that out
 ## (the user: 这个逻辑去掉), partly because MAX_ALIVE likely cut much of it off late in a run anyway.
 func spawn_rate() -> float:
-	# The day's rule may add to it (内卷, Rules, 0.4.5).
-	return rate_at(_game.elapsed, Maps.difficulty("spawn")) * _game.rules.spawn_times()
+	# 0.4.5–0.12.1 the day's rule could add to it (内卷, ×1.3).
+	return rate_at(_game.elapsed, Maps.difficulty("spawn"))
 
 
 ## spawn_rate() `seconds` into a run on a map spawning `map_spawn` times as many (static so the
@@ -431,7 +431,13 @@ func seconds_to_next_boss() -> float:
 ## Whether the `order`-th boss of the run (0 at 2:00) is a double: the 8:00 one, and every one in
 ## 加班 (0.12.0), whose bosses are its toughest.
 func is_double_at(order: int) -> bool:
-	return order == BossKits.DOUBLE_ORDER or _game.rules.boss_time(order) >= Game.SHIFT_SECONDS
+	return order == BossKits.DOUBLE_ORDER or boss_time(order) >= Game.SHIFT_SECONDS
+
+
+## When the `order`-th boss of the run comes (0.8.9): one every BOSS_EVERY from the first of
+## BossKits.SLOT_AT. 0.4.5–0.12.1 the day's rule could bring them all 30 s sooner (老板视察).
+static func boss_time(order: int) -> float:
+	return BossKits.SLOT_AT[0] + order * BOSS_EVERY
 
 
 ## The run's bosses, for the run's data: seconds and type, e.g. 120:deadline,480:pie_boss. Those of
@@ -456,21 +462,20 @@ func _plan_events() -> Array[Dictionary]:
 			var twice: bool = event.get("text", "").contains("×2")
 			event["text"] = rings[event["type"]]["text"].trim_suffix("！") + " ×2！" if twice else rings[event["type"]]["text"]
 			event["type"] = rings[event["type"]]["type"]
-		# The day's rule may double it (合围加倍, Rules, 0.4.5).
-		event["count"] = event["count"] * _game.rules.ring_times()
+		# 0.4.5–0.12.1 the day's rule could double it (合围加倍).
 		events.append(event)
 	events.append({"at": weather["at"], "kind": "map_event", "id": weather["id"], "seconds": weather["seconds"],
 		"count": 0, "text": weather["text"]})
 	# One every BOSS_EVERY from 2:00 until the run is over, each as strong as its place in the run
-	# (BossKits.strength, 0.8.9), at the day's rule's time (老板视察, Rules, 0.4.5): on into 加班, 10:00
-	# included, to MAX_SECONDS (0.12.0; 0.11.0 ended the run at 10:00, with none then). 0.3.20 (the
-	# user: 不要叫首领，改成互联网词汇): 空降 for a boss.
+	# (BossKits.strength, 0.8.9), at boss_time: on into 加班, 10:00 included, to MAX_SECONDS (0.12.0;
+	# 0.11.0 ended the run at 10:00, with none then). 0.3.20 (the user: 不要叫首领，改成互联网词汇):
+	# 空降 for a boss.
 	var count := 0
-	while _game.rules.boss_time(count) < Game.MAX_SECONDS:
+	while boss_time(count) < Game.MAX_SECONDS:
 		count += 1
 	var bosses := _draw_bosses(count)
 	for order in count:
-		var at := _game.rules.boss_time(order)
+		var at := boss_time(order)
 		events.append({"at": at, "kind": "elite", "type": bosses[order], "count": 1,
 			"stats": BossKits.strength(order, at >= Game.SHIFT_SECONDS), "text": "空降：%s",
 			# 加班's: not in the run's data (boss_rolls).
@@ -501,8 +506,7 @@ func _run_event(event: Dictionary) -> void:
 	if event["kind"] == "map_event":
 		_game.start_map_event(event)
 	var count: int = event["count"]
-	if event["kind"] == "ring":
-		_game.rules.on_ring()
+	# 0.4.5–0.12.1 合围加倍's days dropped a magnet by the player as each ring closed in.
 	for i in count:
 		if event["kind"] == "ring":
 			var direction := Vector2.from_angle(TAU * i / count)

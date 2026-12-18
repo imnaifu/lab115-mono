@@ -46,8 +46,9 @@ extends SceneTree
 ## --luck=N
 ## (start with that much luck, to see rarer cards), --card=ID (take that 规则卡, Rules.CARDS, 0.4.5:
 ## it is put among the day's three; the bot takes a random one of them otherwise; none for no card
-## at all, the run starting straight away), --rule=ID (play that 今日规则, Rules.RULES, instead of the
-## day's; none for none), --cloud=local|<url>
+## at all, the run starting straight away), --day-weapon=ID (start with that shared weapon as the
+## 今日武器 instead of the day's, 0.13.0; none for none: the job's weapon alone; --rule=ID played a
+## 今日规则 0.4.5–0.12.1), --cloud=local|<url>
 ## (connect the cloud save to that Nakama server, as the web build does), --save-page (with
 ## --shots, also screenshot the settings and the 云存档 page; with --cloud, synced and with a
 ## 存档码), --keep-page (0.10.4, with --collection and --save-page: the page from home stays open
@@ -233,8 +234,8 @@ func _initialize() -> void:
 			Settings.overrides["day"] = int(value)
 		elif arg.begins_with("--card="):
 			Settings.overrides["card"] = value
-		elif arg.begins_with("--rule="):
-			Settings.overrides["rule"] = value
+		elif arg.begins_with("--day-weapon="):
+			Settings.overrides["day_weapon"] = value
 		elif arg.begins_with("--job="):
 			Settings.overrides["job"] = value
 			if Upgrades.WEAPONS[Jobs.data(value)["weapon"]]["type"] == "melee":
@@ -334,7 +335,7 @@ func _process(_delta: float) -> bool:
 							# 历史战绩 (0.8.17) with two made-up runs, the newer one opened. They go into
 							# this machine's save: for the Docker screenshots, whose save is thrown away.
 							Progress.add_run("test0001", {"at": 1797200000, "day": 20800, "job": "coder", "result": "died", "seconds": 754,
-								"level": 31, "kills": 1820, "killer": "bug", "card": "", "rule": "", "turn": 1,
+								"level": 31, "kills": 1820, "killer": "bug", "card": "", "day_weapon": "", "turn": 1,
 								"damage": [["enter", 46], ["screensaver", 31], ["drone", 15], ["scapegoat", 8]],
 								"weapons": [["enter", 7], ["screensaver", 5], ["drone", 3], ["outsource", 2]], "passives": [["might", 3], ["armor", 2]], "evolved": []})
 							Progress.add_run("test0002", {"at": 1797100000, "day": 20799, "job": "ops", "result": "quit", "seconds": 312,
@@ -600,7 +601,7 @@ func _report() -> int:
 	print("[smoke] jobs open=%s" % [Jobs.open_jobs()])
 	print("[smoke] daily day=%d (%s) seed=%s job of the day=%s" % [Daily.today(), Daily.date_text(), Daily.seed_text(),
 		Daily.job()])
-	print("[smoke] rule=%s card=%s (on offer %s) might=%.2f max_hp=%.0f speed=%.1f weapons=%d/%d" % [_game.rules.rule,
+	print("[smoke] day_weapon=%s card=%s (on offer %s) might=%.2f max_hp=%.0f speed=%.1f weapons=%d/%d" % [_game.day_weapon,
 		_game.rules.card, ",".join(Rules.card_ids()), _game.player.might, _game.player.max_hp, _game.player.move_speed,
 		_game.player.weapons.size(), _game.upgrades.weapon_limit()])
 	print("[smoke] result=%s elapsed=%.1fs level=%d kills=%d upgrades=%d peak_enemies=%d hp=%.0f/%.0f" % [
@@ -674,12 +675,26 @@ func _report() -> int:
 		problems.append("no kills")
 	if _game.elapsed > 30.0 and _game.level < 2:
 		problems.append("never levelled up")
-	# 规则卡 and 今日规则 (0.4.5): a card from the day's three taken, the day's rule (or --rule's), and
-	# what they change in place.
+	# 规则卡 (0.4.5): a card from the day's three taken. 今日武器 (0.13.0): the day's (or --day-weapon's),
+	# carried since the start (it may have levelled up since; --all-weapons and --evolve hand out the
+	# rest anyway).
 	if Settings.overrides.get("card", "") != "none" and not Rules.card_ids().has(_game.rules.card):
 		problems.append("规则卡 %s isn't one of the day's %s" % [_game.rules.card, Rules.card_ids()])
-	if _game.rules.rule != Rules.rule_today():
-		problems.append("今日规则 %s, the day's is %s" % [_game.rules.rule, Rules.rule_today()])
+	if _game.day_weapon != Daily.weapon():
+		problems.append("今日武器 %s, the day's is %s" % [_game.day_weapon, Daily.weapon()])
+	if _game.day_weapon != "" and _game.player.get_weapon(_game.day_weapon) == null:
+		problems.append("今日武器 %s isn't carried" % _game.day_weapon)
+	if _game.day_weapon != "" and not Upgrades.shared_weapons().has(_game.day_weapon):
+		problems.append("今日武器 %s isn't a shared weapon" % _game.day_weapon)
+	# The day's weapon comes round once in every round of the shared weapons, never two days running.
+	var round_start := floori(Daily.today() / float(Upgrades.shared_weapons().size())) * Upgrades.shared_weapons().size()
+	var round_weapons := range(round_start, round_start + Upgrades.shared_weapons().size()).map(func(day: int) -> String: return Daily.weapon_for(day))
+	if round_weapons.any(func(id: String) -> bool: return round_weapons.count(id) > 1):
+		problems.append("a round of 今日武器 repeats one: %s" % [round_weapons])
+	for day in range(Daily.today() - 30, Daily.today() + 30):
+		if Daily.weapon_for(day) == Daily.weapon_for(day + 1):
+			problems.append("今日武器 %s two days running (day %d)" % [Daily.weapon_for(day), day])
+			break
 	if _game.player.weapons.size() > _game.upgrades.weapon_limit():
 		problems.append("%d weapons, %d allowed" % [_game.player.weapons.size(), _game.upgrades.weapon_limit()])
 	# The kill check above already covers the fresh run working after a restart.
@@ -766,7 +781,7 @@ func _report() -> int:
 		if Achievements.progress(id)[1] == 0:
 			problems.append("%s isn't counted across runs" % id)
 	# 快递, rooms and desks come on the clock (0.4.6): none laid at the start, each kind's first at
-	# its `first` and one more every `every` seconds of the run (the day's rule's; a test started
+	# its `first` and one more every `every` seconds of the run (0.4.5–0.12.1 the day's rule's; a test started
 	# late skips the ones before), and a parcel gone PARCEL_WAITS after landing, so never more about
 	# at once than that holds.
 	var objects := _game.map_objects
@@ -818,7 +833,7 @@ func _report() -> int:
 		if not TestMode.on and Jobs.open_jobs() != Jobs.OPEN:
 			problems.append("ten minutes and jobs open beyond Jobs.OPEN: %s" % [Jobs.open_jobs()])
 		# Every boss planned came (a run started later skipped the ones before).
-		var skipped := range(BossKits.SLOT_AT.size()).filter(func(order: int) -> bool: return _game.rules.boss_time(order) < _from_minute * 60.0).size()
+		var skipped := range(BossKits.SLOT_AT.size()).filter(func(order: int) -> bool: return Spawner.boss_time(order) < _from_minute * 60.0).size()
 		if _game.telemetry._bosses_seen < BossKits.SLOT_AT.size() - skipped:
 			problems.append("only %d bosses in ten minutes" % _game.telemetry._bosses_seen)
 	print("[smoke] score %d: %d down, %d bosses seen, %d still up" % [_game.score, _game.kills, _game.telemetry._bosses_seen, _game.enemies.size()])
@@ -856,13 +871,13 @@ func _report() -> int:
 	var weathers := Maps.weathers().map(func(weather: Dictionary) -> String: return weather["id"])
 	if not weathers.has(_game.spawner.weather["id"]):
 		problems.append("weather %s isn't any map's" % _game.spawner.weather["id"])
-	# The run's bosses (0.8.9): one every 2 minutes at the day's rule's times (老板视察) while the run
+	# The run's bosses (0.8.9): one every 2 minutes (Spawner.boss_time) while the run
 	# lasts, to MAX_SECONDS (0.12.0), singles but for the 8:00 one (0.11.0) and those in 加班, each as
 	# strong as its place (BossKits.strength; 加班's as the 8:00 one), none twice in the ten minutes,
 	# never the same as the last of its kind, no two singles in a row of the same attack kind.
 	var planned: Array = _game.spawner._events.filter(func(event: Dictionary) -> bool: return event["kind"] == "elite")
 	var order_text := PackedStringArray()
-	if _game.rules.boss_time(planned.size()) < Game.MAX_SECONDS or _game.rules.boss_time(planned.size() - 1) >= Game.MAX_SECONDS:
+	if Spawner.boss_time(planned.size()) < Game.MAX_SECONDS or Spawner.boss_time(planned.size() - 1) >= Game.MAX_SECONDS:
 		problems.append("%d bosses planned to %.0f s" % [planned.size(), Game.MAX_SECONDS])
 	var last_single := ""
 	var last_double := ""
@@ -870,8 +885,8 @@ func _report() -> int:
 		var event: Dictionary = planned[order]
 		var in_overtime: bool = event["at"] >= Game.SHIFT_SECONDS
 		order_text.append(event["type"])
-		if not is_equal_approx(event["at"], _game.rules.boss_time(order)):
-			problems.append("boss %d at %.0f s, not %.0f" % [order, event["at"], _game.rules.boss_time(order)])
+		if not is_equal_approx(event["at"], Spawner.boss_time(order)):
+			problems.append("boss %d at %.0f s, not %.0f" % [order, event["at"], Spawner.boss_time(order)])
 		if BossKits.is_double(event["type"]) != (order == BossKits.DOUBLE_ORDER or in_overtime):
 			problems.append("boss %d (%s) is the wrong kind" % [order, event["type"]])
 		if event.get("stats", {}) != BossKits.strength(order, in_overtime) or event.get("extra", false) != in_overtime:
