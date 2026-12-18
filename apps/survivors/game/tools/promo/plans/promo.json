@@ -1,0 +1,45 @@
+{
+  "_about": "通用宣传片，约 16 秒：开局升级、怪潮、boss、技能清屏、加班收尾，片尾网址。镜头长度按 battle.ogg 的 120 拍算（一拍 0.5 秒），剪辑点落在拍子上。字段见 tools/promo/README.md。",
+  "options": {
+    "shape": "portrait",
+    "lang": "zh,en",
+    "music": "assets/audio/music/battle.ogg",
+    "music_start": 24,
+    "bpm": 120
+  },
+  "text": {
+    "zh": {"title": "大厂幸存者", "tagline": "打工人的割草游戏", "cta": "浏览器打开就能玩", "url": "survivors.lab115.com"},
+    "en": {"title": "Tech Survivors", "tagline": "Survive a day at Big Tech", "cta": "Play free in your browser", "url": "survivors.lab115.com"}
+  },
+  "takes": [
+    {
+      "name": "start", "job": "coder", "from": 1, "beats": 6,
+      "weapons": {"email": 2, "keyboard": 1},
+      "level_up_at": 1.5, "cards_for": 1.1,
+      "caption": {"zh": "上班就是打怪升级", "en": "Office life, but make it a fight"}, "caption_out": 1.4
+    },
+    {
+      "name": "swarm", "job": "pm", "from": 7, "beats": 5,
+      "weapons": {"keyboard": 4, "cloud": 3, "meeting_room": 3, "pen": 3},
+      "caption": {"zh": "bug、会议、周报\n一波接一波", "en": "Bugs, meetings, reports.\nNonstop."}
+    },
+    {
+      "name": "boss", "job": "coder", "from": 5, "beats": 7,
+      "weapons": {"keyboard": 2, "cloud": 2, "drone": 2},
+      "boss": "deadline", "boss_at": -0.35, "beat_at": 2.6,
+      "caption": {"zh": "小组长亲自来催", "en": "Here comes the team lead"}
+    },
+    {
+      "name": "skill", "job": "designer", "from": 9, "beats": 5,
+      "weapons": {"email": 3, "screensaver": 2, "wifi": 3, "drone": 2},
+      "skill_at": -0.8,
+      "caption": {"zh": "攒满技能，一键清屏", "en": "Charge up. Clear the floor."}
+    },
+    {
+      "name": "finale", "job": "coder", "from": 13, "beats": 6,
+      "weapons": {"screensaver": 5, "copy": 5, "cloud": 5, "drone": 5, "email": 5},
+      "skill_at": 1.0,
+      "caption": {"zh": "撑过 10 分钟？\n还得加班", "en": "Made it to 10:00?\nNow it's overtime."}
+    }
+  ]
+}
