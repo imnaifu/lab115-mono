@@ -518,10 +518,12 @@ export default function usePopup(lang) {
     let failed = 0;
     const failedKeys = new Set();
     const failReasons = []; // per failed file, see fail_reason below
-    // Which video file we got: the original upload or the web player's stream
-    // ("stream"; it was "watermarked" up to 1.4.2, though that stream turned
-    // out to carry no watermark — only a lower resolution).
+    // Which video file we got: the original upload or a stream re-encode
+    // ("stream"; it was "watermarked" up to 1.4.2). Whether a stream carries
+    // the site's watermark depends on the variant (see rankVideoVariants), so
+    // videoStream keeps which one it was.
     let videoSource = "none";
+    let videoStream = "";
     async function runJob(job) {
       // Route through the background worker, which forces the target path via
       // onDeterminingFilename. Calling chrome.downloads.download with `filename`
@@ -538,6 +540,7 @@ export default function usePopup(lang) {
         if (resp?.errors?.length) errors = resp.errors;
         if (started && job.kind === "video") {
           videoSource = resp.index < post.video.originalCount ? "original" : "stream";
+          videoStream = post.video.streams?.[resp.index] ?? "";
         }
       } catch {
         // background unreachable — skip this job
@@ -578,6 +581,13 @@ export default function usePopup(lang) {
       files: jobs.length,
       failed,
       video_source: videoSource,
+      // The stream variant a stream download came from, e.g. "fhd_268" or the
+      // watermarked "WEB_259", to see how often a clean one exists. It's the
+      // site's own label: kept to letters, digits and _ so nothing else can
+      // ride along.
+      ...(videoSource === "stream"
+        ? { video_stream: videoStream.replace(/[^A-Za-z0-9_]/g, "").slice(0, 40) || "unknown" }
+        : {}),
       // Error log: the kind of file and the code each address tried ended with,
       // e.g. "image:SERVER_FAILED>SERVER_FAILED>SERVER_FORBIDDEN". Codes only,
       // never an address or a name. Repeats are counted as `failed` already;

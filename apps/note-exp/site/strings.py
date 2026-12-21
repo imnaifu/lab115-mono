@@ -1,5 +1,6 @@
 # Every word on rednote.lab115.com, one dict per language; build.py turns them
-# into pages. Feature claims follow DESC*.md and were checked against src/.
+# into pages. Feature claims follow the store descriptions
+# (branding/v2/out/<lang>/DESC.md) and were checked against src/.
 # The privacy policy is the URL given to the Chrome Web Store: when the
 # extension's permissions, storage or network behaviour change, update every
 # language's "privacy" block (English is the authoritative version).

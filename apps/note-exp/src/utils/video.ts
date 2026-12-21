@@ -9,16 +9,20 @@
 
 export interface VideoInfo {
   // The directly playable/downloadable .mp4 URL — the original upload (built
-  // from consumer.origin_video_key) when available, otherwise the web
-  // player's stream master_url.
+  // from consumer.origin_video_key) when available, otherwise the best stream
+  // variant's master_url (see rankVideoVariants).
   url: string;
   // Fallback URLs tried in order when the primary url fails to download:
-  // remaining original-upload CDN mirrors first, then the web player's stream
-  // URLs (master_url + backup_urls) as a last resort.
+  // remaining original-upload CDN mirrors first, then each stream variant's
+  // URLs (master_url + backup_urls), best variant first.
   backupUrls: string[];
   // How many of [url, ...backupUrls] are original uploads (they come first),
   // so a download can tell which kind it ended up with.
   originalCount: number;
+  // For each of [url, ...backupUrls], the stream variant it belongs to (its
+  // stream_desc, e.g. "fhd_268"), or "" for an original-upload URL; so a
+  // download can tell which variant it ended up with.
+  streams: string[];
   duration: string; // "mm:ss"
   size: string; // human-readable, e.g. "38.2 MB"
   resolution: string; // "WIDTHxHEIGHT"
@@ -152,31 +156,79 @@ function firstVariantWithUrl(variants: any): any | null {
   return variants.find((entry: any) => entry?.master_url) ?? null;
 }
 
-/**
- * Walks codecs in preference order and returns the first stream variant with
- * a master_url, or null. Shared by note videos and Live Photo clips, which use
- * the same { <codec>: [{ master_url, backup_urls, ... }] } stream shape.
- */
-function pickStreamVariant(stream: any): any | null {
-  if (!stream || typeof stream !== "object") return null;
+/** A stream object's codec keys in preference order. */
+function orderedStreamKeys(stream: any): string[] {
   // Named codecs first, then any other key. Since Nov 2026 both note videos and
   // Live Photos key their variants with opaque names (EF4–EF7), which the SSR
   // camel→snake conversion turns into "_e_f4"; sorting keeps EF4 ahead of EF5.
-  const keys = [
+  return [
     ...STREAM_CODEC_PREFERENCE,
     ...Object.keys(stream)
       .sort()
       .filter((key) => !STREAM_CODEC_PREFERENCE.includes(key)),
   ];
-  const candidates = keys
+}
+
+/**
+ * Walks codecs in preference order and returns the first stream variant with
+ * a master_url, or null. Used for Live Photo clips; note videos weigh every
+ * variant instead (rankVideoVariants). Both use the same
+ * { <codec>: [{ master_url, backup_urls, ... }] } stream shape.
+ */
+function pickStreamVariant(stream: any): any | null {
+  if (!stream || typeof stream !== "object") return null;
+  const candidates = orderedStreamKeys(stream)
     .map((key) => firstVariantWithUrl(stream[key]))
     .filter(Boolean);
-  // Some note-video variants are video-only fragments for the web player,
-  // which fetches audio separately (EF5 "WEB_720P_3117": .m4s, empty
-  // audio_codec), so taking the first candidate blindly could save a silent
-  // clip. Prefer one that carries audio (EF4 "hd_258": .mp4 + aac); fall back
-  // to the first when none reports audio, e.g. Live Photo clips.
+  // Prefer a variant that carries audio; fall back to the first when none
+  // reports audio, as Live Photo clips usually don't.
   return candidates.find(hasAudio) ?? candidates[0] ?? null;
+}
+
+// stream_desc of the web player's own renditions ("WEB_259", "WEB_720P_3117",
+// "WEB_258_skip"). On the xiaohongshu.com note checked on 2026-12-18, WEB_259
+// (720p) carried the site's moving watermark (logo + author name) while
+// fhd_268 in the same list was a clean 1080p .mp4 with audio. Only one note
+// was checked, so this only ranks a WEB_ stream last, it doesn't drop it: a
+// watermarked video still beats no video.
+const WEB_PLAYER_STREAM = /^web_/i;
+
+/**
+ * Every downloadable note-video stream variant, best first.
+ * When any variant has an audio track, only those compete: the web player
+ * also lists video-only fragments it pairs with a separate audio stream (EF5
+ * "WEB_720P_3117": .m4s, no audio_codec), which would save a silent clip. When
+ * none reports audio, the first variant is kept alone, as before.
+ * Order: not a web-player stream (WEB_PLAYER_STREAM) first, then codec
+ * preference (orderedStreamKeys), then the larger picture, then the higher
+ * bitrate. The site lists variants in no useful order (WEB_259 at 720p comes
+ * before fhd_268 at 1080p), so taking the first per codec, as up to 1.6.6,
+ * saved the watermarked one.
+ */
+function rankVideoVariants(stream: any): any[] {
+  if (!stream || typeof stream !== "object") return [];
+  const all = orderedStreamKeys(stream).flatMap((key, keyRank) =>
+    (Array.isArray(stream[key]) ? stream[key] : [])
+      .filter((variant: any) => variant?.master_url)
+      .map((variant: any) => ({ variant, keyRank })),
+  );
+  const withAudio = all.filter(({ variant }) => hasAudio(variant));
+  const pool = withAudio.length ? withAudio : all.slice(0, 1);
+  const isWebStream = (variant: any) =>
+    WEB_PLAYER_STREAM.test(String(variant.stream_desc ?? ""));
+  const pixels = (variant: any) =>
+    (Number(variant.width) || 0) * (Number(variant.height) || 0);
+  const bitrate = (variant: any) =>
+    Number(variant.avg_bitrate ?? variant.video_bitrate) || 0;
+  return pool
+    .sort(
+      (a, b) =>
+        Number(isWebStream(a.variant)) - Number(isWebStream(b.variant)) ||
+        a.keyRank - b.keyRank ||
+        pixels(b.variant) - pixels(a.variant) ||
+        bitrate(b.variant) - bitrate(a.variant),
+    )
+    .map(({ variant }) => variant);
 }
 
 /** Whether a stream variant reports an audio track. */
@@ -194,29 +246,39 @@ function variantUrls(variant: any): string[] {
   ];
 }
 
-/** Picks the best video stream variant across codecs, or null if none. */
+/** The original upload and the ranked stream variants of a note's video, or null if none. */
 function pickVideoInfo(note: any): VideoInfo | null {
-  const variant = pickStreamVariant(note.video?.media?.stream);
+  const variants = rankVideoVariants(note.video?.media?.stream);
+  const variant = variants[0];
   if (!variant) return null;
 
-  // The stream variants are the web player's re-encodes, capped at its
-  // resolution (720p on the xiaohongshu.com post checked in Nov 2026, with no
-  // watermark), while consumer.origin_video_key addresses the original upload
-  // on the sns-video CDNs. Prefer the original and keep the stream URLs as
-  // fallbacks so downloads still succeed if the key is missing (xiaohongshu.com
-  // served no `consumer` in Nov 2026, neither in feed responses nor in the SSR
-  // state; rednote.com did) or those CDNs reject the request.
+  // The stream variants are re-encodes, and some of them (the web player's
+  // WEB_ ones) carry the site's watermark, while consumer.origin_video_key
+  // addresses the original upload on the sns-video CDNs. Prefer the original
+  // and keep the stream URLs as fallbacks so downloads still succeed if the
+  // key is missing (xiaohongshu.com served no `consumer` in Nov 2026, neither
+  // in feed responses nor in the SSR state, and still didn't on 2026-12-18;
+  // rednote.com did) or those CDNs reject the request.
   const originVideoKey = note.video?.consumer?.origin_video_key;
   const originalUrls = originVideoKey
     ? NO_WATERMARK_CDN_HOSTS.map((host) => `${host}/${originVideoKey}`)
     : [];
-  const streamUrls = variantUrls(variant);
-  const [primaryUrl, ...fallbackUrls] = [...originalUrls, ...streamUrls];
+  const streamCandidates = variants.flatMap((entry) =>
+    variantUrls(entry).map((url) => ({ url, stream: String(entry.stream_desc ?? "") })),
+  );
+  const [primaryUrl, ...fallbackUrls] = [
+    ...originalUrls,
+    ...streamCandidates.map((candidate) => candidate.url),
+  ];
 
   return {
     url: primaryUrl,
     backupUrls: fallbackUrls,
     originalCount: originalUrls.length,
+    streams: [
+      ...originalUrls.map(() => ""),
+      ...streamCandidates.map((candidate) => candidate.stream),
+    ],
     duration: formatDuration(variant.duration ?? variant.video_duration ?? 0),
     // Size/resolution metadata only exists on the stream variant; the original
     // file's size differs from the stream encode's.

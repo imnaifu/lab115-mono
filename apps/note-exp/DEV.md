@@ -116,7 +116,7 @@ npm run build
    ```bash
    npm run package
    ```
-   一步完成生产构建 + 打包,产出 `rednote-exporter-v<version>.zip`(`manifest.json`
+   一步完成生产构建 + 打包,产出 `releases/rednote-exporter-v<version>.zip`(`manifest.json`
    在压缩包根目录、已排除 `.DS_Store`)。版本号自动取自 `manifest.json`。
    > 所有 `*.zip` 已在 `.gitignore` 中,不会被提交。
 3. **上传**:登录 [Chrome Web Store 开发者后台](https://chrome.google.com/webstore/devconsole/),

@@ -2,7 +2,7 @@
  * Send the packaged zip to Microsoft Edge Add-ons (the same zip the Chrome Web
  * Store gets, made by `npm run package`).
  *
- * Usage: npm run edge:upload     upload rednote-exporter-v<version>.zip as the draft
+ * Usage: npm run edge:upload     upload releases/rednote-exporter-v<version>.zip as the draft
  *        npm run edge:publish    submit the draft for review
  *
  * Two steps on purpose: an upload only replaces the draft, while a publish
@@ -77,15 +77,15 @@ function report(step, operation) {
 
 async function upload() {
   const { version } = JSON.parse(readFileSync("manifest.json", "utf8"));
-  const zipName = `rednote-exporter-v${version}.zip`;
+  const zipPath = `releases/rednote-exporter-v${version}.zip`;
   const operationId = await startOperation(`${productUrl}/submissions/draft/package`, {
     method: "POST",
     headers: { "Content-Type": "application/zip" },
-    body: readFileSync(zipName),
+    body: readFileSync(zipPath),
   });
-  console.log(`Uploading ${zipName}, operation ${operationId}`);
+  console.log(`Uploading ${zipPath}, operation ${operationId}`);
   report("Upload", await waitForOperation(`${productUrl}/submissions/draft/package/operations/${operationId}`));
-  console.log(`\n✓ ${zipName} is the draft on Edge Add-ons. Not submitted: run "npm run edge:publish" for that.`);
+  console.log(`\n✓ ${zipPath} is the draft on Edge Add-ons. Not submitted: run "npm run edge:publish" for that.`);
 }
 
 async function publish() {
