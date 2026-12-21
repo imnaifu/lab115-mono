@@ -87,6 +87,24 @@ function nowStamp() {
 // How many files of one post are requested at the same time.
 const DOWNLOADS_AT_ONCE = 4;
 
+/**
+ * Why a download request never got the background worker's answer, as a code
+ * for fail_reason. Up to 1.6.7 all of these were one "NO_BACKGROUND", which hid
+ * the cause. Chrome's messages are fixed phrases; only the code is sent.
+ */
+function lostReplyCode(error) {
+  const message = String(error?.message ?? error ?? "");
+  // The worker was stopped while the request waited for its async answer: the
+  // requests in flight (up to DOWNLOADS_AT_ONCE) all fail together, and the
+  // files they had started still arrive, outside the post's folder.
+  if (/message (channel|port) closed/i.test(message)) return "CHANNEL_CLOSED";
+  // No worker took the message at all.
+  if (/receiving end does not exist|could not establish connection/i.test(message)) {
+    return "NO_RECEIVER";
+  }
+  return "SEND_FAILED";
+}
+
 function getActiveTab() {
   return chrome.tabs
     .query({ active: true, currentWindow: true })
@@ -516,6 +534,7 @@ export default function usePopup(lang) {
 
     let done = 0;
     let failed = 0;
+    let replyLost = 0; // files whose request got no answer from the background
     const failedKeys = new Set();
     const failReasons = []; // per failed file, see fail_reason below
     // Which video file we got: the original upload or a stream re-encode
@@ -530,21 +549,35 @@ export default function usePopup(lang) {
       // directly here is unreliable: the CDN's Content-Disposition overrides it,
       // dropping the folder and renaming the files.
       let started = false;
-      let errors = ["NO_BACKGROUND"]; // stays if the background can't be reached
+      let errors = [];
+      let lost = false; // no answer came back from the background
       try {
         const resp = await chrome.runtime.sendMessage({
           action: "downloadResource",
           candidates: job.candidates,
         });
         started = !!resp?.ok;
-        if (resp?.errors?.length) errors = resp.errors;
+        if (resp?.errors?.length) {
+          errors = resp.errors;
+        } else if (!resp) {
+          // Resolved with nothing: no listener answered.
+          errors = ["NO_RESPONSE"];
+          lost = true;
+        } else if (!started) {
+          // Answered, but had no address to try: the background reports one
+          // error per address it tried.
+          errors = ["NO_CANDIDATES"];
+        }
         if (started && job.kind === "video") {
           videoSource = resp.index < post.video.originalCount ? "original" : "stream";
           videoStream = post.video.streams?.[resp.index] ?? "";
         }
-      } catch {
-        // background unreachable — skip this job
+      } catch (error) {
+        // Background unreachable or stopped midway: skip this job.
+        errors = [lostReplyCode(error)];
+        lost = true;
       }
+      if (lost) replyLost += 1;
       // "Started" means its first bytes arrived (see startDownload). A
       // connection lost halfway still counts; Chrome's own list shows that.
       if (!started) {
@@ -593,6 +626,10 @@ export default function usePopup(lang) {
       // never an address or a name. Repeats are counted as `failed` already;
       // cut to what Umami stores for a text value.
       ...(failed ? { fail_reason: [...new Set(failReasons)].join(",").slice(0, 500) } : {}),
+      // How many of `failed` never got the background's answer (CHANNEL_CLOSED,
+      // NO_RECEIVER, NO_RESPONSE, SEND_FAILED). fail_reason lists each code
+      // once, so it can't tell how many files each one hit.
+      ...(replyLost ? { reply_lost: replyLost } : {}),
     });
     // Only a complete download counts as the extension having worked: asking
     // for a rating right after files went missing is asking for a bad one.

@@ -152,8 +152,8 @@ chrome.runtime.onMessage.addListener((request, _sender, sendResponse) => {
 // (stats.lab115.com), so we can see which features people actually use. The
 // privacy policy (site/strings.py, "privacy") lists every event and field; keep
 // it in step with this file and with the popup's track() calls. Not listed
-// there on purpose, being error logs that hold only codes: download's
-// `fail_reason` and the `error` event (see "Error log" below).
+// there on purpose, being error logs that hold only codes or counts: download's
+// `fail_reason` and `reply_lost`, and the `error` event (see "Error log" below).
 // Never send note ids, links, titles, authors, search words or file names.
 //
 // The endpoint answers CORS for any origin, so no host permission is needed —
