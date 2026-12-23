@@ -8,6 +8,8 @@ extends RefCounted
 
 const LANGUAGES := ["zh", "en"]
 
+## The game's name, as its key in EN.
+const GAME_NAME := "大厂幸存者"
 const EN := {
 	# Title and HUD
 	"大厂幸存者": "Tech Survivors",
@@ -1917,8 +1919,10 @@ static func current() -> String:
 ## Switches the language without saving it (the smoke test uses this directly).
 static func apply(code: String) -> void:
 	TranslationServer.set_locale(code)
-	# On the web this is the tab title.
-	DisplayServer.window_set_title(CjkBreaks.strip(TranslationServer.translate("大厂幸存者")))
+	# On the web this is the tab title. Set on the root window, which translates it itself: given
+	# straight to DisplayServer, it was overwritten a moment later with the window's own title,
+	# config/name, the old name kept for the saves' sake (0.13.1).
+	(Engine.get_main_loop() as SceneTree).root.title = GAME_NAME
 	# Mirrored for the loading page (web/loading.js), which shows the name before the game, and
 	# its saved settings, can be read.
 	if OS.has_feature("web"):

@@ -25,8 +25,8 @@ extends RefCounted
 ## breaks Chinese by its own rules, better than this does. --cjk-breaks turns it on there, to see
 ## that nothing shows or breaks with the marks in.
 ##
-## Text that leaves the game for somewhere a mark would be in the way (the clipboard, the tab's
-## title) goes through strip().
+## Text that leaves the game for somewhere a mark would be in the way (the clipboard) goes through
+## strip(); the game's name, the tab's title, gets no marks at all.
 
 const MARK := "\u200b"
 const NO_LINE_START := "，。、；：！？）」』】》〉…—·％%,.;:!?)]}～"
@@ -50,6 +50,10 @@ static func setup(sources: Array) -> void:
 	var chinese := Translation.new()
 	chinese.locale = "zh"
 	for source: String in sources:
+		# The name is the window's title too, which the engine translates itself, so strip() can't
+		# reach it; it never needs to wrap.
+		if source == Lang.GAME_NAME:
+			continue
 		var marked := mark(source)
 		# One with nowhere to break (a word, a number's format) needs no entry.
 		if marked != source:
