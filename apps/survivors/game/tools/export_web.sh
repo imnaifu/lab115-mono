@@ -86,12 +86,8 @@ config["fileSizes"][f"{engine}.wasm"] = config["fileSizes"].pop("index.wasm")
 html = html[:match.start(1)] + json.dumps(config, separators=(",", ":")) + html[match.end(1):]
 html, loaders = re.subn(r'<script src="index\.js"></script>', f'<script src="{engine}.js"></script>', html)
 assert loaders == 1, "no index.js script tag in the exported page"
-# The page's <title> is project.godot's config/name, which stays 硅谷幸存者 since 0.7.0: Godot keeps
-# user:// (settings, progress, the cloud save's device id) in a folder named after it, the web
-# build's IndexedDB too, so renaming it would lose every player's save. The game is 大厂幸存者
-# (Tech Survivors) to players, and link previews (WeChat reads the title) should say so.
-html, titles = re.subn(r"<title>[^<]*</title>", "<title>大厂幸存者</title>", html, count=1)
-assert titles == 1, "no <title> in the exported page"
+# Link previews (WeChat) read the page's <title>, which is project.godot's config/name.
+assert "<title>大厂幸存者</title>" in html, "the exported page's <title> isn't the game's name"
 page.write_text(html, encoding="utf-8")
 print(f"game package: {pack}, engine: {engine}")
 PY

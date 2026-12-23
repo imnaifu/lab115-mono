@@ -1,6 +1,6 @@
 # survivors
 
-大厂幸存者（Tech Survivors，`0.7.0` 起；`0.4.2`–`0.6.x` 和 `.18` 以前叫「硅谷幸存者」Silicon Valley Survivors，`.19`–`0.4.1` 叫「大厂幸存者」Big Tech Survivors；`project.godot` 的 `config/name` 一直是「硅谷幸存者」，存档目录按它定，别改）—— Godot 4 做的割草类 roguelike（Vampire Survivors 风）。武器全自动攻击，你只管走位、捡经验、升级三选一，躲开 Bug、会议和 Deadline，比打怪拿的分：一局 10 分钟，到点不结束、进入难得多的加班，打到倒下为止（`0.12.0` 起；`0.11.0` 到 10 分钟就结束，`0.4.1`–`0.10.11` 没有时限、比撑多久）。中英双语，电脑和手机（触屏摇杆）都能玩。
+大厂幸存者（Tech Survivors，`0.7.0` 起；`0.4.2`–`0.6.x` 和 `.18` 以前叫「硅谷幸存者」Silicon Valley Survivors，`.19`–`0.4.1` 叫「大厂幸存者」Big Tech Survivors；`project.godot` 的 `config/name` 从 `0.13.2` 起也是「大厂幸存者」，存档目录按它定，再改名会让玩家的本地存档找不到）—— Godot 4 做的割草类 roguelike（Vampire Survivors 风）。武器全自动攻击，你只管走位、捡经验、升级三选一，躲开 Bug、会议和 Deadline，比打怪拿的分：一局 10 分钟，到点不结束、进入难得多的加班，打到倒下为止（`0.12.0` 起；`0.11.0` 到 10 分钟就结束，`0.4.1`–`0.10.11` 没有时限、比撑多久）。中英双语，电脑和手机（触屏摇杆）都能玩。
 
 线上：<https://survivors.lab115.com>。这个目录是游戏的 Godot 工程；上一级 `apps/survivors/` 的 Dockerfile 在部署时从这里导出 Web 版并用 nginx 提供（见那里的 README）。
 

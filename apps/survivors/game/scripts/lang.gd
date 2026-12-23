@@ -1919,9 +1919,8 @@ static func current() -> String:
 ## Switches the language without saving it (the smoke test uses this directly).
 static func apply(code: String) -> void:
 	TranslationServer.set_locale(code)
-	# On the web this is the tab title. Set on the root window, which translates it itself: given
-	# straight to DisplayServer, it was overwritten a moment later with the window's own title,
-	# config/name, the old name kept for the saves' sake (0.13.1).
+	# On the web this is the tab title. Set on the root window, which translates it itself: a title
+	# given straight to DisplayServer is overwritten a moment later with the window's own (0.13.1).
 	(Engine.get_main_loop() as SceneTree).root.title = GAME_NAME
 	# Mirrored for the loading page (web/loading.js), which shows the name before the game, and
 	# its saved settings, can be read.

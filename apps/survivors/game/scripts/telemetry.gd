@@ -150,7 +150,7 @@ extends RefCounted
 ## same build as 99, renamed, so data marked 99 and 0.0.1 play alike; the bare numbers (64-99) and
 ## dated ones before came first. A small change bumps the last number, a big one the middle one
 ## (the user: 小改动加小的，大改动加中的).
-const VERSION := "0.13.1"
+const VERSION := "0.13.2"
 const TIMELINE_SECONDS := 30.0
 ## run_end's `fps_timeline` (0.5.12): the frames per second in each stretch this long of the run.
 const FPS_WINDOW_SECONDS := 30.0
