@@ -41,10 +41,6 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
       {STARS.map(({ x, y, r }, i) => <circle key={i} cx={x} cy={y} r={r} fill="#efe5f3" />)}
       {[...lanes.values()].sort((a, b) => a.ships - b.ships).map(({ from, to, ships }) => <path key={`${from} ${to}`} d={pathOf(at(from), at(to))} fill="none" stroke={LANES[laneOf(ships)]} strokeWidth={1.1 + laneOf(ships) * 0.4} />)}
       {mine.flight && <><path className="ahead" d={pathOf(at(mine.flight.from), home)} /><path d={pathOf(at(mine.flight.from), home, doneOf(mine.flight))} fill="none" stroke="#efe5f3" strokeWidth="4" /></>}
-      {traffic.map((flight, i) => {
-        const { x, y, angle } = routePoint(at(flight.from), at(flight.to), doneOf(flight));
-        return <g key={i} pointerEvents="none" transform={`translate(${x} ${y}) rotate(${angle}) scale(.16) translate(-48 -32)`}><ShipArt look={flight.look} /></g>;
-      })}
       {planets.map((planet) => {
         const scale = scaleOf(planet);
         const pirates = state.pirates?.planet === planet.id;
