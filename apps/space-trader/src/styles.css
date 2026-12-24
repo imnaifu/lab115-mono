@@ -27,17 +27,21 @@ small { font-size: 12px; font-weight: 600; }
 .purse { display: flex; align-items: center; gap: 7px; font-weight: 800; font-size: 15px; background: #ffffff1a; border-radius: 99px; padding: 5px 13px 5px 6px; }
 .purse i { width: 20px; height: 20px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #ffeaa6, var(--brand) 55%, var(--brand-deep)); box-shadow: inset 0 0 0 2px #ffffff40; }
 
-.settings { margin-top: 22px; }
-.settings h2 { font-size: 16px; margin-bottom: 8px; }
-.settings > div { background: var(--panel); border-radius: 18px; padding: 14px 16px; }
-.settings .seg { margin: 6px 0 8px; }
-.settings .switch { border-top: 1px solid var(--hair); }
-.settings .switch + p { border-top: 1px solid var(--hair); padding-top: 10px; }
-.switch { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; font-weight: 700; }
+.corner { display: flex; align-items: center; gap: 6px; margin-right: -8px; }
+.gear { width: 44px; height: 44px; margin: -4px 0; display: grid; place-items: center; }
+.gear svg { width: 23px; height: 23px; fill: none; stroke: #cfc8ff; stroke-width: 2; stroke-linecap: round; }
+.settings { width: min(340px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 24px; background: var(--panel); color: var(--ink); text-align: left; }
+.settings::backdrop { background: #070516c4; }
+.settings > div { padding: 20px 18px 18px; }
+.settings h2 { font-size: 19px; margin-bottom: 12px; }
+.settings .seg { margin: 6px 0 16px; }
+
+.switch { display: flex; justify-content: space-between; align-items: center; width: 100%; min-height: 48px; font-weight: 700; border-top: 1px solid var(--hair); }
 .switch i { width: 46px; height: 28px; border-radius: 99px; background: #ffffff24; padding: 3px; }
 .switch i::after { content: ''; display: block; width: 22px; height: 22px; border-radius: 50%; background: #fff; transition: transform .15s; }
 .switch[aria-checked='true'] i { background: var(--brand); }
 .switch[aria-checked='true'] i::after { transform: translateX(18px); }
+.switch + p { border-top: 1px solid var(--hair); padding-top: 12px; }
 
 .news { display: grid; grid-template-columns: auto 1fr auto; gap: 9px; align-items: center; min-height: 40px; margin: 0 14px; border-radius: 14px; background: #ffffff17; padding: 6px 12px; text-align: left; font-size: 13px; position: relative; z-index: 1; }
 .news small { color: var(--muted); }

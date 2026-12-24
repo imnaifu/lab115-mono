@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import {
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, Refused, sell, setAutoSell, settle, stateFor, takeRelief, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { BUILD, buildCost, costOf, flightCost, purseOf, pirateRisk, seeded, stormRisk, dangerOf, slotsOf, HOLDS, GOODS, travelHours, planetOf, piratesAt } from '../src/rules.ts';
+import { costOf, flightCost, purseOf, pirateRisk, seeded, stormRisk, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt } from '../src/rules.ts';
 import { ensureSeason, seasonEnd, tick } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://trader:trader-dev@127.0.0.1:55442/trader';
@@ -165,7 +165,6 @@ test('upgrades, one ship each, and the way back from broke', async () => {
   const ship = (await stateFor(pool, at(5), player)).ships[0].id;
   await upgrade(pool, at(5), player, ship, 'hold');
   await refuses('bad_part', upgrade(pool, at(5), player, ship, 'cash = 9, hold'));
-  await refuses('price_moved', upgrade(pool, at(5), player, ship, 'hold', 500));
   await refuses('not_broke', takeRelief(pool, at(5), player));
   await assert.rejects(pool.query('INSERT INTO ships (player_id, season_id, planet) SELECT player_id, season_id, planet FROM ships WHERE id = $1', [ship]), /ships_by_owner/);
   await pool.query('UPDATE entries SET cash = 100 WHERE player_id = $1', [player.id]);
@@ -268,10 +267,11 @@ test('money only changes hands: what a player pays or gets, the planet gets or p
     assert.notEqual(after, cash);
     near((await purse(hour, planet)) - funds, cash - after);
   };
-  const before = (await stateFor(pool, at(16), player)).prices[here];
+  const before = await stateFor(pool, at(16), player);
   await step(16, here, () => upgrade(pool, at(16), player, ship, 'hold'));
-  assert.ok((await stateFor(pool, at(16), player)).prices[here][BUILD.hold.good] > before[BUILD.hold.good], 'material leaves the stock');
-  assert.ok(buildCost('hold', 0, before[BUILD.hold.good], depthIn(season, here)) < 500);
+  const upgraded = await stateFor(pool, at(16), player);
+  assert.equal(before.me.cash - upgraded.me.cash, UPGRADE_COST.hold[0]);
+  assert.deepEqual(upgraded.prices[here], before.prices[here], 'an upgrade takes money, not goods');
   await step(16, here, () => depart(pool, at(16), player, { ship, to: there, buy: [{ good, qty: 20 }] }));
   await step(25, there, () => sell(pool, at(25), player, ship));
   await pool.query('UPDATE entries SET cash = 0 WHERE player_id = $1', [player.id]);

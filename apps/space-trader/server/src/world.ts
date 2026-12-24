@@ -8,8 +8,8 @@ import {
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  afterRot, BUILD, buildCost, costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputEffect, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RECIPES, RELIEF, robbedShare, SHIP_NAMES,
-  saleOf, slotsOf, STEP_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, type GoodId, type Part, type PlanetId, type Random,
+  afterRot, costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputEffect, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RECIPES, RELIEF, robbedShare, SHIP_NAMES,
+  saleOf, slotsOf, STEP_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, UPGRADE_COST, type GoodId, type Part, type PlanetId, type Random,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -174,9 +174,8 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
   // Spends on the ship only with twice the price in hand, so there is money left to trade with.
   for (;;) {
     const ships = await shipsOf(pool, bot.id, season);
-    const { prices } = await marketsOf(pool, turn);
     const offers = ships.filter((ship) => !ship.flying).flatMap((ship) => PARTS.filter((part) => ship[part] < LEVELS)
-      .map((part) => ({ price: buildCost(part, ship[part], prices[ship.planet][BUILD[part].good], depthIn(season, ship.planet)), worth: WORTH[part], buy: () => upgrade(pool, turn, bot, ship.id, part) })));
+      .map((part) => ({ price: UPGRADE_COST[part][ship[part]], worth: WORTH[part], buy: () => upgrade(pool, turn, bot, ship.id, part) })));
     const best = offers.sort((a, b) => a.price / a.worth - b.price / b.worth)[0];
     if (!best || (await cashNow()) < 2 * best.price) break;
     await best.buy();

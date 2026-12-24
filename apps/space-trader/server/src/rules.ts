@@ -29,8 +29,6 @@ export const GOODS: Record<GoodId, Good> = {
 };
 /** Each week trades this many of the four goods of every kind: twelve in all. */
 export const GOODS_PER_KIND = 3;
-/** Open every week: ships are built from these. */
-export const ALWAYS_OPEN: GoodId[] = ['iron', 'battery', 'part'];
 export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
 
 export const START_CASH = 500;
@@ -40,19 +38,13 @@ export const ENGINE_TIME = [1, 0.9, 0.8, 0.7];
 export const WEAPON_LOSS = [1, 0.65, 0.4, 0.2];
 export type Part = 'hold' | 'engine' | 'weapon';
 export const PARTS: Part[] = ['hold', 'engine', 'weapon'];
-/**
- * What each level takes: boxes of a good out of the planet's own stock, at its price of the moment, and
- * a fee for the work. So a planet where the material is cheap is the place to upgrade.
- */
-export const BUILD: Record<Part, { good: GoodId; qty: number[]; labour: number[] }> = {
-  hold: { good: 'iron', qty: [4, 16, 56], labour: [100, 400, 1200] },
-  engine: { good: 'part', qty: [1, 5, 15], labour: [190, 450, 1350] },
-  weapon: { good: 'battery', qty: [1, 4, 14], labour: [100, 300, 900] },
+/** What each level costs: the same on every planet, all week. */
+export const UPGRADE_COST: Record<Part, number[]> = {
+  hold: [300, 1200, 4000],
+  engine: [400, 1500, 4500],
+  weapon: [250, 900, 3000],
 };
 export const LEVELS = HOLDS.length - 1;
-/** `price` is the material's where the work is done. */
-export const buildCost = (what: Part, level: number, price: number, depth: number) =>
-  costOf(BUILD[what].good, price, BUILD[what].qty[level], depth) + BUILD[what].labour[level];
 /**
  * The newcomer's practice trip, on a map of its own with two fixed planets and fixed prices. It is
  * played on the page alone: spend `cash` on `qty` boxes, fly, sell, and keep exactly START_CASH.
@@ -453,7 +445,7 @@ export function createGalaxy(random: Random): Galaxy {
     const coef: Galaxy['coef'] = Object.fromEntries(planets.map((planet) => [planet.id, {} as Record<GoodId, number>]));
     const goods = (['daily', 'industry', 'tech', 'luxury'] as const).flatMap((kind) => {
       const mixed = shuffled(GOOD_IDS.filter((good) => GOODS[good].kind === kind), random);
-      const drawn = [...mixed.filter((good) => ALWAYS_OPEN.includes(good)), ...mixed.filter((good) => !ALWAYS_OPEN.includes(good))].slice(0, GOODS_PER_KIND);
+      const drawn = mixed.slice(0, GOODS_PER_KIND);
       return GOOD_IDS.filter((good) => drawn.includes(good));
     });
     for (const good of goods) {

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  afterRot, ALWAYS_OPEN, BUILD, buildCost, flightCost, fundsAfter, paysAt, purseOf, strengthOf, withFlight, costOf, createGalaxy, createNews, GOODS, HOLDS, maxQty, levelAfter, newsFlow, openingLuck, PLANET_TRADE, priceOf, inputEffect, RECIPES, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, dangerOf, pirateRisk, piratesAt, planetOf, travelHours, TUTORIAL,
+  afterRot, flightCost, fundsAfter, paysAt, purseOf, strengthOf, withFlight, costOf, createGalaxy, createNews, GOODS, HOLDS, maxQty, levelAfter, newsFlow, openingLuck, PLANET_TRADE, priceOf, inputEffect, RECIPES, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, dangerOf, pirateRisk, piratesAt, planetOf, travelHours, TUTORIAL, UPGRADE_COST,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -188,12 +188,11 @@ test('a poor planet pays less, never nothing, and splitting a sale changes nothi
   assert.ok(Math.abs(fundsAfter(0, 0, 12 * 3_600_000) - 0.5) < 1e-9);
 });
 
-test('material is open every week, and the flight is part of what cargo costs', () => {
-  for (let seed = 1; seed <= 40; seed++) assert.ok(ALWAYS_OPEN.every((good) => createGalaxy(seeded(seed)).goods.includes(good)));
+test('every upgrade costs more than the last, and the flight is part of what cargo costs', () => {
   assert.deepEqual([[0, 0], [3, 0], [0, 3], [3, 3]].map(([hold, engine]) => flightCost({ hold, engine })), [20, 120, 30, 180]);
   const loaded = withFlight([{ good: 'ice', qty: 7, cost: 100 }, { good: 'part', qty: 3, cost: 500 }, { good: 'chip', qty: 1, cost: 300 }], 41);
   assert.equal(loaded.reduce((sum, { cost }) => sum + cost, 0), 941);
-  for (const what of ['hold', 'engine', 'weapon'] as const) for (const level of BUILD[what].qty.keys()) assert.ok(buildCost(what, level, GOODS[BUILD[what].good].base * 0.8, 1000) < buildCost(what, level, GOODS[BUILD[what].good].base, 1000));
+  for (const costs of Object.values(UPGRADE_COST)) assert.ok(costs.length === HOLDS.length - 1 && costs.every((cost, i) => !i || cost > costs[i - 1]));
   assert.ok(strengthOf(0) === 0.6 && Math.abs(strengthOf(0.8) - 1) < 1e-9 && strengthOf(1e6) <= 1.5);
 });
 

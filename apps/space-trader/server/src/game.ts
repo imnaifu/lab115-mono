@@ -12,8 +12,8 @@ import type { Pool, PoolClient } from 'pg';
 import type { AutoSell, Board, History, Note, ShipView, State, Traffic } from './api-types.ts';
 import { transaction } from './db.ts';
 import {
-  afterRot, boxesLost, BUILD, costOf, crateChance, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
-  priceOf, purseOf, RELIEF, robbedShare, saleOf, sellAll, slotsOf, standardStock, START_CASH, stormRisk, strengthOf, suppliesAfter, travelHours, TROUBLE, withFlight,
+  afterRot, boxesLost, costOf, crateChance, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
+  priceOf, purseOf, RELIEF, robbedShare, saleOf, sellAll, slotsOf, standardStock, START_CASH, stormRisk, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, TROUBLE, withFlight,
   type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random,
 } from './rules.ts';
 
@@ -329,20 +329,7 @@ export async function setAutoSell(pool: Pool, turn: Turn, player: Player, shipId
   });
 }
 
-/** Pays a shipyard: material out of the planet's stock, and the work. */
-async function build(client: PoolClient, turn: Turn, player: Player, entry: Entry, planet: PlanetId, what: Part, level: number, maxCost: unknown): Promise<void> {
-  const depth = depthIn(turn.season, planet);
-  const { good, qty, labour } = BUILD[what];
-  const market = (await marketsAt(client, turn, planet, [good], true)).get(good)!;
-  if (qty[level] > market.level * standardStock(good, depth) * MOST_OF_STOCK) throw new Refused('short_stock');
-  const price = costOf(good, market.price, qty[level], depth) + labour[level];
-  if (typeof maxCost === 'number' && price > maxCost) throw new Refused('price_moved');
-  if (entry.cash < price) throw new Refused('no_money');
-  await moveStock(client, turn, planet, good, market.level, qty[level]);
-  await payPlanet(client, turn, planet, price);
-  await client.query('UPDATE entries SET cash = cash - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, price]);
-}
-export async function upgrade(pool: Pool, turn: Turn, player: Player, shipId: unknown, wanted: unknown, maxCost?: unknown): Promise<void> {
+export async function upgrade(pool: Pool, turn: Turn, player: Player, shipId: unknown, wanted: unknown): Promise<void> {
   const part = PARTS.find((candidate: Part) => candidate === wanted);
   if (!part) throw new Refused('bad_part');
   await transaction(pool, async (client) => {
@@ -350,7 +337,10 @@ export async function upgrade(pool: Pool, turn: Turn, player: Player, shipId: un
     const ship = pick(ships, shipId);
     if (ship.flying) throw new Refused('flying');
     if (ship[part] >= LEVELS) throw new Refused('max_level');
-    await build(client, turn, player, entry, ship.planet, part, ship[part], maxCost);
+    const price = UPGRADE_COST[part][ship[part]];
+    if (entry.cash < price) throw new Refused('no_money');
+    await payPlanet(client, turn, ship.planet, price);
+    await client.query('UPDATE entries SET cash = cash - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, price]);
     await client.query(`UPDATE ships SET ${part} = ${part} + 1 WHERE id = $1`, [ship.id]);
   });
 }

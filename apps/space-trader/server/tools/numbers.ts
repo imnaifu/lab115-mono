@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, GOODS_PER_KIND, HOLDS, INPUT_EFFECT, levelAfter, MOST_OF_STOCK, NEWS,
-  BUILD, buildCost, FLIGHT, flightCost, FUNDS, PIRATES, purseOf, perMinute, pirateRisk, PLANET_COUNT, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, saleOf, START_CASH, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, TUTORIAL, usualMake, usualNeed, WEAPON_LOSS, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part,
+  FLIGHT, flightCost, FUNDS, PIRATES, purseOf, perMinute, pirateRisk, PLANET_COUNT, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, TUTORIAL, usualMake, usualNeed, WEAPON_LOSS, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOTS_PER_PLANET } from '../src/world.ts';
 
@@ -21,7 +21,7 @@ const names = (goods: GoodId[]) => goods.map((good) => GOODS[good].name).join('�
 const priceMove = (kind: 'demand' | 'glut', shift: number, hours: number) =>
   Math.round((1 / levelAfter(1, 1, 1, [{ kind, planet: '', good: 'ice', shift, announceAt: 0, startAt: 0, endAt: Infinity }], '', 'ice', 0, hours * 3_600_000) - 1) * 100);
 
-const part = (what: Part, level: number) => (level ? `${money(buildCost(what, level - 1, GOODS[BUILD[what].good].base, 1000))}（${GOODS[BUILD[what].good].name} ${BUILD[what].qty[level - 1]} 箱 + 工钱 ${money(BUILD[what].labour[level - 1])}）` : '—');
+const part = (what: Part, level: number) => (level ? money(UPGRADE_COST[what][level - 1]) : '—');
 type Section = { title: string; head: string[]; rows: (string | number)[][]; note?: string };
 const sections: Section[] = [
   {
@@ -84,7 +84,7 @@ const sections: Section[] = [
     title: '飞船升级', head: ['等级', '货舱', '价格', '引擎', '价格', '武器', '价格'],
     rows: HOLDS.map((hold, level) => [level, `${hold} 格`, part('hold', level), level ? `航程 −${percent(1 - ENGINE_TIME[level])}` : '标准', part('engine', level),
       level ? `被抢时少丢 ${percent(1 - WEAPON_LOSS[level])}` : '无', part('weapon', level)]),
-    note: `价格按材料的基准价算，实际用船停靠星球的现价，材料从那里的库存里扣。每人只有 1 条船。升级只在本周有效，花掉的钱不影响利润榜。`,
+    note: `只花钱，在哪个星球升级都一个价。每人只有 1 条船。升级只在本周有效，花掉的钱不影响利润榜。`,
   },
   {
     title: '每次起飞的成本', head: ['货舱', ...FLIGHT.byEngine.map((_, level) => (level ? `引擎 ${level} 级` : '没升引擎'))],
@@ -94,7 +94,7 @@ const sections: Section[] = [
   {
     title: '星球国库', head: ['项目', '数值', '说明'], rows: [
       ['平时', `${FUNDS.perDepth} × D，中等星球 D = 1000 时 ${money(purseOf(1000))}`, '收购货物的钱从这里出'],
-      ['收入', '卖货款、税、飞行成本、材料费、工钱', '玩家付的每一分钱都进当地国库'],
+      ['收入', '卖货款、税、飞行成本、升级费', '玩家付的每一分钱都进当地国库'],
       ['居民收支', `差额每 ${FUNDS.halfLifeH} 小时消退一半`, '钱少了居民慢慢补上，多了慢慢花掉'],
       ['收购价', `低于平时的 ${percent(FUNDS.ample)} 开始打折，见底时 ${percent(FUNDS.least)}`, '可以欠债，永远收货'],
     ],

@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Board, ShipView, State } from '../server/src/api-types.ts';
 import {
-  afterRot, BUILD, buildCost, costOf, dangerOf, depthAt, ENGINE_TIME, flightHours, flightCost, GOODS, HOLDS, LEVELS, maxQty, newsFlow, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, sellAll, stockOf, slotsOf, standardStock, stormRisk, taxOf, tradesOf, TUTORIAL, usualMake, usualNeed, WEAPON_LOSS,
+  afterRot, costOf, dangerOf, depthAt, ENGINE_TIME, flightHours, flightCost, GOODS, HOLDS, LEVELS, maxQty, newsFlow, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, sellAll, UPGRADE_COST, stockOf, slotsOf, standardStock, stormRisk, taxOf, tradesOf, TUTORIAL, usualMake, usualNeed, WEAPON_LOSS,
   type GoodId, type Item, type Part, type PlanetId,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
@@ -80,23 +80,33 @@ function Switch({ channel, label }: { channel: 'music' | 'sound'; label: string 
   const isOn = useChannel(channel);
   return <button className="switch" role="switch" aria-checked={isOn} onClick={() => setChannel(channel, !isOn)}>{label}<i /></button>;
 }
+/** Language, sound and what to know about the account, behind the gear on every main screen. */
 function Settings() {
+  const box = useRef<HTMLDialogElement>(null);
   const language = say('zh', 'en');
   return (
-    <section className="settings">
-      <h2>{say('设置', 'Settings')}</h2>
-      <div>
-        <p className="mid small">语言 / Language</p>
-        <div className="seg"><button aria-pressed={language === 'zh'} onClick={() => setLang('zh')}>中文</button><button aria-pressed={language === 'en'} onClick={() => setLang('en')}>English</button></div>
-        {([['music', say('背景音乐', 'Music')], ['sound', say('音效', 'Sound effects')]] as const).map(([channel, label]) => <Switch key={channel} {...{ channel, label }} />)}
-        <p className="mid small">{say('账号只存在这台设备的浏览器里，清除浏览器数据会丢失', "Your account is kept only in this browser. Clearing the browser's data loses it")}</p>
-      </div>
-    </section>
+    <>
+      <button className="gear" aria-label={say('设置', 'Settings')} onClick={() => box.current?.showModal()}>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2" /><circle cx="12" cy="12" r="6.5" /></svg>
+      </button>
+      {/* A tap on the dimmed page around it closes it. */}
+      <dialog ref={box} className="settings" aria-label={say('设置', 'Settings')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
+        <div>
+          <h2>{say('设置', 'Settings')}</h2>
+          <p className="mid small">语言 / Language</p>
+          <div className="seg"><button aria-pressed={language === 'zh'} onClick={() => setLang('zh')}>中文</button><button aria-pressed={language === 'en'} onClick={() => setLang('en')}>English</button></div>
+          {([['music', say('背景音乐', 'Music')], ['sound', say('音效', 'Sound effects')]] as const).map(([channel, label]) => <Switch key={channel} {...{ channel, label }} />)}
+          <p className="mid small">{say('账号', 'Account')}</p>
+          <p>{say('只存在这台设备的浏览器里，清除浏览器数据会丢失。', "Kept only in this browser. Clearing the browser's data loses it.")}</p>
+          <button className="btn" onClick={() => box.current?.close()}>{say('关闭', 'Close')}</button>
+        </div>
+      </dialog>
+    </>
   );
 }
 
 export const Head = ({ title, cash, onBack }: { title: string; cash: number; onBack?: () => void }) => (
-  <div className="top">{onBack ? <button className="back" onClick={onBack}>‹ {title}</button> : <h1>{title}</h1>}<span className="purse" aria-label={say('信用点', 'Credits')}><i aria-hidden="true" />{money(cash)}</span></div>
+  <div className="top">{onBack ? <button className="back" onClick={onBack}>‹ {title}</button> : <h1>{title}</h1>}<span className="corner"><span className="purse" aria-label={say('信用点', 'Credits')}><i aria-hidden="true" />{money(cash)}</span>{!onBack && <Settings />}</span></div>
 );
 
 const depthIn = (state: State, planet: PlanetId) => depthAt(state.season.depth, state.season, planet);
@@ -461,10 +471,6 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
   // A look being tried on, until it is kept.
   const [look, setLook] = useState<number | null>(null);
   const { me, ships: [ship] } = state;
-  const work = (what: Part, level: number, planet: PlanetId) => {
-    const { good, qty, labour } = BUILD[what];
-    return { price: buildCost(what, level, state.prices[planet][good], depthIn(state, planet)), needs: say(`${goodName(good)} ${qty[level]} 箱 + 工钱 ${money(labour[level])}`, `${boxes(qty[level], good)} + ${money(labour[level])} for the work`) };
-  };
   return (
     <>
       <Head title={say('我的', 'Me')} cash={me.cash} />
@@ -487,13 +493,13 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
           <div className="box">
             {PARTS.map(({ part, name: title, effect }) => {
               const level = ship[part];
-              const next = level < LEVELS ? work(part, level, ship.planet) : null;
+              const next = level < LEVELS ? UPGRADE_COST[part][level] : null;
               return (
                 <div className="part" key={part}>
                   <PartIcon part={part} />
-                  <span><b>{title()}</b><span className="pips" aria-hidden="true">{Array.from({ length: LEVELS }, (_, i) => <i key={i} className={i < level ? 'on' : ''} />)}</span><small>{effect(level)}</small>{next && <small className="mid">{say('下一级：', 'Next: ')}{effect(level + 1)}{!ship.flight && <> · {next.needs}</>}</small>}</span>
+                  <span><b>{title()}</b><span className="pips" aria-hidden="true">{Array.from({ length: LEVELS }, (_, i) => <i key={i} className={i < level ? 'on' : ''} />)}</span><small>{effect(level)}</small>{next && <small className="mid">{say('下一级：', 'Next: ')}{effect(level + 1)}</small>}</span>
                   {!next ? <small className="mid">{say('满级', 'Max')}</small> : (
-                    <button className="buy" aria-label={say(`升级${title()}`, `Upgrade ${title()}`)} disabled={busy || !!ship.flight || me.cash < next.price} onClick={() => void run('upgrade', { ship: ship.id, part, maxCost: Math.ceil(next.price * 1.02) }).then((done) => { if (done) play('upgrade'); })}>{money(next.price)}</button>
+                    <button className="buy" aria-label={say(`升级${title()}`, `Upgrade ${title()}`)} disabled={busy || !!ship.flight || me.cash < next} onClick={() => void run('upgrade', { ship: ship.id, part }).then((done) => { if (done) play('upgrade'); })}>{money(next)}</button>
                   )}
                 </div>
               );
@@ -501,9 +507,7 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
             <small className="mid">{say(`每次起飞 ${money(flightCost(ship))}。货舱越大、引擎越快越贵，武器不加钱。`, `Each jump costs ${money(flightCost(ship))}: more for a bigger hold and a faster engine, nothing for weapons.`)}</small>
             {ship.flight && <small className="mid">{say('到港后才能升级', 'Upgrades have to wait until it lands')}</small>}
           </div>
-        <p className="mid small">{say('材料从船停靠的星球买，按那里的现价。在产地升级更便宜。', 'Material comes from the planet the ship is at, at its price of the moment. Upgrading where it is made is cheaper.')}</p>
         <p className="mid small">{say(`${duration(state.season.endsAt - now)}后换新星系，钱、船和货都重新开始。升级花的钱不影响利润榜。`, `A new galaxy in ${duration(state.season.endsAt - now)}: money, ship and cargo all start over. What you spend on upgrades doesn't lower your profit rank.`)}</p>
-        <Settings />
       </div>
     </>
   );
