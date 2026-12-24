@@ -51,7 +51,7 @@ export function TrendChart({ points, average }: { points: Point[]; average: numb
     <figure className="trend">
       <figcaption><b>{money(shown.price)}</b> <span>{shown === last ? say('现在', 'now') : clock(shown.at)}</span><span className="range">{say('最低', 'low')} {money(Math.min(...prices))} · {say('最高', 'high')} {money(Math.max(...prices))}</span></figcaption>
       <svg viewBox={`0 -6 ${width} ${height + 12}`} preserveAspectRatio="none" role="img" aria-label={say(`价格走势：最低 ${money(Math.min(...prices))}，最高 ${money(Math.max(...prices))}，现在 ${money(last.price)}`, `Price trend: low ${money(Math.min(...prices))}, high ${money(Math.max(...prices))}, now ${money(last.price)}`)}
-        onPointerDown={touch} onPointerMove={touch} onPointerLeave={() => setTouched(null)} onPointerUp={() => setTouched(null)} onPointerCancel={() => setTouched(null)}>
+        onContextMenu={(event) => event.preventDefault()} onPointerDown={touch} onPointerMove={touch} onPointerLeave={() => setTouched(null)} onPointerUp={() => setTouched(null)} onPointerCancel={() => setTouched(null)}>
         <path className="area" d={`${line}V${height + 6}H0z`} />
         <path className="base" d={`M0 ${y(average).toFixed(1)}H${width}`} />
         <path className="line" d={line} />

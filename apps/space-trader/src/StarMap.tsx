@@ -6,7 +6,7 @@ import { ShipArt } from './ship.tsx';
 
 /** Few and small, spread over more than the map so the sky runs on behind the header. */
 const STARS = Array.from({ length: 34 }, (_, i) => ({ x: -90 + ((i * 0.754877) % 1) * 474, y: -120 + ((i * 0.56984) % 1) * 600, r: 0.7 + (i % 3) * 0.25 }));
-const LANES = ['#6d4b7b', '#3fb8a6', '#f2e05a'];
+const LANES = ['#8d66a0', '#3fb8a6', '#f2e05a'];
 /** Ships between the same two planets: one, a few, a crowd. */
 const laneOf = (ships: number) => (ships >= 4 ? 2 : ships >= 2 ? 1 : 0);
 

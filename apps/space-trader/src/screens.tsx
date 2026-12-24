@@ -25,6 +25,14 @@ export type Run = (action: string, body?: object) => Promise<boolean>;
 function HoldButton({ onHeld, disabled, children }: { onHeld: () => void; disabled?: boolean; children: ReactNode }) {
   const [holding, setHolding] = useState(false);
   const act = useRef(onHeld);
+  // Phones select the words under a long press, and React's own touch handlers aren't allowed to stop that.
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    const here = button.current!;
+    const refuse = (touch: Event) => touch.preventDefault();
+    here.addEventListener('touchstart', refuse, { passive: false });
+    return () => here.removeEventListener('touchstart', refuse);
+  }, []);
   act.current = onHeld;
   useEffect(() => {
     if (!holding) return;
@@ -37,7 +45,7 @@ function HoldButton({ onHeld, disabled, children }: { onHeld: () => void; disabl
     return () => { quiet(); clearTimeout(timer); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); window.removeEventListener('blur', stop); };
   }, [holding]);
   return (
-    <button data-sound="" className={`main hold-down ${holding ? 'holding' : ''}`} disabled={disabled} onPointerDown={() => setHolding(true)} onContextMenu={(event) => event.preventDefault()}
+    <button ref={button} data-sound="" className={`main hold-down ${holding ? 'holding' : ''}`} disabled={disabled} onPointerDown={() => setHolding(true)} onContextMenu={(event) => event.preventDefault()}
       onKeyDown={(event) => { if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); setHolding(true); } }} onKeyUp={() => setHolding(false)}>
       <span>{holding ? say('继续按住', 'Keep holding') : children}</span><span className="filled" aria-hidden="true">{say('继续按住', 'Keep holding')}</span>
     </button>
@@ -194,8 +202,8 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
       {state.season.endsAt - now < 24 * HOUR && <p className="ending">{say(`本周还剩 ${duration(Math.max(0, state.season.endsAt - now))}（${clock(state.season.endsAt)} 截止），到时没卖掉的货不算`, `${duration(Math.max(0, state.season.endsAt - now))} left this week (ends ${clock(state.season.endsAt)}). Unsold cargo won't count`)}</p>}
       <div className="map">
         <StarMap {...{ state, now }} onPlanet={onPlanet} />
-        <p className="lanes" aria-hidden="true">{say('船少', 'Quiet')}<i /><i /><i />{say('船多', 'Busy')}</p>
       </div>
+      <p className="lanes"><b>{say('航线', 'Lanes')}</b><span><i />{say('空闲', 'Quiet')}</span><span><i />{say('一般', 'Steady')}</span><span><i />{say('繁忙', 'Busy')}</span></p>
       <section className="sheet">{sheet}</section>
     </>
   );
@@ -274,6 +282,7 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
   }, [planet]);
   const pirates = state.pirates?.planet === planet ? state.pirates : null;
   const low = discount(state, planet);
+  const event = eventOf(state);
 
   const aboard = ship.cargo?.items ?? [];
   const buying = canBuy ? fit(state, ship, order) : [];
@@ -307,6 +316,12 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
             <dt>{say('国库', 'Treasury')}</dt><dd>{money(state.funds[planet] * purseOf(depth))}</dd>
           </dl>
         </header>
+        {event?.planet === planet && (
+          <button className="happening" onClick={() => setOpen(event.good)}>
+            <GoodIcon good={event.good!} plain size={32} />
+            <span><b>{newsTitle(event, state.season)}</b><small>{newsEffect(event)}{say('，', ', ')}{newsTime(event, now)}{say('。', '. ')}{event.kind === 'demand' ? say('适合运来卖', 'A good place to sell it') : say('适合来这里买', 'A good place to buy it')}</small></span>
+          </button>
+        )}
         {!canBuy && <p className="notice"><b>{docked ? say('先把老乔的货交了', "Hand over Old Joe's delivery first") : ship.flight ? say('船在路上，这里只能看价', 'Prices only: your ship is flying') : say(`船停在${planetOf(state.season, ship.planet).name}，这里只能看价`, `Prices only: your ship is at ${nameOf(planetOf(state.season, ship.planet).name)}`)}</b>{!docked && !ship.flight && <button className="quiet" onClick={() => { setOpen(null); onLook(ship.planet); }}>{say('回去', 'Go there')}</button>}</p>}
         {low && <p className="notice"><b>{low}</b></p>}
         {pirates && <p className="notice">{say(`海盗来了 ${duration(now - pirates.since)}`, `Pirates here for ${duration(now - pirates.since)}`)}{pirates.sold > 0 ? say(`，已卖掉 ${pirates.sold} 箱赃货`, `, ${count(pirates.sold)} of loot sold`) : ''}</p>}
