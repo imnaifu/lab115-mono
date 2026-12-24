@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import {
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, Refused, sell, setAutoSell, settle, stateFor, takeRelief, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, stormRisk, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt } from '../src/rules.ts';
+import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, stormRisk, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, buysAt, sellsAt, type GoodId } from '../src/rules.ts';
 import { ensureSeason, seasonEnd, tick } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://trader:trader-dev@127.0.0.1:55442/trader';
@@ -26,6 +26,14 @@ async function newPlayer(name: string, cash?: number): Promise<Player> {
   await transaction(pool, (client) => enterSeason(client, rows[0], at(0), season.galaxy.start));
   if (cash !== undefined) await pool.query('UPDATE entries SET cash = $2 WHERE player_id = $1', [rows[0].id, cash]);
   return rows[0];
+}
+/** A good and somewhere that buys it, from where the tests' ships begin. */
+function route(suits: (good: GoodId) => boolean = () => true, from = season.galaxy.start): { good: GoodId; to: string } {
+  for (const good of sellsAt(season.galaxy, from).filter(suits)) {
+    const to = season.galaxy.planets.find(({ id }) => id !== from && buysAt(season.galaxy, id).includes(good));
+    if (to) return { good, to: to.id };
+  }
+  throw new Error('no such route');
 }
 const reload = async (player: Player) => (await pool.query<Player>('SELECT id, kind, name, look, tutorial FROM players WHERE id = $1', [player.id])).rows[0];
 
@@ -69,8 +77,7 @@ test('skipping the guide changes nothing else, however often it is tapped', asyn
 test('buy, jump, and sell: money, tax and market add up', async () => {
   const player = await newPlayer('阿明', 3000);
   const here = season.galaxy.start;
-  const there = season.galaxy.planets.find((planet) => planet.id !== here)!.id;
-  const good = season.galaxy.goods.find((candidate) => candidate === 'ice' || candidate === 'cloth' || candidate === 'iron')!;
+  const { good, to: there } = route((each) => GOODS[each].size === 1 && !GOODS[each].rot);
   const before = await stateFor(pool, at(1), player);
   const ship = before.ships[0].id;
   const cost = costOf(good, before.prices[here][good], 10, depthIn(season, here)) + flightCost({ hold: 0, engine: 0 });
@@ -78,6 +85,10 @@ test('buy, jump, and sell: money, tax and market add up', async () => {
   await refuses('hold_full', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 21 }] }));
   await refuses('bad_cargo', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 1.5 }] }));
   await refuses('bad_cargo', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: -5 }] }));
+  const unsold = season.galaxy.goods.find((each) => !sellsAt(season.galaxy, here).includes(each))!;
+  await refuses('bad_cargo', depart(pool, at(1), player, { ship, to: there, buy: [{ good: unsold, qty: 1 }] }));
+  const unwilling = season.galaxy.planets.find(({ id }) => id !== here && !buysAt(season.galaxy, id).includes(good))!.id;
+  await refuses('not_wanted', depart(pool, at(1), player, { ship, to: unwilling, buy: [{ good, qty: 1 }] }));
   await refuses('bad_destination', depart(pool, at(1), player, { ship, to: here, buy: [{ good, qty: 1 }] }));
   await refuses('price_moved', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 10 }], maxCost: cost - 5 }));
   await depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 10 }], maxCost: cost + 1 });
@@ -99,8 +110,8 @@ test('buy, jump, and sell: money, tax and market add up', async () => {
 test('two taps at once buy only once', async () => {
   const player = await newPlayer('手快', 1000);
   const ship = (await stateFor(pool, at(2), player)).ships[0].id;
-  const to = season.galaxy.planets.find((planet) => planet.id !== season.galaxy.start)!.id;
-  const move = { ship, to, buy: [{ good: season.galaxy.goods[0], qty: 5 }] };
+  const { good, to } = route();
+  const move = { ship, to, buy: [{ good, qty: 5 }] };
   const results = await Promise.allSettled([1, 2, 3, 4].map(() => depart(pool, at(2), player, move)));
   assert.equal(results.filter((result) => result.status === 'fulfilled').length, 1);
   assert.equal((await pool.query('SELECT 1 FROM trades WHERE player_id = $1', [player.id])).rowCount, 1);
@@ -114,10 +125,10 @@ test("nobody can touch another player's ship", async () => {
 });
 
 test('pirates take their share by themselves, once, the moment they meet the ship', async () => {
-  const far = season.galaxy.planets.filter((planet) => planet.id !== season.galaxy.start)
+  const { good } = route((each) => GOODS[each].size === 1 && !GOODS[each].rot);
+  const far = season.galaxy.planets.filter(({ id }) => id !== season.galaxy.start && buysAt(season.galaxy, id).includes(good))
     .sort((a, b) => travelHours(planetOf(season.galaxy, season.galaxy.start), b) - travelHours(planetOf(season.galaxy, season.galaxy.start), a))[0];
   const hours = travelHours(planetOf(season.galaxy, season.galaxy.start), far);
-  const good = season.galaxy.goods.find((candidate) => candidate === 'ice' || candidate === 'cloth')!;
   // Looked at on the way, or only after landing: the same loss.
   for (const watching of [true, false]) {
     const player = await newPlayer('遇劫', 5000);
@@ -140,11 +151,11 @@ test('pirates take their share by themselves, once, the moment they meet the shi
 });
 
 test('selling by itself on arrival, or waiting for the player', async () => {
-  const to = season.galaxy.planets.find((planet) => planet.id !== season.galaxy.start)!.id;
+  const { good, to } = route((each) => GOODS[each].size <= 2);
   for (const mode of ['now', 'ask'] as const) {
     const player = await newPlayer('省心', 5000);
     const ship = (await stateFor(pool, at(4), player)).ships[0].id;
-    await depart(pool, at(4), player, { ship, to, buy: [{ good: season.galaxy.goods[0], qty: 10 }] });
+    await depart(pool, at(4), player, { ship, to, buy: [{ good, qty: 10 }] });
     await setAutoSell(pool, at(4), player, ship, mode);
     await refuses('bad_mode', setAutoSell(pool, at(4), player, ship, 'profit'));
     await settle(pool, at(13), player);
@@ -209,9 +220,9 @@ test('news moves the price while it lasts, and is secret until announced', async
 test('an engine shortens the flight; weapons save cargo from pirates, but not from storms', async () => {
   const { start: from, planets } = season.galaxy;
   const home = planetOf(season.galaxy, from);
-  const far = planets.filter((planet) => planet.id !== from).sort((a, b) => travelHours(home, b) - travelHours(home, a))[0];
+  const { good } = route((each) => GOODS[each].size === 1 && !GOODS[each].rot);
+  const far = planets.filter(({ id }) => id !== from && buysAt(season.galaxy, id).includes(good)).sort((a, b) => travelHours(home, b) - travelHours(home, a))[0];
   const hours = travelHours(home, far);
-  const good = season.galaxy.goods.find((candidate) => candidate === 'ice' || candidate === 'cloth')!;
   const hour = 5;
   const { pirates } = await stateFor(pool, at(hour), await newPlayer('探路', 0));
   const risk = pirateRisk(hours, dangerOf(season.galaxy, pirates, home, far));
@@ -235,11 +246,15 @@ test('an engine shortens the flight; weapons save cargo from pirates, but not fr
   assert.ok(Math.abs((flight!.arriveAt - flight!.departAt) / HOUR - hours * 0.7) < 0.001);
 });
 
-test('a mixed hold: sizes count, goods sell one by one, and more can be added on the way', async () => {
-  const { start: from, planets, goods } = season.galaxy;
-  const [small, other] = goods.filter((good) => GOODS[good].size === 1 && !GOODS[good].rot);
-  const big = goods.find((good) => GOODS[good].size === 2 && !GOODS[good].rot)!;
-  const [to, next] = planets.filter((planet) => planet.id !== from).map((planet) => planet.id);
+test('a mixed hold: sizes count, goods sell one by one, and what a planet does not buy stays aboard', async () => {
+  const { galaxy } = season;
+  const { start: from, planets } = galaxy;
+  const lasting = (planet: string) => sellsAt(galaxy, planet).filter((good) => !GOODS[good].rot);
+  const [small, big] = [1, 2].map((size) => lasting(from).find((good) => GOODS[good].size === size)!);
+  const wants = (planet: string, good: GoodId) => buysAt(galaxy, planet).includes(good);
+  const to = planets.find(({ id }) => id !== from && wants(id, small) && wants(id, big))!.id;
+  // From there on with the small ones and something new, to a planet that buys only the new one.
+  const [next, added] = planets.filter(({ id }) => id !== to && !wants(id, small)).flatMap(({ id }) => lasting(to).filter((good) => wants(id, good)).map((good) => [id, good] as const))[0];
   const player = await newPlayer('混装', 9000);
   const ship = (await stateFor(pool, at(6), player)).ships[0].id;
   await refuses('hold_full', depart(pool, at(6), player, { ship, to, buy: [{ good: small, qty: 5 }, { good: big, qty: 8 }] }));
@@ -249,22 +264,32 @@ test('a mixed hold: sizes count, goods sell one by one, and more can be added on
   await depart(pool, at(6), player, { ship, to, buy: [{ good: small, qty: 6 }, { good: big, qty: 7 }] });
   let state = await stateFor(pool, at(15), player);
   assert.equal(slotsOf(state.ships[0].cargo!.items), HOLDS[0]);
-  await refuses('empty', sell(pool, at(15), player, ship, other));
+  await refuses('empty', sell(pool, at(15), player, ship, added));
   await sell(pool, at(15), player, ship, big);
   state = await stateFor(pool, at(15), player);
   assert.deepEqual(state.ships[0].cargo!.items.map((item) => [item.good, item.qty]), [[small, 6]]);
-  await depart(pool, at(15), player, { ship, to: next, buy: [{ good: small, qty: 4 }, { good: other, qty: 10 }] });
-  await sell(pool, at(24), player, ship);
+
+  await depart(pool, at(15), player, { ship, to: next, buy: [{ good: added, qty: 2 }] });
+  await setAutoSell(pool, at(15), player, ship, 'now');
+  await settle(pool, at(24), player);
   state = await stateFor(pool, at(24), player);
-  assert.equal(state.ships[0].cargo, null);
-  assert.equal(state.me.cash, 9000 + state.me.profit);
-  assert.deepEqual(state.ships[0].lastSale!.items.map((item) => item.qty), [10, 10]);
+  assert.deepEqual([state.ships[0].cargo!.items.map((item) => [item.good, item.qty]), state.ships[0].autoSell], [[[small, 6]], 'ask']);
+  assert.deepEqual(state.ships[0].lastSale!.items.map((item) => [item.good, item.qty]), [[added, 2]]);
+  await refuses('not_wanted', sell(pool, at(24), player, ship));
+
+  // Out of money with cargo nobody here buys: the ship still gets away, for whatever is left.
+  await pool.query('UPDATE entries SET cash = 5 WHERE player_id = $1', [player.id]);
+  const buyer = planets.find(({ id }) => id !== next && wants(id, small))!.id;
+  await depart(pool, at(24), player, { ship, to: buyer });
+  assert.equal((await stateFor(pool, at(24), player)).me.cash, 0);
+  await sell(pool, at(33), player, ship);
+  state = await stateFor(pool, at(33), player);
+  assert.ok(state.ships[0].cargo === null && state.me.cash > 0);
 });
 
 test('money only changes hands: what a player pays or gets, the planet gets or pays', async () => {
-  const { start: here, planets, goods } = season.galaxy;
-  const there = planets.find((planet) => planet.id !== here)!.id;
-  const good = goods.find((candidate) => GOODS[candidate].size <= 2 && !GOODS[candidate].rot)!;
+  const { start: here } = season.galaxy;
+  const { good, to: there } = route((each) => GOODS[each].size <= 2 && !GOODS[each].rot);
   const player = await newPlayer('对账', 30000);
   const purse = async (hour: number, planet: string) => (await stateFor(pool, at(hour), player)).funds[planet] * purseOf(depthIn(season, planet));
   const near = (a: number, b: number) => assert.ok(Math.abs(a - b) <= 45, `${a} ${b}`); // the page gets the purse to a thousandth
@@ -299,11 +324,11 @@ test('weeks end on Sunday 14:00 UTC', () => {
 test('the world runs by itself, people trade alongside, and a new week starts clean', async () => {
   const player = await newPlayer('围观', 500);
   const ship = (await stateFor(pool, at(20), player)).ships[0].id;
-  const to = season.galaxy.planets.find((planet) => planet.id !== season.galaxy.start)!.id;
+  const { good, to } = route();
   for (let minute = 0; minute < 24 * 60; minute += 20) {
     const now = new Date(start.getTime() + 20 * HOUR + minute * 60_000);
     // A person's move in the middle of a tick must neither fail nor block it.
-    const mine = minute === 40 ? depart(pool, { season, now, random }, player, { ship, to, buy: [{ good: season.galaxy.goods[0], qty: 3 }] }) : null;
+    const mine = minute === 40 ? depart(pool, { season, now, random }, player, { ship, to, buy: [{ good, qty: 3 }] }) : null;
     await Promise.all([tick(pool, now, random), mine]);
   }
   const { rows } = await pool.query<{ actor: string; count: number }>('SELECT actor, count(*)::integer AS count FROM trades GROUP BY actor');

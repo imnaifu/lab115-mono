@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, GOODS_PER_KIND, HOLDS, INPUT_EFFECT, levelAfter, MOST_OF_STOCK, NEWS,
-  FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, PIRATES, purseOf, perMinute, pirateRisk, PLANET_COUNT, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part,
+  FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, PIRATES, purseOf, perMinute, pirateRisk, PLANET_COUNT, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, TRADES,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOTS_PER_PLANET } from '../src/world.ts';
 
@@ -51,9 +51,13 @@ const sections: Section[] = [
     note: '实际消耗 = 需求 × 当前库存 ÷ 标准库存：库存少时省着用，多时用得快。其他货乘“数量”，大小星球再乘体量。',
   },
   {
+    title: '每个星球卖什么、收什么', head: ['项目', '数值'],
+    rows: [['对外卖', `${TRADES.sells} 种，头 ${TRADES.known} 种标「盛产」`], ['收购', `${TRADES.buys} 种，头 ${TRADES.known} 种标「紧缺」`], ['每种货至少', `${TRADES.leastPlanets} 个星球卖，${TRADES.leastPlanets} 个星球收`]],
+  },
+  {
     title: '哪种星球产什么、缺什么', head: ['星球（名字三选一）', '盛产', '缺'],
     rows: Object.entries(PLANET_TRADE).map(([id, trade]) => [PLANET_NAMES[id].join('、'), names(trade.makes), names(trade.lacks)]),
-    note: '这是倾向，不是每周都一样：每周会随机，游戏里以市场页标出的「特产」「紧缺」为准。',
+    note: '这是倾向，不是每周都一样：每周会随机，游戏里以市场页标出的「盛产」「紧缺」为准。',
   },
   {
     title: '原料', head: ['产品', '原料'], rows: (Object.entries(RECIPES) as [GoodId, GoodId][]).map(([made, input]) => [GOODS[made].name, GOODS[input].name]),

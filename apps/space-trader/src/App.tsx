@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import type { State } from '../server/src/api-types.ts';
+import type { ShipView, State } from '../server/src/api-types.ts';
 import type { GoodId, PlanetId } from '../server/src/rules.ts';
 import { forget, getState, messageOf, move } from './api.ts';
 import { Inks, TabIcon, type Tab } from './art.tsx';
 import { Guide, useFirstTrip } from './guide.tsx';
 import { say, useLang } from './lang.ts';
 import { play } from './sound.ts';
-import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, type Order, type Run, type Screen } from './screens.tsx';
+import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, wantedAt, type Order, type Run, type Screen } from './screens.tsx';
 
 const HOUR = 3_600_000;
 const POLL_MS = 60_000; // the server's world moves once a minute
@@ -80,6 +80,9 @@ function useGame() {
 }
 
 
+/** Something aboard that can be handed over where the ship is. */
+const unloadable = (state: State, { cargo, planet }: ShipView) => !!cargo && (cargo.pay !== null || wantedAt(state, planet, cargo.items).length > 0);
+
 export function App() {
   useLang();
   const { state, now, error, busy, run, refresh, setError } = useGame();
@@ -108,7 +111,7 @@ export function App() {
   useEffect(() => {
     if (!ship) return;
     if (screen === 'dest' && (ship.flight || (!ship.cargo && !order.length))) setScreen('map');
-    if (screen === 'reveal' && (ship.flight || !ship.cargo)) setScreen('map');
+    if (screen === 'reveal' && (ship.flight || !unloadable(state, ship))) setScreen('map');
   }, [screen, ship, order]);
 
   if (!state || !ship) {
@@ -126,7 +129,7 @@ export function App() {
     setTimeout(() => setWarping(false), 900);
   };
   const sell = async (good?: GoodId) => {
-    const last = !good || ship.cargo?.items.length === 1;
+    const last = !good || (ship.cargo && wantedAt(state, ship.planet, ship.cargo.items).length === 1);
     const sold = await run('sell', { ship: ship.id, good });
     if (sold) play('coin');
     if (sold && guided) setGraduated(true);
@@ -147,7 +150,7 @@ export function App() {
     setScanning(false);
   };
   const openMarket = (planet: PlanetId | null) => { setLook(planet); setScreen('market'); };
-  const waiting = state.ships.some((each) => each.cargo && !each.flight);
+  const waiting = state.ships.some((each) => unloadable(state, each) && !each.flight);
 
   return (
     <main className="app">
