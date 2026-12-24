@@ -2,7 +2,7 @@
 //   npm run numbers      (test/numbers.test.ts fails when they are out of date)
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  ALIKE_HOURS, AUTO_SELL_MARGIN, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, GOODS_PER_KIND, HOLDS, INPUT_EFFECT, levelAfter, MOST_OF_STOCK, NEWS,
+  ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, GOODS_PER_KIND, HOLDS, INPUT_EFFECT, levelAfter, MOST_OF_STOCK, NEWS,
   BUILD, buildCost, FLIGHT, flightCost, FUNDS, PIRATES, purseOf, perMinute, pirateRisk, PLANET_COUNT, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, saleOf, START_CASH, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, TUTORIAL, usualMake, usualNeed, WEAPON_LOSS, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOTS_PER_PLANET } from '../src/world.ts';
@@ -32,7 +32,7 @@ const sections: Section[] = [
       ['开局飞船', `1 条，${HOLDS[0]} 格`],
       ['新人第一趟', `单独的新手地图：两个固定星球，${TUTORIAL.seconds} 秒，${TUTORIAL.qty} 箱${GOODS[TUTORIAL.good].name}，固定赚 ${START_CASH}，不算进榜单`],
       ['没钱时的运单', `现金低于 ${RELIEF.below} 且船上没货时可接，得 ${RELIEF.pay}，不算进榜单`],
-      ['自动卖出', `可选“赚到成本的 ${percent(AUTO_SELL_MARGIN)} 以上才卖”或“到港就卖”`],
+      ['自动卖出', '可选“等我决定”或“到了就卖”'],
     ],
   },
   {
@@ -43,7 +43,7 @@ const sections: Section[] = [
   {
     title: '星球大小', head: ['大小', '每周几个', '库存、产出、需求、国库'], rows: [
       ['大', PLANET_SIZES.bigOnes, `× ${PLANET_SIZES.big}`], ['中', '其余', '× 1'], ['小', PLANET_SIZES.smallOnes, `× ${PLANET_SIZES.small}`],
-    ], note: '每周随机，起始星球不会是小的。',
+    ], note: '每周随机。开局随机分到停船最少的星球之一，避开海盗。',
   },
   {
     title: '每分钟产出和需求（中等星球的陨铁，D = 1000，单位：箱）', head: ['星球的平时价', '每分钟产出', '每分钟需求', '平时库存'],
@@ -117,7 +117,7 @@ const sections: Section[] = [
   },
   {
     title: '海盗的买卖', head: ['项目', '数值'], rows: [
-      ['流窜', `全星系一伙，每个星球待 ${range(PIRATES.stays, '小时')}，再随机去下一个；不去起始星球`],
+      ['流窜', `全星系一伙，每个星球待 ${range(PIRATES.stays, '小时')}，再随机去下一个`],
       ['销赃', '抢到的货一分钟内卖给它所在的星球，不交税'],
       ['买补给', `卖的钱平均买${PIRATES.buys.map((good) => GOODS[good].name).join('、')}，本周没开放的跳过`],
       ['强弱', `航线危险度 × ${PIRATES.least} 到 × ${PIRATES.most}，补给越多越强，每 ${PIRATES.halfLifeH} 小时用掉一半`],

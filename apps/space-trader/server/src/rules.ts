@@ -60,7 +60,6 @@ export const buildCost = (what: Part, level: number, price: number, depth: numbe
 export const TUTORIAL = { good: 'ice' as GoodId, qty: 20, cash: 200, buyAt: 9.95, sellAt: 36.76, depth: 500, seconds: 10 };
 /** A no-money-down delivery for whoever has gone broke. */
 export const RELIEF = { good: 'ice' as GoodId, qty: 20, pay: 150, below: 150 };
-export const AUTO_SELL_MARGIN = 0.1;
 
 /**
  * Every planet keeps a stock of every good, makes some each minute and uses some each minute. A full
@@ -297,9 +296,9 @@ export function newsFlow(news: News[], planet: string, good: GoodId, at: number)
 export const NEWS = { every: [4, 5], lead: [2, 4], lasts: [4, 8], demand: [0.4, 0.6], glut: [0.45, 0.75], odds: { demand: 0.55, glut: 0.45 } } as const;
 /**
  * A week of news, one every 4 to 5 hours around the clock, so that no time zone gets it all. With it
- * the pirates' stops, `home` never among them: everyone sets out from there.
+ * the pirates' stops.
  */
-export function createNews(planets: string[], home: string, goods: GoodId[], start: number, end: number, random: Random): News[] {
+export function createNews(planets: string[], goods: GoodId[], start: number, end: number, random: Random): News[] {
   const news: News[] = [];
   const between = (low: number, high: number) => low + random() * (high - low);
   const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
@@ -314,9 +313,9 @@ export function createNews(planets: string[], home: string, goods: GoodId[], sta
     const shift = between(least, most);
     news.push({ kind, planet: pick(free), good: pick(goods), shift, announceAt: Math.round(announceAt), startAt: Math.round(startAt), endAt: Math.round(endAt) });
   }
-  let last = home;
+  let last = '';
   for (let at = start; at < end;) {
-    const planet: string = pick(planets.filter((candidate) => candidate !== home && candidate !== last));
+    const planet: string = pick(planets.filter((candidate) => candidate !== last));
     const endAt = Math.min(end, Math.round(at + between(...PIRATES.stays) * HOUR_MS));
     news.push({ kind: 'pirates', planet, good: null, shift: 0, announceAt: at, startAt: at, endAt });
     [at, last] = [endAt, planet];
@@ -331,7 +330,7 @@ export type Planet = { id: PlanetId; name: string; x: number; y: number; /** How
 export type Spot = { x: number; y: number };
 /** Where the band is, since when, how strong (1 is plain), and how many boxes of loot it has sold there. */
 export type Pirates = { planet: PlanetId; since: number; strength: number; sold: number };
-export type Galaxy = { planets: Planet[]; /** This week's goods; the rest don't trade. */ goods: GoodId[]; start: PlanetId; /** The usual price against the base price. */ coef: Record<PlanetId, Record<GoodId, number>>; };
+export type Galaxy = { planets: Planet[]; /** This week's goods; the rest don't trade. */ goods: GoodId[]; /** One end of the shortest route; never small. */ start: PlanetId; /** The usual price against the base price. */ coef: Record<PlanetId, Record<GoodId, number>>; };
 
 // Ten looks, each with three names; a week draws eight to ten of them.
 /** Invented names, one meaning-bearing sound per look; English in src/names.ts. Avoid names from existing films, shows and games. */
@@ -444,7 +443,7 @@ export function createGalaxy(random: Random): Galaxy {
     const longest = Math.max(...routes.map((route) => route.hours));
     if (shortest.hours > ROUTES.shortest[1] || longest < ROUTES.longest[0] || longest > ROUTES.longest[1]) continue;
 
-    // Everyone sets out from the start, so that one is never small.
+    // The shortest route starts from a planet that isn't small.
     const [first, ...others] = shuffled(planets.filter((planet) => planet.id !== shortest.from), random);
     const { big, small, bigOnes, smallOnes } = PLANET_SIZES;
     others.slice(0, smallOnes).forEach((planet) => { planet.size = small; });

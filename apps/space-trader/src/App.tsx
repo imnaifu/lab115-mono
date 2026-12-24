@@ -5,6 +5,7 @@ import { getState, messageOf, move } from './api.ts';
 import { TabIcon, type Tab } from './art.tsx';
 import { say, useLang } from './lang.ts';
 import { Practice } from './Practice.tsx';
+import { play } from './sound.ts';
 import { Destinations, MapScreen, Market, Me, NewsScreen, Rank, Reveal, Warp, type Order, type Run, type Screen } from './screens.tsx';
 
 const HOUR = 3_600_000;
@@ -95,6 +96,13 @@ export function App() {
     setReadUpTo(newest);
   }, [screen, newest, readUpTo]);
 
+  useEffect(() => { if (error) play('error'); }, [error]);
+  const heard = useRef(0);
+  useEffect(() => {
+    if (heard.current && newest > heard.current) play('news');
+    heard.current = newest;
+  }, [newest]);
+
   // A new week or a landing elsewhere can pull the ground from under an open screen.
   const ship = state?.ships[0];
   useEffect(() => {
@@ -118,7 +126,9 @@ export function App() {
   };
   const sell = async (good?: GoodId) => {
     const last = !good || ship.cargo?.items.length === 1;
-    if (await run('sell', { ship: ship.id, good }) && last) {
+    const sold = await run('sell', { ship: ship.id, good });
+    if (sold) play('coin');
+    if (sold && last) {
       setLook(null);
       setScreen(ship.cargo?.pay === null ? 'market' : 'map');
     }
@@ -139,7 +149,7 @@ export function App() {
       {error && <button className="toast" role="alert" onClick={() => setError('')}>{error}</button>}
       {screen !== 'dest' && screen !== 'reveal' && (
         <nav className="tabs">
-          {([['map', say('星图', 'Map')], ['market', say('市场', 'Market')], ['news', say('新闻', 'News')], ['rank', say('榜单', 'Ranks')], ['me', say('飞船', 'Ship')]] as const).map(([id, label]) => (
+          {([['map', say('星图', 'Map')], ['market', say('市场', 'Market')], ['news', say('新闻', 'News')], ['rank', say('榜单', 'Ranks')], ['me', say('我的', 'Me')]] as const).map(([id, label]) => (
             <button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => tab(id)}><TabIcon tab={id} />{label}{id !== screen && ((id === 'map' && waiting) || (id === 'news' && newest > readUpTo)) && <em />}</button>
           ))}
         </nav>

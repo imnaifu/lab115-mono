@@ -1,6 +1,6 @@
 // Talks to the server. The token on this device is the whole account, so it is only ever replaced
 // when the server says it doesn't know it.
-import type { Board, State } from '../server/src/api-types.ts';
+import type { Board, History, State } from '../server/src/api-types.ts';
 import { say } from './lang.ts';
 
 // Empty on the web (same origin); an app build sets the full address.
@@ -50,6 +50,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: object): Pro
 
 export const getState = () => call<State>('GET', 'state');
 export const getBoard = (by: 'profit' | 'tax') => call<Board>('GET', `board?by=${by}`);
+export const getHistory = (planet: string) => call<History>('GET', `history?planet=${planet}`);
 export const move = (action: string, body: object = {}) => call<State>('POST', action, body);
 
 const MESSAGES: Record<string, [zh: string, en: string]> = {

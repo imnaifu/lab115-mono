@@ -1,7 +1,7 @@
 // What the server sends the page. Times are epoch milliseconds by the server's clock (`now`).
 import type { Flow, GoodId, Item, News, Pirates, Planet, PlanetId } from './rules.ts';
 
-export type AutoSell = 'ask' | 'profit' | 'now';
+export type AutoSell = 'ask' | 'now';
 export type Note =
   | { kind: 'toll' | 'fled' | 'plundered' | 'storm'; qty: number }
   | { kind: 'crate' | 'rot'; good: GoodId; qty: number }
@@ -27,7 +27,7 @@ export type ShipView = {
 export type Traffic = { from: PlanetId; to: PlanetId; departAt: number; arriveAt: number; name: string; look: number; as: 'human' | 'bot' };
 export type State = {
   now: number;
-  season: { id: number; endsAt: number; planets: Planet[]; /** Where everyone begins. */ start: PlanetId; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; /** Boxes in a standard stock. */ depth: number };
+  season: { id: number; endsAt: number; planets: Planet[]; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; /** Boxes in a standard stock. */ depth: number };
   me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; cash: number; profit: number; tax: number; trips: number; tutorial: 'new' | 'done'; canTakeRelief: boolean };
   /** Always one. */
   ships: ShipView[];
@@ -43,4 +43,6 @@ export type State = {
   inbound: Record<PlanetId, number>;
   traffic: Traffic[];
 };
+/** One planet's prices over the past day, oldest first; prices[good][i] goes with times[i]. */
+export type History = { times: number[]; prices: Record<GoodId, number[]> };
 export type Board = { rows: { rank: number; name: string; look: number; as: 'human' | 'bot'; value: number; me: boolean }[] };

@@ -40,7 +40,7 @@ export async function ensureSeason(pool: Pool, now: Date, random: Random): Promi
     const { rows } = await client.query<Season>(
       'INSERT INTO seasons (starts_at, ends_at, galaxy, news, depth, luck_at) VALUES ($1, $2, $3, $4, $5, $1) RETURNING *',
       [now, seasonEnd(now), JSON.stringify(galaxy),
-        JSON.stringify(createNews(galaxy.planets.map((planet) => planet.id), galaxy.start, galaxy.goods, now.getTime(), seasonEnd(now).getTime(), random)), marketDepth(0)]);
+        JSON.stringify(createNews(galaxy.planets.map((planet) => planet.id), galaxy.goods, now.getTime(), seasonEnd(now).getTime(), random)), marketDepth(0)]);
     for (const good of galaxy.goods) {
       const luck = openingLuck(galaxy.planets, random);
       for (const [i, planet] of galaxy.planets.entries()) {
@@ -166,7 +166,7 @@ async function recruitBots(pool: Pool, turn: Turn, wanted: number): Promise<Bot[
  */
 export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, hoursBetweenVisits: number): Promise<void> {
   const { season, random } = turn;
-  await transaction(pool, (client) => enterSeason(client, bot, season));
+  await transaction(pool, (client) => enterSeason(client, bot, turn));
   await settle(pool, turn, bot);
   for (const ship of await shipsOf(pool, bot.id, season)) if (!ship.flying && ship.items) await sell(pool, turn, bot, ship.id);
 
@@ -240,6 +240,14 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
   }
 }
 
+/** For the charts: one reading of every price in each STEP_MS. */
+async function notePrices(pool: Pool, turn: Turn): Promise<void> {
+  const at = new Date(Math.floor(turn.now.getTime() / STEP_MS) * STEP_MS);
+  if ((await pool.query('SELECT FROM price_history WHERE season_id = $1 AND at = $2', [turn.season.id, at])).rowCount) return;
+  const { prices } = await marketsOf(pool, turn);
+  await pool.query('INSERT INTO price_history (season_id, at, prices) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [turn.season.id, at, JSON.stringify(prices)]);
+}
+
 export async function tick(pool: Pool, now: Date, random: Random = Math.random): Promise<void> {
   const season = await ensureSeason(pool, now, random);
   const humans = await humansToday(pool, now);
@@ -261,4 +269,5 @@ export async function tick(pool: Pool, now: Date, random: Random = Math.random):
     const [from, to] = bot.bot.every;
     await pool.query('UPDATE players SET bot_next_at = $2 WHERE id = $1', [bot.id, new Date(now.getTime() + (from + random() * (to - from)) * HOUR_MS)]);
   }
+  await notePrices(pool, turn);
 }

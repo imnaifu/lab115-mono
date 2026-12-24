@@ -71,7 +71,7 @@ async function playWeek(week: number): Promise<{ label: string; profit: number; 
         const { persona } = person;
         const localHour = (new Date(now).getUTCHours() + (persona.zone ?? 8) + 24) % 24;
         if (hours < person.next || (persona.sleeps !== false && localHour < 8)) continue;
-        await transaction(pool, (client) => enterSeason(client, person.player, current));
+        await transaction(pool, (client) => enterSeason(client, person.player, { season: current, now: new Date(now), random }));
         await visit(pool, { season: current, now: new Date(now), random }, person.player, persona.style, persona.every).catch((error: unknown) => { if (!(error instanceof Refused)) throw error; });
         person.next = hours + persona.every * (0.8 + 0.4 * random());
       }

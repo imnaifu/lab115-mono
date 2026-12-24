@@ -49,7 +49,7 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
       )}
       {traffic.map((flight, i) => {
         const { x, y, angle } = place(flight);
-        return <g key={i} transform={`translate(${x} ${y}) rotate(${angle}) scale(.3)`} opacity={flight.as === 'bot' ? 0.75 : 1}><ShipArt look={flight.look} /></g>;
+        return <g key={i} transform={`translate(${x} ${y}) rotate(${angle}) scale(.3)`}><ShipArt look={flight.look} /></g>;
       })}
       {state.ships.map((mine) => {
         const docked = planetOf(state.season, mine.planet);

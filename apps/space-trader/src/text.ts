@@ -4,7 +4,9 @@ import { planetOf, type News } from '../server/src/rules.ts';
 import { boxes, count, goodName, nameOf, say, shipName } from './lang.ts';
 
 const HOUR = 3_600_000;
-export const money = (value: number) => Math.round(value).toLocaleString('en-US');
+export const amount = (value: number) => Math.round(value).toLocaleString('en-US');
+/** Whole credits, written with a $ so that a price is never taken for a quantity. */
+export const money = (value: number) => `$${amount(value)}`;
 export const signed = (value: number) => (Math.round(value) < 0 ? '−' : '+') + money(Math.abs(value));
 export const tone = (value: number) => (Math.round(value) < 0 ? 'low' : 'high');
 
@@ -29,7 +31,7 @@ export function noteText(note: Note): string {
     case 'rot': return say(`路上坏了 ${boxes(note.qty, note.good)}。`, `${boxes(note.qty, note.good)} spoiled on the way.`);
     case 'rival': {
       if (note.as === 'pirate') return say(`海盗在你路上时来卖了 ${boxes(note.qty, note.good)}赃货。`, `Pirates sold ${boxes(note.qty, note.good)} of loot here while you were flying.`);
-      const who = shipName(note.who) + (note.as === 'bot' ? say('（bot）', ' (bot)') : '');
+      const who = shipName(note.who);
       return say(`${who}在你路上时先卖了 ${boxes(note.qty, note.good)}。`, `${who} sold ${boxes(note.qty, note.good)} here while you were flying.`);
     }
   }

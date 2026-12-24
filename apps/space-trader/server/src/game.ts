@@ -9,10 +9,10 @@
 // from or go to nowhere is meant to: output and use, residents, rot, storms, crates and starting money.
 
 import type { Pool, PoolClient } from 'pg';
-import type { AutoSell, Board, Note, ShipView, State, Traffic } from './api-types.ts';
+import type { AutoSell, Board, History, Note, ShipView, State, Traffic } from './api-types.ts';
 import { transaction } from './db.ts';
 import {
-  afterRot, AUTO_SELL_MARGIN, boxesLost, BUILD, costOf, crateChance, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
+  afterRot, boxesLost, BUILD, costOf, crateChance, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
   priceOf, purseOf, RELIEF, robbedShare, saleOf, sellAll, slotsOf, standardStock, START_CASH, stormRisk, strengthOf, suppliesAfter, travelHours, TROUBLE, withFlight,
   type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random,
 } from './rules.ts';
@@ -45,13 +45,22 @@ export async function currentSeason(db: Db, now: Date): Promise<Season | undefin
   return rows[0];
 }
 
-/** Gives the player this week's starting money and ship, once. */
-export async function enterSeason(client: PoolClient, player: Player, season: Season): Promise<void> {
+/**
+ * Gives the player this week's starting money and ship, once. Ships begin spread out: on one of the
+ * planets with the fewest ships, drawn at random, and not where the pirates are.
+ */
+export async function enterSeason(client: PoolClient, player: Player, { season, now, random }: Turn, planet?: PlanetId): Promise<void> {
   // A newcomer gets the starting money at the end of the practice trip instead.
   const cash = player.tutorial === 'done' ? START_CASH : 0;
   const { rowCount } = await client.query('INSERT INTO entries (player_id, season_id, cash) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [player.id, season.id, cash]);
   if (!rowCount) return;
-  await client.query('INSERT INTO ships (player_id, season_id, planet) VALUES ($1, $2, $3)', [player.id, season.id, season.galaxy.start]);
+  const { rows } = await client.query<{ planet: PlanetId; ships: number }>('SELECT planet, count(*)::integer AS ships FROM ships WHERE season_id = $1 GROUP BY planet', [season.id]);
+  const shipsAt = (id: PlanetId) => rows.find((row) => row.planet === id)?.ships ?? 0;
+  const pirates = piratesAt(season.news, now.getTime())?.planet;
+  const safe = season.galaxy.planets.map(({ id }) => id).filter((id) => id !== pirates);
+  const fewest = Math.min(...safe.map(shipsAt));
+  const quiet = safe.filter((id) => shipsAt(id) === fewest);
+  await client.query('INSERT INTO ships (player_id, season_id, planet) VALUES ($1, $2, $3)', [player.id, season.id, planet ?? quiet[Math.floor(random() * quiet.length)]]);
 }
 
 async function lockEntry(client: PoolClient, playerId: string, season: Season): Promise<Entry> {
@@ -175,7 +184,7 @@ function pick(ships: Ship[], shipId: unknown): Ship {
 }
 
 /** Sells the goods named that are on board, at the planet's price; the rest stays in the hold. */
-async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: Ship, wanted: (item: Item, price: number, funds: number) => boolean, auto: boolean): Promise<void> {
+async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: Ship, wanted: (item: Item) => boolean, auto: boolean): Promise<void> {
   if (ship.pay !== null) {
     // A delivery pays its fee and stays out of the rankings. The planet gets the ice, and pays.
     const [{ good, qty }] = ship.items!;
@@ -188,7 +197,7 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
   }
   const markets = await marketsAt(client, turn, ship.planet, ship.items!.map((item) => item.good), true);
   let funds = await fundsAt(client, turn, ship.planet, true);
-  const selling = ship.items!.filter((item) => wanted(item, markets.get(item.good)!.price, funds));
+  const selling = ship.items!.filter(wanted);
   if (!selling.length) return;
   const sold: { good: GoodId; qty: number; profit: number }[] = [];
   let [income, taxes] = [0, 0];
@@ -303,7 +312,7 @@ export async function sell(pool: Pool, turn: Turn, player: Player, shipId: unkno
 }
 
 export async function setAutoSell(pool: Pool, turn: Turn, player: Player, shipId: unknown, mode: unknown): Promise<void> {
-  if (mode !== 'ask' && mode !== 'profit' && mode !== 'now') throw new Refused('bad_mode');
+  if (mode !== 'ask' && mode !== 'now') throw new Refused('bad_mode');
   await transaction(pool, async (client) => {
     const ship = pick((await open(client, turn, player)).ships, shipId);
     if (!ship.items || ship.pay !== null) throw new Refused('empty');
@@ -386,8 +395,7 @@ export async function settle(pool: Pool, turn: Turn, player: Player): Promise<vo
     await transaction(pool, async (client) => {
       const ship = pick((await open(client, turn, player)).ships, id);
       if (ship.flying || !ship.items || ship.auto_sell === 'ask') return;
-      const { auto_sell } = ship;
-      await sellItems(client, turn, player, ship, ({ good, qty, cost }, price, funds) => auto_sell === 'now' || saleOf(good, price, qty, depthIn(turn.season, ship.planet), funds).revenue - cost >= cost * AUTO_SELL_MARGIN, true);
+      await sellItems(client, turn, player, ship, () => true, true);
     });
   }
 }
@@ -431,7 +439,7 @@ export function inboundOf(planets: { id: PlanetId }[], traffic: Traffic[]): Reco
 
 export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<State> {
   const { entry, ships } = await transaction(pool, async (client) => {
-    await enterSeason(client, player, turn.season);
+    await enterSeason(client, player, turn);
     return open(client, turn, player);
   });
   // `player` was read before the move, which may have changed the name or ended the practice trip.
@@ -440,7 +448,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   const { galaxy, depth, id, ends_at } = turn.season;
   return {
     now: turn.now.getTime(),
-    season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, start: galaxy.start, goods: galaxy.goods, coef: galaxy.coef, depth },
+    season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: galaxy.coef, depth },
     me: { name: rows[0].name, look: rows[0].look, ...entry, tutorial: rows[0].tutorial, canTakeRelief: canTakeRelief(rows[0], entry, ships) },
     ships: ships.map((ship) => ({
       id: ship.id, hold: ship.hold, engine: ship.engine, weapon: ship.weapon, planet: ship.planet,
@@ -455,6 +463,14 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
     oldNews: oldNews(turn),
     prices, flows, funds, pirates, inbound: inboundOf(galaxy.planets, traffic), traffic,
   };
+}
+
+export async function historyFor(pool: Pool, turn: Turn, planet: unknown): Promise<History> {
+  const { goods, planets } = turn.season.galaxy;
+  if (!planets.some((each) => each.id === planet)) throw new Refused('bad_planet');
+  const { rows } = await pool.query<{ at: Date; prices: Record<GoodId, number> }>(
+    'SELECT at, prices -> $2 AS prices FROM price_history WHERE season_id = $1 AND at > $3 AND at <= $4 ORDER BY at', [turn.season.id, planet, new Date(turn.now.getTime() - 24 * HOUR_MS), turn.now]);
+  return { times: rows.map((row) => row.at.getTime()), prices: Object.fromEntries(goods.map((good) => [good, rows.map((row) => row.prices[good])])) as History['prices'] };
 }
 
 export async function boardFor(pool: Pool, season: Season, player: Player, by: 'profit' | 'tax'): Promise<Board> {

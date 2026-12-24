@@ -5,6 +5,7 @@
 //   POST /api/join              → { token }   a new anonymous player
 //   GET  /api/state             → State (api-types.ts)
 //   GET  /api/board?by=profit|tax → Board
+//   GET  /api/history?planet=… → History
 //   POST /api/{depart,sell,auto,pirates,upgrade,tutorial,relief,name}  → State after the move
 //
 // Environment: DATABASE_URL (required), PORT (8797), ALLOWED_ORIGINS (comma separated).
@@ -13,7 +14,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { connect, migrate } from './db.ts';
 import {
-  answerPirates, boardFor, depart, finishTutorial, Refused, sell, setAutoSell, stateFor, takeRelief, upgrade, type Departure, type Player, type Turn,
+  answerPirates, boardFor, historyFor, depart, finishTutorial, Refused, sell, setAutoSell, stateFor, takeRelief, upgrade, type Departure, type Player, type Turn,
 } from './game.ts';
 import { LOOKS, SHIP_NAMES } from './rules.ts';
 import { ensureSeason, tick } from './world.ts';
@@ -115,7 +116,7 @@ async function answer(request: IncomingMessage): Promise<unknown> {
   }
   if (request.method === 'POST' && action === 'join') return join(request);
   const isMove = request.method === 'POST' && Object.hasOwn(MOVES, action);
-  if (!isMove && !(request.method === 'GET' && (action === 'state' || action === 'board'))) throw new HttpError(404, 'not_found');
+  if (!isMove && !(request.method === 'GET' && ['state', 'board', 'history'].includes(action))) throw new HttpError(404, 'not_found');
 
   const player = await playerOf(request);
   const body = isMove ? await readBody(request) : {};
@@ -125,6 +126,7 @@ async function answer(request: IncomingMessage): Promise<unknown> {
   };
   const turn = await turnNow();
   if (action === 'board') return boardFor(pool, turn.season, player, url.searchParams.get('by') === 'tax' ? 'tax' : 'profit');
+  if (action === 'history') return historyFor(pool, turn, url.searchParams.get('planet'));
   if (isMove) await MOVES[action](turn, player, body);
   return stateFor(pool, await turnNow(), player);
 }

@@ -129,7 +129,7 @@ test('news comes every 4 to 5 hours, ahead of time, one per planet at once', () 
   const planets = galaxy.planets.map((planet) => planet.id);
   const hour = 3_600_000;
   for (let seed = 1; seed <= 50; seed++) {
-    const news = createNews(planets, galaxy.start, galaxy.goods, 0, 168 * hour, seeded(seed)).filter((item) => item.kind !== 'pirates');
+    const news = createNews(planets, galaxy.goods, 0, 168 * hour, seeded(seed)).filter((item) => item.kind !== 'pirates');
     assert.ok(news.length >= 32 && news.length <= 41, `${news.length}`);
     news.forEach((item, i) => {
       if (i) assert.ok(item.announceAt - news[i - 1].announceAt >= 4 * hour - 1 && item.announceAt - news[i - 1].announceAt <= 5 * hour + 1);
@@ -154,10 +154,10 @@ test('one band of pirates roams, and routes that touch its planet are the danger
   const hour = 3_600_000;
   for (let seed = 1; seed <= 100; seed++) {
     const galaxy = createGalaxy(seeded(seed));
-    const news = createNews(galaxy.planets.map((planet) => planet.id), galaxy.start, galaxy.goods, 0, 168 * hour, seeded(seed));
+    const news = createNews(galaxy.planets.map((planet) => planet.id), galaxy.goods, 0, 168 * hour, seeded(seed));
     const stops = news.filter((item) => item.kind === 'pirates');
     assert.ok(stops.length >= 12 && stops.length <= 17, `${stops.length}`);
-    stops.forEach((stop, i) => assert.ok(stop.planet !== galaxy.start && stop.startAt === (stops[i - 1]?.endAt ?? 0) && stop.planet !== stops[i - 1]?.planet));
+    stops.forEach((stop, i) => assert.ok(stop.startAt === (stops[i - 1]?.endAt ?? 0) && stop.planet !== stops[i - 1]?.planet));
     assert.equal(stops.at(-1)!.endAt, 168 * hour);
     const { planet } = piratesAt(news, 20 * hour)!;
     const [first, ...others] = galaxy.planets.filter((each) => each.id !== planet);

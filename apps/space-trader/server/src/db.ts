@@ -138,6 +138,18 @@ const MIGRATIONS: string[] = [
     WHERE players.id = numbered.id;
   UPDATE players SET name = '流星-' || right(name, 4) WHERE kind = 'human' AND name ~ '^船长[0-9]{4}$';
   `,
+  /* sql */ `
+  -- Every price in the galaxy, noted every ten minutes for the charts: { planet: { good: price } }.
+  CREATE TABLE price_history (
+    season_id integer NOT NULL REFERENCES seasons (id) ON DELETE CASCADE,
+    at timestamptz NOT NULL,
+    prices jsonb NOT NULL,
+    PRIMARY KEY (season_id, at)
+  );
+  -- On landing a ship either waits or sells. Selling only at a profit is gone; those ships wait.
+  UPDATE ships SET auto_sell = 'ask' WHERE auto_sell = 'profit';
+  ALTER TABLE ships DROP CONSTRAINT ships_auto_sell_check, ADD CONSTRAINT ships_auto_sell_check CHECK (auto_sell IN ('ask', 'now'));
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {
