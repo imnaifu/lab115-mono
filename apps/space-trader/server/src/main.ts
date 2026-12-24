@@ -14,7 +14,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { connect, migrate } from './db.ts';
 import {
-  answerPirates, boardFor, historyFor, depart, finishTutorial, Refused, sell, setAutoSell, stateFor, takeRelief, upgrade, type Departure, type Player, type Turn,
+  boardFor, historyFor, depart, finishTutorial, Refused, sell, setAutoSell, stateFor, takeRelief, upgrade, type Departure, type Player, type Turn,
 } from './game.ts';
 import { LOOKS, SHIP_NAMES } from './rules.ts';
 import { ensureSeason, tick } from './world.ts';
@@ -99,7 +99,6 @@ const MOVES: Record<string, (turn: Turn, player: Player, body: Record<string, un
   depart: (turn, player, body) => depart(pool, turn, player, body as Departure),
   sell: (turn, player, body) => sell(pool, turn, player, body.ship, body.good),
   auto: (turn, player, body) => setAutoSell(pool, turn, player, body.ship, body.mode),
-  pirates: (turn, player, body) => answerPirates(pool, turn, player, body.ship, body.choice),
   upgrade: (turn, player, body) => upgrade(pool, turn, player, body.ship, body.part, body.maxCost),
   tutorial: (turn, player) => finishTutorial(pool, turn, player),
   relief: (turn, player) => takeRelief(pool, turn, player),

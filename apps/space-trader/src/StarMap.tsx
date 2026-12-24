@@ -58,7 +58,6 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
           <g key={mine.id} pointerEvents="none">
             <circle cx={x} cy={y} r="14" fill="#ffcf4d" fillOpacity=".16" stroke="#ffcf4d" strokeOpacity=".55" strokeWidth=".8" />
             <g transform={`translate(${x} ${y}) rotate(${angle}) scale(.52)`}><ShipArt look={state.me.look} burning={!!mine.flight} /></g>
-            {mine.pirates && <g transform={`translate(${x + 15} ${y - 13})`}><Skull /></g>}
           </g>
         );
       })}

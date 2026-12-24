@@ -2,7 +2,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import type { Board, ShipView, State } from '../server/src/api-types.ts';
 import {
-  afterRot, boxesLost, BUILD, buildCost, costOf, dangerOf, depthAt, ENGINE_TIME, flightHours, flightCost, GOODS, HOLDS, LEVELS, maxQty, newsFlow, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, sellAll, stockOf, slotsOf, standardStock, stormRisk, taxOf, tradesOf, TUTORIAL, usualMake, usualNeed, WEAPON_LOSS,
+  afterRot, BUILD, buildCost, costOf, dangerOf, depthAt, ENGINE_TIME, flightHours, flightCost, GOODS, HOLDS, LEVELS, maxQty, newsFlow, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, sellAll, stockOf, slotsOf, standardStock, stormRisk, taxOf, tradesOf, TUTORIAL, usualMake, usualNeed, WEAPON_LOSS,
   type GoodId, type Item, type Part, type PlanetId,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
@@ -80,33 +80,23 @@ function Switch({ channel, label }: { channel: 'music' | 'sound'; label: string 
   const isOn = useChannel(channel);
   return <button className="switch" role="switch" aria-checked={isOn} onClick={() => setChannel(channel, !isOn)}>{label}<i /></button>;
 }
-/** Language, sound and what to know about the account, behind the gear on every main screen. */
 function Settings() {
-  const box = useRef<HTMLDialogElement>(null);
   const language = say('zh', 'en');
   return (
-    <>
-      <button className="gear" aria-label={say('设置', 'Settings')} onClick={() => box.current?.showModal()}>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2" /><circle cx="12" cy="12" r="6.5" /></svg>
-      </button>
-      {/* A tap on the dimmed page around it closes it. */}
-      <dialog ref={box} className="settings" aria-label={say('设置', 'Settings')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
-        <div>
-          <h2>{say('设置', 'Settings')}</h2>
-          <p className="mid small">语言 / Language</p>
-          <div className="seg"><button aria-pressed={language === 'zh'} onClick={() => setLang('zh')}>中文</button><button aria-pressed={language === 'en'} onClick={() => setLang('en')}>English</button></div>
-          {([['music', say('背景音乐', 'Music')], ['sound', say('音效', 'Sound effects')]] as const).map(([channel, label]) => <Switch key={channel} {...{ channel, label }} />)}
-          <p className="mid small">{say('账号', 'Account')}</p>
-          <p>{say('只存在这台设备的浏览器里，清除浏览器数据会丢失。', "Kept only in this browser. Clearing the browser's data loses it.")}</p>
-          <button className="btn" onClick={() => box.current?.close()}>{say('关闭', 'Close')}</button>
-        </div>
-      </dialog>
-    </>
+    <section className="settings">
+      <h2>{say('设置', 'Settings')}</h2>
+      <div>
+        <p className="mid small">语言 / Language</p>
+        <div className="seg"><button aria-pressed={language === 'zh'} onClick={() => setLang('zh')}>中文</button><button aria-pressed={language === 'en'} onClick={() => setLang('en')}>English</button></div>
+        {([['music', say('背景音乐', 'Music')], ['sound', say('音效', 'Sound effects')]] as const).map(([channel, label]) => <Switch key={channel} {...{ channel, label }} />)}
+        <p className="mid small">{say('账号只存在这台设备的浏览器里，清除浏览器数据会丢失', "Your account is kept only in this browser. Clearing the browser's data loses it")}</p>
+      </div>
+    </section>
   );
 }
 
 export const Head = ({ title, cash, onBack }: { title: string; cash: number; onBack?: () => void }) => (
-  <div className="top">{onBack ? <button className="back" onClick={onBack}>‹ {title}</button> : <h1>{title}</h1>}<span className="corner"><span className="purse" aria-label={say('信用点', 'Credits')}><i aria-hidden="true" />{money(cash)}</span>{!onBack && <Settings />}</span></div>
+  <div className="top">{onBack ? <button className="back" onClick={onBack}>‹ {title}</button> : <h1>{title}</h1>}<span className="purse" aria-label={say('信用点', 'Credits')}><i aria-hidden="true" />{money(cash)}</span></div>
 );
 
 const depthIn = (state: State, planet: PlanetId) => depthAt(state.season.depth, state.season, planet);
@@ -127,32 +117,28 @@ function Purse({ state, planet }: { state: State; planet: PlanetId }) {
   return <b className={pays < 0.995 ? 'low' : ''}>{money(state.funds[planet] * purseOf(depthIn(state, planet)))} {pays < 0.995 ? say(`紧张，收购价打 ${(pays * 10).toFixed(1)} 折`, `low: pays ${percent(pays)} of the price`) : say('充足，按原价收购', 'ample: pays in full')}</b>;
 }
 
-export function MapScreen({ state, ship, now, busy, run, practice, onPlanet, onReveal, onNews }: {
+export function MapScreen({ state, ship, now, busy, run, practice, onPlanet, onReveal }: {
   state: State; ship: ShipView; now: number; busy: boolean; run: Run; practice?: boolean;
-  onPlanet: (id: PlanetId | null) => void; onReveal: () => void; onNews?: () => void;
+  onPlanet: (id: PlanetId | null) => void; onReveal: () => void;
 }) {
   const { cargo, flight } = ship;
   const here = nameOf(planetOf(state.season, ship.planet).name);
-  const headline = state.news[0];
+  const event = state.news.find((item) => item.kind !== 'pirates');
   // Landing and pirates are heard only when they happen on screen.
   const flying = useRef(!!flight);
   useEffect(() => {
     if (flying.current && !flight && cargo) play('land');
     flying.current = !!flight;
   }, [flight, cargo]);
-  useEffect(() => { if (ship.pirates) play('alarm'); }, [ship.pirates]);
+  const robbed = !!flight && ship.notes.some((note) => note.kind === 'plundered');
+  const wasRobbed = useRef(robbed);
+  useEffect(() => {
+    if (robbed && !wasRobbed.current) play('alarm');
+    wasRobbed.current = robbed;
+  }, [robbed]);
 
   let sheet: ReactNode;
-  if (flight && ship.pirates && cargo) {
-    sheet = (
-      <>
-        <b>{say('海盗拦住了你', 'Pirates stopped you')}</b>
-        <p className="mid">{say(`船上有 ${load(cargo.items)}。到港前不选，就自动交过路费。`, `You carry ${load(cargo.items)}. Without an answer before you land, you pay.`)}</p>
-        <button className="btn main" disabled={busy} onClick={() => void run('pirates', { ship: ship.id, choice: 'pay' })}>{say(`交 ${boxesLost(cargo.items, robbedShare('toll', ship.weapon))} 箱过路费`, `Pay ${count(boxesLost(cargo.items, robbedShare('toll', ship.weapon)))}`)}</button>
-        <button className="btn" disabled={busy} onClick={() => void run('pirates', { ship: ship.id, choice: 'flee' })}>{say(`逃跑：六成没事，四成丢 ${boxesLost(cargo.items, robbedShare('plunder', ship.weapon))} 箱`, `Run: 60% safe, 40% lose ${count(boxesLost(cargo.items, robbedShare('plunder', ship.weapon)))}`)}</button>
-      </>
-    );
-  } else if (flight && cargo) {
+  if (flight && cargo) {
     const left = Math.max(0, flight.arriveAt - now);
     const value = gainAt(state, flight.to, cargo.items, (flight.arriveAt - flight.departAt) / HOUR);
     sheet = (
@@ -199,11 +185,7 @@ export function MapScreen({ state, ship, now, busy, run, practice, onPlanet, onR
     <>
       <Head title={say('星图', 'Map')} cash={state.me.cash} />
       {state.season.endsAt - now < 24 * HOUR && <p className="ending">{say(`本周还剩 ${duration(Math.max(0, state.season.endsAt - now))}（${clock(state.season.endsAt)} 截止），到时没卖掉的货不算`, `${duration(Math.max(0, state.season.endsAt - now))} left this week (ends ${clock(state.season.endsAt)}). Unsold cargo won't count`)}</p>}
-      {headline && (
-        <button className="news" onClick={onNews}>
-          <span className="tag">{say('新闻', 'News')}</span><b>{newsTitle(headline, state.season)}</b><small>{state.news.length > 1 ? say(`共 ${state.news.length} 条`, `${state.news.length} items`) : ''} ›</small>
-        </button>
-      )}
+      {event && <button className="news" onClick={() => onPlanet(event.planet)}><i className="tag">{say('事件', 'Event')}</i><b>{newsTitle(event, state.season)}</b><small>{newsTime(event, now)}</small></button>}
       <div className="map"><StarMap {...{ state, now }} onPlanet={onPlanet} /></div>
       <div className="sheet">
         {sheet}
@@ -443,25 +425,6 @@ export function Reveal({ state, ship, busy, practice, onSell, onCarry }: { pract
   );
 }
 
-export function NewsScreen({ state, now, onPlanet }: { state: State; now: number; onPlanet: (id: PlanetId) => void }) {
-  const list = (items: State['news'], over: boolean) => items.map((item) => (
-    <button key={`${item.planet} ${item.startAt}`} className={`story ${over ? 'over' : ''}`} onClick={() => onPlanet(item.planet)}>
-      <PlanetIcon id={item.planet} size={48} />
-      <span><b>{newsTitle(item, state.season)}</b><small>{newsEffect(item)}</small><small className="mid">{over ? say(`${duration(now - item.endAt)}前结束`, `over ${duration(now - item.endAt)} ago`) : newsTime(item, now)}</small></span>
-    </button>
-  ));
-  return (
-    <>
-      <Head title={say('新闻', 'News')} cash={state.me.cash} />
-      <div className="body">
-        <p className="mid small">{say('点一条，看那个星球的市场', 'Tap a story to see that planet\'s market')}</p>
-        {state.news.length ? list(state.news, false) : <p className="mid">{say('现在没有新闻', 'Nothing in the news right now')}</p>}
-        {state.oldNews.length > 0 && <><h2 className="past">{say('过去一天', 'The past day')}</h2>{list(state.oldNews, true)}</>}
-      </div>
-    </>
-  );
-}
-
 export function Rank({ state, now }: { state: State; now: number }) {
   const [by, setBy] = useState<'profit' | 'tax'>('profit');
   const [board, setBoard] = useState<Board | null>(null);
@@ -540,6 +503,7 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
           </div>
         <p className="mid small">{say('材料从船停靠的星球买，按那里的现价。在产地升级更便宜。', 'Material comes from the planet the ship is at, at its price of the moment. Upgrading where it is made is cheaper.')}</p>
         <p className="mid small">{say(`${duration(state.season.endsAt - now)}后换新星系，钱、船和货都重新开始。升级花的钱不影响利润榜。`, `A new galaxy in ${duration(state.season.endsAt - now)}: money, ship and cargo all start over. What you spend on upgrades doesn't lower your profit rank.`)}</p>
+        <Settings />
       </div>
     </>
   );

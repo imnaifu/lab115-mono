@@ -82,9 +82,9 @@ export const MOST_OF_STOCK = 0.5;
  * from where it's made; `twoMakers` is the chance of a second place; `taste` is what a planet's own
  * nature adds on top, and `noise` keeps weeks from being all alike.
  */
-export const REGIONS = { spread: 0.8, full: 6, twoMakers: 0.35, taste: 0.03, noise: 0.02 };
+export const REGIONS = { spread: 0.8, full: 3, twoMakers: 0.35, taste: 0.03, noise: 0.02 };
 /** Markets this many hours apart still move largely together, so a real gap in price takes a real distance. */
-export const ALIKE_HOURS = 8;
+export const ALIKE_HOURS = 4;
 const HOUR_MS = 3_600_000;
 
 export type Random = () => number;
@@ -229,12 +229,12 @@ export const afterRot = (good: GoodId, qty: number, hours: number) =>
 export type Item = { good: GoodId; qty: number; /** Paid for all of it, whatever has been lost since. */ cost: number };
 export const slotsOf = (items: { good: GoodId; qty: number }[]) => items.reduce((sum, { good, qty }) => sum + qty * GOODS[good].size, 0);
 
-/** At most one of these per trip. Paying and fleeing cost the same on average, so being offline is no loss. */
+/** At most one of these per trip. They all settle themselves, so being offline is no loss. */
 export const TROUBLE = {
   base: 0.01, perHour: 0.03, most: 0.2, // for an ordinary route; storms and crates are a share of this
   pirateMost: 0.35,
   stormShare: 0.5, crateShare: 0.5,
-  toll: 0.2, plunder: 0.5, storm: 0.1, crate: 0.1, fleeSuccess: 0.6,
+  robbed: 0.2, storm: 0.1, crate: 0.1,
 };
 /**
  * One band of pirates roams from planet to planet, staying `stays` hours at each, and the news says where.
@@ -256,7 +256,7 @@ const riskOf = (hours: number) => Math.min(TROUBLE.most, TROUBLE.base + TROUBLE.
 export const pirateRisk = (hours: number, danger: number) =>
   Math.min(TROUBLE.pirateMost, (TROUBLE.base + TROUBLE.perHour * hours) * danger);
 /** The share of the cargo pirates get away with. */
-export const robbedShare = (how: 'toll' | 'plunder', weapon: number) => TROUBLE[how] * WEAPON_LOSS[weapon];
+export const robbedShare = (weapon: number) => TROUBLE.robbed * WEAPON_LOSS[weapon];
 export const stormRisk = (hours: number) => TROUBLE.stormShare * riskOf(hours);
 export const crateChance = (hours: number) => TROUBLE.crateShare * riskOf(hours);
 /** Boxes lost of each item when `share` of the load goes: spread evenly, but never the last box of a kind. */
@@ -293,25 +293,24 @@ export function newsFlow(news: News[], planet: string, good: GoodId, at: number)
 }
 
 /** Hours, except `demand` and `glut`: e^x is how much more is needed or made. `odds` add up to 1. */
-export const NEWS = { every: [4, 5], lead: [2, 4], lasts: [4, 8], demand: [0.4, 0.6], glut: [0.45, 0.75], odds: { demand: 0.55, glut: 0.45 } } as const;
+export const NEWS = { every: [4, 5], demand: [0.4, 0.6], glut: [0.45, 0.75], odds: { demand: 0.55, glut: 0.45 } } as const;
 /**
- * A week of news, one every 4 to 5 hours around the clock, so that no time zone gets it all. With it
- * the pirates' stops.
+ * A week of news: one event at a time, a new one every 4 to 5 hours around the clock, so that no time
+ * zone gets it all. With it the pirates' stops.
  */
 export function createNews(planets: string[], goods: GoodId[], start: number, end: number, random: Random): News[] {
   const news: News[] = [];
   const between = (low: number, high: number) => low + random() * (high - low);
   const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
-  for (let announceAt = start + between(0.5, 1.5) * HOUR_MS; announceAt < end - 6 * HOUR_MS; announceAt += between(...NEWS.every) * HOUR_MS) {
-    const startAt = announceAt + between(...NEWS.lead) * HOUR_MS;
-    const endAt = startAt + between(...NEWS.lasts) * HOUR_MS;
-    const dice = random();
-    const kind = dice < NEWS.odds.demand ? 'demand' : 'glut';
-    // One piece of news per planet at a time keeps the headlines easy to read.
-    const free = planets.filter((planet) => news.every((item) => item.planet !== planet || item.endAt <= announceAt));
+  let before = '';
+  for (let at = start; at < end;) {
+    // Nothing is foretold: an event is news the moment it happens, and lasts until the next one.
+    const endAt = Math.min(end, Math.round(at + between(...NEWS.every) * HOUR_MS));
+    const kind = random() < NEWS.odds.demand ? 'demand' : 'glut';
     const [least, most] = NEWS[kind];
-    const shift = between(least, most);
-    news.push({ kind, planet: pick(free), good: pick(goods), shift, announceAt: Math.round(announceAt), startAt: Math.round(startAt), endAt: Math.round(endAt) });
+    const planet: string = pick(planets.filter((candidate) => candidate !== before));
+    news.push({ kind, planet, good: pick(goods), shift: between(least, most), announceAt: at, startAt: at, endAt });
+    [at, before] = [endAt, planet];
   }
   let last = '';
   for (let at = start; at < end;) {
@@ -326,8 +325,10 @@ export function createNews(planets: string[], goods: GoodId[], start: number, en
 // ---- The week's galaxy ----
 
 export type PlanetId = string;
-export type Planet = { id: PlanetId; name: string; x: number; y: number; /** How big its market is against an ordinary one: stocks, output, needs and purse alike. */ size: number };
-export type Spot = { x: number; y: number };
+export type Planet = { id: PlanetId; name: string; x: number; y: number; /** How big its market is against an ordinary one: stocks, output, needs and purse alike. */ size: number; /** Set in every galaxy drawn since the longest route went from 8 hours to 4, so that a week never changes midway. */ quick?: true };
+export type Spot = { x: number; y: number; quick?: true };
+/** Galaxies drawn before `quick` keep the long routes their week began with, and the markets that went with them. */
+const slowness = ({ quick }: Spot) => (quick ? 1 : 2);
 /** Where the band is, since when, how strong (1 is plain), and how many boxes of loot it has sold there. */
 export type Pirates = { planet: PlanetId; since: number; strength: number; sold: number };
 export type Galaxy = { planets: Planet[]; /** This week's goods; the rest don't trade. */ goods: GoodId[]; /** One end of the shortest route; never small. */ start: PlanetId; /** The usual price against the base price. */ coef: Record<PlanetId, Record<GoodId, number>>; };
@@ -343,7 +344,7 @@ export const PLANET_COUNT = { least: 8, most: 10 };
 /** Two big markets, hard to move, and three small ones that swing with every ship; the rest are ordinary. */
 export const PLANET_SIZES = { big: 2, small: 0.5, bigOnes: 2, smallOnes: 3 };
 /** Hours before any engine upgrade; the week's shortest route is within `shortest`, its longest within `longest`. */
-export const ROUTES = { shortest: [20 / 60, 25 / 60], longest: [7, 8] };
+export const ROUTES = { shortest: [20 / 60, 25 / 60], longest: [3.5, 4] };
 /** What each kind of planet is good at making, and what it's short of. */
 export const PLANET_TRADE: Record<PlanetId, { makes: GoodId[]; lacks: GoodId[] }> = {
   bay: { makes: ['ice', 'grain', 'fuel'], lacks: ['polymer', 'iron', 'battery'] },
@@ -360,9 +361,9 @@ export const PLANET_TRADE: Record<PlanetId, { makes: GoodId[]; lacks: GoodId[] }
 const tasteFor = (planet: PlanetId, good: GoodId) => (PLANET_TRADE[planet].makes.includes(good) ? 1 : PLANET_TRADE[planet].lacks.includes(good) ? -1 : 0);
 const MAP = { width: 294, height: 350, minGap: 58 };
 
-/** Hours between two planets from their distance on the map: 20 minutes for the nearest, 8 hours at most. */
+/** Hours between two planets from their distance on the map: 20 minutes for the nearest, 4 hours at most. */
 export function travelHours(a: Spot, b: Spot): number {
-  const hours = ROUTES.shortest[0] + Math.max(0, (Math.hypot(a.x - b.x, a.y - b.y) - MAP.minGap) / 232) ** 1.6 * 8;
+  const hours = ROUTES.shortest[0] + Math.max(0, (Math.hypot(a.x - b.x, a.y - b.y) - MAP.minGap) / 232) ** 1.6 * (a.quick ? 3.8 : 8);
   return hours < 1 ? Math.round(hours * 60) / 60 : Math.round(hours * 6) / 6;
 }
 /** Ships fly a slight curve, so the way there and the way back pass different places. `done` is 0 to 1. */
@@ -402,7 +403,7 @@ export function neighbourly(planets: Planet[], sigma: number, random: Random): n
     let sum = 0;
     let squares = 0;
     planets.forEach((other, j) => {
-      const weight = i === j ? 1 : Math.exp(-travelHours(planet, other) / ALIKE_HOURS);
+      const weight = i === j ? 1 : Math.exp(-travelHours(planet, other) / (ALIKE_HOURS * slowness(planet)));
       sum += weight * raw[j];
       squares += weight * weight;
     });
@@ -436,7 +437,7 @@ export function createGalaxy(random: Random): Galaxy {
     }
     if (spots.length < count) continue;
     const planets = shuffled(Object.keys(PLANET_NAMES), random).slice(0, count)
-      .map((id, i) => ({ id, name: PLANET_NAMES[id][Math.floor(random() * 3)], size: 1, ...spots[i] }));
+      .map((id, i) => ({ id, name: PLANET_NAMES[id][Math.floor(random() * 3)], size: 1, quick: true as const, ...spots[i] }));
 
     const routes = planets.flatMap((from) => planets.filter((to) => to !== from).map((to) => ({ from: from.id, to: to.id, hours: travelHours(from, to) })));
     const shortest = routes.reduce((best, route) => (route.hours < best.hours ? route : best));
@@ -460,7 +461,7 @@ export function createGalaxy(random: Random): Galaxy {
       // farther from there, the scarcer: evenly by the hour, so that a longer haul has a wider gap to earn.
       const wanting = planets.filter((planet) => tasteFor(planet.id, good) < 0);
       // Of the planets that suit it, first the one farthest from where it's wanted.
-      const reach = (planet: Planet) => Math.min(8, ...wanting.map((other) => (other === planet ? 0 : travelHours(other, planet))));
+      const reach = (planet: Planet) => Math.min(4, ...wanting.map((other) => (other === planet ? 0 : travelHours(other, planet))));
       const suits = shuffled(planets, random).sort((a, b) => tasteFor(b.id, good) - tasteFor(a.id, good) || reach(b) - reach(a));
       const awayFrom = (makers: Planet[]) => planets.map((planet) => Math.min(...makers.map((maker) => (maker === planet ? 0 : travelHours(maker, planet)))));
       // Never made so centrally that nowhere is a real haul away; a second place only if that still holds.

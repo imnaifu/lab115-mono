@@ -150,6 +150,16 @@ const MIGRATIONS: string[] = [
   UPDATE ships SET auto_sell = 'ask' WHERE auto_sell = 'profit';
   ALTER TABLE ships DROP CONSTRAINT ships_auto_sell_check, ADD CONSTRAINT ships_auto_sell_check CHECK (auto_sell IN ('ask', 'now'));
   `,
+  // Events used to be foretold and to overlap. Now each strikes the moment it is news and lasts until
+  // the next one, in the week under way too.
+  `
+  UPDATE seasons SET news = (
+    SELECT jsonb_agg(item || CASE WHEN item->>'kind' = 'pirates' THEN '{}'::jsonb
+      ELSE jsonb_build_object('startAt', item->'announceAt', 'endAt', coalesce(next, (extract(epoch FROM ends_at) * 1000)::bigint::text::jsonb)) END
+      ORDER BY (item->>'announceAt')::bigint)
+    FROM (SELECT item, lead(item->'announceAt') OVER (PARTITION BY item->>'kind' = 'pirates' ORDER BY (item->>'announceAt')::bigint) AS next FROM jsonb_array_elements(news) item) items
+  ) WHERE jsonb_array_length(news) > 0;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

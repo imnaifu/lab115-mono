@@ -13,7 +13,10 @@ test('every galaxy fits the rules', () => {
     galaxy.goods.forEach((good) => seen.add(good));
     const hours = galaxy.planets.flatMap((a) => galaxy.planets.filter((b) => b !== a).map((b) => travelHours(a, b)));
     assert.ok(Math.min(...hours) >= 1 / 3 - 0.01 && Math.min(...hours) <= 0.42, `shortest ${Math.min(...hours)}`);
-    assert.ok(Math.max(...hours) >= 7 && Math.max(...hours) <= 8, `longest ${Math.max(...hours)}`);
+    assert.ok(Math.max(...hours) >= 3.5 && Math.max(...hours) <= 4, `longest ${Math.max(...hours)}`);
+    // A galaxy drawn before the longest route went from 8 hours to 4 keeps its own.
+    const [a, b] = galaxy.planets.map(({ quick, ...planet }) => planet);
+    assert.ok(Math.abs((travelHours(a, b) - 1 / 3) / 8 - (travelHours(galaxy.planets[0], galaxy.planets[1]) - 1 / 3) / 3.8) < 0.04);
     for (const good of galaxy.goods) {
       const factors = galaxy.planets.map((planet) => galaxy.coef[planet.id][good]);
       assert.ok(Math.max(...factors) / Math.min(...factors) >= 1.3 && Math.max(...factors) < 2, `${good} ${factors}`);
@@ -124,17 +127,18 @@ test('a planet usually makes what its kind makes', () => {
   assert.ok(wrong / (right + wrong) < 0.25, `${wrong} of ${right + wrong}`);
 });
 
-test('news comes every 4 to 5 hours, ahead of time, one per planet at once', () => {
+test('one event at a time, a new one every 4 to 5 hours, never twice running on one planet', () => {
   const galaxy = createGalaxy(seeded(5));
   const planets = galaxy.planets.map((planet) => planet.id);
   const hour = 3_600_000;
   for (let seed = 1; seed <= 50; seed++) {
     const news = createNews(planets, galaxy.goods, 0, 168 * hour, seeded(seed)).filter((item) => item.kind !== 'pirates');
-    assert.ok(news.length >= 32 && news.length <= 41, `${news.length}`);
+    assert.ok(news.length >= 34 && news.length <= 42, `${news.length}`);
+    assert.equal(news[0].startAt, 0);
     news.forEach((item, i) => {
       if (i) assert.ok(item.announceAt - news[i - 1].announceAt >= 4 * hour - 1 && item.announceAt - news[i - 1].announceAt <= 5 * hour + 1);
-      assert.ok(item.startAt - item.announceAt >= 2 * hour - 1 && item.endAt > item.startAt);
-      for (const other of news.slice(0, i)) assert.ok(other.planet !== item.planet || other.endAt <= item.announceAt);
+      assert.ok(item.startAt === item.announceAt && item.endAt === (news[i + 1]?.startAt ?? 168 * hour));
+      assert.notEqual(item.planet, news[i - 1]?.planet);
       if (item.good) {
         const flow = newsFlow(news, item.planet, item.good, item.startAt);
         assert.equal(item.kind === 'demand' ? flow.need : flow.make, Math.exp(item.shift));
@@ -163,7 +167,7 @@ test('one band of pirates roams, and routes that touch its planet are the danger
     const [first, ...others] = galaxy.planets.filter((each) => each.id !== planet);
     const danger = (from: string, to: string) => dangerOf(galaxy, { planet, since: 0, strength: 1, sold: 0 }, planetOf(galaxy, from), planetOf(galaxy, to));
     assert.ok(Math.abs(danger(planet, first.id) - 3) < 1e-9 && Math.abs(danger(first.id, planet) - 3) < 1e-9);
-    assert.ok(Math.min(...others.map((other) => danger(first.id, other.id))) < 1);
+    assert.ok(Math.min(...[first, ...others].flatMap((from) => others.filter((to) => to !== from).map((to) => danger(from.id, to.id)))) < 1);
   }
   assert.equal(pirateRisk(8, 3), 0.35);
 });

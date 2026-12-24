@@ -214,7 +214,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
         const cost = qty && costOf(good, price, qty, depthIn(season, ship.planet));
         return { good, qty, cost, gain: qty ? saleOf(good, priceThere(good), afterRot(good, qty, hours), depthIn(season, planet.id), funds[planet.id]).revenue - cost : 0 };
       };
-      const risk = style === 'careful' ? robbedShare('toll', ship.weapon) * pirateRisk(hours, dangerOf(season.galaxy, pirates, here, planet)) : 0;
+      const risk = style === 'careful' ? robbedShare(ship.weapon) * pirateRisk(hours, dangerOf(season.galaxy, pirates, here, planet)) : 0;
       const score = (gain: number, cost: number) => (gain - risk * (cost + gain)) / Math.max(hours, hoursBetweenVisits);
       const full = cash < 1 ? [] : season.galaxy.goods.map((good) => load(good, HOLDS[ship.hold], cash)).filter((each) => each.qty);
       if (style === 'reckless') {

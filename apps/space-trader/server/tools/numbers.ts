@@ -101,18 +101,18 @@ const sections: Section[] = [
   },
   {
     title: '路上遭遇：一趟最多一件', head: ['遭遇', '概率', '结果'], rows: [
-      ['海盗', `(${percent(TROUBLE.base)} + 每小时 ${percent(TROUBLE.perHour)}) × 航线危险度，最高 ${percent(TROUBLE.pirateMost)}`, `交 ${percent(TROUBLE.toll)} 的货；或逃跑，${percent(TROUBLE.fleeSuccess)} 没事，否则丢 ${percent(TROUBLE.plunder)}。没选就自动交。有武器丢得更少`],
+      ['海盗', `(${percent(TROUBLE.base)} + 每小时 ${percent(TROUBLE.perHour)}) × 航线危险度，最高 ${percent(TROUBLE.pirateMost)}`, `自动结算：抢走 ${percent(TROUBLE.robbed)} 的货，有武器丢得更少`],
       ['太空风暴', `(${percent(TROUBLE.base)} + 每小时 ${percent(TROUBLE.perHour)}) 的一半，最高 ${percent(TROUBLE.most * TROUBLE.stormShare)}`, `损失 ${percent(TROUBLE.storm)} 的货`],
       ['漂流货箱', '和风暴一样', `多得 ${percent(TROUBLE.crate)} 的货`],
     ], note: `航线危险度：全星系只有一伙海盗，进出它所在的星球约 × ${PIRATES.worst}，离得远 × ${PIRATES.safest}，再看海盗强弱。武器不改变遇到海盗的概率，只减少被抢走的货；对风暴没用。`,
   },
   {
     title: '被抢劫的概率', head: ['航程', '远离海盗', '从旁边经过', '进出海盗所在的星球'],
-    rows: [1 / 3, 1, 2, 4, 8].map((hours) => [hours < 1 ? `${Math.round(hours * 60)} 分钟` : `${hours} 小时`, ...[PIRATES.safest, 1, PIRATES.worst].map((danger) => percent(pirateRisk(hours, danger)))]),
+    rows: [1 / 3, 1, 2, 3, 4].map((hours) => [hours < 1 ? `${Math.round(hours * 60)} 分钟` : `${hours} 小时`, ...[PIRATES.safest, 1, PIRATES.worst].map((danger) => percent(pirateRisk(hours, danger)))]),
   },
   {
-    title: '被抢时丢多少货', head: ['武器', '交过路费或没选', '逃跑失败'],
-    rows: WEAPON_LOSS.map((_, level) => [level ? `${level} 级` : '没有武器', percent(robbedShare('toll', level)), percent(robbedShare('plunder', level))]),
+    title: '被抢时丢多少货', head: ['武器', '被抢走'],
+    rows: WEAPON_LOSS.map((_, level) => [level ? `${level} 级` : '没有武器', percent(robbedShare(level))]),
     note: '按箱数四舍五入，每种货至少留 1 箱。',
   },
   {
@@ -125,10 +125,9 @@ const sections: Section[] = [
   },
   {
     title: '星系新闻', head: ['项目', '数值'], rows: [
-      ['多久一条', range(NEWS.every, '小时')], ['提前预告', range(NEWS.lead, '小时')], ['持续', range(NEWS.lasts, '小时')],
+      ['随机事件', `同一时刻只有一个，每 ${range(NEWS.every, '小时')}换下一个；发生时才播报，不预告`],
       [`急缺某种货（${percent(NEWS.odds.demand)}）`, `需求 +${moved(NEWS.demand[0])} 到 +${moved(NEWS.demand[1])}；4 小时后价格约涨 ${priceMove('demand', NEWS.demand[0], 4)}% 到 ${priceMove('demand', NEWS.demand[1], 4)}%`],
       [`大丰收（${percent(NEWS.odds.glut)}）`, `产量 +${moved(NEWS.glut[0])} 到 +${moved(NEWS.glut[1])}；4 小时后价格约跌 ${-priceMove('glut', NEWS.glut[0], 4)}% 到 ${-priceMove('glut', NEWS.glut[1], 4)}%`],
-      ['海盗流窜', '不算在上面的频率里：海盗每到一个星球就播报一次，不预告，也不说会待多久'],
     ],
   },
   {

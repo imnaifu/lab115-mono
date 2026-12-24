@@ -95,7 +95,6 @@ export const PartIcon = ({ part }: { part: Part }) => <span className="tile plai
 const TABS = {
   map: <><circle cx="12" cy="12" r="5" /><path d="M4 16c-6 5 3 5 11-1S25 4 19 7" /></>,
   market: <path d="M4 9h16l-1.5 11h-13zM8 9a4 4 0 0 1 8 0" />,
-  news: <path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7.5 9h6M7.5 12.5h6M7.5 16h4" />,
   rank: <path d="M4 20v-7h5v7M9 20V5h6v15M15 20v-9h5v9z" />,
   me: <path d="M12 2.5c4 3 5 7 4.5 12h-9C7 9.5 8 5.5 12 2.5zM7.5 11L4 16v3l4-2M16.5 11l3.5 5v3l-4-2M12 8v2M10 18l2 3.5 2-3.5" />,
 };

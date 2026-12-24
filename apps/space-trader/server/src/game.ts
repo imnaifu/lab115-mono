@@ -126,12 +126,21 @@ async function rob(client: PoolClient, { season }: Turn, ship: Ship, left: Item[
 }
 
 /** Settles what happened on the way once the ship is due. Call with the entry locked. */
+/** Pirates take their share the moment they meet the ship; nobody has to answer. */
+async function meetPirates(client: PoolClient, turn: Turn, ship: Ship): Promise<void> {
+  if (!ship.flying || ship.encounter?.kind !== 'pirates' || ship.encounter.done || ship.encounter.at > turn.now.getTime()) return;
+  const share = robbedShare(ship.weapon);
+  const lost = boxesLost(ship.items!, share);
+  const left = without(ship.items!, share);
+  await rob(client, turn, ship, left);
+  Object.assign(ship, { items: left, encounter: { ...ship.encounter, done: true }, notes: lost ? [...ship.notes, { kind: 'plundered', qty: lost }] : ship.notes });
+  await client.query('UPDATE ships SET items = $2, encounter = $3, notes = $4 WHERE id = $1', [ship.id, JSON.stringify(left), JSON.stringify(ship.encounter), JSON.stringify(ship.notes)]);
+}
 async function land(client: PoolClient, turn: Turn, ship: Ship): Promise<void> {
   if (!ship.flying || ship.arrive_at!.getTime() > turn.now.getTime()) return;
   const notes = [...ship.notes];
   let items = ship.items!;
   if (ship.encounter && !ship.encounter.done) {
-    // Nobody answered the pirates: the toll, which costs the same on average as running.
     const { kind } = ship.encounter;
     if (kind === 'crate') {
       const most = items.reduce((best, item) => (item.qty > best.qty ? item : best));
@@ -139,12 +148,9 @@ async function land(client: PoolClient, turn: Turn, ship: Ship): Promise<void> {
       items = items.map((item) => (item === most ? { ...item, qty: item.qty + found } : item));
       notes.push({ kind, good: most.good, qty: found });
     } else {
-      const share = kind === 'pirates' ? robbedShare('toll', ship.weapon) : TROUBLE.storm;
-      const lost = boxesLost(items, share);
-      if (lost) notes.push({ kind: kind === 'pirates' ? 'toll' : kind, qty: lost });
-      const left = without(items, share);
-      if (kind === 'pirates') await rob(client, turn, ship, left);
-      items = left;
+      const lost = boxesLost(items, TROUBLE.storm);
+      if (lost) notes.push({ kind: 'storm', qty: lost });
+      items = without(items, TROUBLE.storm);
     }
   }
   if (ship.pay === null) {
@@ -174,7 +180,10 @@ async function open(client: PoolClient, turn: Turn, player: Player): Promise<{ e
   if (turn.now >= turn.season.ends_at) throw new Refused('season_over');
   const entry = await lockEntry(client, player.id, turn.season);
   const ships = await shipsOf(client, player.id, turn.season);
-  for (const ship of ships) await land(client, turn, ship);
+  for (const ship of ships) {
+    await meetPirates(client, turn, ship);
+    await land(client, turn, ship);
+  }
   return { entry, ships };
 }
 function pick(ships: Ship[], shipId: unknown): Ship {
@@ -320,21 +329,6 @@ export async function setAutoSell(pool: Pool, turn: Turn, player: Player, shipId
   });
 }
 
-export async function answerPirates(pool: Pool, turn: Turn, player: Player, shipId: unknown, choice: unknown): Promise<void> {
-  if (choice !== 'pay' && choice !== 'flee') throw new Refused('bad_choice');
-  await transaction(pool, async (client) => {
-    const ship = pick((await open(client, turn, player)).ships, shipId);
-    if (!ship.flying || ship.encounter?.kind !== 'pirates' || ship.encounter.done || ship.encounter.at > turn.now.getTime()) throw new Refused('no_pirates');
-    const share = choice === 'pay' ? robbedShare('toll', ship.weapon) : turn.random() < TROUBLE.fleeSuccess ? 0 : robbedShare('plunder', ship.weapon);
-    const lost = boxesLost(ship.items!, share);
-    const note: Note = { kind: choice === 'pay' ? 'toll' : lost ? 'plundered' : 'fled', qty: lost };
-    const left = without(ship.items!, share);
-    await rob(client, turn, ship, left);
-    await client.query('UPDATE ships SET items = $2, encounter = $3, notes = $4 WHERE id = $1',
-      [ship.id, JSON.stringify(left), JSON.stringify({ ...ship.encounter, done: true }), JSON.stringify([...ship.notes, note])]);
-  });
-}
-
 /** Pays a shipyard: material out of the planet's stock, and the work. */
 async function build(client: PoolClient, turn: Turn, player: Player, entry: Entry, planet: PlanetId, what: Part, level: number, maxCost: unknown): Promise<void> {
   const depth = depthIn(turn.season, planet);
@@ -406,10 +400,6 @@ export async function settle(pool: Pool, turn: Turn, player: Player): Promise<vo
 export const announced = ({ season, now }: Turn): News[] =>
   season.news.filter((item) => item.announceAt <= now.getTime() && item.endAt > now.getTime()).reverse();
 
-/** What was in the news and is over, back to a day ago, newest first. */
-const oldNews = ({ season, now }: Turn): News[] =>
-  season.news.filter((item) => item.endAt <= now.getTime() && item.endAt > now.getTime() - 24 * HOUR_MS).sort((a, b) => b.endAt - a.endAt);
-
 /** Every planet's prices, output and purse at this moment, open to everyone. */
 export async function marketsOf(db: Db, turn: Turn): Promise<{ prices: State['prices']; flows: State['flows']; funds: State['funds'] }> {
   const purses = await db.query<{ planet: PlanetId; funds: number; funds_at: Date }>('SELECT planet, funds, funds_at FROM planets WHERE season_id = $1', [turn.season.id]);
@@ -455,12 +445,10 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
       flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime() } : null,
       cargo: ship.items ? { items: ship.items, estimate: ship.estimate!, pay: ship.pay } : null,
       autoSell: ship.auto_sell,
-      pirates: ship.flying && ship.encounter?.kind === 'pirates' && !ship.encounter.done && ship.encounter.at <= turn.now.getTime(),
       notes: ship.notes, lastSale: ship.last_sale,
     })),
     // How long the pirates will stay is for nobody to know.
     news: announced(turn).map((item) => (item.kind === 'pirates' ? { ...item, endAt: ends_at.getTime() } : item)),
-    oldNews: oldNews(turn),
     prices, flows, funds, pirates, inbound: inboundOf(galaxy.planets, traffic), traffic,
   };
 }

@@ -22,10 +22,10 @@ function practiceState(ship: ShipView, look: number, cash: number, now: number):
     now,
     season: { id: 0, endsAt: now + 7 * 24 * 3_600_000, planets: [{ id: HOME, name: '曙光港', x: 92, y: 228, size: 1 }, { id: AWAY, name: '鲁布拉', x: 204, y: 122, size: 1 }], goods: [TUTORIAL.good, IRON], coef: {}, depth: TUTORIAL.depth },
     me: { name: '', look, cash, profit: 0, tax: 0, trips: 0, tutorial: 'new', canTakeRelief: false },
-    ships: [ship], prices: PRICES, flows: {}, funds: { [HOME]: 1, [AWAY]: 1 }, pirates: null, news: [], oldNews: [], inbound: { [HOME]: 0, [AWAY]: 0 }, traffic: [],
+    ships: [ship], prices: PRICES, flows: {}, funds: { [HOME]: 1, [AWAY]: 1 }, pirates: null, news: [], inbound: { [HOME]: 0, [AWAY]: 0 }, traffic: [],
   };
 }
-const EMPTY: ShipView = { id: 0, hold: 0, engine: 0, weapon: 0, planet: HOME, flight: null, cargo: null, autoSell: 'ask', pirates: false, notes: [], lastSale: null };
+const EMPTY: ShipView = { id: 0, hold: 0, engine: 0, weapon: 0, planet: HOME, flight: null, cargo: null, autoSell: 'ask', notes: [], lastSale: null };
 
 export function Practice({ look: shipLook, busy, error, onDone }: { look: number; busy: boolean; error: string; onDone: () => void }) {
   const [ship, setShip] = useState(EMPTY);
@@ -53,7 +53,7 @@ export function Practice({ look: shipLook, busy, error, onDone }: { look: number
         <div className="body reveal">
           <ShipFace look={shipLook} size={148} /><p>{say('你的第一桶金', 'Your first fortune')}</p><CountUp value={START_CASH} />
           <div className="why"><p>{say(`老乔：路子你会了。本钱我收回，赚的 ${money(START_CASH)} 归你。`, `Old Joe: You've got it. I'll take my loan back; the ${money(START_CASH)} you made is yours.`)}</p>
-            <p>{say('外面的星系有 8 到 10 个星球，一趟要飞 20 分钟到 8 小时，价格由所有玩家一起推动，不会每趟都赚。', 'Out there are 8 to 10 planets, 20 minutes to 8 hours apart. Everyone moves the prices, so not every trip will pay.')}</p></div>
+            <p>{say('外面的星系有 8 到 10 个星球，一趟要飞 20 分钟到 4 小时，价格由所有玩家一起推动，不会每趟都赚。', 'Out there are 8 to 10 planets, 20 minutes to 4 hours apart. Everyone moves the prices, so not every trip will pay.')}</p></div>
         </div>
         <div className="sheet">{error && <p className="mid" role="alert">{error}</p>}<button className="btn main" disabled={busy} onClick={onDone}>{say('进入本周星系', "Enter this week's galaxy")}</button></div>
       </main>

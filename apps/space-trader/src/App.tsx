@@ -6,7 +6,7 @@ import { TabIcon, type Tab } from './art.tsx';
 import { say, useLang } from './lang.ts';
 import { Practice } from './Practice.tsx';
 import { play } from './sound.ts';
-import { Destinations, MapScreen, Market, Me, NewsScreen, Rank, Reveal, Warp, type Order, type Run, type Screen } from './screens.tsx';
+import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, type Order, type Run, type Screen } from './screens.tsx';
 
 const HOUR = 3_600_000;
 const POLL_MS = 15_000;
@@ -77,8 +77,6 @@ function useGame() {
   return { state, now, error, busy, run, setError };
 }
 
-/** Where the browser keeps the time of the newest story read, for the dot on the tab. */
-const NEWS_READ = 'space-trader-news-read';
 
 export function App() {
   useLang();
@@ -88,13 +86,7 @@ export function App() {
   const [order, setOrder] = useState<Order>([]);
   const [warping, setWarping] = useState(false);
 
-  const newest = state?.news[0]?.announceAt ?? 0;
-  const [readUpTo, setReadUpTo] = useState(() => Number(localStorage.getItem(NEWS_READ)) || 0);
-  useEffect(() => {
-    if (screen !== 'news' || newest <= readUpTo) return;
-    localStorage.setItem(NEWS_READ, String(newest));
-    setReadUpTo(newest);
-  }, [screen, newest, readUpTo]);
+  const newest = state?.news.find((item) => item.kind !== 'pirates')?.announceAt ?? 0;
 
   useEffect(() => { if (error) play('error'); }, [error]);
   const heard = useRef(0);
@@ -135,12 +127,11 @@ export function App() {
   };
   const tab = (next: Tab) => { setLook(null); setScreen(next); };
   const openMarket = (planet: PlanetId | null) => { setLook(planet); setScreen('market'); };
-  const waiting = state.ships.some((each) => each.pirates || (each.cargo && !each.flight));
+  const waiting = state.ships.some((each) => each.cargo && !each.flight);
 
   return (
     <main className="app">
-      {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} onNews={() => tab('news')} />}
-      {screen === 'news' && <NewsScreen {...{ state, now }} onPlanet={openMarket} />}
+      {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
       {screen === 'market' && <Market {...{ state, ship, now }} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
       {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order }} onBack={() => setScreen('market')} onJump={(body) => void jump('depart', body)} />}
       {screen === 'reveal' && ship.cargo && <Reveal {...{ state, ship, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
@@ -149,8 +140,8 @@ export function App() {
       {error && <button className="toast" role="alert" onClick={() => setError('')}>{error}</button>}
       {screen !== 'dest' && screen !== 'reveal' && (
         <nav className="tabs">
-          {([['map', say('星图', 'Map')], ['market', say('市场', 'Market')], ['news', say('新闻', 'News')], ['rank', say('榜单', 'Ranks')], ['me', say('我的', 'Me')]] as const).map(([id, label]) => (
-            <button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => tab(id)}><TabIcon tab={id} />{label}{id !== screen && ((id === 'map' && waiting) || (id === 'news' && newest > readUpTo)) && <em />}</button>
+          {([['map', say('星图', 'Map')], ['market', say('市场', 'Market')], ['rank', say('榜单', 'Ranks')], ['me', say('我的', 'Me')]] as const).map(([id, label]) => (
+            <button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => tab(id)}><TabIcon tab={id} />{label}{id === 'map' && id !== screen && waiting && <em />}</button>
           ))}
         </nav>
       )}

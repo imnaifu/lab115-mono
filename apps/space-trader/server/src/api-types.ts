@@ -3,6 +3,7 @@ import type { Flow, GoodId, Item, News, Pirates, Planet, PlanetId } from './rule
 
 export type AutoSell = 'ask' | 'now';
 export type Note =
+  // 'toll' and 'fled' are only on trips from before pirates settled themselves.
   | { kind: 'toll' | 'fled' | 'plundered' | 'storm'; qty: number }
   | { kind: 'crate' | 'rot'; good: GoodId; qty: number }
   | { kind: 'rival'; who: string; as: 'human' | 'bot' | 'pirate'; good: GoodId; qty: number };
@@ -19,7 +20,6 @@ export type ShipView = {
   cargo: Cargo | null;
   autoSell: AutoSell;
   /** Pirates waiting for an answer. */
-  pirates: boolean;
   notes: Note[];
   /** What has been sold at this stop. */
   lastSale: { items: { good: GoodId; qty: number; profit: number }[]; profit: number; auto: boolean; notes: Note[] } | null;
@@ -38,8 +38,6 @@ export type State = {
   pirates: Pirates | null;
   /** Announced and not over yet, newest first. */
   news: News[];
-  /** Over by now, back to a day ago, newest first. */
-  oldNews: News[];
   inbound: Record<PlanetId, number>;
   traffic: Traffic[];
 };
