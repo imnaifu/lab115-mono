@@ -196,4 +196,12 @@ small { font-size: 12px; font-weight: 600; }
 .warp line { stroke: #dcd6ff; stroke-width: 3; stroke-linecap: round; stroke-dasharray: 30 400; animation: warp 0.9s ease-in forwards; }
 .warp line:nth-child(3n) { stroke: var(--brand); stroke-width: 5; }
 @keyframes warp { from { stroke-dashoffset: 0; stroke-dasharray: 4 400; } to { stroke-dashoffset: -330; stroke-dasharray: 160 400; } }
-@media (prefers-reduced-motion: reduce) { .warp line { animation: none; } }
+/* Tapping the open tab again: its icon turns once, and a light sweeps down the page. */
+.tabs .busy svg { animation: turn .7s ease-in-out infinite; }
+.scan { position: absolute; inset: 0; z-index: 2; overflow: hidden; pointer-events: none; }
+.scan::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 130px; background: linear-gradient(transparent, #8f7bff40 80%, #d9d0ff); animation: scan .7s ease-in-out infinite; }
+.app:has(> .scan) > .body { animation: settle .7s ease-out; }
+@keyframes turn { to { transform: rotate(360deg); } }
+@keyframes scan { from { transform: translateY(-130px); } to { transform: translateY(100vh); } }
+@keyframes settle { from { opacity: .45; } to { opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .warp line, .tabs .busy svg, .scan::before, .app:has(> .scan) > .body { animation: none; } }

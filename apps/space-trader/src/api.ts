@@ -49,8 +49,25 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: object): Pro
 }
 
 export const getState = () => call<State>('GET', 'state');
-export const getBoard = (by: 'profit' | 'tax') => call<Board>('GET', `board?by=${by}`);
-export const getHistory = (planet: string) => call<History>('GET', `history?planet=${planet}`);
+
+// The world moves once a minute, so boards and charts are good for that long. Anything the player does,
+// a refresh they ask for and a new week all start afresh.
+const KEEP_MS = 60_000;
+const kept = new Map<string, { until: number; answer: Promise<unknown> }>();
+export const forget = () => kept.clear();
+function keep<T>(key: string, ask: () => Promise<T>): Promise<T> {
+  const known = kept.get(key);
+  if (known && Date.now() < known.until) return known.answer as Promise<T>;
+  const answer = ask();
+  const entry = { until: Date.now() + KEEP_MS, answer };
+  kept.set(key, entry);
+  // A failure isn't worth keeping.
+  answer.catch(() => { if (kept.get(key) === entry) kept.delete(key); });
+  return answer;
+}
+export const getBoard = (by: 'profit' | 'tax', season: number) => keep(`board ${by} ${season}`, () => call<Board>('GET', `board?by=${by}`));
+/** `reading` counts the ten-minute readings, so that a new one is never hidden by the last. */
+export const getHistory = (planet: string, reading: number) => keep(`history ${planet} ${reading}`, () => call<History>('GET', `history?planet=${planet}`));
 export const move = (action: string, body: object = {}) => call<State>('POST', action, body);
 
 const MESSAGES: Record<string, [zh: string, en: string]> = {

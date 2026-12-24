@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { State } from '../server/src/api-types.ts';
 import type { GoodId, PlanetId } from '../server/src/rules.ts';
-import { getState, messageOf, move } from './api.ts';
+import { forget, getState, messageOf, move } from './api.ts';
 import { TabIcon, type Tab } from './art.tsx';
 import { say, useLang } from './lang.ts';
 import { Practice } from './Practice.tsx';
@@ -9,7 +9,8 @@ import { play } from './sound.ts';
 import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, type Order, type Run, type Screen } from './screens.tsx';
 
 const HOUR = 3_600_000;
-const POLL_MS = 15_000;
+const POLL_MS = 60_000; // the server's world moves once a minute
+const SCAN_MS = 700; // as long as .scan in styles.css
 
 /** The server's state, refreshed while the page is visible, with a clock that follows the server's. */
 function useGame() {
@@ -42,6 +43,7 @@ function useGame() {
     setBusy(true);
     try {
       accept(await move(action, body));
+      forget();
       setError('');
       return true;
     } catch (problem) {
@@ -64,7 +66,7 @@ function useGame() {
     return () => { clearInterval(poll); clearInterval(second); document.removeEventListener('visibilitychange', wake); };
   }, [refresh]);
 
-  // Ask again the moment one of my ships is due, instead of up to 15 seconds later.
+  // Ask again the moment one of my ships is due, instead of up to a minute later.
   const nextArrival = Math.min(...(state?.ships ?? []).map((ship) => ship.flight?.arriveAt ?? Infinity));
   useEffect(() => {
     if (!Number.isFinite(nextArrival)) return;
@@ -74,17 +76,20 @@ function useGame() {
     return () => clearTimeout(timer);
   }, [nextArrival, refresh]);
 
-  return { state, now, error, busy, run, setError };
+  return { state, now, error, busy, run, refresh, setError };
 }
 
 
 export function App() {
   useLang();
-  const { state, now, error, busy, run, setError } = useGame();
+  const { state, now, error, busy, run, refresh, setError } = useGame();
   const [screen, setScreen] = useState<Screen>('map');
   const [look, setLook] = useState<PlanetId | null>(null);
   const [order, setOrder] = useState<Order>([]);
   const [warping, setWarping] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  // Counts the refreshes asked for, so that screens with data of their own fetch it again too.
+  const [asked, setAsked] = useState(0);
 
   const newest = state?.news.find((item) => item.kind !== 'pirates')?.announceAt ?? 0;
 
@@ -125,26 +130,37 @@ export function App() {
       setScreen(ship.cargo?.pay === null ? 'market' : 'map');
     }
   };
-  const tab = (next: Tab) => { setLook(null); setScreen(next); };
+  // Tapping the tab that is already open brings its data up to date and leaves everything else as it was.
+  const tab = async (next: Tab) => {
+    if (next !== screen) { setLook(null); setScreen(next); return; }
+    if (scanning) return;
+    setScanning(true);
+    forget();
+    setAsked((count) => count + 1);
+    // Even an instant answer lets the sweep finish once.
+    await Promise.all([refresh(), new Promise((done) => setTimeout(done, SCAN_MS))]);
+    setScanning(false);
+  };
   const openMarket = (planet: PlanetId | null) => { setLook(planet); setScreen('market'); };
   const waiting = state.ships.some((each) => each.cargo && !each.flight);
 
   return (
     <main className="app">
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
-      {screen === 'market' && <Market {...{ state, ship, now }} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
+      {screen === 'market' && <Market {...{ state, ship, now, asked }} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
       {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order }} onBack={() => setScreen('market')} onJump={(body) => void jump('depart', body)} />}
       {screen === 'reveal' && ship.cargo && <Reveal {...{ state, ship, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
-      {screen === 'rank' && <Rank {...{ state, now }} />}
+      {screen === 'rank' && <Rank {...{ state, now, asked }} />}
       {screen === 'me' && <Me {...{ state, busy, run, now }} />}
       {error && <button className="toast" role="alert" onClick={() => setError('')}>{error}</button>}
       {screen !== 'dest' && screen !== 'reveal' && (
         <nav className="tabs">
           {([['map', say('星图', 'Map')], ['market', say('市场', 'Market')], ['rank', say('榜单', 'Ranks')], ['me', say('我的', 'Me')]] as const).map(([id, label]) => (
-            <button key={id} aria-current={id === screen ? 'page' : undefined} onClick={() => tab(id)}><TabIcon tab={id} />{label}{id === 'map' && id !== screen && waiting && <em />}</button>
+            <button key={id} aria-current={id === screen ? 'page' : undefined} className={scanning && id === screen ? 'busy' : undefined} onClick={() => void tab(id)}><TabIcon tab={id} />{label}{id === 'map' && id !== screen && waiting && <em />}</button>
           ))}
         </nav>
       )}
+      {scanning && <div className="scan" role="status" aria-label={say('正在刷新', 'Refreshing')} />}
       {warping && <Warp />}
     </main>
   );

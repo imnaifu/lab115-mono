@@ -9,16 +9,16 @@ import { clock, money } from './text.ts';
 export type Point = { at: number; price: number };
 
 /** The past day at one planet, asked for again whenever the server has a new reading. */
-export function useHistory(planet: PlanetId, now: number, off = false): History | null {
+export function useHistory(planet: PlanetId, now: number, off = false, asked = 0): History | null {
   const [loaded, setLoaded] = useState<{ planet: PlanetId; history: History } | null>(null);
   const reading = Math.floor(now / STEP_MS);
   useEffect(() => {
     if (off) return;
     let current = true;
     // Without it the market still works, only without charts, so a failure stays quiet.
-    getHistory(planet).then((history) => { if (current) setLoaded({ planet, history }); }, () => undefined);
+    getHistory(planet, reading).then((history) => { if (current) setLoaded({ planet, history }); }, () => undefined);
     return () => { current = false; };
-  }, [planet, reading, off]);
+  }, [planet, reading, off, asked]);
   return loaded?.planet === planet ? loaded.history : null;
 }
 

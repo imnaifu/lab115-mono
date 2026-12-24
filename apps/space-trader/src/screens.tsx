@@ -263,7 +263,7 @@ function fit(state: State, ship: ShipView, order: Order): Item[] {
 }
 const costOfAll = (items: Item[]) => items.reduce((sum, { cost }) => sum + cost, 0);
 
-export function Market({ state, ship, now, practice, look, order, onLook, onOrder, onGo }: { practice?: boolean; state: State; ship: ShipView; now: number; look: PlanetId | null; order: Order; onLook: (id: PlanetId) => void; onOrder: (order: Order) => void; onGo: () => void }) {
+export function Market({ state, ship, now, asked = 0, practice, look, order, onLook, onOrder, onGo }: { practice?: boolean; asked?: number; state: State; ship: ShipView; now: number; look: PlanetId | null; order: Order; onLook: (id: PlanetId) => void; onOrder: (order: Order) => void; onGo: () => void }) {
   const planet = look ?? ship.planet;
   const docked = !ship.flight && planet === ship.planet;
   const canBuy = docked && (ship.cargo?.pay ?? null) === null;
@@ -271,7 +271,7 @@ export function Market({ state, ship, now, practice, look, order, onLook, onOrde
   const depth = depthIn(state, planet);
   // One good at a time shows its stock, output and tax.
   const [open, setOpen] = useState<GoodId | null>(null);
-  const history = useHistory(planet, now, practice);
+  const history = useHistory(planet, now, practice, asked);
   /** The readings so far and the price right now. */
   const trend = (good: GoodId): Point[] => (history ? [...history.times.map((at, i) => ({ at, price: history.prices[good][i] })), { at: now, price: state.prices[planet][good] }] : []);
   const known = practice ? { makes: [], lacks: [] } : tradesOf(state.season.coef[planet], goods);
@@ -435,17 +435,18 @@ export function Reveal({ state, ship, busy, practice, onSell, onCarry }: { pract
   );
 }
 
-export function Rank({ state, now }: { state: State; now: number }) {
+export function Rank({ state, now, asked }: { state: State; now: number; asked: number }) {
   const [by, setBy] = useState<'profit' | 'tax'>('profit');
   const [board, setBoard] = useState<Board | null>(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
     let current = true;
-    setBoard(null);
     setFailed(false);
-    getBoard(by).then((next) => { if (current) setBoard(next); }, () => { if (current) setFailed(true); });
+    getBoard(by, state.season.id).then((next) => { if (current) setBoard(next); }, () => { if (current) setFailed(true); });
     return () => { current = false; };
-  }, [by, state.season.id]);
+  }, [by, state.season.id, asked]);
+  // The other board starts empty; the same one, fetched again, stays up until the new one is in.
+  const pick = (next: typeof by) => { if (next !== by) { setBoard(null); setBy(next); } };
   const top = board?.rows.slice(0, 3) ?? [];
   const nameIn = (row: Board['rows'][number]) => <>{shipName(row.name)}{row.me && <span className="mine">{say('你', 'you')}</span>}</>;
   const worth = (row: Board['rows'][number]) => (by === 'tax' ? money(row.value) : signed(row.value));
@@ -453,9 +454,9 @@ export function Rank({ state, now }: { state: State; now: number }) {
     <>
       <Head title={say('榜单', 'Ranks')} cash={state.me.cash} />
       <div className="body">
-        <div className="seg"><button aria-pressed={by === 'profit'} onClick={() => setBy('profit')}>{say('利润榜', 'Profit')}</button><button aria-pressed={by === 'tax'} onClick={() => setBy('tax')}>{say('纳税榜', 'Tax paid')}</button></div>
+        <div className="seg"><button aria-pressed={by === 'profit'} onClick={() => pick('profit')}>{say('利润榜', 'Profit')}</button><button aria-pressed={by === 'tax'} onClick={() => pick('tax')}>{say('纳税榜', 'Tax paid')}</button></div>
         <p className="mid small">{say(`本周还剩 ${duration(state.season.endsAt - now)}`, `${duration(state.season.endsAt - now)} left this week`)}</p>
-        {failed && <p className="mid">{say('榜单没加载出来，切换一下再试', "The ranks didn't load. Switch boards to try again")}</p>}
+        {failed && <p className="mid">{say('榜单没加载出来，再点一次「榜单」试试', "The ranks didn't load. Tap Ranks again to retry")}</p>}
         {board?.rows.length === 0 && <p className="mid">{say('还没有人上榜', 'Nobody ranks yet')}</p>}
         {top.length === 3 && <div className="podium">{[top[1], top[0], top[2]].map((row, i) => (
           <div key={i} className={`${i === 1 ? 'first' : ''} ${row.me ? 'you' : ''}`}><ShipFace look={row.look} size={i === 1 ? 92 : 70} /><em>{row.rank}</em><b>{nameIn(row)}</b><strong>{worth(row)}</strong></div>
