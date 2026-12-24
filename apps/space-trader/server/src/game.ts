@@ -29,7 +29,7 @@ export class Refused extends Error {
 }
 
 export type Season = { id: number; starts_at: Date; ends_at: Date; galaxy: Galaxy; news: News[]; depth: number; luck_at: Date };
-export type Player = { id: string; kind: 'human' | 'bot'; name: string; tutorial: 'new' | 'done' };
+export type Player = { id: string; kind: 'human' | 'bot'; name: string; look: number; tutorial: 'new' | 'done' };
 type Entry = { cash: number; profit: number; tax: number; trips: number };
 type Encounter = { kind: 'pirates' | 'storm' | 'crate'; at: number; done?: boolean };
 export type Ship = {
@@ -398,6 +398,10 @@ export async function settle(pool: Pool, turn: Turn, player: Player): Promise<vo
 export const announced = ({ season, now }: Turn): News[] =>
   season.news.filter((item) => item.announceAt <= now.getTime() && item.endAt > now.getTime()).reverse();
 
+/** What was in the news and is over, back to a day ago, newest first. */
+const oldNews = ({ season, now }: Turn): News[] =>
+  season.news.filter((item) => item.endAt <= now.getTime() && item.endAt > now.getTime() - 24 * HOUR_MS).sort((a, b) => b.endAt - a.endAt);
+
 /** Every planet's prices, output and purse at this moment, open to everyone. */
 export async function marketsOf(db: Db, turn: Turn): Promise<{ prices: State['prices']; flows: State['flows']; funds: State['funds'] }> {
   const purses = await db.query<{ planet: PlanetId; funds: number; funds_at: Date }>('SELECT planet, funds, funds_at FROM planets WHERE season_id = $1', [turn.season.id]);
@@ -414,10 +418,10 @@ export async function marketsOf(db: Db, turn: Turn): Promise<{ prices: State['pr
 
 /** Ships under way: who and where to, but not what they carry. */
 export async function trafficOf(db: Db, turn: Turn, exceptPlayer?: string): Promise<Traffic[]> {
-  const { rows } = await db.query<{ from_planet: string; planet: string; depart_at: Date; arrive_at: Date; name: string; kind: 'human' | 'bot' }>(
-    `SELECT from_planet, planet, depart_at, arrive_at, name, kind FROM ships JOIN players ON players.id = player_id
+  const { rows } = await db.query<{ from_planet: string; planet: string; depart_at: Date; arrive_at: Date; name: string; look: number; kind: 'human' | 'bot' }>(
+    `SELECT from_planet, planet, depart_at, arrive_at, name, look, kind FROM ships JOIN players ON players.id = player_id
      WHERE season_id = $1 AND flying AND arrive_at > $2 AND player_id IS DISTINCT FROM $3`, [turn.season.id, turn.now, exceptPlayer ?? null]);
-  return rows.map((row) => ({ from: row.from_planet, to: row.planet, departAt: row.depart_at.getTime(), arriveAt: row.arrive_at.getTime(), name: row.name, as: row.kind }));
+  return rows.map((row) => ({ from: row.from_planet, to: row.planet, departAt: row.depart_at.getTime(), arriveAt: row.arrive_at.getTime(), name: row.name, look: row.look, as: row.kind }));
 }
 export function inboundOf(planets: { id: PlanetId }[], traffic: Traffic[]): Record<PlanetId, number> {
   const inbound = Object.fromEntries(planets.map((planet) => [planet.id, 0]));
@@ -431,13 +435,13 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
     return open(client, turn, player);
   });
   // `player` was read before the move, which may have changed the name or ended the practice trip.
-  const { rows } = await pool.query<Player>('SELECT id, kind, name, tutorial FROM players WHERE id = $1', [player.id]);
+  const { rows } = await pool.query<Player>('SELECT id, kind, name, look, tutorial FROM players WHERE id = $1', [player.id]);
   const [{ prices, flows, funds }, traffic, pirates] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn)]);
   const { galaxy, depth, id, ends_at } = turn.season;
   return {
     now: turn.now.getTime(),
     season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, start: galaxy.start, goods: galaxy.goods, coef: galaxy.coef, depth },
-    me: { name: rows[0].name, ...entry, tutorial: rows[0].tutorial, canTakeRelief: canTakeRelief(rows[0], entry, ships) },
+    me: { name: rows[0].name, look: rows[0].look, ...entry, tutorial: rows[0].tutorial, canTakeRelief: canTakeRelief(rows[0], entry, ships) },
     ships: ships.map((ship) => ({
       id: ship.id, hold: ship.hold, engine: ship.engine, weapon: ship.weapon, planet: ship.planet,
       flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime() } : null,
@@ -448,16 +452,18 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
     })),
     // How long the pirates will stay is for nobody to know.
     news: announced(turn).map((item) => (item.kind === 'pirates' ? { ...item, endAt: ends_at.getTime() } : item)),
+    oldNews: oldNews(turn),
     prices, flows, funds, pirates, inbound: inboundOf(galaxy.planets, traffic), traffic,
   };
 }
 
 export async function boardFor(pool: Pool, season: Season, player: Player, by: 'profit' | 'tax'): Promise<Board> {
-  // `by` is one of two fixed words, never the caller's text. Bots don't rank.
-  const { rows } = await pool.query<{ rank: number; name: string; value: number; me: boolean }>(
-    `SELECT rank, name, value, me FROM (
-       SELECT rank() OVER (ORDER BY ${by} DESC)::integer AS rank, name, ${by} AS value, player_id = $2 AS me
-       FROM entries JOIN players ON players.id = player_id WHERE season_id = $1 AND kind = 'human' AND tutorial = 'done'
+  // `by` is one of two fixed words, never the caller's text. Bots rank too, marked as such.
+  // Whoever is still on the practice trip doesn't.
+  const { rows } = await pool.query<Board['rows'][number]>(
+    `SELECT rank, name, look, kind AS "as", value, me FROM (
+       SELECT rank() OVER (ORDER BY ${by} DESC)::integer AS rank, name, look, kind, ${by} AS value, player_id = $2 AS me
+       FROM entries JOIN players ON players.id = player_id WHERE season_id = $1 AND tutorial = 'done'
      ) ranked WHERE rank <= 30 OR me ORDER BY rank, name LIMIT 60`, [season.id, player.id]);
   return { rows };
 }

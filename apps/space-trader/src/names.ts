@@ -13,8 +13,8 @@ export const NAMES_EN: Record<string, string> = {
   维尔丹: 'Verdane', 希尔瓦: 'Sylvar', 弗洛林: 'Florin', 萨哈里斯: 'Saharis', 安布拉: 'Ambra', 卡罗斯: 'Kharos',
   罗萨利亚: 'Rosalia', 卡迈恩: 'Carmine', 奥拉利斯: 'Auralis', 杰米纳: 'Gemina', 赛尔沃斯: 'Selvos', 迪奥玛: 'Dioma',
   费洛克斯: 'Ferrox', 奥西顿: 'Oxidon', 科尔文: 'Corvane', 诺克特恩: 'Nocturne', 安布雷尔: 'Umbrel', 维斯佩拉: 'Vespera',
-  小七: 'Seven', 大熊: 'Bear', 阿北: 'North', 豆包: 'Bun', 二饼: 'Specs', 老猫: 'Tomcat', 南瓜: 'Pumpkin', 十三: 'Thirteen', 阿蓝: 'Blue', 土豆: 'Potato',
-  石头: 'Rocky', 海带: 'Kelp', 麻薯: 'Mochi', 拖鞋: 'Slippers', 阿布: 'Abu', 小满: 'Max', 橘子: 'Tangerine', 山药: 'Yam', 木木: 'Woody', 可乐: 'Cola',
-  咸鱼: 'Salty', 年糕: 'Ricecake', 阿灰: 'Gray', 西瓜: 'Melon', 大白: 'Snowy', 板栗: 'Chestnut', 六月: 'June', 铃铛: 'Bell', 阿树: 'Ash', 毛豆: 'Edamame',
-  花卷: 'Twist', 小鹿: 'Fawn', 河马: 'Hippo', 月饼: 'Mooncake', 阿呆: 'Goofy', 芝麻: 'Sesame', 泡面: 'Noodles', 小寒: 'Frosty', 蘑菇: 'Mushroom', 老铁: 'Buddy',
+  流星: 'Meteor', 夜莺: 'Nightingale', 北极星: 'Polaris', 萤火虫: 'Firefly', 信天翁: 'Albatross', 海妖: 'Siren', 雷鸟: 'Thunderbird', 银狐: 'Silver Fox', 游隼: 'Peregrine', 蜂鸟: 'Hummingbird',
+  独角鲸: 'Narwhal', 曙光: 'Daybreak', 回声: 'Echo', 长尾鲨: 'Thresher', 火花: 'Spark', 漫游者: 'Rover', 白矮星: 'White Dwarf', 彗尾: 'Comet Tail', 黑曜石: 'Obsidian', 极光: 'Aurora',
+  旅鸫: 'Robin', 灯塔: 'Lighthouse', 逆风: 'Headwind', 水母: 'Jellyfish', 猎户: 'Orion', 天鹅座: 'Cygnus', 铁砧: 'Anvil', 月影: 'Moonshade', 渡鸦: 'Raven', 蓝鲸: 'Blue Whale',
+  指南针: 'Compass', 金雀: 'Goldfinch', 风暴眼: 'Eye of Storm', 碎冰: 'Icebreaker', 孤星: 'Lone Star', 红矮星: 'Red Dwarf', 飞鱼: 'Flying Fish', 彼岸: 'Far Shore', 光子: 'Photon', 远航: 'Long Haul',
 };

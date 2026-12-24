@@ -1,7 +1,7 @@
 // Numbers, times and events in words.
 import type { Note, State } from '../server/src/api-types.ts';
 import { planetOf, type News } from '../server/src/rules.ts';
-import { boxes, count, goodName, nameOf, personName, say } from './lang.ts';
+import { boxes, count, goodName, nameOf, say, shipName } from './lang.ts';
 
 const HOUR = 3_600_000;
 export const money = (value: number) => Math.round(value).toLocaleString('en-US');
@@ -29,7 +29,7 @@ export function noteText(note: Note): string {
     case 'rot': return say(`路上坏了 ${boxes(note.qty, note.good)}。`, `${boxes(note.qty, note.good)} spoiled on the way.`);
     case 'rival': {
       if (note.as === 'pirate') return say(`海盗在你路上时来卖了 ${boxes(note.qty, note.good)}赃货。`, `Pirates sold ${boxes(note.qty, note.good)} of loot here while you were flying.`);
-      const who = note.as === 'human' ? personName(note.who) : nameOf(note.who) + say('（bot）', ' (bot)');
+      const who = shipName(note.who) + (note.as === 'bot' ? say('（bot）', ' (bot)') : '');
       return say(`${who}在你路上时先卖了 ${boxes(note.qty, note.good)}。`, `${who} sold ${boxes(note.qty, note.good)} here while you were flying.`);
     }
   }

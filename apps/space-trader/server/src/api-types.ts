@@ -24,11 +24,11 @@ export type ShipView = {
   /** What has been sold at this stop. */
   lastSale: { items: { good: GoodId; qty: number; profit: number }[]; profit: number; auto: boolean; notes: Note[] } | null;
 };
-export type Traffic = { from: PlanetId; to: PlanetId; departAt: number; arriveAt: number; name: string; as: 'human' | 'bot' };
+export type Traffic = { from: PlanetId; to: PlanetId; departAt: number; arriveAt: number; name: string; look: number; as: 'human' | 'bot' };
 export type State = {
   now: number;
   season: { id: number; endsAt: number; planets: Planet[]; /** Where everyone begins. */ start: PlanetId; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; /** Boxes in a standard stock. */ depth: number };
-  me: { name: string; cash: number; profit: number; tax: number; trips: number; tutorial: 'new' | 'done'; canTakeRelief: boolean };
+  me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; cash: number; profit: number; tax: number; trips: number; tutorial: 'new' | 'done'; canTakeRelief: boolean };
   /** Always one. */
   ships: ShipView[];
   prices: Record<PlanetId, Record<GoodId, number>>;
@@ -38,7 +38,9 @@ export type State = {
   pirates: Pirates | null;
   /** Announced and not over yet, newest first. */
   news: News[];
+  /** Over by now, back to a day ago, newest first. */
+  oldNews: News[];
   inbound: Record<PlanetId, number>;
   traffic: Traffic[];
 };
-export type Board = { rows: { rank: number; name: string; value: number; me: boolean }[] };
+export type Board = { rows: { rank: number; name: string; look: number; as: 'human' | 'bot'; value: number; me: boolean }[] };

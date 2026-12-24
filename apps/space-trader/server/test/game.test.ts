@@ -22,12 +22,12 @@ const at = (hours: number, dice: () => number = () => 0.99): Turn => ({ season, 
 const refuses = (code: string, move: Promise<unknown>) => assert.rejects(move, (error: unknown) => error instanceof Refused && error.code === code);
 
 async function newPlayer(name: string, cash?: number): Promise<Player> {
-  const { rows } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', $1, $2) RETURNING id, kind, name, tutorial", [name, cash === undefined ? 'new' : 'done']);
+  const { rows } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', $1, $2) RETURNING id, kind, name, look, tutorial", [name, cash === undefined ? 'new' : 'done']);
   await transaction(pool, (client) => enterSeason(client, rows[0], season));
   if (cash !== undefined) await pool.query('UPDATE entries SET cash = $2 WHERE player_id = $1', [rows[0].id, cash]);
   return rows[0];
 }
-const reload = async (player: Player) => (await pool.query<Player>('SELECT id, kind, name, tutorial FROM players WHERE id = $1', [player.id])).rows[0];
+const reload = async (player: Player) => (await pool.query<Player>('SELECT id, kind, name, look, tutorial FROM players WHERE id = $1', [player.id])).rows[0];
 
 before(async () => {
   admin = new pg.Client(ADMIN_URL);
@@ -164,6 +164,8 @@ test('news moves the price while it lasts, and is secret until announced', async
   const early = await stateFor(pool, at(hourOf(item.startAt - 1)), player);
   assert.ok(early.news.some((news) => news.announceAt === item.announceAt));
   const during = await stateFor(pool, at(hourOf(item.endAt - 1)), player);
+  const after = await stateFor(pool, at(hourOf(item.endAt + 1)), player);
+  assert.ok(!after.news.some((news) => news.announceAt === item.announceAt) && after.oldNews.some((news) => news.announceAt === item.announceAt), 'over, but still to be read');
   // Against the same hours without the news: more need makes it dearer, more output cheaper.
   const { news } = season;
   season = { ...season, news: [] };
@@ -290,7 +292,11 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.ok(Object.values(state.funds).every((funds) => funds > -1 && funds < 6), JSON.stringify(state.funds));
   assert.ok(Object.values(state.flows).every((goods) => Object.values(goods).every((flow) => flow.make > 0.1 && flow.make < 6)));
   for (const planet of Object.values(state.prices)) for (const price of Object.values(planet)) assert.ok(price > 1 && price < 5000);
-  assert.ok((await boardFor(pool, season, player, 'profit')).rows.every((row) => !['小七', '大熊'].includes(row.name)));
+  for (const by of ['profit', 'tax'] as const) {
+    const { rows } = await boardFor(pool, season, player, by);
+    assert.ok(rows.some((row) => row.as === 'bot') && rows.some((row) => row.as === 'human' && row.me), 'bots and people share the board');
+    assert.ok(rows.every((row, i) => !i || row.value <= rows[i - 1].value));
+  }
 
   const later = season.ends_at;
   await refuses('season_over', sell(pool, { season, now: later, random }, player, ship));

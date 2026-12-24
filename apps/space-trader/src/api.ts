@@ -62,6 +62,7 @@ const MESSAGES: Record<string, [zh: string, en: string]> = {
   not_entered: ['新的一周开始了', 'A new week has begun'],
   not_broke: ['还有钱或货的时候接不了运单', 'Delivery jobs are only for an empty purse and an empty ship'],
   no_pirates: ['海盗已经走了', 'The pirates are gone'],
+  bad_look: ['换船失败，再试一次', "Couldn't change the ship. Try again"],
   bad_name: ['名字要 1 到 12 个字，只能用文字、数字、空格和 _ -', 'Use 1 to 12 letters, digits, spaces, _ or -'],
   too_many: ['这个网络新开的账号太多了，过一小时再试', 'Too many new accounts from this network. Try again in an hour'],
 };

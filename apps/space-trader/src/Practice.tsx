@@ -6,6 +6,7 @@ import type { ShipView, State } from '../server/src/api-types.ts';
 import { START_CASH, TUTORIAL, type GoodId, type PlanetId } from '../server/src/rules.ts';
 import { nameOf, say, setLang, type Lang } from './lang.ts';
 import { CountUp, Destinations, Head, MapScreen, Market, Reveal, Warp, type Order, type Screen } from './screens.tsx';
+import { ShipFace } from './ship.tsx';
 
 const HOME = 'bay';
 const AWAY = 'forge';
@@ -15,17 +16,17 @@ const PRICES = {
   [AWAY]: { [TUTORIAL.good]: TUTORIAL.sellAt, [IRON]: 41 },
 } as unknown as State['prices']; // only the two goods this map trades
 
-function practiceState(ship: ShipView, cash: number, now: number): State {
+function practiceState(ship: ShipView, look: number, cash: number, now: number): State {
   return {
     now,
     season: { id: 0, endsAt: now + 7 * 24 * 3_600_000, planets: [{ id: HOME, name: '曙光港', x: 92, y: 228, size: 1 }, { id: AWAY, name: '鲁布拉', x: 204, y: 122, size: 1 }], start: HOME, goods: [TUTORIAL.good, IRON], coef: {}, depth: TUTORIAL.depth },
-    me: { name: '', cash, profit: 0, tax: 0, trips: 0, tutorial: 'new', canTakeRelief: false },
-    ships: [ship], prices: PRICES, flows: {}, funds: { [HOME]: 1, [AWAY]: 1 }, pirates: null, news: [], inbound: { [HOME]: 0, [AWAY]: 0 }, traffic: [],
+    me: { name: '', look, cash, profit: 0, tax: 0, trips: 0, tutorial: 'new', canTakeRelief: false },
+    ships: [ship], prices: PRICES, flows: {}, funds: { [HOME]: 1, [AWAY]: 1 }, pirates: null, news: [], oldNews: [], inbound: { [HOME]: 0, [AWAY]: 0 }, traffic: [],
   };
 }
 const EMPTY: ShipView = { id: 0, hold: 0, engine: 0, weapon: 0, planet: HOME, flight: null, cargo: null, autoSell: 'ask', pirates: false, notes: [], lastSale: null };
 
-export function Practice({ busy, error, onDone }: { busy: boolean; error: string; onDone: () => void }) {
+export function Practice({ look: shipLook, busy, error, onDone }: { look: number; busy: boolean; error: string; onDone: () => void }) {
   const [ship, setShip] = useState(EMPTY);
   const [screen, setScreen] = useState<Screen>('map');
   const [look, setLook] = useState<PlanetId | null>(null);
@@ -49,7 +50,7 @@ export function Practice({ busy, error, onDone }: { busy: boolean; error: string
       <main className="app">
         <Head title={nameOf('鲁布拉')} cash={START_CASH} />
         <div className="body reveal">
-          <img src="/astronaut.webp" alt="" /><p>{say('你的第一桶金', 'Your first fortune')}</p><CountUp value={START_CASH} />
+          <ShipFace look={shipLook} size={148} /><p>{say('你的第一桶金', 'Your first fortune')}</p><CountUp value={START_CASH} />
           <div className="why"><p>{say(`老乔：路子你会了。本钱我收回，赚的 ${START_CASH} 归你。`, `Old Joe: You've got it. I'll take my loan back; the ${START_CASH} you made is yours.`)}</p>
             <p>{say('外面的星系有 8 到 10 个星球，一趟要飞 20 分钟到 8 小时，价格由所有玩家一起推动，不会每趟都赚。', 'Out there are 8 to 10 planets, 20 minutes to 8 hours apart. Everyone moves the prices, so not every trip will pay.')}</p></div>
         </div>
@@ -58,7 +59,7 @@ export function Practice({ busy, error, onDone }: { busy: boolean; error: string
     );
   }
 
-  const state = practiceState(ship, ship.cargo ? 0 : TUTORIAL.cash, now);
+  const state = practiceState(ship, shipLook, ship.cargo ? 0 : TUTORIAL.cash, now);
   const jump = () => {
     const departAt = Date.now();
     setNow(departAt);

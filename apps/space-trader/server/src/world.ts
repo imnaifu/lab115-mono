@@ -8,7 +8,7 @@ import {
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  afterRot, BUILD, buildCost, costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputEffect, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RECIPES, RELIEF, robbedShare,
+  afterRot, BUILD, buildCost, costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputEffect, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RECIPES, RELIEF, robbedShare, SHIP_NAMES,
   saleOf, slotsOf, STEP_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, type GoodId, type Part, type PlanetId, type Random,
 } from './rules.ts';
 
@@ -16,10 +16,6 @@ const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 export const BOT_FLOOR = 200;
 export const BOTS_PER_PLANET = 4;
-export const BOT_NAMES = [
-  '小七', '大熊', '阿北', '豆包', '二饼', '老猫', '南瓜', '十三', '阿蓝', '土豆', '石头', '海带', '麻薯', '拖鞋', '阿布', '小满', '橘子', '山药', '木木', '可乐',
-  '咸鱼', '年糕', '阿灰', '西瓜', '大白', '板栗', '六月', '铃铛', '阿树', '毛豆', '花卷', '小鹿', '河马', '月饼', '阿呆', '芝麻', '泡面', '小寒', '蘑菇', '老铁',
-];
 
 /**
  * Weeks end everywhere at once, on Sunday 14:00 UTC: 22:00 in China, 14:00 in London, 9:00 in New
@@ -159,9 +155,9 @@ async function recruitBots(pool: Pool, turn: Turn, wanted: number): Promise<Bot[
     const style = (['careful', 'greedy', 'reckless'] as const)[i % 3];
     const every = ([[5, 8], [1.7, 2.3], [5, 8], [0.5, 0.7]] as const)[Math.floor(i / 3) % 4];
     await pool.query("INSERT INTO players (kind, name, tutorial, bot, bot_next_at) VALUES ('bot', $1, 'done', $2, $3)",
-      [BOT_NAMES[i % BOT_NAMES.length], JSON.stringify({ style, every }), new Date(turn.now.getTime() + turn.random() * 2 * HOUR_MS)]);
+      [SHIP_NAMES[i % SHIP_NAMES.length], JSON.stringify({ style, every }), new Date(turn.now.getTime() + turn.random() * 2 * HOUR_MS)]);
   }
-  return (await pool.query<Bot>("SELECT id, kind, name, tutorial, bot FROM players WHERE kind = 'bot' AND bot_next_at <= $1 ORDER BY created_at, id LIMIT $2", [turn.now, wanted])).rows;
+  return (await pool.query<Bot>("SELECT id, kind, name, look, tutorial, bot FROM players WHERE kind = 'bot' AND bot_next_at <= $1 ORDER BY created_at, id LIMIT $2", [turn.now, wanted])).rows;
 }
 
 /**
@@ -256,7 +252,7 @@ export async function tick(pool: Pool, now: Date, random: Random = Math.random):
   await runPirates(pool, turn);
 
   const { rows: due } = await pool.query<Player>(
-    `SELECT DISTINCT players.id, kind, name, tutorial FROM ships JOIN players ON players.id = player_id
+    `SELECT DISTINCT players.id, kind, name, look, tutorial FROM ships JOIN players ON players.id = player_id
      WHERE season_id = $1 AND kind = 'human' AND items IS NOT NULL AND ((flying AND arrive_at <= $2) OR (NOT flying AND auto_sell <> 'ask'))`, [season.id, now]);
   // One player's trouble must not hold up the rest of the world.
   for (const player of due) await settle(pool, turn, player).catch((error: unknown) => console.error(`settle ${player.id}:`, error));

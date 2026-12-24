@@ -15,6 +15,7 @@ import { connect, migrate } from './db.ts';
 import {
   answerPirates, boardFor, depart, finishTutorial, Refused, sell, setAutoSell, stateFor, takeRelief, upgrade, type Departure, type Player, type Turn,
 } from './game.ts';
+import { LOOKS, SHIP_NAMES } from './rules.ts';
 import { ensureSeason, tick } from './world.ts';
 
 const PORT = Number(process.env.PORT ?? 8797);
@@ -61,7 +62,7 @@ const hashOf = (token: string) => createHash('sha256').update(token).digest('hex
 async function playerOf(request: IncomingMessage): Promise<Player> {
   const token = /^Bearer ([0-9a-f]{64})$/.exec(request.headers.authorization ?? '')?.[1];
   if (!token) throw new HttpError(401, 'join_first');
-  const { rows } = await pool.query<Player>('UPDATE players SET seen_at = now() WHERE token_hash = $1 RETURNING id, kind, name, tutorial', [hashOf(token)]);
+  const { rows } = await pool.query<Player>('UPDATE players SET seen_at = now() WHERE token_hash = $1 RETURNING id, kind, name, look, tutorial', [hashOf(token)]);
   if (!rows[0]) throw new HttpError(401, 'join_first');
   return rows[0];
 }
@@ -77,7 +78,7 @@ async function join(request: IncomingMessage): Promise<{ token: string }> {
   joins.set(address, count);
   if (count > JOINS_PER_HOUR) throw new HttpError(429, 'too_many');
   const token = randomBytes(32).toString('hex');
-  await pool.query("INSERT INTO players (kind, name, token_hash) VALUES ('human', $1, $2)", [`船长${1000 + Math.floor(Math.random() * 9000)}`, hashOf(token)]);
+  await pool.query("INSERT INTO players (kind, name, token_hash) VALUES ('human', $1, $2)", [`${SHIP_NAMES[Math.floor(Math.random() * SHIP_NAMES.length)]}-${100 + Math.floor(Math.random() * 900)}`, hashOf(token)]);
   return { token };
 }
 
@@ -86,6 +87,11 @@ async function rename(player: Player, value: unknown): Promise<void> {
   // Letters, digits and a little punctuation: no invisible or direction-changing characters.
   if (!/^[\p{L}\p{N}_ ·-]{1,12}$/u.test(name)) throw new Refused('bad_name');
   await pool.query('UPDATE players SET name = $2 WHERE id = $1', [player.id, name]);
+}
+
+async function repaint(player: Player, look: unknown): Promise<void> {
+  if (!Number.isInteger(look) || (look as number) < 0 || (look as number) >= LOOKS) throw new Refused('bad_look');
+  await pool.query('UPDATE players SET look = $2 WHERE id = $1', [player.id, look]);
 }
 
 const MOVES: Record<string, (turn: Turn, player: Player, body: Record<string, unknown>) => Promise<void>> = {
@@ -97,6 +103,7 @@ const MOVES: Record<string, (turn: Turn, player: Player, body: Record<string, un
   tutorial: (turn, player) => finishTutorial(pool, turn, player),
   relief: (turn, player) => takeRelief(pool, turn, player),
   name: (_turn, player, body) => rename(player, body.name),
+  look: (_turn, player, body) => repaint(player, body.look),
 };
 
 async function answer(request: IncomingMessage): Promise<unknown> {

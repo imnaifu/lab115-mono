@@ -1,6 +1,6 @@
 // Flat pictures with a dark outline: planets, ships and goods.
 import { useId, type ReactNode } from 'react';
-import { GOODS, type GoodId } from '../server/src/rules.ts';
+import { GOODS, type GoodId, type Part } from '../server/src/rules.ts';
 
 const LINE = { stroke: '#0c0f1c', strokeWidth: 2.5, strokeLinecap: 'round', strokeLinejoin: 'round' } as const;
 
@@ -8,10 +8,14 @@ function Ball({ fill, children }: { fill: string; children?: ReactNode }) {
   const id = useId();
   return (
     <>
-      <defs><clipPath id={id}><circle r="27" /></clipPath></defs>
+      <defs>
+        <clipPath id={id}><circle r="27" /></clipPath>
+        <radialGradient id={`${id}l`} cx="32%" cy="26%" r="80%"><stop offset="0" stopColor="#fff" stopOpacity=".5" /><stop offset=".38" stopColor="#fff" stopOpacity="0" /><stop offset=".62" stopColor="#0b0930" stopOpacity=".12" /><stop offset="1" stopColor="#0b0930" stopOpacity=".78" /></radialGradient>
+        <radialGradient id={`${id}g`}><stop offset=".62" stopColor={fill} stopOpacity=".5" /><stop offset="1" stopColor={fill} stopOpacity="0" /></radialGradient>
+      </defs>
+      <circle r="41" fill={`url(#${id}g)`} />
       <circle r="27" fill={fill} />
-      <g clipPath={`url(#${id})`}>{children}</g>
-      <circle r="27" fill="none" {...LINE} />
+      <g clipPath={`url(#${id})`}>{children}<circle r="27" fill={`url(#${id}l)`} /></g>
     </>
   );
 }
@@ -19,8 +23,7 @@ function Ring() {
   const id = useId();
   const band = (
     <>
-      <ellipse rx="43" ry="11" transform="rotate(-16)" fill="none" stroke="#0c0f1c" strokeWidth="9" />
-      <ellipse rx="43" ry="11" transform="rotate(-16)" fill="none" stroke="#fdf1cc" strokeWidth="4.5" />
+      <ellipse rx="43" ry="11" transform="rotate(-16)" fill="none" stroke="#ffe3b0" strokeWidth="5" strokeOpacity=".9" />
     </>
   );
   return (
@@ -39,7 +42,7 @@ const PLANETS: Record<string, () => ReactNode> = {
   frost: () => <Ball fill="#eef6fa"><path d="M-30 12L-12-4-2 8 10-8 30 12V30H-30z" fill="#bfe0ea" /></Ball>,
   vine: () => <Ball fill="#b9dcc0"><circle cx="-10" cy="-8" r="10" fill="#7fb98c" /><circle cx="12" cy="9" r="13" fill="#7fb98c" /><circle cx="-13" cy="17" r="5" fill="#7fb98c" /></Ball>,
   rose: () => <Ball fill="#f2b8cb"><path d="M-30-13q15 6 30 0t30 0v9q-15 6-30 0t-30 0zM-30 9q15 6 30 0t30 0v6q-15 6-30 0t-30 0z" fill="#dd8fab" /></Ball>,
-  moon: () => <><Ball fill="#e9e2d0"><circle cx="-8" cy="6" r="8" fill="#cfc5ab" /><circle cx="9" cy="-9" r="5" fill="#cfc5ab" /></Ball><circle cx="31" cy="-22" r="8" fill="#a9d3ee" {...LINE} /></>,
+  moon: () => <><Ball fill="#e9e2d0"><circle cx="-8" cy="6" r="8" fill="#cfc5ab" /><circle cx="9" cy="-9" r="5" fill="#cfc5ab" /></Ball><circle cx="31" cy="-22" r="7" fill="#a9d3ee" /><path d="M31-15a7 7 0 0 0 6.5-9.5 8 8 0 0 1-9.5 8.800z" fill="#4c6a9c" /></>,
   rust: () => <Ball fill="#b98a72"><circle cx="-9" cy="-7" r="8" fill="#94664f" /><circle cx="10" cy="10" r="9" fill="#94664f" /><circle cx="12" cy="-13" r="4" fill="#94664f" /></Ball>,
   dusk: () => <Ball fill="#5f6fb3"><path d="M-12-5h.1M4-13h.1M12 3h.1M-4 10h.1M-17 12h.1M8 17h.1" stroke="#f7c948" strokeWidth="5" strokeLinecap="round" /></Ball>,
   dune: () => <Ball fill="#ecd3a4"><path d="M-30-8q15-9 30 0t30 0V2q-15 9-30 0t-30 0z" fill="#d8b173" /><path d="M-30 15q15-7 30 0t30 0" fill="none" stroke="#d8b173" strokeWidth="4" /></Ball>,
@@ -47,14 +50,6 @@ const PLANETS: Record<string, () => ReactNode> = {
 export const PlanetArt = ({ id }: { id: string }) => <>{PLANETS[id]?.()}</>;
 export const PlanetIcon = ({ id, size }: { id: string; size: number }) => (
   <svg viewBox="-46 -46 92 92" width={size} height={size} aria-hidden="true"><PlanetArt id={id} /></svg>
-);
-
-export const Rocket = ({ fill }: { fill: string }) => (
-  <>
-    <path d="M-11-5l-7 0 3 5-3 5 7 0" fill="#ef9a7f" {...LINE} />
-    <path d="M-11-7H4Q14-6 17 0 14 6 4 7H-11z" fill={fill} {...LINE} />
-    <circle cx="4" r="2.8" fill="#a9d3ee" stroke="#0c0f1c" strokeWidth="1.8" />
-  </>
 );
 
 const GOODS_ART: Record<GoodId, ReactNode> = {
@@ -88,13 +83,21 @@ export function HoldGrid({ size, items }: { size: number; items: { good: GoodId;
     </div>
   );
 }
-export const GoodIcon = ({ good }: { good: GoodId }) => <svg viewBox="0 0 38 38" width="28" height="28" aria-hidden="true">{GOODS_ART[good]}</svg>;
+export const GoodIcon = ({ good }: { good: GoodId }) => <span className="tile" style={{ '--tint': GOOD_COLORS[good] } as React.CSSProperties}><svg viewBox="0 0 38 38" width="28" height="28" aria-hidden="true">{GOODS_ART[good]}</svg></span>;
+
+const PART_ART = {
+  hold: <path d="M4 8l8-4 8 4v8l-8 4-8-4zM4 8l8 4 8-4M12 12v8" />,
+  engine: <path d="M13 3L5 14h6l-1 7 8-11h-6z" />,
+  weapon: <><circle cx="12" cy="12" r="6.5" /><path d="M12 2v6M12 16v6M2 12h6M16 12h6" /></>,
+};
+export const PartIcon = ({ part }: { part: Part }) => <span className="tile plain"><svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true">{PART_ART[part]}</svg></span>;
 
 const TABS = {
   map: <><circle cx="12" cy="12" r="5" /><path d="M4 16c-6 5 3 5 11-1S25 4 19 7" /></>,
   market: <path d="M4 9h16l-1.5 11h-13zM8 9a4 4 0 0 1 8 0" />,
+  news: <path d="M4 5h13v14H6a2 2 0 0 1-2-2zM17 9h3v8a2 2 0 0 1-2 2M7.5 9h6M7.5 12.5h6M7.5 16h4" />,
   rank: <path d="M4 20v-7h5v7M9 20V5h6v15M15 20v-9h5v9z" />,
-  me: <><circle cx="12" cy="8" r="4" /><path d="M4 21c1-9 15-9 16 0" /></>,
+  me: <path d="M12 2.5c4 3 5 7 4.5 12h-9C7 9.5 8 5.5 12 2.5zM7.5 11L4 16v3l4-2M16.5 11l3.5 5v3l-4-2M12 8v2M10 18l2 3.5 2-3.5" />,
 };
 export type Tab = keyof typeof TABS;
 export const TabIcon = ({ tab }: { tab: Tab }) => <svg viewBox="0 0 24 24" aria-hidden="true">{TABS[tab]}</svg>;

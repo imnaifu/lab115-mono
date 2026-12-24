@@ -24,10 +24,10 @@ export function setLang(next: Lang): void {
 export const useLang = () => useSyncExternalStore((listener) => { listeners.add(listener); return () => listeners.delete(listener); }, () => lang);
 
 export const goodName = (good: GoodId) => say(GOODS[good].name, GOODS_EN[good]);
-/** A planet or bot. Not for people: a name someone chose stays as it is. */
+/** A planet. */
 export const nameOf = (name: string) => say(name, NAMES_EN[name] ?? name);
-/** A person: only the name everyone starts with is translated. */
-export const personName = (name: string) => say(name, name.replace(/^船长(\d{4})$/, 'Captain $1'));
+/** A ship: a name it was given is translated, one somebody chose stays as it is. */
+export const shipName = (name: string) => say(name, name.replace(/^[^-]+(?=$|-\d+$)/, (given) => NAMES_EN[given] ?? given));
 export const boxes = (qty: number, good: GoodId) => say(`${qty} 箱${goodName(good)}`, `${qty} ${qty === 1 ? 'box' : 'boxes'} of ${goodName(good)}`);
 export const load = (items: { qty: number; good: GoodId }[]) => items.map(({ qty, good }) => boxes(qty, good)).join(say('、', ', '));
 export const count = (qty: number) => say(`${qty} 箱`, `${qty} ${qty === 1 ? 'box' : 'boxes'}`);

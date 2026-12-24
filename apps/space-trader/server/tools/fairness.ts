@@ -57,7 +57,7 @@ async function playWeek(week: number): Promise<{ label: string; profit: number; 
     const season = await ensureSeason(pool, new Date(START), random);
     const people: { player: Player; persona: Persona; next: number }[] = [];
     for (const persona of PERSONAS) for (let i = 0; i < PER_WEEK; i++) {
-      const { rows } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', $1, 'done') RETURNING id, kind, name, tutorial", [persona.label]);
+      const { rows } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', $1, 'done') RETURNING id, kind, name, look, tutorial", [persona.label]);
       people.push({ player: rows[0], persona, next: (persona.joinsAt ?? 0) + random() * Math.min(persona.every, 3) });
     }
     let opening: Awaited<ReturnType<typeof count>> | undefined;

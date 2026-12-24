@@ -484,3 +484,13 @@ export function tradesOf(coef: Record<GoodId, number>, goods: GoodId[]): { makes
   const byPrice = [...goods].sort((a, b) => coef[a] - coef[b]);
   return { makes: byPrice.slice(0, 2).filter((good) => coef[good] <= 0.93), lacks: byPrice.slice(-2).filter((good) => coef[good] >= 1.07).reverse() };
 }
+
+/** What ships are called before anyone renames them; each has an English name in src/names.ts. */
+export const SHIP_NAMES = [
+  '流星', '夜莺', '北极星', '萤火虫', '信天翁', '海妖', '雷鸟', '银狐', '游隼', '蜂鸟',
+  '独角鲸', '曙光', '回声', '长尾鲨', '火花', '漫游者', '白矮星', '彗尾', '黑曜石', '极光',
+  '旅鸫', '灯塔', '逆风', '水母', '猎户', '天鹅座', '铁砧', '月影', '渡鸦', '蓝鲸',
+  '指南针', '金雀', '风暴眼', '碎冰', '孤星', '红矮星', '飞鱼', '彼岸', '光子', '远航',
+];
+/** A ship's looks are one number below this; src/ship.tsx draws it. */
+export const LOOKS = 2 ** 31 - 1;

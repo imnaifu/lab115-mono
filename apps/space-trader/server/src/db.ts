@@ -128,6 +128,16 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX trades_by_market ON trades (season_id, planet, good, at);
   `,
+  /* sql */ `
+  -- There are no captains, only ships: each has looks (src/ship.tsx draws the number) and a ship's name.
+  ALTER TABLE players ADD COLUMN look integer NOT NULL DEFAULT floor(random() * 2147483647)::integer;
+  -- Only names nobody chose are replaced: the bots' and the ones people were given on joining.
+  UPDATE players SET name = names.list[1 + (numbered.n - 1) % 40]
+    FROM (SELECT id, row_number() OVER (ORDER BY created_at, id)::integer AS n FROM players WHERE kind = 'bot') numbered,
+      (SELECT ARRAY['流星','夜莺','北极星','萤火虫','信天翁','海妖','雷鸟','银狐','游隼','蜂鸟','独角鲸','曙光','回声','长尾鲨','火花','漫游者','白矮星','彗尾','黑曜石','极光','旅鸫','灯塔','逆风','水母','猎户','天鹅座','铁砧','月影','渡鸦','蓝鲸','指南针','金雀','风暴眼','碎冰','孤星','红矮星','飞鱼','彼岸','光子','远航'] AS list) names
+    WHERE players.id = numbered.id;
+  UPDATE players SET name = '流星-' || right(name, 4) WHERE kind = 'human' AND name ~ '^船长[0-9]{4}$';
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {
