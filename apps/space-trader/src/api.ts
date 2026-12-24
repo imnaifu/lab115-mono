@@ -1,0 +1,68 @@
+// Talks to the server. The token on this device is the whole account, so it is only ever replaced
+// when the server says it doesn't know it.
+import type { Board, State } from '../server/src/api-types.ts';
+import { say } from './lang.ts';
+
+// Empty on the web (same origin); an app build sets the full address.
+const BASE: string = import.meta.env.VITE_API_URL ?? '';
+const TOKEN_KEY = 'space-trader-token';
+
+export class ApiError extends Error {}
+
+async function request<T>(method: 'GET' | 'POST', path: string, body?: object): Promise<{ status: number; data: T & { error?: string } }> {
+  const token = localStorage.getItem(TOKEN_KEY);
+  let response: Response;
+  try {
+    response = await fetch(`${BASE}/api/${path}`, {
+      method,
+      headers: { ...(token ? { authorization: `Bearer ${token}` } : {}), ...(body ? { 'content-type': 'application/json' } : {}) },
+      body: body && JSON.stringify(body),
+      signal: AbortSignal.timeout(15_000),
+    });
+    return { status: response.status, data: await response.json() };
+  } catch {
+    throw new ApiError('offline');
+  }
+}
+
+let joining: Promise<void> | null = null;
+function join(): Promise<void> {
+  // One join at a time, or two first requests would make two accounts.
+  joining ??= (async () => {
+    const { status, data } = await request<{ token: string }>('POST', 'join');
+    if (status !== 200) throw new ApiError(data.error ?? 'server_error');
+    localStorage.setItem(TOKEN_KEY, data.token);
+  })().finally(() => { joining = null; });
+  return joining;
+}
+
+async function call<T>(method: 'GET' | 'POST', path: string, body?: object): Promise<T> {
+  if (!localStorage.getItem(TOKEN_KEY)) await join();
+  let { status, data } = await request<T>(method, path, body);
+  if (status === 401) {
+    localStorage.removeItem(TOKEN_KEY);
+    await join();
+    ({ status, data } = await request<T>(method, path, body));
+  }
+  if (status !== 200) throw new ApiError(data.error ?? 'server_error');
+  return data;
+}
+
+export const getState = () => call<State>('GET', 'state');
+export const getBoard = (by: 'profit' | 'tax') => call<Board>('GET', `board?by=${by}`);
+export const move = (action: string, body: object = {}) => call<State>('POST', action, body);
+
+const MESSAGES: Record<string, [zh: string, en: string]> = {
+  offline: ['连不上服务器，请检查网络后再试', "Can't reach the server. Check your connection and try again"],
+  price_moved: ['刚才价格变了，看一眼新价格再跳', 'The price just changed. Have a look, then jump'],
+  no_money: ['钱不够了', 'Not enough money'],
+  hold_full: ['货舱装不下这么多', "That doesn't fit in the hold"],
+  short_stock: ['这里没那么多货了，少买点', "There isn't that much in stock. Buy less"],
+  season_over: ['这周结束了，新的一周开始了', 'The week is over and a new one has begun'],
+  not_entered: ['新的一周开始了', 'A new week has begun'],
+  not_broke: ['还有钱或货的时候接不了运单', 'Delivery jobs are only for an empty purse and an empty ship'],
+  no_pirates: ['海盗已经走了', 'The pirates are gone'],
+  bad_name: ['名字要 1 到 12 个字，只能用文字、数字、空格和 _ -', 'Use 1 to 12 letters, digits, spaces, _ or -'],
+  too_many: ['这个网络新开的账号太多了，过一小时再试', 'Too many new accounts from this network. Try again in an hour'],
+};
+export const messageOf = (error: unknown) => say(...((error instanceof ApiError && MESSAGES[error.message]) || ['没成功，请再试一次', "That didn't work. Please try again"]));

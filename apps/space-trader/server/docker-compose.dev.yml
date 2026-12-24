@@ -1,0 +1,16 @@
+# Local only: a Postgres for developing and testing (npm run dev:db, see ../README.md).
+# Bound to this machine alone; the password is a throwaway for this container, not a secret.
+name: space-trader-dev
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      - POSTGRES_USER=trader
+      - POSTGRES_PASSWORD=trader-dev
+      - POSTGRES_DB=trader
+    ports:
+      - "127.0.0.1:55442:5432"
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "trader"]
+      interval: 1s
+      retries: 30

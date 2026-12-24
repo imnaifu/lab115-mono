@@ -1,0 +1,176 @@
+// The game's Postgres database. The server brings its tables up to date as it starts, so a deploy
+// that needs a new table carries it here, as one more entry in MIGRATIONS.
+
+import pg from 'pg';
+
+// Each entry runs once, in order, in one transaction with the version bump. Never edit one that has
+// shipped; add the next.
+const MIGRATIONS: string[] = [
+  /* sql */ `
+  -- One week, one galaxy. Everything a player owns belongs to a season and stays behind with it.
+  CREATE TABLE seasons (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    starts_at timestamptz NOT NULL,
+    ends_at timestamptz NOT NULL,
+    galaxy jsonb NOT NULL,
+    -- The whole week's news, written in advance; the page only gets what has been announced.
+    news jsonb NOT NULL,
+    depth integer NOT NULL,
+    -- How far the planets' output has been played out.
+    luck_at timestamptz NOT NULL
+  );
+
+  -- What a planet holds of a good, in standard stocks (seasons.depth boxes), as of level_at; rules.ts
+  -- levelAfter() carries it on from there. Price = base / level.
+  CREATE TABLE markets (
+    season_id integer NOT NULL REFERENCES seasons (id) ON DELETE CASCADE,
+    planet text NOT NULL,
+    good text NOT NULL,
+    level double precision NOT NULL CHECK (level > 0),
+    level_at timestamptz NOT NULL,
+    -- This moment's output against the usual: e^luck, times what the stock of the input allows.
+    luck double precision NOT NULL,
+    inputs double precision NOT NULL DEFAULT 1,
+    PRIMARY KEY (season_id, planet, good)
+  );
+
+  -- A planet's purse against its usual size, as of funds_at; rules.ts fundsAfter() carries it on.
+  CREATE TABLE planets (
+    season_id integer NOT NULL REFERENCES seasons (id) ON DELETE CASCADE,
+    planet text NOT NULL,
+    funds double precision NOT NULL DEFAULT 1,
+    funds_at timestamptz NOT NULL,
+    PRIMARY KEY (season_id, planet)
+  );
+
+  -- The band of pirates; where it is goes by seasons.news.
+  CREATE TABLE pirates (
+    season_id integer PRIMARY KEY REFERENCES seasons (id) ON DELETE CASCADE,
+    cash integer NOT NULL DEFAULT 0,
+    supplies double precision NOT NULL,
+    supplies_at timestamptz NOT NULL
+  );
+  -- Taken from ships and not sold yet. Only ever added to and emptied, so robbing takes no lock.
+  CREATE TABLE loot (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    season_id integer NOT NULL REFERENCES seasons (id) ON DELETE CASCADE,
+    good text NOT NULL,
+    qty integer NOT NULL
+  );
+  CREATE INDEX loot_by_season ON loot (season_id);
+
+  CREATE TABLE players (
+    id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    kind text NOT NULL CHECK (kind IN ('human', 'bot')),
+    name text NOT NULL,
+    -- SHA-256 of the token on the player's device; bots have none.
+    token_hash text UNIQUE,
+    tutorial text NOT NULL DEFAULT 'new' CHECK (tutorial IN ('new', 'done')),
+    created_at timestamptz NOT NULL DEFAULT now(),
+    seen_at timestamptz NOT NULL DEFAULT now(),
+    bot jsonb,
+    bot_next_at timestamptz
+  );
+
+  -- A player's week: money is whole credits. Locked first by everything that changes their things.
+  CREATE TABLE entries (
+    player_id uuid NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+    season_id integer NOT NULL REFERENCES seasons (id) ON DELETE CASCADE,
+    cash integer NOT NULL CHECK (cash >= 0),
+    profit integer NOT NULL DEFAULT 0,
+    tax integer NOT NULL DEFAULT 0,
+    trips integer NOT NULL DEFAULT 0,
+    PRIMARY KEY (player_id, season_id)
+  );
+  CREATE INDEX entries_by_profit ON entries (season_id, profit DESC);
+  CREATE INDEX entries_by_tax ON entries (season_id, tax DESC);
+
+  CREATE TABLE ships (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    player_id uuid NOT NULL,
+    season_id integer NOT NULL,
+    -- Upgrade levels.
+    hold integer NOT NULL DEFAULT 0,
+    engine integer NOT NULL DEFAULT 0,
+    weapon integer NOT NULL DEFAULT 0,
+    -- Where it is; while flying, where it is heading.
+    planet text NOT NULL,
+    from_planet text,
+    depart_at timestamptz,
+    arrive_at timestamptz,
+    flying boolean NOT NULL DEFAULT false,
+    -- [{ good, qty, cost }], or null when empty.
+    items jsonb,
+    estimate integer,
+    pay integer,
+    auto_sell text NOT NULL DEFAULT 'ask' CHECK (auto_sell IN ('ask', 'profit', 'now')),
+    encounter jsonb,
+    notes jsonb NOT NULL DEFAULT '[]',
+    last_sale jsonb,
+    FOREIGN KEY (player_id, season_id) REFERENCES entries (player_id, season_id) ON DELETE CASCADE
+  );
+  -- One ship each.
+  CREATE UNIQUE INDEX ships_by_owner ON ships (player_id, season_id);
+  CREATE INDEX ships_flying ON ships (season_id, arrive_at) WHERE flying;
+
+  -- Every purchase (qty > 0) and sale (qty < 0) of cargo; not material built in.
+  CREATE TABLE trades (
+    id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    season_id integer NOT NULL REFERENCES seasons (id) ON DELETE CASCADE,
+    player_id uuid REFERENCES players (id) ON DELETE SET NULL,
+    actor text NOT NULL CHECK (actor IN ('human', 'bot', 'pirate')),
+    name text NOT NULL,
+    planet text NOT NULL,
+    good text NOT NULL,
+    qty integer NOT NULL,
+    total integer NOT NULL,
+    at timestamptz NOT NULL
+  );
+  CREATE INDEX trades_by_market ON trades (season_id, planet, good, at);
+  `,
+];
+
+export function connect(databaseUrl: string): pg.Pool {
+  return new pg.Pool({ connectionString: databaseUrl, max: 10, idleTimeoutMillis: 30_000 });
+}
+
+export async function migrate(pool: pg.Pool): Promise<void> {
+  const client = await pool.connect();
+  try {
+    // Two copies starting at once (a deploy overlapping the old container) take turns.
+    await client.query('SELECT pg_advisory_lock(hashtext($1))', ['space-trader-migrate']);
+    await client.query('CREATE TABLE IF NOT EXISTS schema_version (version integer PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
+    const { rows } = await client.query<{ version: number | null }>('SELECT max(version) AS version FROM schema_version');
+    for (let version = (rows[0].version ?? 0) + 1; version <= MIGRATIONS.length; version++) {
+      await client.query('BEGIN');
+      try {
+        await client.query(MIGRATIONS[version - 1]);
+        await client.query('INSERT INTO schema_version (version) VALUES ($1)', [version]);
+        await client.query('COMMIT');
+        console.log(`database: migrated to version ${version}`);
+      } catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+      }
+    }
+  } finally {
+    await client.query('SELECT pg_advisory_unlock(hashtext($1))', ['space-trader-migrate']).catch(() => undefined);
+    client.release();
+  }
+}
+
+/** Runs `work` in one transaction on one connection. */
+export async function transaction<T>(pool: pg.Pool, work: (client: pg.PoolClient) => Promise<T>): Promise<T> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const result = await work(client);
+    await client.query('COMMIT');
+    return result;
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => undefined);
+    throw error;
+  } finally {
+    client.release();
+  }
+}

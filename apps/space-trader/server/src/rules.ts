@@ -1,0 +1,486 @@
+// The game's rules and numbers, with no database and no clock: the server decides with them and
+// the page shows estimates with the same formulas, so the two can't drift apart.
+// After changing a number run `npm run numbers`: the lists in ../../design are written from here.
+
+export type GoodId =
+  | 'ice' | 'grain' | 'cloth' | 'med' | 'polymer' | 'iron' | 'fuel' | 'conductor'
+  | 'battery' | 'part' | 'chip' | 'drone' | 'spice' | 'wine' | 'crystal' | 'relic';
+export type Kind = 'daily' | 'industry' | 'tech' | 'luxury';
+export type Good = { name: string; kind: Kind; base: number; tax: number; rot: number; size: number; /** How much of it goes round, against iron: plenty of the cheap, little of the dear. */ volume: number };
+
+// Dearer goods take more room, so cheap ones stay worth carrying after a hold upgrade.
+export const GOODS: Record<GoodId, Good> = {
+  ice: { name: '彗星冰', kind: 'daily', base: 20, tax: 0.01, rot: 0, size: 1, volume: 2 },
+  grain: { name: '合成粮', kind: 'daily', base: 30, tax: 0.01, rot: 0.03, size: 1, volume: 1.5 },
+  cloth: { name: '纳米布', kind: 'daily', base: 45, tax: 0.01, rot: 0, size: 1, volume: 1.2 },
+  med: { name: '基因药', kind: 'daily', base: 130, tax: 0.01, rot: 0.03, size: 2, volume: 0.5 },
+  polymer: { name: '生物塑料', kind: 'industry', base: 35, tax: 0.03, rot: 0, size: 1, volume: 1.3 },
+  iron: { name: '陨铁', kind: 'industry', base: 50, tax: 0.03, rot: 0, size: 1, volume: 1 },
+  fuel: { name: '氦-3', kind: 'industry', base: 80, tax: 0.03, rot: 0, size: 2, volume: 0.8 },
+  conductor: { name: '超导体', kind: 'industry', base: 110, tax: 0.03, rot: 0, size: 2, volume: 0.6 },
+  battery: { name: '聚变电池', kind: 'tech', base: 150, tax: 0.06, rot: 0, size: 2, volume: 0.5 },
+  part: { name: '跃迁零件', kind: 'tech', base: 210, tax: 0.06, rot: 0, size: 3, volume: 0.4 },
+  chip: { name: '量子芯片', kind: 'tech', base: 340, tax: 0.06, rot: 0, size: 4, volume: 0.3 },
+  drone: { name: '采矿无人机', kind: 'tech', base: 460, tax: 0.06, rot: 0, size: 5, volume: 0.2 },
+  spice: { name: '星尘香料', kind: 'luxury', base: 190, tax: 0.1, rot: 0, size: 2, volume: 0.4 },
+  wine: { name: '星云酒', kind: 'luxury', base: 300, tax: 0.1, rot: 0, size: 3, volume: 0.3 },
+  crystal: { name: '虚空水晶', kind: 'luxury', base: 540, tax: 0.1, rot: 0, size: 5, volume: 0.2 },
+  relic: { name: '外星遗物', kind: 'luxury', base: 800, tax: 0.1, rot: 0, size: 7, volume: 0.15 },
+};
+/** Each week trades this many of the four goods of every kind: twelve in all. */
+export const GOODS_PER_KIND = 3;
+/** Open every week: ships are built from these. */
+export const ALWAYS_OPEN: GoodId[] = ['iron', 'battery', 'part'];
+export const GOOD_IDS = Object.keys(GOODS) as GoodId[];
+
+export const START_CASH = 500;
+export const HOLDS = [20, 40, 70, 120];
+/** Hours in flight, and what is left of what pirates take, at each level. */
+export const ENGINE_TIME = [1, 0.9, 0.8, 0.7];
+export const WEAPON_LOSS = [1, 0.65, 0.4, 0.2];
+export type Part = 'hold' | 'engine' | 'weapon';
+export const PARTS: Part[] = ['hold', 'engine', 'weapon'];
+/**
+ * What each level takes: boxes of a good out of the planet's own stock, at its price of the moment, and
+ * a fee for the work. So a planet where the material is cheap is the place to upgrade.
+ */
+export const BUILD: Record<Part, { good: GoodId; qty: number[]; labour: number[] }> = {
+  hold: { good: 'iron', qty: [4, 16, 56], labour: [100, 400, 1200] },
+  engine: { good: 'part', qty: [1, 5, 15], labour: [190, 450, 1350] },
+  weapon: { good: 'battery', qty: [1, 4, 14], labour: [100, 300, 900] },
+};
+export const LEVELS = HOLDS.length - 1;
+/** `price` is the material's where the work is done. */
+export const buildCost = (what: Part, level: number, price: number, depth: number) =>
+  costOf(BUILD[what].good, price, BUILD[what].qty[level], depth) + BUILD[what].labour[level];
+/**
+ * The newcomer's practice trip, on a map of its own with two fixed planets and fixed prices. It is
+ * played on the page alone: spend `cash` on `qty` boxes, fly, sell, and keep exactly START_CASH.
+ */
+export const TUTORIAL = { good: 'ice' as GoodId, qty: 20, cash: 200, buyAt: 9.95, sellAt: 36.76, depth: 500, seconds: 10 };
+/** A no-money-down delivery for whoever has gone broke. */
+export const RELIEF = { good: 'ice' as GoodId, qty: 20, pay: 150, below: 150 };
+export const AUTO_SELL_MARGIN = 0.1;
+
+/**
+ * Every planet keeps a stock of every good, makes some each minute and uses some each minute. A full
+ * stock is used faster and a thin one is eked out, so half of any surplus or gap is gone in 3 hours.
+ */
+export const STOCK_HALF_LIFE_H = 3;
+/** How far a planet's output strays from its usual, as a power of e, and how fast it comes back. */
+export const YIELD_SIGMA = 0.55;
+export const YIELD_HALF_LIFE_H = 4;
+export const STEP_MS = 10 * 60_000;
+/** What it takes to make a good. A planet short of the input makes less, one with plenty makes more. */
+export const RECIPES: Partial<Record<GoodId, GoodId>> = {
+  med: 'ice', wine: 'grain', iron: 'fuel', conductor: 'fuel', part: 'iron', battery: 'conductor', chip: 'conductor', drone: 'chip',
+};
+export const INPUT_EFFECT = { power: 0.5, least: 0.5, most: 1.5 };
+/** At most this share of a planet's stock can leave in one purchase. */
+export const MOST_OF_STOCK = 0.5;
+/**
+ * Where goods come from. `spread` is how much dearer, as a power of e, a good is `full` hours or more
+ * from where it's made; `twoMakers` is the chance of a second place; `taste` is what a planet's own
+ * nature adds on top, and `noise` keeps weeks from being all alike.
+ */
+export const REGIONS = { spread: 0.8, full: 6, twoMakers: 0.35, taste: 0.03, noise: 0.02 };
+/** Markets this many hours apart still move largely together, so a real gap in price takes a real distance. */
+export const ALIKE_HOURS = 8;
+const HOUR_MS = 3_600_000;
+
+export type Random = () => number;
+export function seeded(seed: number): Random {
+  let state = seed >>> 0;
+  return () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let mixed = Math.imul(state ^ (state >>> 15), 1 | state);
+    mixed = (mixed + Math.imul(mixed ^ (mixed >>> 7), 61 | mixed)) ^ mixed;
+    return ((mixed ^ (mixed >>> 14)) >>> 0) / 4294967296;
+  };
+}
+const gauss = (random: Random) => Math.sqrt(-2 * Math.log(1 - random())) * Math.cos(2 * Math.PI * random());
+
+// ---- Prices ----
+
+// `depth` is always one planet's: the galaxy's times the planet's size (depthAt). A planet's standard
+// stock of a good is that times the good's volume. A `level` is a stock measured in standard stocks.
+// Price = base / level: half the stock, twice the price. `coef` is a planet's usual price factor,
+// which is need over make.
+/** How much of a price gap comes from the output. At 1.45 a home of a good makes about three times what the places short of it do. */
+export const MAKE_POWER = 1.45;
+export const usualMake = (coef: number) => coef ** -MAKE_POWER;
+export const usualNeed = (coef: number) => coef ** (1 - MAKE_POWER);
+export const depthAt = (depth: number, galaxy: { planets: Planet[] }, planet: PlanetId) => depth * planetOf(galaxy, planet).size;
+export const standardStock = (good: GoodId, depth: number) => depth * GOODS[good].volume;
+/** Boxes a minute that a make or need of 1 stands for. */
+export const perMinute = (good: GoodId, depth: number) => (standardStock(good, depth) * Math.LN2) / (STOCK_HALF_LIFE_H * 60);
+export const priceOf = (good: GoodId, level: number) => GOODS[good].base / level;
+export const stockOf = (good: GoodId, price: number, depth: number) => (GOODS[good].base * standardStock(good, depth)) / price;
+/** How much more or less of a good is made, given the stock of what it's made from. */
+export const inputEffect = (inputLevel: number, inputCoef: number) =>
+  Math.min(INPUT_EFFECT.most, Math.max(INPUT_EFFECT.least, inputLevel * inputCoef)) ** INPUT_EFFECT.power;
+
+/** The stock later on, if nobody trades. `make` is the output against the planet's usual, without the news. */
+export function levelAfter(level: number, coef: number, make: number, news: News[], planet: string, good: GoodId, from: number, to: number): number {
+  const items = news.filter((item) => item.planet === planet && item.good === good);
+  const cuts = items.flatMap((item) => [item.startAt, item.endAt]).filter((time) => time > from && time < to).sort((a, b) => a - b);
+  let at = from;
+  for (const next of [...cuts, to]) {
+    if (next <= at) continue;
+    const { make: madeMore, need: neededMore } = newsFlow(items, planet, good, at);
+    const need = usualNeed(coef) * neededMore;
+    const settled = (usualMake(coef) * make * madeMore) / need;
+    level = settled + (level - settled) * 0.5 ** (((next - at) / HOUR_MS / STOCK_HALF_LIFE_H) * need);
+    at = next;
+  }
+  return level;
+}
+
+// A purchase empties the stock as it goes, so one big order costs the same as many small ones.
+export function costOf(good: GoodId, price: number, qty: number, depth: number): number {
+  const stock = stockOf(good, price, depth);
+  return qty < stock ? Math.ceil(GOODS[good].base * standardStock(good, depth) * Math.log(stock / (stock - qty))) : Infinity;
+}
+/**
+ * Taken from every sale on top of the good's own tax. A trip pays it once however far it goes, so
+ * many short hops with thin margins lose the most to it.
+ */
+export const TRADE_TAX = 0.02;
+export const taxOf = (good: GoodId) => GOODS[good].tax + TRADE_TAX;
+/**
+ * Planets pay for goods out of a purse of their own. `funds` is that purse against its usual size.
+ * Purchases, tax, flight costs and shipyard fees fill it, sales empty it, and what the residents earn and
+ * spend brings it back towards the usual. Below `ample` a planet pays less and less, down to
+ * `least` of the market price, so it never turns a seller away; it can run up a debt.
+ */
+export const FUNDS = { perDepth: 40, halfLifeH: 12, ample: 0.5, least: 0.7 };
+export const purseOf = (depth: number) => FUNDS.perDepth * depth;
+export const fundsAfter = (funds: number, from: number, to: number) => 1 + (funds - 1) * 0.5 ** (Math.max(0, to - from) / HOUR_MS / FUNDS.halfLifeH);
+export const paysAt = (funds: number) => Math.min(1, FUNDS.least + ((1 - FUNDS.least) * Math.max(0, funds)) / FUNDS.ample);
+/** What a planet pays for goods worth `worth` when its purse shrinks as it pays; the tax stays in the purse. */
+function paidFor(worth: number, funds: number, tax: number, depth: number): number {
+  const purse = purseOf(depth);
+  const drain = (1 - tax) / purse;
+  let paid = 0;
+  if (funds > FUNDS.ample) {
+    const full = Math.min(worth, (funds - FUNDS.ample) / drain);
+    paid += full;
+    worth -= full;
+    funds -= full * drain;
+  }
+  if (worth > 0 && funds > 0) {
+    // Here d(funds) = -drain * paysAt(funds) * d(worth), which decays towards -least / slope.
+    const slope = (1 - FUNDS.least) / FUNDS.ample;
+    const bottom = FUNDS.least / slope;
+    const untilEmpty = Math.log((funds + bottom) / bottom) / (slope * drain);
+    const part = Math.min(worth, untilEmpty);
+    const after = (funds + bottom) * Math.exp(-slope * drain * part) - bottom;
+    paid += (funds - after) / drain;
+    worth -= part;
+  }
+  return paid + worth * FUNDS.least;
+}
+export type Sale = { revenue: number; tax: number; /** The planet's purse afterwards. */ funds: number };
+export function saleOf(good: GoodId, price: number, qty: number, depth: number, funds: number, taxRate = taxOf(good)): Sale {
+  const stock = stockOf(good, price, depth);
+  const paid = paidFor(GOODS[good].base * standardStock(good, depth) * Math.log((stock + qty) / stock), funds, taxRate, depth);
+  const tax = Math.round(paid * taxRate);
+  const revenue = Math.floor(paid) - tax;
+  return { revenue, tax, funds: funds - revenue / purseOf(depth) };
+}
+/** Several goods sold at one planet, one after the other, out of the same purse. */
+export function sellAll(items: { good: GoodId; qty: number }[], price: (good: GoodId) => number, depth: number, funds: number): Sale {
+  const total: Sale = { revenue: 0, tax: 0, funds };
+  for (const { good, qty } of items) {
+    const sale = saleOf(good, price(good), qty, depth, total.funds);
+    total.revenue += sale.revenue;
+    total.tax += sale.tax;
+    total.funds = sale.funds;
+  }
+  return total;
+}
+export function maxQty(good: GoodId, price: number, cash: number, hold: number, depth: number): number {
+  const stock = stockOf(good, price, depth);
+  let qty = Math.floor(Math.min(hold / GOODS[good].size, stock * MOST_OF_STOCK, stock * (1 - Math.exp(-cash / (GOODS[good].base * standardStock(good, depth))))));
+  while (qty > 0 && costOf(good, price, qty, depth) > cash) qty--;
+  return Math.max(0, qty);
+}
+export const DEPTH = { least: 1000, perTrader: 20 };
+export const marketDepth = (activeTraders: number) => Math.max(DEPTH.least, DEPTH.perTrader * activeTraders);
+
+// ---- Flights ----
+
+/** What is left of `qty` after `hours` on the way. */
+/** Credits for every jump, however far, so short hops feel it most: by the size of the hold and the speed of the engine. Weapons are free to carry. */
+export const FLIGHT = { perSlot: 1, byEngine: [1, 1.15, 1.3, 1.5] };
+export const flightCost = ({ hold, engine }: { hold: number; engine: number }) => Math.round(HOLDS[hold] * FLIGHT.perSlot * FLIGHT.byEngine[engine]);
+/** The flight cost becomes part of what the cargo cost, by room taken, so that profit counts it. */
+export function withFlight(items: Item[], bill: number): Item[] {
+  const slots = slotsOf(items);
+  let left = bill;
+  return items.map((item, i) => {
+    const share = i === items.length - 1 ? left : Math.round((bill * item.qty * GOODS[item.good].size) / slots);
+    left -= share;
+    return { ...item, cost: item.cost + share };
+  });
+}
+
+export const afterRot = (good: GoodId, qty: number, hours: number) =>
+  qty > 0 && GOODS[good].rot ? Math.max(1, Math.round(qty * (1 - GOODS[good].rot) ** hours)) : qty;
+export type Item = { good: GoodId; qty: number; /** Paid for all of it, whatever has been lost since. */ cost: number };
+export const slotsOf = (items: { good: GoodId; qty: number }[]) => items.reduce((sum, { good, qty }) => sum + qty * GOODS[good].size, 0);
+
+/** At most one of these per trip. Paying and fleeing cost the same on average, so being offline is no loss. */
+export const TROUBLE = {
+  base: 0.01, perHour: 0.03, most: 0.2, // for an ordinary route; storms and crates are a share of this
+  pirateMost: 0.35,
+  stormShare: 0.5, crateShare: 0.5,
+  toll: 0.2, plunder: 0.5, storm: 0.1, crate: 0.1, fleeSuccess: 0.6,
+};
+/**
+ * One band of pirates roams from planet to planet, staying `stays` hours at each, and the news says where.
+ * Routes that touch their planet are `worst` times as dangerous as an ordinary one; that falls off to
+ * `safest` with a route's distance from it, in map units.
+ * They trade too: whatever they take is sold at the planet they are at, like anyone's goods only untaxed,
+ * and the money buys supplies there, which get used up. A band that robs much is well supplied and more
+ * dangerous; one that finds nothing weakens. `supplies` is measured in `perDepth` credits per box of
+ * depth; at `start` they are of plain strength.
+ */
+export const PIRATES = {
+  stays: [10, 14] as [number, number], reach: 38, safest: 0.5, worst: 3,
+  perDepth: 6, start: 0.8, halfLifeH: 12, least: 0.6, most: 1.5, buys: ['fuel', 'grain', 'battery'] as GoodId[],
+};
+export const suppliesAfter = (supplies: number, from: number, to: number) => supplies * 0.5 ** (Math.max(0, to - from) / HOUR_MS / PIRATES.halfLifeH);
+export const strengthOf = (supplies: number) => PIRATES.least + (PIRATES.most - PIRATES.least) * (supplies / (supplies + 1));
+const riskOf = (hours: number) => Math.min(TROUBLE.most, TROUBLE.base + TROUBLE.perHour * hours);
+/** `danger` is the route's own (dangerOf). Weapons don't keep pirates away, they save cargo (robbedShare). */
+export const pirateRisk = (hours: number, danger: number) =>
+  Math.min(TROUBLE.pirateMost, (TROUBLE.base + TROUBLE.perHour * hours) * danger);
+/** The share of the cargo pirates get away with. */
+export const robbedShare = (how: 'toll' | 'plunder', weapon: number) => TROUBLE[how] * WEAPON_LOSS[weapon];
+export const stormRisk = (hours: number) => TROUBLE.stormShare * riskOf(hours);
+export const crateChance = (hours: number) => TROUBLE.crateShare * riskOf(hours);
+/** Boxes lost of each item when `share` of the load goes: spread evenly, but never the last box of a kind. */
+export function lossOf(items: { qty: number }[], share: number): number[] {
+  const losses = items.map(({ qty }) => Math.min(qty - 1, Math.floor(qty * share)));
+  let left = Math.ceil(items.reduce((sum, { qty }) => sum + qty, 0) * share - 1e-9) - losses.reduce((sum, loss) => sum + loss, 0);
+  for (const i of items.map((_, index) => index).sort((a, b) => items[b].qty - items[a].qty)) {
+    if (left > 0 && losses[i] < items[i].qty - 1) {
+      losses[i]++;
+      left--;
+    }
+  }
+  return losses;
+}
+export const boxesLost = (items: { qty: number }[], share: number) => lossOf(items, share).reduce((sum, loss) => sum + loss, 0);
+
+// ---- Galaxy news ----
+
+/**
+ * One thing that happens at one planet. It is announced a few hours ahead, so that people far away
+ * can still get there, and everyone reads it at the same moment. Of `pirates` there is always one: where
+ * they are, known only once they get there. Times are epoch milliseconds.
+ */
+export type News = { kind: 'demand' | 'glut' | 'pirates'; planet: string; good: GoodId | null; /** e^shift is how much more is needed (demand) or made (glut). */ shift: number; announceAt: number; startAt: number; endAt: number };
+
+/** What the news does to a planet's output and use of a good at a moment. */
+export function newsFlow(news: News[], planet: string, good: GoodId, at: number): { make: number; need: number } {
+  const flow = { make: 1, need: 1 };
+  for (const item of news) {
+    if (item.planet !== planet || item.good !== good || item.startAt > at || at >= item.endAt) continue;
+    flow[item.kind === 'demand' ? 'need' : 'make'] *= Math.exp(item.shift);
+  }
+  return flow;
+}
+
+/** Hours, except `demand` and `glut`: e^x is how much more is needed or made. `odds` add up to 1. */
+export const NEWS = { every: [4, 5], lead: [2, 4], lasts: [4, 8], demand: [0.4, 0.6], glut: [0.45, 0.75], odds: { demand: 0.55, glut: 0.45 } } as const;
+/**
+ * A week of news, one every 4 to 5 hours around the clock, so that no time zone gets it all. With it
+ * the pirates' stops, `home` never among them: everyone sets out from there.
+ */
+export function createNews(planets: string[], home: string, goods: GoodId[], start: number, end: number, random: Random): News[] {
+  const news: News[] = [];
+  const between = (low: number, high: number) => low + random() * (high - low);
+  const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
+  for (let announceAt = start + between(0.5, 1.5) * HOUR_MS; announceAt < end - 6 * HOUR_MS; announceAt += between(...NEWS.every) * HOUR_MS) {
+    const startAt = announceAt + between(...NEWS.lead) * HOUR_MS;
+    const endAt = startAt + between(...NEWS.lasts) * HOUR_MS;
+    const dice = random();
+    const kind = dice < NEWS.odds.demand ? 'demand' : 'glut';
+    // One piece of news per planet at a time keeps the headlines easy to read.
+    const free = planets.filter((planet) => news.every((item) => item.planet !== planet || item.endAt <= announceAt));
+    const [least, most] = NEWS[kind];
+    const shift = between(least, most);
+    news.push({ kind, planet: pick(free), good: pick(goods), shift, announceAt: Math.round(announceAt), startAt: Math.round(startAt), endAt: Math.round(endAt) });
+  }
+  let last = home;
+  for (let at = start; at < end;) {
+    const planet: string = pick(planets.filter((candidate) => candidate !== home && candidate !== last));
+    const endAt = Math.min(end, Math.round(at + between(...PIRATES.stays) * HOUR_MS));
+    news.push({ kind: 'pirates', planet, good: null, shift: 0, announceAt: at, startAt: at, endAt });
+    [at, last] = [endAt, planet];
+  }
+  return news.sort((a, b) => a.announceAt - b.announceAt);
+}
+
+// ---- The week's galaxy ----
+
+export type PlanetId = string;
+export type Planet = { id: PlanetId; name: string; x: number; y: number; /** How big its market is against an ordinary one: stocks, output, needs and purse alike. */ size: number };
+export type Spot = { x: number; y: number };
+/** Where the band is, since when, how strong (1 is plain), and how many boxes of loot it has sold there. */
+export type Pirates = { planet: PlanetId; since: number; strength: number; sold: number };
+export type Galaxy = { planets: Planet[]; /** This week's goods; the rest don't trade. */ goods: GoodId[]; start: PlanetId; /** The usual price against the base price. */ coef: Record<PlanetId, Record<GoodId, number>>; };
+
+// Ten looks, each with three names; a week draws eight to ten of them.
+/** Invented names, one meaning-bearing sound per look; English in src/names.ts. Avoid names from existing films, shows and games. */
+export const PLANET_NAMES: Record<PlanetId, string[]> = {
+  bay: ['阿祖拉', '塔洛斯', '涅里昂'], forge: ['伊格纳', '安伯隆', '卡尔德拉'], ring: ['奥比斯', '安努拉', '泽科尼斯'], frost: ['格拉西亚', '博雷利斯', '尼瓦拉'],
+  vine: ['维尔丹', '希尔瓦', '弗洛林'], dune: ['萨哈里斯', '安布拉', '卡罗斯'], rose: ['罗萨利亚', '卡迈恩', '奥拉利斯'], moon: ['杰米纳', '赛尔沃斯', '迪奥玛'],
+  rust: ['费洛克斯', '奥西顿', '科尔文'], dusk: ['诺克特恩', '安布雷尔', '维斯佩拉'],
+};
+export const PLANET_COUNT = { least: 8, most: 10 };
+/** Two big markets, hard to move, and three small ones that swing with every ship; the rest are ordinary. */
+export const PLANET_SIZES = { big: 2, small: 0.5, bigOnes: 2, smallOnes: 3 };
+/** Hours before any engine upgrade; the week's shortest route is within `shortest`, its longest within `longest`. */
+export const ROUTES = { shortest: [20 / 60, 25 / 60], longest: [7, 8] };
+/** What each kind of planet is good at making, and what it's short of. */
+export const PLANET_TRADE: Record<PlanetId, { makes: GoodId[]; lacks: GoodId[] }> = {
+  bay: { makes: ['ice', 'grain', 'fuel'], lacks: ['polymer', 'iron', 'battery'] },
+  forge: { makes: ['iron', 'fuel', 'conductor'], lacks: ['ice', 'grain', 'wine'] },
+  ring: { makes: ['chip', 'part', 'drone'], lacks: ['grain', 'spice', 'relic'] },
+  frost: { makes: ['ice', 'crystal', 'med'], lacks: ['fuel', 'cloth', 'polymer'] },
+  vine: { makes: ['polymer', 'grain', 'cloth'], lacks: ['chip', 'conductor', 'battery'] },
+  dune: { makes: ['spice', 'battery', 'relic'], lacks: ['ice', 'med', 'drone'] },
+  rose: { makes: ['wine', 'spice', 'cloth'], lacks: ['part', 'crystal', 'fuel'] },
+  moon: { makes: ['crystal', 'battery', 'chip'], lacks: ['med', 'wine', 'conductor'] },
+  rust: { makes: ['conductor', 'part', 'iron'], lacks: ['cloth', 'drone', 'crystal'] },
+  dusk: { makes: ['med', 'relic', 'drone'], lacks: ['chip', 'iron', 'spice'] },
+};
+const tasteFor = (planet: PlanetId, good: GoodId) => (PLANET_TRADE[planet].makes.includes(good) ? 1 : PLANET_TRADE[planet].lacks.includes(good) ? -1 : 0);
+const MAP = { width: 294, height: 350, minGap: 58 };
+
+/** Hours between two planets from their distance on the map: 20 minutes for the nearest, 8 hours at most. */
+export function travelHours(a: Spot, b: Spot): number {
+  const hours = ROUTES.shortest[0] + Math.max(0, (Math.hypot(a.x - b.x, a.y - b.y) - MAP.minGap) / 232) ** 1.6 * 8;
+  return hours < 1 ? Math.round(hours * 60) / 60 : Math.round(hours * 6) / 6;
+}
+/** Ships fly a slight curve, so the way there and the way back pass different places. `done` is 0 to 1. */
+export function routePoint(from: Spot, to: Spot, done: number): Spot & { angle: number } {
+  const mid = { x: (from.x + to.x) / 2 - (to.y - from.y) * 0.16, y: (from.y + to.y) / 2 + (to.x - from.x) * 0.16 };
+  const rest = 1 - done;
+  return {
+    x: rest * rest * from.x + 2 * rest * done * mid.x + done * done * to.x,
+    y: rest * rest * from.y + 2 * rest * done * mid.y + done * done * to.y,
+    angle: (Math.atan2(2 * rest * (mid.y - from.y) + 2 * done * (to.y - mid.y), 2 * rest * (mid.x - from.x) + 2 * done * (to.x - mid.x)) * 180) / Math.PI,
+  };
+}
+/** Where the pirates are. */
+export const piratesAt = (news: News[], at: number) => news.find((item) => item.kind === 'pirates' && item.startAt <= at && at < item.endAt);
+/** How many times the ordinary pirate risk a route carries, from how close it passes to the pirates. */
+export function dangerOf(galaxy: { planets: Planet[] }, pirates: Pirates | null, from: Spot, to: Spot): number {
+  const { safest, worst, reach } = PIRATES;
+  return pirates ? safest + (worst * pirates.strength - safest) * Math.exp(-((distanceTo(planetOf(galaxy, pirates.planet), from, to) / reach) ** 2)) : safest;
+}
+function distanceTo(spot: Spot, from: Spot, to: Spot): number {
+  return Math.min(...Array.from({ length: 25 }, (_, i) => { const { x, y } = routePoint(from, to, i / 24); return Math.hypot(spot.x - x, spot.y - y); }));
+}
+export const flightHours = (a: Planet, b: Planet, engine: number) => travelHours(a, b) * ENGINE_TIME[engine];
+export function planetOf(galaxy: { planets: Planet[] }, id: PlanetId): Planet {
+  const planet = galaxy.planets.find((candidate) => candidate.id === id);
+  if (!planet) throw new Error(`no planet ${id}`);
+  return planet;
+}
+
+/**
+ * One random number per planet, alike for planets close to each other. This is what keeps short hops
+ * small money: at a quarter of ALIKE_HOURS, whoever came by every half hour earned 15 times a casual player.
+ */
+export function neighbourly(planets: Planet[], sigma: number, random: Random): number[] {
+  const raw = planets.map(() => gauss(random) * sigma);
+  return planets.map((planet, i) => {
+    let sum = 0;
+    let squares = 0;
+    planets.forEach((other, j) => {
+      const weight = i === j ? 1 : Math.exp(-travelHours(planet, other) / ALIKE_HOURS);
+      sum += weight * raw[j];
+      squares += weight * weight;
+    });
+    return sum / Math.sqrt(squares);
+  });
+}
+export const openingLuck = (planets: Planet[], random: Random) => neighbourly(planets, YIELD_SIGMA, random);
+/** One 10-minute step: drift back towards zero, plus a new nudge, so the spread stays the same forever. */
+export function stepLuck(luck: number[], planets: Planet[], random: Random): number[] {
+  const keep = 0.5 ** (STEP_MS / HOUR_MS / YIELD_HALF_LIFE_H);
+  const nudge = neighbourly(planets, YIELD_SIGMA * Math.sqrt(1 - keep * keep), random);
+  return luck.map((value, i) => value * keep + nudge[i]);
+}
+
+function shuffled<T>(items: T[], random: Random): T[] {
+  const copy = [...items];
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(random() * (i + 1));
+    [copy[i], copy[j]] = [copy[j], copy[i]];
+  }
+  return copy;
+}
+
+export function createGalaxy(random: Random): Galaxy {
+  for (;;) {
+    const count = PLANET_COUNT.least + Math.floor(random() * (PLANET_COUNT.most - PLANET_COUNT.least + 1));
+    const spots: { x: number; y: number }[] = [];
+    for (let tries = 0; tries < 400 && spots.length < count; tries++) {
+      const spot = { x: Math.round(34 + random() * (MAP.width - 68)), y: Math.round(34 + random() * (MAP.height - 78)) };
+      if (spots.every((other) => Math.hypot(other.x - spot.x, other.y - spot.y) >= MAP.minGap)) spots.push(spot);
+    }
+    if (spots.length < count) continue;
+    const planets = shuffled(Object.keys(PLANET_NAMES), random).slice(0, count)
+      .map((id, i) => ({ id, name: PLANET_NAMES[id][Math.floor(random() * 3)], size: 1, ...spots[i] }));
+
+    const routes = planets.flatMap((from) => planets.filter((to) => to !== from).map((to) => ({ from: from.id, to: to.id, hours: travelHours(from, to) })));
+    const shortest = routes.reduce((best, route) => (route.hours < best.hours ? route : best));
+    const longest = Math.max(...routes.map((route) => route.hours));
+    if (shortest.hours > ROUTES.shortest[1] || longest < ROUTES.longest[0] || longest > ROUTES.longest[1]) continue;
+
+    // Everyone sets out from the start, so that one is never small.
+    const [first, ...others] = shuffled(planets.filter((planet) => planet.id !== shortest.from), random);
+    const { big, small, bigOnes, smallOnes } = PLANET_SIZES;
+    others.slice(0, smallOnes).forEach((planet) => { planet.size = small; });
+    shuffled([planetOf({ planets }, shortest.from), first, ...others.slice(smallOnes)], random).slice(0, bigOnes).forEach((planet) => { planet.size = big; });
+
+    const coef: Galaxy['coef'] = Object.fromEntries(planets.map((planet) => [planet.id, {} as Record<GoodId, number>]));
+    const goods = (['daily', 'industry', 'tech', 'luxury'] as const).flatMap((kind) => {
+      const mixed = shuffled(GOOD_IDS.filter((good) => GOODS[good].kind === kind), random);
+      const drawn = [...mixed.filter((good) => ALWAYS_OPEN.includes(good)), ...mixed.filter((good) => !ALWAYS_OPEN.includes(good))].slice(0, GOODS_PER_KIND);
+      return GOOD_IDS.filter((good) => drawn.includes(good));
+    });
+    for (const good of goods) {
+      // Made in one or two places, by planets that suit it, and never by one known to be short of it. The
+      // farther from there, the scarcer: evenly by the hour, so that a longer haul has a wider gap to earn.
+      const wanting = planets.filter((planet) => tasteFor(planet.id, good) < 0);
+      // Of the planets that suit it, first the one farthest from where it's wanted.
+      const reach = (planet: Planet) => Math.min(8, ...wanting.map((other) => (other === planet ? 0 : travelHours(other, planet))));
+      const suits = shuffled(planets, random).sort((a, b) => tasteFor(b.id, good) - tasteFor(a.id, good) || reach(b) - reach(a));
+      const awayFrom = (makers: Planet[]) => planets.map((planet) => Math.min(...makers.map((maker) => (maker === planet ? 0 : travelHours(maker, planet)))));
+      // Never made so centrally that nowhere is a real haul away; a second place only if that still holds.
+      const both = awayFrom(suits.slice(0, 2));
+      const hoursAway = random() < REGIONS.twoMakers && Math.max(...both) >= REGIONS.full / 2 ? both
+        : suits.map((planet) => awayFrom([planet])).find((hours) => Math.max(...hours) >= REGIONS.full / 2)!;
+      const farthest = Math.max(...hoursAway);
+      const logs = hoursAway.map((hours, i) => REGIONS.spread * Math.min(1, farthest / REGIONS.full) * (hours / farthest) - (tasteFor(planets[i].id, good) * REGIONS.taste) + gauss(random) * REGIONS.noise);
+      const mean = logs.reduce((sum, value) => sum + value, 0) / logs.length;
+      const values = logs.map((value) => Math.exp(value - mean));
+      planets.forEach((planet, i) => { coef[planet.id][good] = values[i]; });
+    }
+    return { planets, goods, start: shortest.from, coef };
+  }
+}
+
+export type Flow = { /** Against the planet's usual, without the news. */ make: number; /** The part of that owed to the input. */ inputs: number };
+/** The two goods a planet is best known for making, and the two it lacks most, if the gap is worth a trip. */
+export function tradesOf(coef: Record<GoodId, number>, goods: GoodId[]): { makes: GoodId[]; lacks: GoodId[] } {
+  const byPrice = [...goods].sort((a, b) => coef[a] - coef[b]);
+  return { makes: byPrice.slice(0, 2).filter((good) => coef[good] <= 0.93), lacks: byPrice.slice(-2).filter((good) => coef[good] >= 1.07).reverse() };
+}

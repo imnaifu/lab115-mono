@@ -1,0 +1,6 @@
+**/node_modules
+dist
+# Of the server, the page only needs the shared rules and types in server/src.
+server/test
+server/tools
+design/source
