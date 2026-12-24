@@ -179,8 +179,10 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
         <p className="soft">{say(`${load(cargo.items)}，${clock(flight.arriveAt)} 到，不能改道`, `${load(cargo.items)}. Lands ${clock(flight.arriveAt)}, no turning back`)}</p>
         {ship.notes.map((note, i) => <p key={i}><b>{noteText(note)}</b></p>)}
         {cargo.pay === null && (
-          <div><p>{ship.autoSell === 'now' ? say('到港以后：一到就全卖掉，亏了也卖', 'On arrival: sell everything, even at a loss') : say('到港以后：货留着，等你回来卖', 'On arrival: keep the cargo until you are back')}</p>
-            <Choice label={say('到港以后', 'On arrival')} options={[['ask', say('等我决定', 'Wait for me')], ['now', say('到了就卖', 'Sell on arrival')]] as const} chosen={ship.autoSell} disabled={busy} onPick={(mode) => { if (ship.autoSell !== mode) void run('auto', { ship: ship.id, mode }); }} /></div>
+          <div>
+            <button className="switch" role="switch" aria-checked={ship.autoSell === 'now'} disabled={busy} onClick={() => void run('auto', { ship: ship.id, mode: ship.autoSell === 'now' ? 'ask' : 'now' })}>{say('自动出货', 'Sell on arrival')}<i /></button>
+            <p className="soft">{ship.autoSell === 'now' ? say('一到港就全卖掉，亏了也卖', 'Sells everything on landing, even at a loss') : say('到港后货留着，等你回来卖', 'The cargo waits until you are back')}</p>
+          </div>
         )}
       </>
     );
@@ -212,7 +214,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
       <div className="map">
         <StarMap {...{ state, now }} onPlanet={onPlanet} />
       </div>
-      <p className="lanes"><b>{say('航线', 'Lanes')}</b><span><i />{say('没船', 'Empty')}</span><span><i />{say('空闲', 'Quiet')}</span><span><i />{say('一般', 'Steady')}</span><span><i />{say('繁忙', 'Busy')}</span></p>
+      <p className="lanes"><b>{say('航线', 'Lanes')}</b><span><i />{say('空闲', 'Quiet')}</span><span><i />{say('一般', 'Steady')}</span><span><i />{say('繁忙', 'Busy')}</span></p>
       <section className="sheet">{sheet}</section>
     </>
   );
@@ -333,7 +335,7 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
         {event?.planet === planet && (
           <button className="happening" onClick={() => setOpen(event.good)}>
             <GoodIcon good={event.good!} plain size={32} />
-            <span><b>{newsTitle(event, state.season)}</b><small>{newsEffect(event)}{say('，', ', ')}{newsTime(event, now)}{say('。', '. ')}{event.kind === 'demand' ? say('适合运来卖', 'A good place to sell it') : say('适合来这里买', 'A good place to buy it')}</small></span>
+            <span><b>{newsTitle(event, state.season)}</b><small>{newsEffect(event)}{say('，', ', ')}{newsTime(event, now)}</small></span>
           </button>
         )}
         {!canBuy && <p className="notice"><b>{docked ? say('先把老乔的货交了', "Hand over Old Joe's delivery first") : ship.flight ? say('船在路上，这里只能看价', 'Prices only: your ship is flying') : say(`船停在${planetOf(state.season, ship.planet).name}，这里只能看价`, `Prices only: your ship is at ${nameOf(planetOf(state.season, ship.planet).name)}`)}</b>{!docked && !ship.flight && <button className="quiet" onClick={() => { setOpen(null); onLook(ship.planet); }}>{say('回去', 'Go there')}</button>}</p>}

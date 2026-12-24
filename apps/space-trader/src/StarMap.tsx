@@ -6,9 +6,9 @@ import { ShipArt } from './ship.tsx';
 
 /** Few and small, spread over more than the map so the sky runs on behind the header. */
 const STARS = Array.from({ length: 34 }, (_, i) => ({ x: -90 + ((i * 0.754877) % 1) * 474, y: -120 + ((i * 0.56984) % 1) * 600, r: 0.7 + (i % 3) * 0.25 }));
-const LANES = ['#6a4579', '#b48acb', '#3fb8a6', '#f2e05a'];
-/** Ships between two planets, either way: none, one, a few, a crowd. */
-const laneOf = (ships: number) => (ships >= 4 ? 3 : ships >= 2 ? 2 : ships);
+const LANES = ['#b48acb', '#3fb8a6', '#f2e05a'];
+/** Ships between two planets, either way: one, a few, a crowd. */
+const laneOf = (ships: number) => (ships >= 4 ? 2 : ships >= 2 ? 1 : 0);
 
 function pathOf(a: Planet, b: Planet, done = 1): string {
   return `M${Array.from({ length: 25 }, (_, i) => routePoint(a, b, (i / 24) * done)).map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`;
@@ -25,7 +25,7 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
   const doneOf = (flight: { departAt: number; arriveAt: number }) => Math.min(1, Math.max(0, (now - flight.departAt) / (flight.arriveAt - flight.departAt)));
   const mine = state.ships[0];
   const event = state.news.find((item) => item.kind !== 'pirates');
-  // One lane for every pair of planets, whichever way its ships are going. Mine counts, and runs the way I fly.
+  // One lane for every pair of planets with ships between them, whichever way its ships are going. Mine counts, and runs the way I fly.
   const aloft = [...state.traffic.filter((flight) => flight.arriveAt > now), ...(mine.flight ? [mine.flight] : [])];
   const lanes = planets.flatMap((a, i) => planets.slice(i + 1).map((b) => ({ a, b, ships: aloft.filter(({ from, to }) => (from === a.id && to === b.id) || (from === b.id && to === a.id)).length })));
   const isMine = ({ a, b }: { a: Planet; b: Planet }) => !!mine.flight && [mine.flight.from, mine.flight.to].every((id) => id === a.id || id === b.id);
@@ -37,7 +37,7 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
     <svg viewBox="0 0 294 350" preserveAspectRatio="xMidYMid meet" role="group" aria-label={say('星图，航线颜色表示船多船少', 'Star map; lane colours show how many ships are on them')}>
       {[225, 150, 75].map((radius, i) => <circle key={radius} cx={spot.x} cy={spot.y} r={radius} fill={['#30143b', '#371842', '#41204d'][i]} />)}
       {STARS.map(({ x, y, r }, i) => <circle key={i} cx={x} cy={y} r={r} fill="#efe5f3" />)}
-      {lanes.filter((lane) => !isMine(lane)).sort((one, other) => one.ships - other.ships).map(({ a, b, ships }) => <path key={`${a.id} ${b.id}`} d={pathOf(a, b)} fill="none" stroke={LANES[laneOf(ships)]} strokeWidth={[0.7, 1.3, 1.6, 2][laneOf(ships)]} />)}
+      {lanes.filter((lane) => lane.ships > 0 && !isMine(lane)).sort((one, other) => one.ships - other.ships).map(({ a, b, ships }) => <path key={`${a.id} ${b.id}`} d={pathOf(a, b)} fill="none" stroke={LANES[laneOf(ships)]} strokeWidth={[1.3, 1.6, 2][laneOf(ships)]} />)}
       {mine.flight && <g stroke={myLane}><path className="ahead" d={pathOf(at(mine.flight.from), home)} /><path d={pathOf(at(mine.flight.from), home, doneOf(mine.flight))} fill="none" strokeWidth="4.5" /></g>}
       {planets.map((planet) => {
         const scale = scaleOf(planet);
