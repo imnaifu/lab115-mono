@@ -1,66 +1,72 @@
 import type { State } from '../server/src/api-types.ts';
-import { PIRATES, planetOf, routePoint, type Planet } from '../server/src/rules.ts';
-import { PlanetArt } from './art.tsx';
+import { planetOf, routePoint, type Planet } from '../server/src/rules.ts';
+import { PirateBurst, PlanetArt } from './art.tsx';
 import { nameOf, say } from './lang.ts';
 import { ShipArt } from './ship.tsx';
 
-/** Spread over more than the map itself, so the sky runs on under the header and the panel. */
-const STARS = Array.from({ length: 110 }, (_, i) => {
-  const part = (step: number) => (i * step) % 1;
-  return { x: -90 + part(0.754877) * 474, y: -190 + part(0.569840) * 730, r: 0.35 + part(0.381966) ** 4 * 1.3, dim: 0.25 + part(0.618034) * 0.6 };
-});
-const OUTLINE = { stroke: '#0d0b26', strokeWidth: 3.5, strokeLinejoin: 'round', paintOrder: 'stroke' } as const;
+/** Few and small, spread over more than the map so the sky runs on behind the header. */
+const STARS = Array.from({ length: 34 }, (_, i) => ({ x: -90 + ((i * 0.754877) % 1) * 474, y: -120 + ((i * 0.56984) % 1) * 600, r: 0.7 + (i % 3) * 0.25 }));
+const LANES = ['#6d4b7b', '#3fb8a6', '#f2e05a'];
+/** Ships between the same two planets: one, a few, a crowd. */
+const laneOf = (ships: number) => (ships >= 4 ? 2 : ships >= 2 ? 1 : 0);
 
-const Skull = () => <><path d="M-6-1a6 6 0 0 1 12 0c0 2-1 3-2 4v3h-8v-3c-1-1-2-2-2-4z" fill="#ff5d7d" stroke="#141829" strokeWidth="1.5" /><circle cx="-2.3" cy="-.5" r="1.5" fill="#141829" /><circle cx="2.3" cy="-.5" r="1.5" fill="#141829" /></>;
-
-function pathOf(a: Planet, b: Planet): string {
-  const points = Array.from({ length: 25 }, (_, i) => routePoint(a, b, i / 24));
-  return `M${points.map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`;
+function pathOf(a: Planet, b: Planet, done = 1): string {
+  return `M${Array.from({ length: 25 }, (_, i) => routePoint(a, b, (i / 24) * done)).map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`;
+}
+/** A label on a strip of paper. */
+function Strip({ x, y, text, pirate }: { x: number; y: number; text: string; pirate?: boolean }) {
+  const width = [...text].reduce((sum, letter) => sum + (letter > '\u2e80' ? 11.5 : 5.8), 6);
+  return <g className={`strip ${pirate ? 'pirate' : ''}`}><rect x={x - width / 2} y={y - 11} width={width} height="15" /><text x={x} y={y} textAnchor="middle">{text}</text></g>;
 }
 
 export function StarMap({ state, now, onPlanet }: { state: State; now: number; onPlanet: (id: string) => void }) {
   const { planets } = state.season;
-  const place = (flight: { from: string; to: string; departAt: number; arriveAt: number }) =>
-    routePoint(planetOf(state.season, flight.from), planetOf(state.season, flight.to), Math.min(1, Math.max(0, (now - flight.departAt) / (flight.arriveAt - flight.departAt))));
-  const troubled = new Set(state.news.filter((item) => item.kind !== 'pirates').map((item) => item.planet));
-  const den = state.pirates && planetOf(state.season, state.pirates.planet);
+  const at = (id: string) => planetOf(state.season, id);
+  const doneOf = (flight: { departAt: number; arriveAt: number }) => Math.min(1, Math.max(0, (now - flight.departAt) / (flight.arriveAt - flight.departAt)));
+  const mine = state.ships[0];
+  const event = state.news.find((item) => item.kind !== 'pirates');
   const traffic = state.traffic.filter((flight) => flight.arriveAt > now);
+  const lanes = new Map<string, { from: string; to: string; ships: number }>();
+  for (const { from, to } of traffic) {
+    const lane = lanes.get(`${from} ${to}`) ?? { from, to, ships: 0 };
+    lane.ships++;
+    lanes.set(`${from} ${to}`, lane);
+  }
+  const scaleOf = ({ size }: Planet) => (size > 1 ? 0.43 : size < 1 ? 0.23 : 0.32);
+  const home = at(mine.planet);
+  const spot = mine.flight ? routePoint(at(mine.flight.from), home, doneOf(mine.flight)) : { x: home.x, y: home.y - 40 * scaleOf(home) - 11, angle: 0 };
   return (
-    <svg viewBox="0 0 294 350" preserveAspectRatio="xMidYMid meet" role="group" aria-label={say('星图', 'Star map')}>
-      {STARS.map(({ x, y, r, dim }, i) => <circle key={i} cx={x} cy={y} r={r} fill={i % 7 ? '#fff' : '#ffd9a0'} fillOpacity={dim} />)}
-      {den && <><circle cx={den.x} cy={den.y} r={PIRATES.reach} fill="#ff5d7d" fillOpacity=".1" /><circle cx={den.x} cy={den.y} r={PIRATES.reach * 0.55} fill="#ff5d7d" fillOpacity=".12" /></>}
-      {state.ships.map((mine) => mine.flight && (
-        <path key={mine.id} d={pathOf(planetOf(state.season, mine.flight.from), planetOf(state.season, mine.flight.to))} fill="none" stroke="#ffcf4d" strokeWidth="1.8" strokeLinecap="round" strokeDasharray="1 5" />
-      ))}
-      {planets.map((planet) => {
-        const scale = planet.size > 1 ? 0.8 : planet.size < 1 ? 0.46 : 0.62;
-        return <g key={planet.id} transform={`translate(${planet.x} ${planet.y})`} className="planet" role="button" tabIndex={0} aria-label={say(`看${planet.name}的行情`, `Prices at ${nameOf(planet.name)}`)}
-          onClick={() => onPlanet(planet.id)} onKeyDown={(event) => { if (event.key === 'Enter') onPlanet(planet.id); }}>
-          <circle r="24" fill="transparent" />
-          <g transform={`scale(${scale})`}><PlanetArt id={planet.id} /></g>
-          <text y={27 * scale + 11} textAnchor="middle" fontSize="9.5" fontWeight="800" fill="#f4f1ff" {...OUTLINE}>{nameOf(planet.name)}</text>
-          {troubled.has(planet.id) && <g transform={`translate(${-21 * scale} ${-21 * scale})`}><circle r="6" fill="#ffcf4d" /><path d="M0-3.200v3.600M0 3v.1" stroke="#1a1538" strokeWidth="2" strokeLinecap="round" /></g>}
-        </g>;
-      })}
-      {den && (
-        <g transform={`translate(${den.x - 18} ${den.y + 3})`} pointerEvents="none">
-          <Skull />
-        </g>
-      )}
+    <svg viewBox="0 0 294 350" preserveAspectRatio="xMidYMid meet" role="group" aria-label={say('星图，航线颜色表示船多船少', 'Star map; lane colours show how many ships are on them')}>
+      {[225, 150, 75].map((radius, i) => <circle key={radius} cx={spot.x} cy={spot.y} r={radius} fill={['#30143b', '#371842', '#41204d'][i]} />)}
+      {STARS.map(({ x, y, r }, i) => <circle key={i} cx={x} cy={y} r={r} fill="#efe5f3" />)}
+      {[...lanes.values()].sort((a, b) => a.ships - b.ships).map(({ from, to, ships }) => <path key={`${from} ${to}`} d={pathOf(at(from), at(to))} fill="none" stroke={LANES[laneOf(ships)]} strokeWidth={1.1 + laneOf(ships) * 0.4} />)}
+      {mine.flight && <><path className="ahead" d={pathOf(at(mine.flight.from), home)} /><path d={pathOf(at(mine.flight.from), home, doneOf(mine.flight))} fill="none" stroke="#efe5f3" strokeWidth="4" /></>}
       {traffic.map((flight, i) => {
-        const { x, y, angle } = place(flight);
-        return <g key={i} transform={`translate(${x} ${y}) rotate(${angle}) scale(.3)`}><ShipArt look={flight.look} /></g>;
+        const { x, y, angle } = routePoint(at(flight.from), at(flight.to), doneOf(flight));
+        return <g key={i} pointerEvents="none" transform={`translate(${x} ${y}) rotate(${angle}) scale(.16) translate(-48 -32)`}><ShipArt look={flight.look} /></g>;
       })}
-      {state.ships.map((mine) => {
-        const docked = planetOf(state.season, mine.planet);
-        const { x, y, angle } = mine.flight ? place(mine.flight) : { x: docked.x + 19, y: docked.y - 17, angle: -35 };
+      {planets.map((planet) => {
+        const scale = scaleOf(planet);
+        const pirates = state.pirates?.planet === planet.id;
+        const reach = (pirates ? 60 : 40) * scale;
         return (
-          <g key={mine.id} pointerEvents="none">
-            <circle cx={x} cy={y} r="14" fill="#ffcf4d" fillOpacity=".16" stroke="#ffcf4d" strokeOpacity=".55" strokeWidth=".8" />
-            <g transform={`translate(${x} ${y}) rotate(${angle}) scale(.52)`}><ShipArt look={state.me.look} burning={!!mine.flight} /></g>
+          <g key={planet.id} transform={`translate(${planet.x} ${planet.y})`} className="planet" role="button" tabIndex={0} aria-label={say(`看${planet.name}的行情`, `Prices at ${nameOf(planet.name)}`)}
+            onClick={() => onPlanet(planet.id)} onKeyDown={(press) => { if (press.key === 'Enter') onPlanet(planet.id); }}>
+            <circle r="24" fill="transparent" />
+            {pirates && <g transform={`scale(${scale * 1.45})`}><PirateBurst /></g>}
+            <g transform={`scale(${scale})`}><PlanetArt id={planet.id} /></g>
+            <text className="name" y={reach + 13} textAnchor="middle">{nameOf(planet.name)}</text>
+            {pirates && <Strip x={0} y={reach + 28} text={say('有海盗', 'Pirates')} pirate />}
+            {event?.planet === planet.id && <path d="M-3.5-15H3.5L2-3H-2zM-2-1H2V3H-2z" transform={`translate(${-reach - 5} ${-reach * 0.5 + 6})`} fill="#f2e05a" />}
           </g>
         );
       })}
+      <g pointerEvents="none">
+        <circle className="ping" cx={spot.x} cy={spot.y} r="15" /><circle className="ping late" cx={spot.x} cy={spot.y} r="15" />
+        <circle className="here" cx={spot.x} cy={spot.y} r="15" />
+        <g transform={`translate(${spot.x} ${spot.y}) rotate(${spot.angle}) scale(.265) translate(-48 -32)`}><g className="sway"><ShipArt look={state.me.look} burning={!!mine.flight} /></g></g>
+        <Strip x={spot.x} y={spot.y - 21} text={say('你的船', 'You')} />
+      </g>
     </svg>
   );
 }

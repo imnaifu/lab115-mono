@@ -50,9 +50,7 @@ export async function currentSeason(db: Db, now: Date): Promise<Season | undefin
  * planets with the fewest ships, drawn at random, and not where the pirates are.
  */
 export async function enterSeason(client: PoolClient, player: Player, { season, now, random }: Turn, planet?: PlanetId): Promise<void> {
-  // A newcomer gets the starting money at the end of the practice trip instead.
-  const cash = player.tutorial === 'done' ? START_CASH : 0;
-  const { rowCount } = await client.query('INSERT INTO entries (player_id, season_id, cash) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [player.id, season.id, cash]);
+  const { rowCount } = await client.query('INSERT INTO entries (player_id, season_id, cash) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [player.id, season.id, START_CASH]);
   if (!rowCount) return;
   const { rows } = await client.query<{ planet: PlanetId; ships: number }>('SELECT planet, count(*)::integer AS ships FROM ships WHERE season_id = $1 GROUP BY planet', [season.id]);
   const shipsAt = (id: PlanetId) => rows.find((row) => row.planet === id)?.ships ?? 0;
@@ -222,6 +220,7 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
   await setFunds(client, turn, ship.planet, funds);
   const profit = sold.reduce((sum, item) => sum + item.profit, 0);
   await client.query('UPDATE entries SET cash = cash + $3, profit = profit + $4, tax = tax + $5 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, income, profit, taxes]);
+  if (player.tutorial === 'new') await client.query("UPDATE players SET tutorial = 'done' WHERE id = $1", [player.id]);
   const left = ship.items!.filter((item) => !selling.includes(item));
   const earlier = ship.last_sale;
   ship.last_sale = { items: [...(earlier?.items ?? []), ...sold], profit: (earlier?.profit ?? 0) + profit, auto, notes: ship.notes };
@@ -349,20 +348,15 @@ function nearest(galaxy: Galaxy, from: PlanetId): PlanetId {
   const here = planetOf(galaxy, from);
   return galaxy.planets.filter((planet) => planet !== here).reduce((best, planet) => (travelHours(here, planet) < travelHours(here, best) ? planet : best)).id;
 }
-/** The practice trip is over: the first 500, once per player, whatever the page says happened on it. */
-export async function finishTutorial(pool: Pool, turn: Turn, player: Player): Promise<void> {
-  await transaction(pool, async (client) => {
-    await open(client, turn, player);
-    const { rowCount } = await client.query("UPDATE players SET tutorial = 'done' WHERE id = $1 AND tutorial = 'new'", [player.id]);
-    if (!rowCount) throw new Refused('tutorial_done');
-    await client.query('UPDATE entries SET cash = cash + $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, START_CASH]);
-  });
+/** The guide is over, skipped or not. A newcomer's first sale ends it too. */
+export async function finishTutorial(pool: Pool, player: Player): Promise<void> {
+  await pool.query("UPDATE players SET tutorial = 'done' WHERE id = $1 AND tutorial = 'new'", [player.id]);
 }
-const canTakeRelief = (player: Player, entry: Entry, ships: Ship[]) => player.tutorial === 'done' && entry.cash < RELIEF.below && ships.every((ship) => !ship.items);
+const canTakeRelief = (entry: Entry, ships: Ship[]) => entry.cash < RELIEF.below && ships.every((ship) => !ship.items);
 export async function takeRelief(pool: Pool, turn: Turn, player: Player): Promise<void> {
   await transaction(pool, async (client) => {
     const { entry, ships } = await open(client, turn, player);
-    if (!canTakeRelief(player, entry, ships)) throw new Refused('not_broke');
+    if (!canTakeRelief(entry, ships)) throw new Refused('not_broke');
     // Old Joe pays for the flight, and for the ice, which comes out of the stock here.
     const { planet } = ships[0];
     const market = (await marketsAt(client, turn, planet, [RELIEF.good], true)).get(RELIEF.good);
@@ -422,14 +416,14 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
     await enterSeason(client, player, turn);
     return open(client, turn, player);
   });
-  // `player` was read before the move, which may have changed the name or ended the practice trip.
+  // `player` was read before the move, which may have changed the name or ended the guide.
   const { rows } = await pool.query<Player>('SELECT id, kind, name, look, tutorial FROM players WHERE id = $1', [player.id]);
   const [{ prices, flows, funds }, traffic, pirates] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn)]);
   const { galaxy, depth, id, ends_at } = turn.season;
   return {
     now: turn.now.getTime(),
     season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: galaxy.coef, depth },
-    me: { name: rows[0].name, look: rows[0].look, ...entry, tutorial: rows[0].tutorial, canTakeRelief: canTakeRelief(rows[0], entry, ships) },
+    me: { name: rows[0].name, look: rows[0].look, ...entry, tutorial: rows[0].tutorial, canTakeRelief: canTakeRelief(entry, ships) },
     ships: ships.map((ship) => ({
       id: ship.id, hold: ship.hold, engine: ship.engine, weapon: ship.weapon, planet: ship.planet,
       flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime() } : null,
@@ -453,7 +447,7 @@ export async function historyFor(pool: Pool, turn: Turn, planet: unknown): Promi
 
 export async function boardFor(pool: Pool, season: Season, player: Player, by: 'profit' | 'tax'): Promise<Board> {
   // `by` is one of two fixed words, never the caller's text. Bots rank too, marked as such.
-  // Whoever is still on the practice trip doesn't.
+  // Whoever hasn't sold anything yet doesn't.
   const { rows } = await pool.query<Board['rows'][number]>(
     `SELECT rank, name, look, kind AS "as", value, me FROM (
        SELECT rank() OVER (ORDER BY ${by} DESC)::integer AS rank, name, look, kind, ${by} AS value, player_id = $2 AS me

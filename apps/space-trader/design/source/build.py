@@ -46,6 +46,6 @@ def markdown_html(markdown, name):
 page = (HERE / 'plan.html').read_text()
 for name, source in (('overview', '整体设计.md'), ('rule', '机制.md')):
     page = page.replace(f'<!--{name}-->', markdown_html((HERE.parent / source).read_text(), name))
-page = page.replace('__FONT__', encoded(HERE.parents[1] / 'public/fonts/nunito-latin-800-normal.woff2'))
+page = page.replace('__FONT__', encoded(HERE / 'nunito-latin-800-normal.woff2'))
 page = page.replace('__ASTRO__', encoded(HERE / 'astronaut.webp'))
 (HERE.parent / '第一版方案.html').write_text(page)

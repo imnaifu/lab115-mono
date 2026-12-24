@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  afterRot, flightCost, fundsAfter, paysAt, purseOf, strengthOf, withFlight, costOf, createGalaxy, createNews, GOODS, HOLDS, maxQty, levelAfter, newsFlow, openingLuck, PLANET_TRADE, priceOf, inputEffect, RECIPES, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, dangerOf, pirateRisk, piratesAt, planetOf, travelHours, TUTORIAL, UPGRADE_COST,
+  afterRot, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, strengthOf, withFlight, costOf, createGalaxy, createNews, GOODS, HOLDS, maxQty, levelAfter, newsFlow, openingLuck, PLANET_TRADE, priceOf, inputEffect, RECIPES, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, dangerOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -61,11 +61,18 @@ test('maxQty is affordable and one more is not', () => {
   assert.equal(maxQty('relic', 800, 1e6, 20, 1000), 2);
 });
 
-test('the practice trip always earns exactly the starting money', () => {
-  const { good, qty, cash, buyAt, sellAt, depth } = TUTORIAL;
-  assert.equal(maxQty(good, buyAt, cash, HOLDS[0], depth), qty);
-  assert.equal(cash - costOf(good, buyAt, qty, depth), 0);
-  assert.equal(saleOf(good, sellAt, qty, depth, 1).revenue - cash, START_CASH);
+test('the guide always finds a newcomer a trip that pays, wherever they start', () => {
+  for (let seed = 1; seed <= 60; seed++) {
+    const galaxy = createGalaxy(seeded(seed));
+    const prices = Object.fromEntries(galaxy.planets.map(({ id }) => [id, Object.fromEntries(galaxy.goods.map((good) => [good, GOODS[good].base * galaxy.coef[id][good]]))])) as Record<string, Record<GoodId, number>>;
+    const world = { season: { ...galaxy, depth: 1000 }, prices, funds: Object.fromEntries(galaxy.planets.map(({ id }) => [id, 1])), pirates: null };
+    for (const { id } of galaxy.planets) {
+      const trip = firstTrip(world, { planet: id, hold: 0, engine: 0, weapon: 0 }, START_CASH)!;
+      assert.ok(trip.gain >= FIRST_TRIP_LEAST && trip.to !== id, `${seed} ${id}`);
+      const cost = costOf(trip.good, prices[id][trip.good], trip.qty, 1000 * planetOf(galaxy, id).size);
+      assert.ok(cost + flightCost({ hold: 0, engine: 0 }) <= START_CASH && trip.qty * GOODS[trip.good].size <= HOLDS[0]);
+    }
+  }
 });
 
 test('every sale pays the trade tax on top of the good\'s own', () => {

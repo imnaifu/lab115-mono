@@ -100,7 +100,7 @@ const MOVES: Record<string, (turn: Turn, player: Player, body: Record<string, un
   sell: (turn, player, body) => sell(pool, turn, player, body.ship, body.good),
   auto: (turn, player, body) => setAutoSell(pool, turn, player, body.ship, body.mode),
   upgrade: (turn, player, body) => upgrade(pool, turn, player, body.ship, body.part),
-  tutorial: (turn, player) => finishTutorial(pool, turn, player),
+  tutorial: (_turn, player) => finishTutorial(pool, player),
   relief: (turn, player) => takeRelief(pool, turn, player),
   name: (_turn, player, body) => rename(player, body.name),
   look: (_turn, player, body) => repaint(player, body.look),

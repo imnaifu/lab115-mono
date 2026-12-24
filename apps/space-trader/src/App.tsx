@@ -2,9 +2,9 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { State } from '../server/src/api-types.ts';
 import type { GoodId, PlanetId } from '../server/src/rules.ts';
 import { forget, getState, messageOf, move } from './api.ts';
-import { TabIcon, type Tab } from './art.tsx';
+import { Inks, TabIcon, type Tab } from './art.tsx';
+import { Guide, useFirstTrip } from './guide.tsx';
 import { say, useLang } from './lang.ts';
-import { Practice } from './Practice.tsx';
 import { play } from './sound.ts';
 import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, type Order, type Run, type Screen } from './screens.tsx';
 
@@ -90,6 +90,9 @@ export function App() {
   const [scanning, setScanning] = useState(false);
   // Counts the refreshes asked for, so that screens with data of their own fetch it again too.
   const [asked, setAsked] = useState(0);
+  // The guide's last words stay up after the first sale, until they are read.
+  const [graduated, setGraduated] = useState(false);
+  const trip = useFirstTrip(state, order);
 
   const newest = state?.news.find((item) => item.kind !== 'pirates')?.announceAt ?? 0;
 
@@ -109,10 +112,11 @@ export function App() {
   }, [screen, ship, order]);
 
   if (!state || !ship) {
-    return <main className="app splash">{error ? <><p>{error}</p><button className="btn main" onClick={() => location.reload()}>{say('再试一次', 'Try again')}</button></> : <p className="mid">{say('正在连接星系…', 'Finding the galaxy…')}</p>}</main>;
+    return <main className="app splash">{error ? <><p>{error}</p><button className="main" onClick={() => location.reload()}>{say('再试一次', 'Try again')}</button></> : <p>{say('正在连接星系…', 'Finding the galaxy…')}</p>}</main>;
   }
 
-  if (state.me.tutorial === 'new') return <Practice look={state.me.look} busy={busy} error={error} onDone={() => void run('tutorial')} />;
+  const guided = state.me.tutorial === 'new';
+  const named = trip && order.length === 1 && order[0].good === trip.good ? trip.to : undefined;
 
   const jump = async (action: string, body?: object) => {
     if (!(await run(action, body))) return;
@@ -125,6 +129,7 @@ export function App() {
     const last = !good || ship.cargo?.items.length === 1;
     const sold = await run('sell', { ship: ship.id, good });
     if (sold) play('coin');
+    if (sold && guided) setGraduated(true);
     if (sold && last) {
       setLook(null);
       setScreen(ship.cargo?.pay === null ? 'market' : 'map');
@@ -146,9 +151,11 @@ export function App() {
 
   return (
     <main className="app">
+      <Inks />
+      {(guided || graduated) && <Guide {...{ state, ship, screen, look, order, now, trip, named, busy }} done={!guided} onEnd={() => { setGraduated(false); if (guided) void run('tutorial'); }} />}
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
-      {screen === 'market' && <Market {...{ state, ship, now, asked }} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
-      {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order }} onBack={() => setScreen('market')} onJump={(body) => void jump('depart', body)} />}
+      {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
+      {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => setScreen('market')} onJump={(body) => void jump('depart', body)} />}
       {screen === 'reveal' && ship.cargo && <Reveal {...{ state, ship, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
       {screen === 'rank' && <Rank {...{ state, now, asked }} />}
       {screen === 'me' && <Me {...{ state, busy, run, now }} />}

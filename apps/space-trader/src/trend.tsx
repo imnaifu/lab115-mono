@@ -1,4 +1,4 @@
-// Price charts: a small one in every market row, a full one for the good that is open.
+// The price chart of the good that is open in the market.
 import { useEffect, useState, type PointerEvent } from 'react';
 import type { History } from '../server/src/api-types.ts';
 import { STEP_MS, type PlanetId } from '../server/src/rules.ts';
@@ -9,16 +9,15 @@ import { clock, money } from './text.ts';
 export type Point = { at: number; price: number };
 
 /** The past day at one planet, asked for again whenever the server has a new reading. */
-export function useHistory(planet: PlanetId, now: number, off = false, asked = 0): History | null {
+export function useHistory(planet: PlanetId, now: number, asked: number): History | null {
   const [loaded, setLoaded] = useState<{ planet: PlanetId; history: History } | null>(null);
   const reading = Math.floor(now / STEP_MS);
   useEffect(() => {
-    if (off) return;
     let current = true;
     // Without it the market still works, only without charts, so a failure stays quiet.
     getHistory(planet, reading).then((history) => { if (current) setLoaded({ planet, history }); }, () => undefined);
     return () => { current = false; };
-  }, [planet, reading, off, asked]);
+  }, [planet, reading, asked]);
   return loaded?.planet === planet ? loaded.history : null;
 }
 
@@ -34,18 +33,9 @@ function scale(points: Point[], width: number, height: number, include: number[]
   return { x, y, line: points.map(({ at, price }, i) => `${i ? 'L' : 'M'}${x(at).toFixed(1)} ${y(price).toFixed(1)}`).join('') };
 }
 
-export function Spark({ points }: { points: Point[] }) {
-  const { y, line } = scale(points, 46, 20);
-  return (
-    <svg className="spark" viewBox="-2 -4 54 28" width="54" height="28" aria-hidden="true">
-      <path d={line} /><circle cx="46" cy={y(points[points.length - 1].price)} r="2.5" />
-    </svg>
-  );
-}
-
 export function TrendChart({ points, average }: { points: Point[]; average: number }) {
   const [touched, setTouched] = useState<number | null>(null);
-  if (points.length < 2) return <p className="mid small">{say('走势图正在积累，每 10 分钟记一次价。', 'The chart is still filling up: one reading every 10 minutes.')}</p>;
+  if (points.length < 2) return <p className="soft">{say('走势图正在积累，每 10 分钟记一次价。', 'The chart is still filling up: one reading every 10 minutes.')}</p>;
   const width = 300;
   const height = 84;
   const { x, y, line } = scale(points, width, height, [average]);
@@ -69,7 +59,7 @@ export function TrendChart({ points, average }: { points: Point[]; average: numb
         {/* A dot of no length: its round cap stays round however the chart is stretched. */}
         <path className="dot" d={`M${x(shown.at).toFixed(1)} ${y(shown.price).toFixed(1)}h.01`} />
       </svg>
-      <div className="row mid"><small>{clock(points[0].at)}</small><small>{say(`虚线：现在的均价 ${money(average)}`, `Dashed: average now, ${money(average)}`)}</small><small>{say('现在', 'now')}</small></div>
+      <div className="row soft"><small>{clock(points[0].at)}</small><small>{say(`虚线：现在的均价 ${money(average)}`, `Dashed: average now, ${money(average)}`)}</small><small>{say('现在', 'now')}</small></div>
     </figure>
   );
 }

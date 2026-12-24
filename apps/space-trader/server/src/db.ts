@@ -160,6 +160,10 @@ const MIGRATIONS: string[] = [
     FROM (SELECT item, lead(item->'announceAt') OVER (PARTITION BY item->>'kind' = 'pirates' ORDER BY (item->>'announceAt')::bigint) AS next FROM jsonb_array_elements(news) item) items
   ) WHERE jsonb_array_length(news) > 0;
   `,
+  // Newcomers used to get their starting money after a practice trip; now they have it from the start.
+  `
+  UPDATE entries SET cash = cash + 500 FROM players WHERE players.id = player_id AND tutorial = 'new' AND trips = 0;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

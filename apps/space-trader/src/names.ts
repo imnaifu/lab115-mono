@@ -7,7 +7,6 @@ export const GOODS_EN: Record<GoodId, string> = {
   battery: 'fusion cells', part: 'jump parts', chip: 'quantum chips', drone: 'mining drones', spice: 'stardust spice', wine: 'nebula wine', crystal: 'void crystals', relic: 'alien relics',
 };
 export const NAMES_EN: Record<string, string> = {
-  曙光港: 'Dawnport', 鲁布拉: 'Rubra',
   阿祖拉: 'Azura', 塔洛斯: 'Thalos', 涅里昂: 'Nerion', 伊格纳: 'Ignar', 安伯隆: 'Emberon', 卡尔德拉: 'Kaldera',
   奥比斯: 'Orbis', 安努拉: 'Annula', 泽科尼斯: 'Zirconis', 格拉西亚: 'Glacia', 博雷利斯: 'Borealis', 尼瓦拉: 'Nivara',
   维尔丹: 'Verdane', 希尔瓦: 'Sylvar', 弗洛林: 'Florin', 萨哈里斯: 'Saharis', 安布拉: 'Ambra', 卡罗斯: 'Kharos',

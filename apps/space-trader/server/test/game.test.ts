@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import {
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, Refused, sell, setAutoSell, settle, stateFor, takeRelief, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { costOf, flightCost, purseOf, pirateRisk, seeded, stormRisk, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt } from '../src/rules.ts';
+import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, stormRisk, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt } from '../src/rules.ts';
 import { ensureSeason, seasonEnd, tick } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://trader:trader-dev@127.0.0.1:55442/trader';
@@ -46,14 +46,24 @@ after(async () => {
   await admin.end();
 });
 
-test('the practice trip pays 500 exactly once, off the rankings', async () => {
+test('a newcomer has the money at once, and ranks from the first sale on', async () => {
   const player = await newPlayer('新人');
-  assert.equal((await stateFor(pool, at(0), player)).me.cash, 0);
-  const taps = await Promise.allSettled([1, 2, 3].map(() => finishTutorial(pool, at(0), player)));
-  assert.equal(taps.filter((tap) => tap.status === 'fulfilled').length, 1);
-  await refuses('tutorial_done', finishTutorial(pool, at(0), await reload(player)));
+  const first = await stateFor(pool, at(0), player);
+  assert.deepEqual([first.me.cash, first.me.tutorial], [500, 'new']);
+  const ranked = async () => (await boardFor(pool, season, player, 'profit')).rows.some((row) => row.me);
+  assert.equal(await ranked(), false);
+  const trip = firstTrip(first, first.ships[0], first.me.cash)!;
+  await depart(pool, at(0), player, { ship: first.ships[0].id, to: trip.to, buy: [{ good: trip.good, qty: trip.qty }], maxCost: 500 });
+  await sell(pool, at(trip.hours + 0.01), await reload(player), first.ships[0].id);
+  const { me } = await stateFor(pool, at(trip.hours + 0.01), await reload(player));
+  assert.deepEqual([me.tutorial, me.trips], ['done', 1]);
+  assert.equal(await ranked(), true);
+});
+test('skipping the guide changes nothing else, however often it is tapped', async () => {
+  const player = await newPlayer('跳过');
+  await Promise.all([1, 2, 3].map(() => finishTutorial(pool, player)));
   const { me } = await stateFor(pool, at(0), await reload(player));
-  assert.deepEqual([me.cash, me.profit, me.tax, me.trips, me.tutorial], [500, 0, 0, 0, 'done']);
+  assert.deepEqual([me.cash, me.profit, me.trips, me.tutorial], [500, 0, 0, 'done']);
 });
 
 test('buy, jump, and sell: money, tax and market add up', async () => {

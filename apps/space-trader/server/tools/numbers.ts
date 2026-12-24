@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, GOODS_PER_KIND, HOLDS, INPUT_EFFECT, levelAfter, MOST_OF_STOCK, NEWS,
-  FLIGHT, flightCost, FUNDS, PIRATES, purseOf, perMinute, pirateRisk, PLANET_COUNT, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, TUTORIAL, usualMake, usualNeed, WEAPON_LOSS, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part,
+  FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, PIRATES, purseOf, perMinute, pirateRisk, PLANET_COUNT, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOTS_PER_PLANET } from '../src/world.ts';
 
@@ -30,7 +30,7 @@ const sections: Section[] = [
       ['开局资金', money(START_CASH)],
       ['飞行成本', `开局小船每次起飞 ${flightCost({ hold: 0, engine: 0 })}，算进货物成本，付给当地国库`],
       ['开局飞船', `1 条，${HOLDS[0]} 格`],
-      ['新人第一趟', `单独的新手地图：两个固定星球，${TUTORIAL.seconds} 秒，${TUTORIAL.qty} 箱${GOODS[TUTORIAL.good].name}，固定赚 ${START_CASH}，不算进榜单`],
+      ['新人第一趟', `就在本周星系里，引导推荐预计至少赚 ${money(FIRST_TRIP_LEAST)} 的航线里最短的一条，航程和行情都是真的`],
       ['没钱时的运单', `现金低于 ${RELIEF.below} 且船上没货时可接，得 ${RELIEF.pay}，不算进榜单`],
       ['自动卖出', '可选“等我决定”或“到了就卖”'],
     ],
