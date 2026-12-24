@@ -25,8 +25,6 @@ export function noteText(note: Note): string {
     case 'toll': return say(`给海盗交了 ${note.qty} 箱过路费。`, `Paid the pirates ${count(note.qty)}.`);
     case 'fled': return say('甩掉了海盗，一箱没丢。', 'Shook off the pirates without losing a box.');
     case 'plundered': return say(`遇到海盗，被抢走 ${note.qty} 箱。`, `Pirates took ${count(note.qty)}.`);
-    case 'storm': return say(`遇到太空风暴，颠坏了 ${note.qty} 箱。`, `A space storm broke ${count(note.qty)}.`);
-    case 'crate': return say(`路上捡到 ${note.qty} 箱漂流的${goodName(note.good)}。`, `Picked up ${boxes(note.qty, note.good)} adrift.`);
     case 'rot': return say(`路上坏了 ${boxes(note.qty, note.good)}。`, `${boxes(note.qty, note.good)} spoiled on the way.`);
     case 'rival': {
       if (note.as === 'pirate') return say(`海盗在你路上时来卖了 ${boxes(note.qty, note.good)}赃货。`, `Pirates sold ${boxes(note.qty, note.good)} of loot here while you were flying.`);

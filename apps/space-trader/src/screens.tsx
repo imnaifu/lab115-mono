@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Board, ShipView, State } from '../server/src/api-types.ts';
 import {
-  afterRot, costOf, dangerOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, GOODS, HOLDS, LEVELS, maxQty, newsFlow, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, sellAll, slotsOf, standardStock, stockOf, stormRisk, taxOf, TROUBLE, UPGRADE_COST, usualMake, usualNeed, WEAPON_LOSS,
+  afterRot, costOf, dangerOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, GOODS, HOLDS, LEVELS, maxQty, newsFlow, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, sellAll, slotsOf, standardStock, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed, WEAPON_LOSS,
   type GoodId, type Item, type Part, type Planet, type PlanetId, flightBill, goodsAt, knownFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
@@ -229,13 +229,13 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
   const news = newsFlow(state.news, planet, good, now);
   const stock = stockOf(good, state.prices[planet][good], depth);
   const makes = perMinute(good, depth) * usualMake(usual) * make * news.make;
-  const needs = perMinute(good, depth) * usualNeed(usual) * news.need;
-  // What is really used goes with the stock, so this is where the stock, and with it the price, is heading.
-  const change = makes - (needs * stock) / standardStock(good, depth);
+  // What is really used goes with the stock: plenty is used freely, a little is stretched.
+  const uses = (perMinute(good, depth) * usualNeed(usual) * news.need * stock) / standardStock(good, depth);
+  const change = makes - uses;
   const input = RECIPES[good];
   const facts: [string, ReactNode][] = [
     [say('库存', 'In stock'), <>{amount(stock)}{change > 0.15 ? ' ↑' : change < -0.15 ? ' ↓' : ''}</>], [say('税率', 'Tax'), percent(taxOf(good))],
-    [say('每分钟产出', 'Made per min'), makes.toFixed(1)], [say('每分钟需求', 'Used per min'), needs.toFixed(1)],
+    [say('每分钟产出', 'Made per min'), makes.toFixed(1)], [say('每分钟消耗', 'Used per min'), uses.toFixed(1)],
     [say('每箱占', 'Per box'), say(`${GOODS[good].size} 格`, `${GOODS[good].size} ${GOODS[good].size === 1 ? 'slot' : 'slots'}`)], [say('星系均价', 'Average'), money(averageOf(state, good))],
   ];
   return (
@@ -398,7 +398,7 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
   );
 }
 
-type Option = { planet: Planet; hours: number; arriveAt: number; spoiled: number; gain: number; /** With the average loss on the way taken off. */ likely: number; /** Goods it doesn't buy, which stay aboard. */ kept: GoodId[]; robbery: number; storm: number };
+type Option = { planet: Planet; hours: number; arriveAt: number; spoiled: number; gain: number; /** With the average loss on the way taken off. */ likely: number; /** Goods it doesn't buy, which stay aboard. */ kept: GoodId[]; robbery: number };
 /** Everything aboard and about to be, and what it would earn at every other planet. */
 export function planTrip(state: State, ship: ShipView, order: Order, now: number, suggested?: PlanetId) {
   const buying = fit(state, ship, order);
@@ -417,13 +417,12 @@ export function planTrip(state: State, ship: ShipView, order: Order, now: number
     const hours = flightHours(from, planet, ship.engine);
     const { revenue } = saleAt(state, planet.id, items, hours);
     const robbery = pirateRisk(hours, dangerOf(state.season, state.pirates, from, planet));
-    const storm = stormRisk(hours);
     const wanted = wantedAt(state, planet.id, items);
     const cost = costOfAll(wanted) + flying;
     return {
       kept: items.filter((item) => !wanted.includes(item)).map(({ good }) => good),
-      planet, hours, robbery, storm, arriveAt: now + hours * HOUR, gain: revenue - cost,
-      likely: revenue * (1 - robbery * robbedShare(ship.weapon) - storm * TROUBLE.storm) - cost,
+      planet, hours, robbery, arriveAt: now + hours * HOUR, gain: revenue - cost,
+      likely: revenue * (1 - robbery * robbedShare(ship.weapon)) - cost,
       spoiled: items.reduce((sum, { good, qty }) => sum + qty - afterRot(good, qty, hours), 0),
     };
   });
@@ -464,7 +463,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
             <button key={id} ref={on ? row : undefined} className="dest" aria-pressed={on} onClick={() => setPicked(id)}>
               <span className="line"><PlanetIcon id={id} size={52} /><span><b className="title">{nameOf(name)}</b>{state.pirates?.planet === id && <em className="pirate">{say('有海盗', 'Pirates')}</em>}{news && <em className="flash">{say('事件', 'Event')}</em>}<small>{duration(option.hours * HOUR)}</small></span><Gain value={option.gain} /></span>
               {on && <span className="odds">
-                <span><b className={`number ${option.robbery >= 0.1 ? 'danger' : ''}`}>{percent(option.robbery)}</b>{say('被抢劫', 'Robbery')}</span><span><b className="number">{percent(option.storm)}</b>{say('遇风暴', 'Storm')}</span><span><b className="number">{state.inbound[id]}</b>{say('艘也在飞去', 'also going there')}</span>
+                <span><b className={`number ${option.robbery >= 0.1 ? 'danger' : ''}`}>{percent(option.robbery)}</b>{say('被抢劫', 'Robbery')}</span><span><b className="number">{state.inbound[id]}</b>{say('艘也在飞去', 'also going there')}</span>
                 {extra.map((line) => <b key={line} className="extra">{line}</b>)}
               </span>}
             </button>

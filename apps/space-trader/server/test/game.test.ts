@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import {
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, Refused, sell, setAutoSell, settle, stateFor, takeRelief, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, stormRisk, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, type GoodId } from '../src/rules.ts';
+import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, type GoodId } from '../src/rules.ts';
 import { ensureSeason, seasonEnd, tick } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://trader:trader-dev@127.0.0.1:55442/trader';
@@ -217,7 +217,7 @@ test('news moves the price while it lasts, and is secret until announced', async
   assert.ok(item.kind === 'demand' ? change > 1.15 && change < 2 : change < 0.87 && change > 0.45, `${change}`);
 });
 
-test('an engine shortens the flight; weapons save cargo from pirates, but not from storms', async () => {
+test('an engine shortens the flight; weapons save cargo from pirates', async () => {
   const { start: from, planets } = season.galaxy;
   const home = planetOf(season.galaxy, from);
   const { good } = route((each) => GOODS[each].size === 1 && !GOODS[each].rot);
@@ -226,10 +226,10 @@ test('an engine shortens the flight; weapons save cargo from pirates, but not fr
   const hour = 5;
   const { pirates } = await stateFor(pool, at(hour), await newPlayer('探路', 0));
   const risk = pirateRisk(hours, dangerOf(season.galaxy, pirates, home, far));
-  // Armed or not, the same throw of the dice meets pirates, and the same one a storm.
+  // Armed or not, the same throw of the dice meets pirates.
   for (const [weapon, dice, expected] of [
     [0, risk - 0.001, 16], [3, risk - 0.001, 19],
-    [0, risk + 0.001, 18], [3, risk + 0.001, 18], [3, risk + stormRisk(hours) + 0.001, 22],
+    [0, risk + 0.001, 20], [3, risk + 0.001, 20],
   ] as const) {
     const player = await newPlayer('改装', 9000);
     const ship = (await stateFor(pool, at(hour), player)).ships[0].id;

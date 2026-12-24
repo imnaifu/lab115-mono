@@ -118,7 +118,7 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 .good .name::first-letter, .pick h3::first-letter { text-transform: uppercase; }
 .good.chosen .good-icon, .sheet .good-icon { color: #7a4a8c; } .good .good-icon { flex: none; width: 28px; height: 28px; }
 .good .cost { display: flex; justify-content: space-between; align-items: baseline; gap: 3px; width: 100%; } .cost b { font-size: min(31px, 7.5cqw); line-height: 32px; font-weight: inherit; } .cost i { font-size: min(19px, 5cqw); }
-.pairs .good { position: relative; min-height: 78px; padding: 7px 10px 5px; } .pairs .good .good-icon { position: absolute; right: 8px; top: 8px; width: 32px; height: 32px; } .pairs .good .name { font-size: 15px; padding-right: 36px; }
+.pairs .good { position: relative; min-height: 78px; padding: 7px 10px 5px; } .pairs .good .good-icon { position: absolute; right: 8px; top: 8px; width: 32px; height: 32px; } .pairs .good .name { font-size: min(15px, 4.2cqw); padding-right: 36px; }
 .good.hinted { box-shadow: 0 0 0 3px var(--signal); animation: hint 1.2s ease-in-out infinite alternate; }
 @keyframes hint { to { background: #6a4a35; } }
 .detail { grid-column: 1 / -1; border-radius: 4px; padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 8px; scroll-margin: 8px; }
@@ -141,7 +141,7 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 .dest { background: var(--tile); padding: 6px 10px 6px 6px; text-align: left; }
 .dest .line { display: flex; align-items: center; gap: 10px; min-height: 52px; } .planet-icon { flex: none; overflow: visible; } .dest[aria-pressed=true] .planet-icon { background: var(--space); border-radius: 4px; overflow: hidden; }
 .dest .line > span:nth-child(2) { flex: 1; min-width: 0; } .dest .title { font-size: 21px; line-height: 25px; } .dest small { display: block; font-size: 13px; line-height: 18px; color: var(--dim); } .dest[aria-pressed=true] small, .dest[aria-pressed=true] .odds { color: var(--soft); }
-.odds { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px 8px; padding: 8px 4px 6px 6px; font-size: 12px; line-height: 16px; } .odds .number { display: block; color: var(--space); font-size: 27px; line-height: 27px; } .odds .danger { color: var(--danger); } .extra { grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: var(--space); }
+.odds { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 8px; padding: 8px 4px 6px 6px; font-size: 12px; line-height: 16px; } .odds .number { display: block; color: var(--space); font-size: 27px; line-height: 27px; } .odds .danger { color: var(--danger); } .extra { grid-column: 1 / -1; font-size: 13px; line-height: 18px; color: var(--space); }
 
 /* Landing */
 .verdict { position: relative; flex: 1 1 0; min-height: 250px; overflow: hidden; color: var(--space); text-align: center; } .verdict.lost { background: var(--deep); color: #8fd0fd; }

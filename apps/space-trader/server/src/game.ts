@@ -6,14 +6,14 @@
 // a ring.
 //
 // Money and goods don't vanish: what a player pays a planet gets, and the other way round. What does come
-// from or go to nowhere is meant to: output and use, residents, rot, storms, crates and starting money.
+// from or go to nowhere is meant to: output and use, residents, rot and starting money.
 
 import type { Pool, PoolClient } from 'pg';
 import type { AutoSell, Board, History, Note, ShipView, State, Traffic } from './api-types.ts';
 import { transaction } from './db.ts';
 import {
-  afterRot, boxesLost, costOf, crateChance, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
-  priceOf, purseOf, RELIEF, robbedShare, saleOf, sellAll, slotsOf, standardStock, START_CASH, stormRisk, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, TROUBLE, withFlight,
+  afterRot, boxesLost, costOf, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
+  priceOf, purseOf, RELIEF, robbedShare, saleOf, sellAll, slotsOf, standardStock, START_CASH, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, withFlight,
   type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, flightBill, goodsAt,
 } from './rules.ts';
 
@@ -31,7 +31,7 @@ export class Refused extends Error {
 export type Season = { id: number; starts_at: Date; ends_at: Date; galaxy: Galaxy; news: News[]; depth: number; luck_at: Date };
 export type Player = { id: string; kind: 'human' | 'bot'; name: string; look: number; tutorial: 'new' | 'done' };
 type Entry = { cash: number; profit: number; tax: number; trips: number };
-type Encounter = { kind: 'pirates' | 'storm' | 'crate'; at: number; done?: boolean };
+type Encounter = { kind: 'pirates'; at: number; done?: boolean };
 export type Ship = {
   id: number; player_id: string; hold: number; engine: number; weapon: number; planet: PlanetId; from_planet: PlanetId | null; depart_at: Date | null; arrive_at: Date | null; flying: boolean;
   items: Item[] | null; estimate: number | null; pay: number | null; auto_sell: AutoSell;
@@ -138,19 +138,6 @@ async function land(client: PoolClient, turn: Turn, ship: Ship): Promise<void> {
   if (!ship.flying || ship.arrive_at!.getTime() > turn.now.getTime()) return;
   const notes = [...ship.notes];
   let items = ship.items!;
-  if (ship.encounter && !ship.encounter.done) {
-    const { kind } = ship.encounter;
-    if (kind === 'crate') {
-      const most = items.reduce((best, item) => (item.qty > best.qty ? item : best));
-      const found = Math.max(1, Math.round(most.qty * TROUBLE.crate));
-      items = items.map((item) => (item === most ? { ...item, qty: item.qty + found } : item));
-      notes.push({ kind, good: most.good, qty: found });
-    } else {
-      const lost = boxesLost(items, TROUBLE.storm);
-      if (lost) notes.push({ kind: 'storm', qty: lost });
-      items = without(items, TROUBLE.storm);
-    }
-  }
   if (ship.pay === null) {
     const hours = (ship.arrive_at!.getTime() - ship.depart_at!.getTime()) / HOUR_MS;
     items = items.map((item) => {
@@ -238,9 +225,7 @@ async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId,
   if (cargo.pay === null && cargo.items.some((item) => item.qty > 1)) {
     const danger = dangerOf(galaxy, await piratesOf(client, turn), planetOf(galaxy, ship.planet), planetOf(galaxy, to));
     const pirates = pirateRisk(hours, danger);
-    const storm = pirates + stormRisk(hours);
-    const dice = turn.random();
-    if (dice < storm + crateChance(hours)) encounter = { kind: dice < pirates ? 'pirates' : dice < storm ? 'storm' : 'crate', at: Math.round(turn.now.getTime() + duration * (0.3 + 0.4 * turn.random())) };
+    if (turn.random() < pirates) encounter = { kind: 'pirates', at: Math.round(turn.now.getTime() + duration * (0.3 + 0.4 * turn.random())) };
   }
   await client.query(
     `UPDATE ships SET planet = $2, from_planet = $3, depart_at = $4, arrive_at = $5, flying = true, items = $6, estimate = $7, pay = $8,

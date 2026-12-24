@@ -218,12 +218,11 @@ export const afterRot = (good: GoodId, qty: number, hours: number) =>
 export type Item = { good: GoodId; qty: number; /** Paid for all of it, whatever has been lost since. */ cost: number };
 export const slotsOf = (items: { good: GoodId; qty: number }[]) => items.reduce((sum, { good, qty }) => sum + qty * GOODS[good].size, 0);
 
-/** At most one of these per trip. They all settle themselves, so being offline is no loss. */
+/** What can go wrong on the way: pirates, at most once per trip. It settles itself, so being offline is no loss. */
 export const TROUBLE = {
-  base: 0.01, perHour: 0.03, most: 0.2, // for an ordinary route; storms and crates are a share of this
+  base: 0.01, perHour: 0.03, // for an ordinary route
   pirateMost: 0.35,
-  stormShare: 0.5, crateShare: 0.5,
-  robbed: 0.2, storm: 0.1, crate: 0.1,
+  robbed: 0.2,
 };
 /**
  * One band of pirates roams from planet to planet, staying `stays` hours at each, and the news says where.
@@ -240,14 +239,11 @@ export const PIRATES = {
 };
 export const suppliesAfter = (supplies: number, from: number, to: number) => supplies * 0.5 ** (Math.max(0, to - from) / HOUR_MS / PIRATES.halfLifeH);
 export const strengthOf = (supplies: number) => PIRATES.least + (PIRATES.most - PIRATES.least) * (supplies / (supplies + 1));
-const riskOf = (hours: number) => Math.min(TROUBLE.most, TROUBLE.base + TROUBLE.perHour * hours);
 /** `danger` is the route's own (dangerOf). Weapons don't keep pirates away, they save cargo (robbedShare). */
 export const pirateRisk = (hours: number, danger: number) =>
   Math.min(TROUBLE.pirateMost, (TROUBLE.base + TROUBLE.perHour * hours) * danger);
 /** The share of the cargo pirates get away with. */
 export const robbedShare = (weapon: number) => TROUBLE.robbed * WEAPON_LOSS[weapon];
-export const stormRisk = (hours: number) => TROUBLE.stormShare * riskOf(hours);
-export const crateChance = (hours: number) => TROUBLE.crateShare * riskOf(hours);
 /** Boxes lost of each item when `share` of the load goes: spread evenly, but never the last box of a kind. */
 export function lossOf(items: { qty: number }[], share: number): number[] {
   const losses = items.map(({ qty }) => Math.min(qty - 1, Math.floor(qty * share)));
@@ -509,8 +505,8 @@ export function createGalaxy(random: Random): Galaxy {
 export type Trip = { to: PlanetId; good: GoodId; qty: number; hours: number; gain: number };
 /**
  * A first trip for a newcomer: one good, bought where the ship is, and the shortest flight on which it
- * should earn FIRST_TRIP_LEAST after tax, flight cost, spoilage and the average loss to pirates and
- * storms. Failing that, whatever earns most; null when nothing does. Checked on 1,223 starting
+ * should earn FIRST_TRIP_LEAST after tax, flight cost, spoilage and the average loss to
+ * pirates. Failing that, whatever earns most; null when nothing does. Checked on 1,223 starting
  * points: always found, 37 minutes in the middle, 110 for the longest tenth.
  */
 export function firstTrip(
@@ -521,7 +517,7 @@ export function firstTrip(
   const bill = flightCost({ hold, engine });
   const trips = season.planets.filter((there) => there !== here).flatMap((there) => {
     const hours = flightHours(here, there, engine);
-    const lost = pirateRisk(hours, dangerOf(season, pirates, here, there)) * robbedShare(weapon) + stormRisk(hours) * TROUBLE.storm;
+    const lost = pirateRisk(hours, dangerOf(season, pirates, here, there)) * robbedShare(weapon);
     return goodsAt(season, planet).filter((good) => goodsAt(season, there.id).includes(good)).flatMap((good): Trip[] => {
       const from = depthAt(season.depth, season, planet);
       const qty = maxQty(good, prices[planet][good], cash - bill, HOLDS[hold], from);

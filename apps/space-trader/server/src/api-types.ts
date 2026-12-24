@@ -4,8 +4,8 @@ import type { Flow, GoodId, Item, News, Pirates, Planet, PlanetId, Markets } fro
 export type AutoSell = 'ask' | 'now';
 export type Note =
   // 'toll' and 'fled' are only on trips from before pirates settled themselves.
-  | { kind: 'toll' | 'fled' | 'plundered' | 'storm'; qty: number }
-  | { kind: 'crate' | 'rot'; good: GoodId; qty: number }
+  | { kind: 'toll' | 'fled' | 'plundered'; qty: number }
+  | { kind: 'rot'; good: GoodId; qty: number }
   | { kind: 'rival'; who: string; as: 'human' | 'bot' | 'pirate'; good: GoodId; qty: number };
 export type Cargo = { items: Item[]; estimate: number; /** Set for a delivery: a fixed fee instead of the market. */ pay: number | null };
 export type ShipView = {

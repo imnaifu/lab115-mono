@@ -106,9 +106,7 @@ const sections: Section[] = [
   {
     title: '路上遭遇：一趟最多一件', head: ['遭遇', '概率', '结果'], rows: [
       ['海盗', `(${percent(TROUBLE.base)} + 每小时 ${percent(TROUBLE.perHour)}) × 航线危险度，最高 ${percent(TROUBLE.pirateMost)}`, `自动结算：抢走 ${percent(TROUBLE.robbed)} 的货，有武器丢得更少`],
-      ['太空风暴', `(${percent(TROUBLE.base)} + 每小时 ${percent(TROUBLE.perHour)}) 的一半，最高 ${percent(TROUBLE.most * TROUBLE.stormShare)}`, `损失 ${percent(TROUBLE.storm)} 的货`],
-      ['漂流货箱', '和风暴一样', `多得 ${percent(TROUBLE.crate)} 的货`],
-    ], note: `航线危险度：全星系只有一伙海盗，进出它所在的星球约 × ${PIRATES.worst}，离得远 × ${PIRATES.safest}，再看海盗强弱。武器不改变遇到海盗的概率，只减少被抢走的货；对风暴没用。`,
+    ], note: `航线危险度：全星系只有一伙海盗，进出它所在的星球约 × ${PIRATES.worst}，离得远 × ${PIRATES.safest}，再看海盗强弱。武器不改变遇到海盗的概率，只减少被抢走的货。`,
   },
   {
     title: '被抢劫的概率', head: ['航程', '远离海盗', '从旁边经过', '进出海盗所在的星球'],
