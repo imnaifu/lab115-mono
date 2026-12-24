@@ -146,7 +146,7 @@ test('one event at a time, a new one every 4 to 5 hours, never twice running on 
       assert.ok(item.startAt === item.announceAt && item.endAt === (news[i + 1]?.startAt ?? 168 * hour));
       assert.notEqual(item.planet, news[i - 1]?.planet);
       if (item.good) {
-        assert.ok(galaxy.trades![item.planet][item.kind === 'demand' ? 'buys' : 'sells'].includes(item.good), 'about something people can trade there');
+        assert.ok(galaxy.markets![item.planet].includes(item.good) && !knownFor(galaxy, item.planet)[item.kind === 'demand' ? 'makes' : 'lacks'].includes(item.good), 'about something people can trade there');
         const flow = newsFlow(news, item.planet, item.good, item.startAt);
         assert.equal(item.kind === 'demand' ? flow.need : flow.make, Math.exp(item.shift));
         assert.deepEqual(newsFlow(news, item.planet, item.good, item.endAt), { make: 1, need: 1 });
@@ -246,26 +246,25 @@ test('goods come from one or two places and get dearer with the distance from th
   assert.ok(ends / count > 3 * (neighbours / count), `${ends / count} ${neighbours / count}`);
 });
 
-test('every planet sells four goods and buys four others, and no cargo is without a buyer', () => {
+test('every planet trades six goods, two it makes and two it needs among them, and no cargo is without a buyer', () => {
   const gaps: number[] = [];
   for (let seed = 1; seed <= 200; seed++) {
     const galaxy = createGalaxy(seeded(seed));
     const { planets, goods, coef } = galaxy;
-    const trades = galaxy.trades!;
+    const markets = galaxy.markets!;
     for (const { id } of planets) {
-      const { sells, buys } = trades[id];
-      assert.equal(new Set([...sells, ...buys]).size, 8);
-      assert.deepEqual([sells.length, buys.length], [4, 4]);
-      assert.deepEqual(knownFor(galaxy, id), { makes: sells.slice(0, 2), lacks: buys.slice(0, 2) });
-      const reach = planets.filter((other) => sells.some((good) => trades[other.id].buys.includes(good)));
-      assert.ok(reach.length >= 2, `${seed} ${id} ${reach.length}`);
+      const byPrice = [...goods].sort((a, b) => coef[id][a] - coef[id][b]);
+      assert.equal(new Set(markets[id]).size, 6);
+      assert.deepEqual([markets[id].slice(0, 2), markets[id].slice(-2)], [byPrice.slice(0, 2), byPrice.slice(-2)]);
+      const { makes, lacks } = knownFor(galaxy, id);
+      assert.ok(makes.every((good) => coef[id][good] < 1) && lacks.every((good) => coef[id][good] > 1));
+      const reach = planets.filter((other) => other.id !== id && markets[id].some((good) => markets[other.id].includes(good)));
+      assert.ok(reach.length >= 4, `${seed} ${id} ${reach.length}`);
+      // The best a planet's own goods can do elsewhere.
+      gaps.push(Math.max(...makes.flatMap((good) => planets.filter((other) => markets[other.id].includes(good)).map((other) => coef[other.id][good] / coef[id][good]))));
     }
-    for (const good of goods) {
-      const [sellers, buyers] = (['sells', 'buys'] as const).map((side) => planets.filter(({ id }) => trades[id][side].includes(good)));
-      assert.ok(sellers.length >= 2 && buyers.length >= 2, `${seed} ${good}`);
-      for (const from of sellers) for (const to of buyers) gaps.push(coef[to.id][good] / coef[from.id][good]);
-    }
+    for (const good of goods) assert.ok(planets.filter(({ id }) => markets[id].includes(good)).length >= 3, `${seed} ${good}`);
   }
   gaps.sort((a, b) => a - b);
-  assert.ok(gaps[gaps.length >> 1] > 1.4 && gaps[Math.floor(gaps.length / 10)] > 1.05, `${gaps[gaps.length >> 1]} ${gaps[Math.floor(gaps.length / 10)]}`);
+  assert.ok(gaps[gaps.length >> 1] > 1.4 && gaps[Math.floor(gaps.length / 10)] > 1.15, `${gaps[gaps.length >> 1]} ${gaps[Math.floor(gaps.length / 10)]}`);
 });

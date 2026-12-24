@@ -287,11 +287,16 @@ export const NEWS = { every: [4, 5], demand: [0.4, 0.6], glut: [0.45, 0.75], odd
  * A week of news: one event at a time, a new one every 4 to 5 hours around the clock, so that no time
  * zone gets it all. With it the pirates' stops.
  */
-export function createNews(galaxy: Trading & { planets: { id: PlanetId }[] }, start: number, end: number, random: Random): News[] {
+export function createNews(galaxy: Trading & { planets: { id: PlanetId }[]; coef: Galaxy['coef'] }, start: number, end: number, random: Random): News[] {
   const news: News[] = [];
   const planets = galaxy.planets.map(({ id }) => id);
   const between = (low: number, high: number) => low + random() * (high - low);
   const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
+  // A shortage of what a planet makes itself, or a glut of what it lacks, would contradict its market page.
+  const eventGoods = (kind: 'demand' | 'glut', planet: PlanetId) => {
+    const known = knownFor(galaxy, planet)[kind === 'demand' ? 'makes' : 'lacks'];
+    return goodsAt(galaxy, planet).filter((good) => !known.includes(good));
+  };
   let before = '';
   for (let at = start; at < end;) {
     // Nothing is foretold: an event is news the moment it happens, and lasts until the next one.
@@ -299,7 +304,7 @@ export function createNews(galaxy: Trading & { planets: { id: PlanetId }[] }, st
     const kind = random() < NEWS.odds.demand ? 'demand' : 'glut';
     const [least, most] = NEWS[kind];
     const planet: string = pick(planets.filter((candidate) => candidate !== before));
-    news.push({ kind, planet, good: pick(kind === 'demand' ? buysAt(galaxy, planet) : sellsAt(galaxy, planet)), shift: between(least, most), announceAt: at, startAt: at, endAt });
+    news.push({ kind, planet, good: pick(eventGoods(kind, planet)), shift: between(least, most), announceAt: at, startAt: at, endAt });
     [at, before] = [endAt, planet];
   }
   let last = '';
@@ -321,37 +326,37 @@ export type Spot = { x: number; y: number; quick?: true };
 const slowness = ({ quick }: Spot) => (quick ? 1 : 2);
 /** Where the band is, since when, how strong (1 is plain), and how many boxes of loot it has sold there. */
 export type Pirates = { planet: PlanetId; since: number; strength: number; sold: number };
-export type Galaxy = { planets: Planet[]; /** This week's goods; the rest don't trade. */ goods: GoodId[]; /** One end of the shortest route; never small. */ start: PlanetId; /** The usual price against the base price. */ coef: Record<PlanetId, Record<GoodId, number>>; /** Missing in weeks drawn before planets specialised: there everyone trades everything. */ trades?: Trades };
-/** What a planet sells, cheapest for it first, and what it buys, the one it wants most first. It keeps the rest to itself. */
-export type Trades = Record<PlanetId, { sells: GoodId[]; buys: GoodId[] }>;
-type Trading = { goods: GoodId[]; trades?: Trades };
-export const TRADES = { sells: 4, buys: 4, known: 2, leastPlanets: 2 };
-export const sellsAt = ({ goods, trades }: Trading, planet: PlanetId) => trades?.[planet].sells ?? goods;
-export const buysAt = ({ goods, trades }: Trading, planet: PlanetId) => trades?.[planet].buys ?? goods;
+export type Galaxy = { planets: Planet[]; /** This week's goods; the rest don't trade. */ goods: GoodId[]; /** One end of the shortest route; never small. */ start: PlanetId; /** The usual price against the base price. */ coef: Record<PlanetId, Record<GoodId, number>>; /** Missing in weeks drawn before planets specialised: there everyone trades everything. */ markets?: Markets };
+/** The goods each planet trades, both ways, cheapest for it first. It keeps the rest to itself. */
+export type Markets = Record<PlanetId, GoodId[]>;
+type Trading = { goods: GoodId[]; markets?: Markets };
+/** `known`: how many of them it is known to make, and how many to need. */
+export const MARKET = { goods: 6, known: 2, leastPlanets: 3, /** Every planet has a good, affordable from the first day, that usually fetches this many times its price somewhere. */ worthwhile: 1.35 };
+export const goodsAt = ({ goods, markets }: Trading, planet: PlanetId) => markets?.[planet] ?? goods;
 
 /**
- * Every planet sells the goods that are cheapest there and buys the dearest, but every good needs at
- * least two sellers and two buyers, or cargo could end up with nowhere to go. A planet gives way where
- * it costs the least. Null when that can't be done.
+ * Every planet trades the goods it has most to spare of and those it wants most. Its other places go to
+ * whatever is traded in the fewest planets, there where the price differs most from the others that
+ * trade it, so that no cargo is ever short of a buyer. Null when some good still ends up in too few,
+ * or some planet has nothing a beginner could make money on.
  */
-export function divideTrades(planets: { id: PlanetId }[], goods: GoodId[], coef: Galaxy['coef']): Trades | null {
-  const trades: Trades = Object.fromEntries(planets.map(({ id }) => {
-    const byPrice = [...goods].sort((a, b) => coef[id][a] - coef[id][b]);
-    return [id, { sells: byPrice.slice(0, TRADES.sells), buys: byPrice.slice(-TRADES.buys).reverse() }];
+export function shareMarkets(planets: { id: PlanetId }[], goods: GoodId[], coef: Galaxy['coef']): Markets | null {
+  const byPrice = (id: PlanetId, list: GoodId[]) => [...list].sort((a, b) => coef[id][a] - coef[id][b]);
+  const markets: Markets = Object.fromEntries(planets.map(({ id }) => {
+    const sorted = byPrice(id, goods);
+    return [id, [...sorted.slice(0, MARKET.known), ...sorted.slice(-MARKET.known)]];
   }));
-  for (const [side, sign] of [['sells', 1], ['buys', -1]] as const) {
-    const planetsWith = (good: GoodId) => planets.filter(({ id }) => trades[id][side].includes(good)).length;
-    for (;;) {
-      const lacking = goods.find((good) => planetsWith(good) < TRADES.leastPlanets);
-      if (!lacking) break;
-      const swaps = planets.filter(({ id }) => !trades[id].sells.includes(lacking) && !trades[id].buys.includes(lacking))
-        .flatMap(({ id }) => trades[id][side].filter((good) => planetsWith(good) > TRADES.leastPlanets).map((good) => ({ id, good, loss: sign * Math.log(coef[id][lacking] / coef[id][good]) })));
-      if (!swaps.length) return null;
-      const { id, good } = swaps.reduce((best, swap) => (swap.loss < best.loss ? swap : best));
-      trades[id][side] = [...trades[id][side].filter((each) => each !== good), lacking].sort((a, b) => sign * (coef[id][a] - coef[id][b]));
-    }
+  const planetsWith = (good: GoodId) => planets.filter(({ id }) => markets[id].includes(good)).length;
+  for (let places = planets.length * (MARKET.goods - 2 * MARKET.known); places > 0; places--) {
+    const options = planets.filter(({ id }) => markets[id].length < MARKET.goods)
+      .flatMap(({ id }) => goods.filter((good) => !markets[id].includes(good)).map((good) => ({ id, good, planets: planetsWith(good), contrast: Math.max(...planets.filter((other) => markets[other.id].includes(good)).map((other) => Math.abs(Math.log(coef[id][good] / coef[other.id][good]))), 0) })));
+    const { id, good } = options.reduce((best, each) => (each.planets - best.planets || best.contrast - each.contrast) < 0 ? each : best);
+    markets[id].push(good);
   }
-  return trades;
+  if (goods.some((good) => planetsWith(good) < MARKET.leastPlanets)) return null;
+  const sorted = Object.fromEntries(planets.map(({ id }) => [id, byPrice(id, markets[id])]));
+  const pays = (id: PlanetId) => sorted[id].some((good) => GOODS[good].base * coef[id][good] <= START_CASH / 4 && planets.some((other) => sorted[other.id].includes(good) && coef[other.id][good] >= MARKET.worthwhile * coef[id][good]));
+  return planets.every(({ id }) => pays(id)) ? sorted : null;
 }
 
 // Ten looks, each with three names; a week draws eight to ten of them.
@@ -495,9 +500,9 @@ export function createGalaxy(random: Random): Galaxy {
       const values = logs.map((value) => Math.exp(value - mean));
       planets.forEach((planet, i) => { coef[planet.id][good] = values[i]; });
     }
-    const trades = divideTrades(planets, goods, coef);
-    if (!trades) continue;
-    return { planets, goods, start: shortest.from, coef, trades };
+    const markets = shareMarkets(planets, goods, coef);
+    if (!markets) continue;
+    return { planets, goods, start: shortest.from, coef, markets };
   }
 }
 
@@ -505,8 +510,8 @@ export type Trip = { to: PlanetId; good: GoodId; qty: number; hours: number; gai
 /**
  * A first trip for a newcomer: one good, bought where the ship is, and the shortest flight on which it
  * should earn FIRST_TRIP_LEAST after tax, flight cost, spoilage and the average loss to pirates and
- * storms. Failing that, whatever earns most; null when nothing does. Checked on 1,203 starting
- * points: always found, 53 minutes in the middle, 100 for the longest tenth.
+ * storms. Failing that, whatever earns most; null when nothing does. Checked on 1,223 starting
+ * points: always found, 37 minutes in the middle, 110 for the longest tenth.
  */
 export function firstTrip(
   { season, prices, funds, pirates }: { season: Trading & { planets: Planet[]; depth: number }; prices: Record<PlanetId, Record<GoodId, number>>; funds: Record<PlanetId, number>; pirates: Pirates | null },
@@ -517,7 +522,7 @@ export function firstTrip(
   const trips = season.planets.filter((there) => there !== here).flatMap((there) => {
     const hours = flightHours(here, there, engine);
     const lost = pirateRisk(hours, dangerOf(season, pirates, here, there)) * robbedShare(weapon) + stormRisk(hours) * TROUBLE.storm;
-    return sellsAt(season, planet).filter((good) => buysAt(season, there.id).includes(good)).flatMap((good): Trip[] => {
+    return goodsAt(season, planet).filter((good) => goodsAt(season, there.id).includes(good)).flatMap((good): Trip[] => {
       const from = depthAt(season.depth, season, planet);
       const qty = maxQty(good, prices[planet][good], cash - bill, HOLDS[hold], from);
       if (qty < 1) return [];
@@ -533,10 +538,9 @@ export function firstTrip(
 export type Flow = { /** Against the planet's usual, without the news. */ make: number; /** The part of that owed to the input. */ inputs: number };
 /** The two goods a planet has the most to spare of, and the two it wants most. */
 export function knownFor(season: Trading & { coef: Galaxy['coef'] }, planet: PlanetId): { makes: GoodId[]; lacks: GoodId[] } {
-  if (season.trades) return { makes: season.trades[planet].sells.slice(0, TRADES.known), lacks: season.trades[planet].buys.slice(0, TRADES.known) };
   const coef = season.coef[planet];
-  const byPrice = [...season.goods].sort((a, b) => coef[a] - coef[b]);
-  return { makes: byPrice.slice(0, TRADES.known).filter((good) => coef[good] <= 0.93), lacks: byPrice.slice(-TRADES.known).filter((good) => coef[good] >= 1.07).reverse() };
+  const byPrice = [...goodsAt(season, planet)].sort((a, b) => coef[a] - coef[b]);
+  return { makes: byPrice.slice(0, MARKET.known).filter((good) => coef[good] <= 0.93), lacks: byPrice.slice(-MARKET.known).filter((good) => coef[good] >= 1.07).reverse() };
 }
 /** What a jump costs right now. With nothing to buy, a ship short of money pays what it has: its cargo may have no buyer where it is. */
 export const flightBill = (ship: { hold: number; engine: number }, cash: number, buying: boolean) => (buying ? flightCost(ship) : Math.min(flightCost(ship), cash));

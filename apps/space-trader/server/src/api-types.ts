@@ -1,5 +1,5 @@
 // What the server sends the page. Times are epoch milliseconds by the server's clock (`now`).
-import type { Flow, GoodId, Item, News, Pirates, Planet, PlanetId, Trades } from './rules.ts';
+import type { Flow, GoodId, Item, News, Pirates, Planet, PlanetId, Markets } from './rules.ts';
 
 export type AutoSell = 'ask' | 'now';
 export type Note =
@@ -27,7 +27,7 @@ export type ShipView = {
 export type Traffic = { from: PlanetId; to: PlanetId; departAt: number; arriveAt: number; name: string; look: number; as: 'human' | 'bot' };
 export type State = {
   now: number;
-  season: { id: number; endsAt: number; planets: Planet[]; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; trades?: Trades; /** Boxes in a standard stock. */ depth: number };
+  season: { id: number; endsAt: number; planets: Planet[]; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; markets?: Markets; /** Boxes in a standard stock. */ depth: number };
   me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; cash: number; profit: number; tax: number; trips: number; tutorial: 'new' | 'done'; canTakeRelief: boolean };
   /** Always one. */
   ships: ShipView[];

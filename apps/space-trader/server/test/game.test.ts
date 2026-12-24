@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import {
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, Refused, sell, setAutoSell, settle, stateFor, takeRelief, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, stormRisk, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, buysAt, sellsAt, type GoodId } from '../src/rules.ts';
+import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, stormRisk, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, type GoodId } from '../src/rules.ts';
 import { ensureSeason, seasonEnd, tick } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://trader:trader-dev@127.0.0.1:55442/trader';
@@ -29,8 +29,8 @@ async function newPlayer(name: string, cash?: number): Promise<Player> {
 }
 /** A good and somewhere that buys it, from where the tests' ships begin. */
 function route(suits: (good: GoodId) => boolean = () => true, from = season.galaxy.start): { good: GoodId; to: string } {
-  for (const good of sellsAt(season.galaxy, from).filter(suits)) {
-    const to = season.galaxy.planets.find(({ id }) => id !== from && buysAt(season.galaxy, id).includes(good));
+  for (const good of goodsAt(season.galaxy, from).filter(suits)) {
+    const to = season.galaxy.planets.find(({ id }) => id !== from && goodsAt(season.galaxy, id).includes(good));
     if (to) return { good, to: to.id };
   }
   throw new Error('no such route');
@@ -85,9 +85,9 @@ test('buy, jump, and sell: money, tax and market add up', async () => {
   await refuses('hold_full', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 21 }] }));
   await refuses('bad_cargo', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 1.5 }] }));
   await refuses('bad_cargo', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: -5 }] }));
-  const unsold = season.galaxy.goods.find((each) => !sellsAt(season.galaxy, here).includes(each))!;
+  const unsold = season.galaxy.goods.find((each) => !goodsAt(season.galaxy, here).includes(each))!;
   await refuses('bad_cargo', depart(pool, at(1), player, { ship, to: there, buy: [{ good: unsold, qty: 1 }] }));
-  const unwilling = season.galaxy.planets.find(({ id }) => id !== here && !buysAt(season.galaxy, id).includes(good))!.id;
+  const unwilling = season.galaxy.planets.find(({ id }) => id !== here && !goodsAt(season.galaxy, id).includes(good))!.id;
   await refuses('not_wanted', depart(pool, at(1), player, { ship, to: unwilling, buy: [{ good, qty: 1 }] }));
   await refuses('bad_destination', depart(pool, at(1), player, { ship, to: here, buy: [{ good, qty: 1 }] }));
   await refuses('price_moved', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 10 }], maxCost: cost - 5 }));
@@ -126,7 +126,7 @@ test("nobody can touch another player's ship", async () => {
 
 test('pirates take their share by themselves, once, the moment they meet the ship', async () => {
   const { good } = route((each) => GOODS[each].size === 1 && !GOODS[each].rot);
-  const far = season.galaxy.planets.filter(({ id }) => id !== season.galaxy.start && buysAt(season.galaxy, id).includes(good))
+  const far = season.galaxy.planets.filter(({ id }) => id !== season.galaxy.start && goodsAt(season.galaxy, id).includes(good))
     .sort((a, b) => travelHours(planetOf(season.galaxy, season.galaxy.start), b) - travelHours(planetOf(season.galaxy, season.galaxy.start), a))[0];
   const hours = travelHours(planetOf(season.galaxy, season.galaxy.start), far);
   // Looked at on the way, or only after landing: the same loss.
@@ -221,7 +221,7 @@ test('an engine shortens the flight; weapons save cargo from pirates, but not fr
   const { start: from, planets } = season.galaxy;
   const home = planetOf(season.galaxy, from);
   const { good } = route((each) => GOODS[each].size === 1 && !GOODS[each].rot);
-  const far = planets.filter(({ id }) => id !== from && buysAt(season.galaxy, id).includes(good)).sort((a, b) => travelHours(home, b) - travelHours(home, a))[0];
+  const far = planets.filter(({ id }) => id !== from && goodsAt(season.galaxy, id).includes(good)).sort((a, b) => travelHours(home, b) - travelHours(home, a))[0];
   const hours = travelHours(home, far);
   const hour = 5;
   const { pirates } = await stateFor(pool, at(hour), await newPlayer('探路', 0));
@@ -249,10 +249,11 @@ test('an engine shortens the flight; weapons save cargo from pirates, but not fr
 test('a mixed hold: sizes count, goods sell one by one, and what a planet does not buy stays aboard', async () => {
   const { galaxy } = season;
   const { start: from, planets } = galaxy;
-  const lasting = (planet: string) => sellsAt(galaxy, planet).filter((good) => !GOODS[good].rot);
-  const [small, big] = [1, 2].map((size) => lasting(from).find((good) => GOODS[good].size === size)!);
-  const wants = (planet: string, good: GoodId) => buysAt(galaxy, planet).includes(good);
-  const to = planets.find(({ id }) => id !== from && wants(id, small) && wants(id, big))!.id;
+  const lasting = (planet: string) => goodsAt(galaxy, planet).filter((good) => !GOODS[good].rot);
+  const wants = (planet: string, good: GoodId) => goodsAt(galaxy, planet).includes(good);
+  const ofSize = (size: number) => lasting(from).filter((good) => GOODS[good].size === size);
+  const [small, big, to] = ofSize(1).flatMap((one) => ofSize(2).flatMap((two) => planets.filter(({ id }) => id !== from && wants(id, one) && wants(id, two)).map(({ id }) => [one, two, id] as const)))
+    .find(([one, , there]) => planets.some(({ id }) => id !== there && !wants(id, one) && lasting(there).some((good) => wants(id, good))))!;
   // From there on with the small ones and something new, to a planet that buys only the new one.
   const [next, added] = planets.filter(({ id }) => id !== to && !wants(id, small)).flatMap(({ id }) => lasting(to).filter((good) => wants(id, good)).map((good) => [id, good] as const))[0];
   const player = await newPlayer('混装', 9000);

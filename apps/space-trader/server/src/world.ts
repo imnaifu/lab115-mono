@@ -9,7 +9,7 @@ import {
 } from './game.ts';
 import {
   afterRot, costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputEffect, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RECIPES, RELIEF, robbedShare, SHIP_NAMES,
-  saleOf, slotsOf, STEP_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, UPGRADE_COST, type GoodId, type Part, type PlanetId, type Random, buysAt, sellsAt,
+  saleOf, slotsOf, STEP_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, UPGRADE_COST, type GoodId, type Part, type PlanetId, type Random, goodsAt,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -215,7 +215,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
       };
       const risk = style === 'careful' ? robbedShare(ship.weapon) * pirateRisk(hours, dangerOf(season.galaxy, pirates, here, planet)) : 0;
       const score = (gain: number, cost: number) => (gain - risk * (cost + gain)) / Math.max(hours, hoursBetweenVisits);
-      const full = cash < 1 ? [] : sellsAt(season.galaxy, ship.planet).filter((good) => buysAt(season.galaxy, planet.id).includes(good)).map((good) => load(good, HOLDS[ship.hold], cash)).filter((each) => each.qty);
+      const full = cash < 1 ? [] : goodsAt(season.galaxy, ship.planet).filter((good) => goodsAt(season.galaxy, planet.id).includes(good)).map((good) => load(good, HOLDS[ship.hold], cash)).filter((each) => each.qty);
       if (style === 'reckless') {
         for (const { good, qty, cost, gain } of full) options.push({ to: planet.id, buy: [{ good, qty }], cost: cost + flying, score: gain });
         continue;

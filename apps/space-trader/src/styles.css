@@ -111,7 +111,6 @@ em.flash { background: var(--signal); }
 .notice { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 0; padding: 0 4px 8px; font-size: 13px; line-height: 18px; } .notice .quiet { margin-left: auto; }
 .foot { padding: 10px 6px 4px; color: var(--dim); font-size: 12px; line-height: 17px; }
 .goods.pairs { grid-template-columns: 1fr 1fr; }
-.group { display: flex; align-items: baseline; gap: 8px; margin: 12px 4px 6px; font-size: 21px; line-height: 25px; } .group small { font-family: var(--body, inherit); color: var(--dim); }
 ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foot li, ul.list li { position: relative; padding-left: 12px; } ul.foot li + li, ul.list li + li { margin-top: 3px; } ul.foot li::before, ul.list li::before { content: ''; position: absolute; left: 1px; top: 7px; width: 4px; height: 4px; border-radius: 50%; background: currentColor; }
 .goods { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
 .good { min-height: 92px; padding: 7px 6px 4px; background: var(--tile); text-align: left; display: flex; flex-direction: column; justify-content: space-between; }
@@ -148,7 +147,7 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 .verdict { position: relative; flex: 1 1 0; min-height: 250px; overflow: hidden; color: var(--space); text-align: center; } .verdict.lost { background: var(--deep); color: #8fd0fd; }
 .verdict > svg { position: absolute; left: 0; top: 0; width: 100%; height: 540px; }
 .verdict .cash { position: absolute; left: 12px; top: 10px; padding: 0 4px; font-size: 34px; line-height: 38px; background: var(--space); color: var(--paper); } .verdict.lost .cash { background: none; }
-.verdict .title { position: relative; margin-top: 116px; font-size: 38px; line-height: 42px; }
+.verdict .title { position: relative; margin-top: 116px; font-family: var(--body); font-size: 34px; font-weight: 800; line-height: 42px; }
 .verdict .hero { position: relative; font-size: min(150px, calc(200cqw / var(--letters))); line-height: .9; letter-spacing: -2px; white-space: nowrap; }
 .rays { transform-origin: 195px 262px; animation: rays 40s linear infinite; } @keyframes rays { to { transform: rotate(360deg); } }
 .verdict + .sheet { flex: 0 1 auto; max-height: 62%; }
@@ -185,5 +184,10 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 @keyframes warp { 0%, 75% { opacity: 1; } to { opacity: 0; } } @keyframes streak { from { stroke-dashoffset: 60; } to { stroke-dashoffset: -400; } }
 .settings { width: min(340px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 4px; } .settings::backdrop { background: #1b0822c9; } .settings > div { padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
 .switch { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; font-size: 16px; font-weight: 700; } .switch i { width: 52px; height: 28px; padding: 4px; border-radius: 4px; background: var(--rule); } .switch i::after { content: ''; display: block; width: 20px; height: 20px; border-radius: 2px; background: var(--paper); transition: transform .15s; } .switch[aria-checked=true] i { background: var(--space); } .switch[aria-checked=true] i::after { transform: translateX(24px); background: var(--signal); }
-@media (max-height: 700px) { .hangar { height: 160px; } .hangar .ship { width: 140px; height: 85px; left: calc(50% - 70px); top: 18px; } .verdict .title { margin-top: 64px; } .verdict { min-height: 200px; } .main { min-height: 52px; } .podium > div > div { min-height: 96px; padding: 5px 4px; } .podium .first > div { min-height: 108px; } .podium .third > div { height: 90px; } .podium div > .number { font-size: 32px; line-height: 32px; } .guide { min-height: 60px; } .flying .gain { font-size: min(54px, calc(98cqw / var(--letters))); } }
+@media (max-height: 700px) { .hangar { height: 160px; } .hangar .ship { width: 140px; height: 85px; left: calc(50% - 70px); top: 18px; } .verdict .title { margin-top: 64px; } .verdict > svg { top: -52px; } .verdict { min-height: 200px; } .main { min-height: 52px; } .podium > div > div { min-height: 96px; padding: 5px 4px; } .podium .first > div { min-height: 108px; } .podium .third > div { height: 90px; } .podium div > .number { font-size: 32px; line-height: 32px; } .guide { min-height: 60px; } .flying .gain { font-size: min(54px, calc(98cqw / var(--letters))); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .hold-down.holding .filled { animation: fill 1s linear forwards !important; } .warp, .scan { display: none; } }
+/* The market's basket: one thin strip, so the goods keep the screen. */
+.order { gap: 6px; padding-top: 8px; padding-bottom: 8px; } .order .hold i { height: 7px; } .order .total { display: flex; align-items: center; gap: 12px; }
+.order dl { flex: 1; display: flex; align-items: baseline; gap: 4px; white-space: nowrap; } .order dd { font-size: 22px; line-height: 26px; } .order dd + dt { margin-left: 8px; }
+.order .main { width: auto; min-height: 44px; padding: 4px 18px; font: 700 16px/20px var(--body); letter-spacing: 0; }
+@media (max-width: 359px) { .order dt { display: none; } .order dd + dt + dd { margin-left: 8px; } .order .main { padding: 4px 12px; } }

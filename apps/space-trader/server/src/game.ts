@@ -14,7 +14,7 @@ import { transaction } from './db.ts';
 import {
   afterRot, boxesLost, costOf, crateChance, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
   priceOf, purseOf, RELIEF, robbedShare, saleOf, sellAll, slotsOf, standardStock, START_CASH, stormRisk, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, TROUBLE, withFlight,
-  type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, buysAt, flightBill, sellsAt,
+  type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, flightBill, goodsAt,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -202,7 +202,7 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
     await client.query("UPDATE ships SET items = NULL, estimate = NULL, pay = NULL, auto_sell = 'ask', notes = '[]', last_sale = NULL WHERE id = $1", [ship.id]);
     return;
   }
-  const takes = buysAt(turn.season.galaxy, ship.planet);
+  const takes = goodsAt(turn.season.galaxy, ship.planet);
   const markets = await marketsAt(client, turn, ship.planet, ship.items!.map((item) => item.good), true);
   let funds = await fundsAt(client, turn, ship.planet, true);
   const selling = ship.items!.filter((item) => wanted(item) && takes.includes(item.good));
@@ -265,8 +265,8 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
     if (ship.pay !== null) throw new Refused('deliver_first');
 
     const items = [...(ship.items ?? [])];
-    const wanted = readOrder(move.buy, sellsAt(galaxy, ship.planet));
-    const takes = buysAt(galaxy, to);
+    const wanted = readOrder(move.buy, goodsAt(galaxy, ship.planet));
+    const takes = goodsAt(galaxy, to);
     if (slotsOf(items) + slotsOf(wanted) > HOLDS[ship.hold]) throw new Refused('hold_full');
     if (!items.length && !wanted.length) throw new Refused('bad_cargo');
     if (![...items, ...wanted].some(({ good }) => takes.includes(good))) throw new Refused('not_wanted');
@@ -320,7 +320,7 @@ export async function sell(pool: Pool, turn: Turn, player: Player, shipId: unkno
     const ship = pick(ships, shipId);
     if (ship.flying) throw new Refused('flying');
     if (!ship.items || (good !== undefined && !ship.items.some((item) => item.good === good))) throw new Refused('empty');
-    const takes = buysAt(turn.season.galaxy, ship.planet);
+    const takes = goodsAt(turn.season.galaxy, ship.planet);
     if (ship.pay === null && !ship.items.some((item) => (good === undefined || item.good === good) && takes.includes(item.good))) throw new Refused('not_wanted');
     await sellItems(client, turn, player, ship, (item) => good === undefined || item.good === good, false);
   });
@@ -429,7 +429,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   const { galaxy, depth, id, ends_at } = turn.season;
   return {
     now: turn.now.getTime(),
-    season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: galaxy.coef, trades: galaxy.trades, depth },
+    season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: galaxy.coef, markets: galaxy.markets, depth },
     me: { name: rows[0].name, look: rows[0].look, ...entry, tutorial: rows[0].tutorial, canTakeRelief: canTakeRelief(entry, ships) },
     ships: ships.map((ship) => ({
       id: ship.id, hold: ship.hold, engine: ship.engine, weapon: ship.weapon, planet: ship.planet,
