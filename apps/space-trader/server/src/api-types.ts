@@ -8,6 +8,7 @@ export type Note =
   /** Sold to a rush order; or somebody else filled it first. */
   | { kind: 'rush'; good: GoodId; qty: number; price: number }
   | { kind: 'missed'; good: GoodId; who: string }
+  /** Only on trips from when food and gel still spoiled. */
   | { kind: 'rot'; good: GoodId; qty: number }
   | { kind: 'rival'; who: string; as: 'human' | 'bot' | 'pirate'; good: GoodId; qty: number };
 export type Cargo = { items: Item[]; estimate: number; /** Set for a delivery: a fixed fee instead of the market. */ pay: number | null };

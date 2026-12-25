@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  afterRot, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, strengthOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, newsFlow, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, usedFor, workOf, workShare, saleOf, reliefGood, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, dangerOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, strengthOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, newsFlow, NEWS, outputNews, reportsOutput, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, usedFor, workOf, workShare, saleOf, reliefGood, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, dangerOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -81,11 +81,6 @@ test('every sale pays the trade tax on top of the good\'s own', () => {
     const { revenue, tax } = saleOf(good, 1000, 20, 1000, 1);
     assert.ok(Math.abs(tax / (revenue + tax) - rate) < 0.001, good);
   }
-});
-
-test('cargo never drops to nothing', () => {
-  assert.equal(afterRot('med', 1, 8), 1);
-  assert.equal(afterRot('iron', 40, 8), 40);
 });
 
 test('a stock goes back to where output and need meet, half the way in 3 hours', () => {
@@ -174,25 +169,24 @@ test('a planet usually makes what its kind makes', () => {
   assert.ok(wrong / (right + wrong) < 0.25, `${wrong} of ${right + wrong}`);
 });
 
-test('one event at a time, a new one every 4 to 5 hours, never twice running on one planet', () => {
-  const galaxy = createGalaxy(seeded(5));
+test('news reports outputs that have swung far, and moves nothing itself', () => {
   const hour = 3_600_000;
-  for (let seed = 1; seed <= 50; seed++) {
-    const news = createNews(galaxy, 0, 168 * hour, seeded(seed)).filter((item) => item.kind !== 'pirates');
-    assert.ok(news.length >= 34 && news.length <= 42, `${news.length}`);
-    assert.equal(news[0].startAt, 0);
-    news.forEach((item, i) => {
-      if (i) assert.ok(item.announceAt - news[i - 1].announceAt >= 4 * hour - 1 && item.announceAt - news[i - 1].announceAt <= 5 * hour + 1);
-      assert.ok(item.startAt === item.announceAt && item.endAt === (news[i + 1]?.startAt ?? 168 * hour));
-      assert.notEqual(item.planet, news[i - 1]?.planet);
-      if (item.good) {
-        assert.ok(galaxy.markets![item.planet].includes(item.good) && !knownFor(galaxy, item.planet)[item.kind === 'demand' ? 'makes' : 'lacks'].includes(item.good), 'about something people can trade there');
-        const flow = newsFlow(news, item.planet, item.good, item.startAt);
-        assert.equal(item.kind === 'demand' ? flow.need : flow.make, Math.exp(item.shift));
-        assert.deepEqual(newsFlow(news, item.planet, item.good, item.endAt), { make: 1, need: 1 });
-      }
-    });
-  }
+  const end = 168 * hour;
+  const of = (planet: string, good: GoodId, shift: number) => ({ planet, good, shift, sigma: 1 });
+  const read = (news: ReturnType<typeof outputNews>, at: number) => news.filter((item) => item.endAt > at).map(({ kind, planet, good }) => `${kind} ${planet} ${good}`);
+  let news = outputNews([], [of('bay', 'water', 2.2), of('dune', 'water', -2.4), of('moon', 'sword', 1.9)], hour, end);
+  assert.deepEqual(read(news, hour), ['boom bay water', 'slump dune water']);
+  assert.deepEqual(newsFlow(news, 'bay', 'water', hour), { make: 1, need: 1 });
+  // It stays until the output is nearly usual again, and says how it stands by then.
+  news = outputNews(news, [of('bay', 'water', 1.2), of('dune', 'water', -0.9), of('moon', 'sword', 0)], 2 * hour, end);
+  assert.deepEqual(read(news, 2 * hour), ['boom bay water']);
+  assert.equal(news.find((item) => item.kind === 'boom')!.shift, 1.2);
+  // Not the same again so soon; however many others at once.
+  const many = [of('bay', 'water', 1.5), of('dune', 'water', -2.5), of('moon', 'sword', 2.1), of('moon', 'gel', 2.3), of('rust', 'steel', -2.4)];
+  assert.deepEqual(read(outputNews(news, many, 3 * hour, end), 3 * hour), ['boom bay water', 'boom moon sword', 'boom moon gel', 'slump rust steel']);
+  assert.ok(read(outputNews(news, many, (3 + NEWS.again) * hour, end), (3 + NEWS.again) * hour).includes('slump dune water'));
+  assert.equal(reportsOutput(news), true);
+  assert.equal(reportsOutput([{ kind: 'glut', planet: 'bay', good: 'ice', shift: 0.5, announceAt: 0, startAt: 0, endAt: hour }]), false);
 });
 
 test('losses are spread over a mixed hold and never take the last box of a kind', () => {
@@ -314,7 +308,7 @@ test('the station trades everything, takes a fee, and is left alone', () => {
   const [there, elsewhere] = [saleWithRush('water', 60, 20, 1000, 1, undefined, feeAt(STATION.id)), saleWithRush('water', 60, 20, 1000, 1)];
   assert.ok(Math.abs(there.tax / elsewhere.tax - (taxOf('water') + STATION.fee) / taxOf('water')) < 0.02);
   const news = createNews(galaxy, 0, 7 * 24 * 3_600_000, seeded(5));
-  assert.ok(news.length > 30 && news.every((item) => !isStation(item.planet)));
+  assert.ok(news.length > 10 && news.every((item) => !isStation(item.planet)));
 });
 
 test('planets come in every size, big and small ones each season', () => {

@@ -15,12 +15,7 @@ const percent = (share: number) => `${Math.round(share * 1000) / 10}%`;
 const round = (value: number) => Math.round(value * 100) / 100;
 const money = (value: number) => Math.round(value).toLocaleString('en-US');
 const range = ([low, high]: readonly number[], unit: string) => `${Math.round(low * 100) / 100} 到 ${Math.round(high * 100) / 100} ${unit}`;
-const moved = (shift: number) => percent(Math.exp(shift) - 1);
 const names = (goods: GoodId[]) => goods.map((good) => GOODS[good].name).join('、');
-/** How far news has moved a price that was at rest, after some hours. */
-const priceMove = (kind: 'demand' | 'glut', shift: number, hours: number) =>
-  Math.round((1 / levelAfter(1, 1, 1, [{ kind, planet: '', good: 'water', shift, announceAt: 0, startAt: 0, endAt: Infinity }], '', 'water', 0, hours * 3_600_000) - 1) * 100);
-
 const part = (what: Part, level: number) => (level ? money(UPGRADE_COST[what][level - 1]) : '—');
 type Section = { title: string; head: string[]; rows: (string | number)[][]; note?: string };
 const sections: Section[] = [
@@ -36,14 +31,14 @@ const sections: Section[] = [
     ],
   },
   {
-    title: `货物：共 ${GOOD_IDS.length} 种，每赛季全部开放`, head: ['货物', '类别', '基准价', '占格', '每格价值', '数量', '货物税', '卖出总税率', '每小时损耗'],
-    rows: GOOD_IDS.map((id) => { const good = GOODS[id]; return [good.name, KINDS[good.kind]!, good.base, good.size, Math.round(good.base / good.size), `× ${good.volume}`, percent(good.tax), percent(taxOf(id)), good.rot ? percent(good.rot) : '无']; }),
+    title: `货物：共 ${GOOD_IDS.length} 种，每赛季全部开放`, head: ['货物', '类别', '基准价', '占格', '每格价值', '数量', '货物税', '卖出总税率'],
+    rows: GOOD_IDS.map((id) => { const good = GOODS[id]; return [good.name, KINDS[good.kind]!, good.base, good.size, Math.round(good.base / good.size), `× ${good.volume}`, percent(good.tax), percent(taxOf(id))]; }),
     note: '数量：这种货的标准库存、产出、需求都乘这个数，净水是 1。便宜货多，贵货少。',
   },
   {
     title: '星球大小', head: ['大小', '库存、产出、需求', '国库（深度 1000 时）'], rows: [
       ['最小', `× ${PLANET_SIZES.least}`, money(purseOf(1000 * PLANET_SIZES.least))], ['最大', `× ${PLANET_SIZES.most}`, money(purseOf(1000 * PLANET_SIZES.most))], ['空间站', `× ${STATION.size}`, money(purseOf(1000 * STATION.size))],
-    ], note: `每颗星球每赛季在最小和最大之间随机，每季都有大有小。${PLANET_SIZES.big} 以上算大星球，${PLANET_SIZES.small} 以下算小星球。开局随机分到停船最少的星球之一，避开赏金猎人。`,
+    ], note: `每颗星球每赛季在最小和最大之间随机，每季都有大有小。${PLANET_SIZES.big} 以上算大星球，${PLANET_SIZES.small} 以下算小星球。开局随机分到停船最少的星球之一，避开海盗。`,
   },
   {
     title: '每分钟产出和需求（中等星球的净水，D = 1000，单位：箱）', head: ['星球的平时价', '每分钟产出', '每分钟需求', '平时库存'],
@@ -70,7 +65,7 @@ const sections: Section[] = [
 ['产区', `每种货 1 个产区，有时 2 个`, '挑适合产它的星球'],
       ['平时价', `离产区越远越贵，按航程均匀上涨，${REGIONS.full} 小时外约是产区的 ${round(Math.exp(REGIONS.spread))} 倍`, '远途的利润来自这里；整个赛季不变'],
       ['库存恢复', `半衰期约 ${STOCK_HALF_LIFE_H} 小时`, '买卖造成的涨跌，约 3 小时消退一半'],
-      ['产量起伏', `标准差 ${YIELD_SIGMA}，奢侈品 ${LUXURY_SIGMA}，最多偏离 ${MOST_LUCK} 倍标准差，半衰期 ${YIELD_HALF_LIFE_H} 小时，每 ${STEP_MS / 60_000} 分钟动一次`, '价格随之波动，几小时的航程有悬念'],
+      ['产量起伏', `标准差 ${YIELD_SIGMA}，奢侈品 ${LUXURY_SIGMA}，最多偏离 ${MOST_LUCK} 倍标准差，半衰期 ${YIELD_HALF_LIFE_H} 小时，每 ${STEP_MS / 3_600_000} 小时变一次，整点变`, '价格随之波动，几小时的航程有悬念'],
       ['一次最多买', `当时库存的 ${percent(MOST_OF_STOCK)}`, '不会被一个人买光'],
       ['邻近相似', `星球越近行情越像，相距 ${ALIKE_HOURS} 小时仍有不少关联`, '临时的涨跌附近一起动，差价要飞得远才大'],
       ['交易税', `每笔卖出收成交额的 ${percent(TRADE_TAX)}，另加货物税`, '跑一趟收一次，差价小的短途最不划算'],
@@ -105,11 +100,11 @@ const sections: Section[] = [
   },
   {
     title: '路上遭遇：一趟最多一件', head: ['遭遇', '概率', '结果'], rows: [
-      ['赏金猎人', `(${percent(TROUBLE.base)} + 每小时 ${percent(TROUBLE.perHour)}) × 航线危险度，最高 ${percent(TROUBLE.pirateMost)}`, `自动结算：抢走 ${percent(TROUBLE.robbed)} 的货，有爆能炮丢得更少`],
-    ], note: `航线危险度：全星系只有一伙赏金猎人，进出它所在的星球约 × ${PIRATES.worst}，离得远 × ${PIRATES.safest}，再看赏金猎人强弱。爆能炮不改变遇到赏金猎人的概率，只减少被抢走的货。`,
+      ['海盗', `(${percent(TROUBLE.base)} + 每小时 ${percent(TROUBLE.perHour)}) × 航线危险度，最高 ${percent(TROUBLE.pirateMost)}`, `自动结算：抢走 ${percent(TROUBLE.robbed)} 的货，有爆能炮丢得更少`],
+    ], note: `航线危险度：全星系只有一伙海盗，进出它所在的星球约 × ${PIRATES.worst}，离得远 × ${PIRATES.safest}，再看海盗强弱。爆能炮不改变遇到海盗的概率，只减少被抢走的货。`,
   },
   {
-    title: '被抢劫的概率', head: ['航程', '远离赏金猎人', '从旁边经过', '进出赏金猎人所在的星球'],
+    title: '被抢劫的概率', head: ['航程', '远离海盗', '从旁边经过', '进出海盗所在的星球'],
     rows: [1 / 3, 1, 2, 3, 4].map((hours) => [hours < 1 ? `${Math.round(hours * 60)} 分钟` : `${hours} 小时`, ...[PIRATES.safest, 1, PIRATES.worst].map((danger) => percent(pirateRisk(hours, danger)))]),
   },
   {
@@ -118,7 +113,7 @@ const sections: Section[] = [
     note: '按箱数四舍五入，每种货至少留 1 箱。',
   },
   {
-    title: '赏金猎人的买卖', head: ['项目', '数值'], rows: [
+    title: '海盗的买卖', head: ['项目', '数值'], rows: [
       ['流窜', `全星系一伙，每个星球待 ${range(PIRATES.stays, '小时')}，再随机去下一个`],
       ['销赃', '抢到的货一分钟内卖给它所在的星球，不交税'],
       ['买补给', `卖的钱平均买${PIRATES.buys.filter((good) => GOOD_IDS.includes(good)).map((good) => GOODS[good].name).join('、')}`],
@@ -127,9 +122,10 @@ const sections: Section[] = [
   },
   {
     title: '星系新闻', head: ['项目', '数值'], rows: [
-      ['随机事件', `同一时刻只有一个，每 ${range(NEWS.every, '小时')}换下一个；发生时才播报，不预告`],
-      [`急缺某种货（${percent(NEWS.odds.demand)}）`, `需求 +${moved(NEWS.demand[0])} 到 +${moved(NEWS.demand[1])}；4 小时后价格约涨 ${priceMove('demand', NEWS.demand[0], 4)}% 到 ${priceMove('demand', NEWS.demand[1], 4)}%`],
-      [`大丰收（${percent(NEWS.odds.glut)}）`, `产量 +${moved(NEWS.glut[0])} 到 +${moved(NEWS.glut[1])}；4 小时后价格约跌 ${-priceMove('glut', NEWS.glut[0], 4)}% 到 ${-priceMove('glut', NEWS.glut[1], 4)}%`],
+      ['什么时候播', `产量偏离平时 ${NEWS.start} 个标准差：普通货高到约 ${Math.exp(NEWS.start * YIELD_SIGMA).toFixed(1)} 倍或低到 ${percent(Math.exp(-NEWS.start * YIELD_SIGMA))}，奢侈品约 ${Math.exp(NEWS.start * LUXURY_SIGMA).toFixed(1)} 倍或 ${percent(Math.exp(-NEWS.start * LUXURY_SIGMA))}`],
+      ['什么时候撤', `回到 ${NEWS.end} 个标准差以内：普通货约 ${Math.exp(NEWS.end * YIELD_SIGMA).toFixed(1)} 倍以下或 ${percent(Math.exp(-NEWS.end * YIELD_SIGMA))} 以上`],
+      ['同时几条', `不限；同一星球的同一种货，撤下后 ${NEWS.again} 小时内不再播`],
+      ['影响', '没有。新闻只报告产量，不改变产量和需求'],
     ],
   },
   {

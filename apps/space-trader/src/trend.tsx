@@ -1,7 +1,7 @@
 // The price chart of the good that is open in the market.
 import { useEffect, useState, type PointerEvent } from 'react';
 import type { History } from '../server/src/api-types.ts';
-import { STEP_MS, type PlanetId } from '../server/src/rules.ts';
+import { CHART_MS, type PlanetId } from '../server/src/rules.ts';
 import { getHistory } from './api.ts';
 import { say } from './lang.ts';
 import { clock, money } from './text.ts';
@@ -11,7 +11,7 @@ export type Point = { at: number; price: number };
 /** The past day at one planet, asked for again whenever the server has a new reading. */
 export function useHistory(planet: PlanetId, now: number, asked: number): History | null {
   const [loaded, setLoaded] = useState<{ planet: PlanetId; history: History } | null>(null);
-  const reading = Math.floor(now / STEP_MS);
+  const reading = Math.floor(now / CHART_MS);
   useEffect(() => {
     let current = true;
     // Without it the market still works, only without charts, so a failure stays quiet.

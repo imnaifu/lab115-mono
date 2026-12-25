@@ -8,8 +8,8 @@ import {
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  afterRot, costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, newsFlow, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
-  saleOf, sigmaOf, slotsOf, STEP_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, wealthMake,
+  costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, newsFlow, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
+  saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, reportsOutput, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -125,11 +125,12 @@ async function runWealth(client: PoolClient, { season, now }: Turn, hours: numbe
   await client.query('UPDATE seasons SET galaxy = $2 WHERE id = $1', [season.id, JSON.stringify(season.galaxy)]);
 }
 
-/** Plays the planets' output on, in steps of 10 minutes: new luck, and what the stock of each input allows. */
-async function runPlanets(client: PoolClient, { season, now, random }: Turn): Promise<void> {
+/** Plays the planets' output on, at every full hour: new luck, and what the stock of each input allows. */
+export async function runPlanets(client: PoolClient, { season, now, random }: Turn): Promise<void> {
   // NO KEY: a plain FOR UPDATE would block every trade's foreign key check, and could deadlock with one.
   const { rows: [{ luck_at }] } = await client.query<{ luck_at: Date }>('SELECT luck_at FROM seasons WHERE id = $1 FOR NO KEY UPDATE', [season.id]);
-  const steps = Math.floor((now.getTime() - luck_at.getTime()) / STEP_MS);
+  const first = Math.floor(luck_at.getTime() / STEP_MS);
+  const steps = Math.floor(now.getTime() / STEP_MS) - first;
   if (steps < 1) return;
   const { planets, goods, coef } = season.galaxy;
   await runWealth(client, { season, now, random }, (steps * STEP_MS) / HOUR_MS);
@@ -140,8 +141,9 @@ async function runPlanets(client: PoolClient, { season, now, random }: Turn): Pr
     'SELECT planet, good, level, level_at, luck, inputs, work FROM markets WHERE season_id = $1 ORDER BY planet, good FOR UPDATE', [season.id]);
   const find = new Map(rows.map((row) => [`${row.planet} ${row.good}`, row]));
   const row = (planet: PlanetId, good: GoodId) => find.get(`${planet} ${good}`)!;
+  const reports = reportsOutput(season.news);
   for (let step = 1; step <= steps; step++) {
-    const at = luck_at.getTime() + step * STEP_MS;
+    const at = (first + step) * STEP_MS;
     for (const each of rows) {
       if (each.level_at.getTime() >= at) continue;
       each.level = levelAfter(each.level, coef[each.planet][each.good], Math.exp(each.luck) * each.inputs * richly[each.planet], season.news, each.planet, each.good, each.level_at.getTime(), at, each.work);
@@ -159,13 +161,18 @@ async function runPlanets(client: PoolClient, { season, now, random }: Turn): Pr
     for (const each of rows) {
       each.work = workOf(each.good, goods, (good) => { const made = row(each.planet, good); return Math.exp(made.luck) * made.inputs * richly[each.planet] * newsFlow(season.news, each.planet, good, at).make; });
     }
+    if (reports) {
+      const outputs = rows.filter((each) => !isStation(each.planet) && goodsAt(season.galaxy, each.planet).includes(each.good))
+        .map((each) => ({ planet: each.planet, good: each.good, shift: Math.log(Math.exp(each.luck) * each.inputs * richly[each.planet]), sigma: sigmaOf(goods, each.good) }));
+      season.news = outputNews(season.news, outputs, at, season.ends_at.getTime());
+    }
   }
   await client.query(
     `UPDATE markets SET level = made.level, level_at = made.level_at, luck = made.luck, inputs = made.inputs, work = made.work
      FROM unnest($2::text[], $3::text[], $4::float8[], $5::timestamptz[], $6::float8[], $7::float8[], $8::float8[]) AS made (planet, good, level, level_at, luck, inputs, work)
      WHERE season_id = $1 AND markets.planet = made.planet AND markets.good = made.good`,
     [season.id, rows.map((each) => each.planet), rows.map((each) => each.good), rows.map((each) => each.level), rows.map((each) => each.level_at), rows.map((each) => each.luck), rows.map((each) => each.inputs), rows.map((each) => each.work)]);
-  await client.query('UPDATE seasons SET luck_at = $2 WHERE id = $1', [season.id, new Date(luck_at.getTime() + steps * STEP_MS)]);
+  await client.query('UPDATE seasons SET luck_at = $2, news = $3 WHERE id = $1', [season.id, new Date((first + steps) * STEP_MS), JSON.stringify(season.news)]);
 }
 
 /** How eagerly a computer trader buys each part: a price counts as this many times cheaper. */
@@ -241,7 +248,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
         const cost = qty && costOf(good, price, qty, depthIn(season, ship.planet));
         if (!qty) return { good, qty, cost, gain: 0 };
         const rush = rushes.find((each) => each.planet === planet.id && each.good === good && each.endAt > now + hours * HOUR_MS);
-        const sells = (order?: typeof rush) => saleWithRush(good, priceThere(good), afterRot(good, qty, hours), depthIn(season, planet.id), funds[planet.id], order, feeAt(planet.id)).revenue - cost;
+        const sells = (order?: typeof rush) => saleWithRush(good, priceThere(good), qty, depthIn(season, planet.id), funds[planet.id], order, feeAt(planet.id)).revenue - cost;
         // Others may get to a rush order first: the careful count on it less the more ships are on their way there.
         const hope = style === 'careful' ? 1 / (1 + inbound[planet.id]) : style === 'greedy' ? 1 : 0;
         return { good, qty, cost, gain: rush ? sells() + hope * (sells(rush) - sells()) : sells() };
@@ -302,9 +309,9 @@ async function runRushes(pool: Pool, turn: Turn): Promise<void> {
   });
 }
 
-/** For the charts: one reading of every price in each STEP_MS. */
+/** For the charts: one reading of every price in each CHART_MS. */
 async function notePrices(pool: Pool, turn: Turn): Promise<void> {
-  const at = new Date(Math.floor(turn.now.getTime() / STEP_MS) * STEP_MS);
+  const at = new Date(Math.floor(turn.now.getTime() / CHART_MS) * CHART_MS);
   if ((await pool.query('SELECT FROM price_history WHERE season_id = $1 AND at = $2', [turn.season.id, at])).rowCount) return;
   const { prices } = await marketsOf(pool, turn);
   await pool.query('INSERT INTO price_history (season_id, at, prices) VALUES ($1, $2, $3) ON CONFLICT DO NOTHING', [turn.season.id, at, JSON.stringify(prices)]);

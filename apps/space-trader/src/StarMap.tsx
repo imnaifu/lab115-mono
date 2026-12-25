@@ -24,7 +24,7 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
   const at = (id: string) => planetOf(state.season, id);
   const doneOf = (flight: { departAt: number; arriveAt: number }) => Math.min(1, Math.max(0, (now - flight.departAt) / (flight.arriveAt - flight.departAt)));
   const mine = state.ships[0];
-  const event = state.news.find((item) => item.kind !== 'pirates');
+  const talkedOf = new Set(state.news.filter((item) => item.kind !== 'pirates').map((item) => item.planet));
   // One lane for every pair of planets with ships between them, whichever way its ships are going. Mine counts, and runs the way I fly.
   const aloft = [...state.traffic.filter((flight) => flight.arriveAt > now), ...(mine.flight ? [mine.flight] : [])];
   const lanes = planets.flatMap((a, i) => planets.slice(i + 1).map((b) => ({ a, b, ships: aloft.filter(({ from, to }) => (from === a.id && to === b.id) || (from === b.id && to === a.id)).length })));
@@ -50,9 +50,9 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
             {pirates && <g transform={`scale(${scale * 1.45})`}><PirateBurst /></g>}
             <g transform={`scale(${scale})`}><PlanetArt id={planet.id} /></g>
             <text className="name" y={reach + 13} textAnchor="middle">{nameOf(planet.name)}</text>
-            {pirates && <Strip x={0} y={reach + 28} text={say('赏金猎人', 'Hunters')} pirate />}
+            {pirates && <Strip x={0} y={reach + 28} text={say('海盗', 'Pirates')} pirate />}
             {state.rushes.some((rush) => rush.planet === planet.id && rush.endAt > now) && <Strip x={0} y={-reach - 4} text={say('急单', 'Rush')} rush />}
-            {event?.planet === planet.id && <path d="M-3.5-15H3.5L2-3H-2zM-2-1H2V3H-2z" transform={`translate(${-reach - 5} ${-reach * 0.5 + 6})`} fill="#f2e05a" />}
+            {talkedOf.has(planet.id) && <path d="M-3.5-15H3.5L2-3H-2zM-2-1H2V3H-2z" transform={`translate(${-reach - 5} ${-reach * 0.5 + 6})`} fill="#f2e05a" />}
           </g>
         );
       })}

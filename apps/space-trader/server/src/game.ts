@@ -6,13 +6,13 @@
 // a ring.
 //
 // Money and goods don't vanish: what a player pays a planet gets, and the other way round. What does come
-// from or go to nowhere is meant to: output and use, residents, rot and starting money.
+// from or go to nowhere is meant to: output and use, residents and starting money.
 
 import type { Pool, PoolClient } from 'pg';
 import type { AutoSell, Board, History, Note, ShipView, State, Traffic } from './api-types.ts';
 import { transaction } from './db.ts';
 import {
-  afterRot, boxesLost, costOf, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
+  boxesLost, costOf, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
   priceOf, purseOf, RELIEF, reliefGood, robbedShare, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, withFlight,
   type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeAt, isStation, wealthMake,
 } from './rules.ts';
@@ -144,14 +144,8 @@ async function meetPirates(client: PoolClient, turn: Turn, ship: Ship): Promise<
 async function land(client: PoolClient, turn: Turn, ship: Ship): Promise<void> {
   if (!ship.flying || ship.arrive_at!.getTime() > turn.now.getTime()) return;
   const notes = [...ship.notes];
-  let items = ship.items!;
+  const items = ship.items!;
   if (ship.pay === null) {
-    const hours = (ship.arrive_at!.getTime() - ship.depart_at!.getTime()) / HOUR_MS;
-    items = items.map((item) => {
-      const kept = afterRot(item.good, item.qty, hours);
-      if (kept < item.qty) notes.push({ kind: 'rot', good: item.good, qty: item.qty - kept });
-      return { ...item, qty: kept };
-    });
     const { rows } = await client.query<{ name: string; actor: 'human' | 'bot' | 'pirate'; good: GoodId; qty: number }>(
       `SELECT name, actor, good, (-sum(qty))::integer AS qty FROM trades
        WHERE season_id = $1 AND planet = $2 AND good = ANY($3) AND qty < 0 AND at > $4 AND at <= $5 AND player_id IS DISTINCT FROM $6
@@ -296,12 +290,10 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
     await payPlanet(client, turn, ship.planet, total);
     await client.query('UPDATE entries SET cash = cash - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, total]);
     const loaded = withFlight(items, flying);
-    const hours = flightHours(from, target, ship.engine);
     // What isn't bought there stays aboard, and out of the estimate.
     const forSale = loaded.filter(({ good }) => takes.includes(good));
     const there = await marketsAt(client, turn, to, forSale.map((item) => item.good), false);
-    const landing = forSale.map(({ good, qty }) => ({ good, qty: afterRot(good, qty, hours) }));
-    const { revenue } = sellAll(landing, (good) => there.get(good)!.price, depthIn(turn.season, to), await fundsAt(client, turn, to, false), [], feeAt(to));
+    const { revenue } = sellAll(forSale, (good) => there.get(good)!.price, depthIn(turn.season, to), await fundsAt(client, turn, to, false), [], feeAt(to));
     await takeOff(client, turn, ship, to, { items: loaded, estimate: revenue - forSale.reduce((sum, { cost }) => sum + cost, 0), pay: null });
   });
 }
