@@ -384,7 +384,7 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
             {known.lacks.length > 0 && <><dt>{say('需求', 'Needs')}</dt><dd>{list(known.lacks)}</dd></>}
             {feeAt(planet) > 0 && <><dt>{say('手续费', 'Fee')}</dt><dd>{say(`卖出另收 ${percent(feeAt(planet))}`, `${percent(feeAt(planet))} more on every sale`)}</dd></>}
           </dl>
-          <button className="unfold" aria-expanded={unfolded === planet} aria-label={say(`${name}的参数`, `Figures for ${nameOf(name)}`)} onClick={() => setUnfolded(unfolded === planet ? null : planet)}><span>{say('参数', 'Figures')} {unfolded === planet ? '−' : '+'}</span></button>
+          <button className="unfold" aria-expanded={unfolded === planet} aria-label={say(`${name}的参数`, `Figures for ${nameOf(name)}`)} onClick={() => setUnfolded(unfolded === planet ? null : planet)} />
         </header>
         {unfolded === planet && (
           <dl className="params">
@@ -661,16 +661,16 @@ export function Rank({ state, now, asked }: { state: State; now: number; asked: 
   );
 }
 
-const READ_KEY = 'shardbay-season-read';
-/** How last season ended, once, on the first visit after it. This device remembers that it was read. */
-export function SeasonOver({ state }: { state: State }) {
+/** How last season ended, once, on the first visit after it. The server stops sending it once it has been read. */
+export function SeasonOver({ state, run }: { state: State; run: Run }) {
   const last = state.lastSeason;
-  const [read, setRead] = useState(() => Number(localStorage.getItem(READ_KEY) ?? 0));
+  // Closed at once, without waiting for the server's answer.
+  const [read, setRead] = useState(0);
   const box = useRef<HTMLDialogElement>(null);
   const due = !!last && last.season > read;
   useEffect(() => { if (due && !box.current?.open) box.current?.showModal(); }, [due]);
   if (!due) return null;
-  const close = () => { localStorage.setItem(READ_KEY, String(last.season)); setRead(last.season); };
+  const close = () => { setRead(last.season); void run('summary', { season: last.season }); };
   const won = last.rank === 1;
   return (
     <dialog className="settings season-over" ref={box} onClose={close} aria-label={say('上赛季总结', 'Last season')}>

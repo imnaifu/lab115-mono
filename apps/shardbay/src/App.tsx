@@ -172,7 +172,7 @@ export function App() {
       )}
       {scanning && <div className="scan" role="status" aria-label={say('正在刷新', 'Refreshing')} />}
       {warping && <Warp />}
-      <SeasonOver state={state} />
+      <SeasonOver {...{ state, run }} />
     </main>
   );
 }

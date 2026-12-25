@@ -463,10 +463,16 @@ export async function boardFor(pool: Pool, season: Season, player: Player, which
      ) ranked WHERE rank <= 30 OR me ORDER BY rank, name LIMIT 60`, [id ?? null, player.id]);
   return { rows };
 }
-/** How last season ended, for this player: null for whoever didn't fly in it. */
+/** The player has closed a season's summary. Never further than the season before this one: later ones are still to be seen. */
+export async function readSummary(pool: Pool, turn: Turn, player: Player, season: unknown): Promise<void> {
+  if (!Number.isInteger(season)) throw new Refused('bad_season');
+  const last = await seasonBefore(pool, turn.season);
+  await pool.query('UPDATE players SET summary_read = greatest(summary_read, $2) WHERE id = $1', [player.id, Math.min(season as number, last ?? 0)]);
+}
+/** How last season ended, for this player: null for whoever didn't fly in it or has read it already. */
 async function lastSeasonOf(pool: Pool, season: Season, player: Player): Promise<State['lastSeason']> {
   const id = await seasonBefore(pool, season);
-  if (id === undefined) return null;
+  if (id === undefined || (await pool.query('SELECT FROM players WHERE id = $1 AND summary_read >= $2', [player.id, id])).rowCount) return null;
   const { rows } = await pool.query<{ rank: number; ranked: number; name: string; look: number; profit: number; trips: number; me: boolean }>(
     `SELECT * FROM (
        SELECT rank() OVER (ORDER BY profit DESC)::integer AS rank, count(*) OVER ()::integer AS ranked, name, look, profit, trips, player_id = $2 AS me

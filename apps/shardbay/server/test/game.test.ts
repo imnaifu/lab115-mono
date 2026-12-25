@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { connect, migrate, transaction } from '../src/db.ts';
 import { currentSeason, marketsOf,
-  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, Refused, sell, setAutoSell, settle, stateFor, takeRelief, trafficOf, upgrade, type Player, type Season, type Turn,
+  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, readSummary, Refused, sell, setAutoSell, settle, stateFor, takeRelief, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
 import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
@@ -437,6 +437,14 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   const mine = final.find((row) => row.me)!;
   assert.deepEqual([fresh.lastSeason!.season, fresh.lastSeason!.rank, fresh.lastSeason!.profit], [season.id, mine.rank, mine.value]);
   assert.deepEqual(fresh.lastSeason!.top.map((row) => [row.rank, row.name, row.profit]), final.slice(0, 3).map((row) => [row.rank, row.name, row.value]));
+  // It is there until it is closed; a made-up season to come can't hide the ones after.
+  const nextTurn = { season: next, now: later, random };
+  await refuses('bad_season', readSummary(pool, nextTurn, player, 'all'));
+  await readSummary(pool, nextTurn, player, 0);
+  assert.ok((await stateFor(pool, nextTurn, player)).lastSeason);
+  await readSummary(pool, nextTurn, player, 1e6);
+  assert.equal((await stateFor(pool, nextTurn, player)).lastSeason, null);
+  assert.equal((await pool.query('SELECT summary_read FROM players WHERE id = $1', [player.id])).rows[0].summary_read, season.id);
   assert.deepEqual((await boardFor(pool, next, player, 'now')).rows, [], 'nobody has flown yet');
   const { rows: [late] } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', '新来', 'new') RETURNING id, kind, name, look, tutorial");
   assert.equal((await stateFor(pool, { season: next, now: later, random }, late)).lastSeason, null, 'nothing to tell somebody who was not there');

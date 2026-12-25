@@ -111,8 +111,8 @@ em.flash { background: var(--signal); }
 .planet-head p > span, .planet-head dl { background: var(--space); }
 .planet-head dl { width: fit-content; max-width: 72%; display: grid; grid-template-columns: max-content auto; gap: 0 10px; margin: 5px 0; padding: 2px 10px 2px 0; font-size: 13px; line-height: 19px; }
 .planet-head dt { color: var(--dim); } .planet-head dd { font-weight: 700; } .planet-head p { font-size: 13px; line-height: 18px; color: var(--dim); }
-/* The whole head can be tapped; only the word in its corner shows it. */
-.planet-head > .unfold { position: absolute; inset: 0; z-index: 1; width: 100%; } .unfold span { position: absolute; right: 12px; bottom: 10px; padding: 0 8px; background: var(--space); font-size: 13px; line-height: 24px; font-weight: 700; }
+/* The whole head can be tapped. */
+.planet-head > .unfold { position: absolute; inset: 0; z-index: 1; width: 100%; }
 .params { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; padding: 0 4px 10px; } .params div { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .params dt { font-size: 12px; color: var(--dim); } .params dd { font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; }
 .planets { position: relative; flex: none; display: flex; gap: 4px; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: none; padding: 6px 8px; background: var(--deep); }

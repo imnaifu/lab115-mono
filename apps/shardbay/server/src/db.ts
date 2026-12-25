@@ -187,6 +187,10 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE markets ADD COLUMN work double precision NOT NULL DEFAULT 1;
   `,
+  // The last season whose summary the player has closed, so that each is shown once, on any device.
+  `
+  ALTER TABLE players ADD COLUMN summary_read integer NOT NULL DEFAULT 0;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {
