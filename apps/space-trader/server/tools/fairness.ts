@@ -30,7 +30,9 @@ const PERSONAS: Persona[] = [
 ];
 const print = console.log;
 console.log = () => undefined; // the migrations' notices
-const PER_WEEK = 2; // of each persona
+/** FEW=1: only two people, the rest bots, as in a week when hardly anyone plays. */
+if (process.env.FEW) PERSONAS.splice(2);
+const PER_WEEK = process.env.FEW ? 1 : 2; // of each persona
 
 /** All the money there is: in players' pockets, planets' purses and pirates' dens; and the goods in stock at base prices. */
 const ledger: string[] = [];
@@ -79,6 +81,13 @@ async function playWeek(week: number): Promise<{ label: string; profit: number; 
     const closing = await count(pool, new Date(season.ends_at.getTime() - 60_000));
     const show = (each: typeof closing) => `玩家和 bot ${Math.round(each.players)}，国库 ${Math.round(each.planets)}，海盗 ${Math.round(each.pirates)}；库存按基准价 ${Math.round(each.goods)}`;
     ledger[week] = `第 ${week + 1} 局\n  开局后一小时 ${show(opening!)}\n  结束时 ${show(closing)}`;
+    // How the pretend people do among the bots, and who gets the rush orders.
+    const { rows: ranks } = await pool.query<{ name: string; kind: string; style: string; profit: number; trips: number; place: number }>(
+      "SELECT name, kind, bot->>'style' AS style, profit, trips, rank() OVER (ORDER BY profit DESC)::integer AS place FROM entries JOIN players ON players.id = player_id");
+    const bots = ranks.filter((row) => row.kind === 'bot');
+    const { rows: [rushes] } = await pool.query<{ posted: number; filled: number }>('SELECT count(*)::integer AS posted, count(filled_at)::integer AS filled FROM rushes');
+    const { rows: takers } = await pool.query<{ who: string; count: number }>("SELECT CASE WHEN kind = 'bot' THEN 'bot' ELSE filled_name END AS who, count(*)::integer AS count FROM rushes JOIN players ON players.id = filled_by GROUP BY 1 ORDER BY 2 DESC");
+    ledger[week] += `\n  bot ${bots.length} 个：高手 ${bots.filter((row) => row.style === 'careful').map((row) => row.profit).join('、')}；其余最高 ${Math.max(...bots.filter((row) => row.style !== 'careful').map((row) => row.profit))}，每天飞 ${(bots.reduce((sum, row) => sum + row.trips, 0) / bots.length / 7).toFixed(1)} 趟\n  名次（共 ${ranks.length}）${PERSONAS.slice(0, 3).map(({ label }) => `${label} ${ranks.filter((row) => row.name === label).map((row) => row.place).join('、')}`).join('；')}\n  急单 ${rushes.posted} 张，交满 ${rushes.filled}：${takers.map((row) => `${row.who} ${row.count}`).join('；')}`;
     const { rows } = await pool.query<{ name: string; profit: number; tax: number; trips: number }>("SELECT name, profit, tax, trips FROM entries JOIN players ON players.id = player_id WHERE kind = 'human'");
     return rows.map((row) => ({ ...row, label: row.name, style: PERSONAS.find((persona) => persona.label === row.name)!.style }));
   } finally {
@@ -97,8 +106,7 @@ for (const { label } of PERSONAS) {
   const profits = rows.map((row) => row.profit);
   print(`${label}\t利润中位 ${median(profits)}（${(median(profits) / base).toFixed(2)} 倍）\t最低 ${Math.min(...profits)} 最高 ${Math.max(...profits)}\t亏损 ${profits.filter((profit) => profit < 0).length}/${rows.length}\t交税 ${median(rows.map((row) => row.tax))}\t跳跃 ${median(rows.map((row) => row.trips))}`);
 }
-const winners = (by: 'profit' | 'tax') => weeks.map((rows) => rows.reduce((best, row) => (row[by] > best[by] ? row : best)).label).join('；');
+const winners = (by: 'profit') => weeks.map((rows) => rows.reduce((best, row) => (row[by] > best[by] ? row : best)).label).join('；');
 print('每周利润榜第一：', winners('profit'));
-print('每周纳税榜第一：', winners('tax'));
 print('总账：');
 for (const line of ledger) print(line);

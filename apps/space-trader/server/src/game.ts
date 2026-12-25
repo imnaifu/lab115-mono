@@ -13,8 +13,8 @@ import type { AutoSell, Board, History, Note, ShipView, State, Traffic } from '.
 import { transaction } from './db.ts';
 import {
   afterRot, boxesLost, costOf, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
-  priceOf, purseOf, RELIEF, robbedShare, saleOf, sellAll, slotsOf, standardStock, START_CASH, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, withFlight,
-  type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, flightBill, goodsAt,
+  priceOf, purseOf, RELIEF, reliefGood, robbedShare, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, withFlight,
+  type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeAt, isStation, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -55,7 +55,7 @@ export async function enterSeason(client: PoolClient, player: Player, { season, 
   const { rows } = await client.query<{ planet: PlanetId; ships: number }>('SELECT planet, count(*)::integer AS ships FROM ships WHERE season_id = $1 GROUP BY planet', [season.id]);
   const shipsAt = (id: PlanetId) => rows.find((row) => row.planet === id)?.ships ?? 0;
   const pirates = piratesAt(season.news, now.getTime())?.planet;
-  const safe = season.galaxy.planets.map(({ id }) => id).filter((id) => id !== pirates);
+  const safe = season.galaxy.planets.map(({ id }) => id).filter((id) => id !== pirates && !isStation(id));
   const fewest = Math.min(...safe.map(shipsAt));
   const quiet = safe.filter((id) => shipsAt(id) === fewest);
   await client.query('INSERT INTO ships (player_id, season_id, planet) VALUES ($1, $2, $3)', [player.id, season.id, planet ?? quiet[Math.floor(random() * quiet.length)]]);
@@ -70,13 +70,13 @@ export async function shipsOf(db: Db, playerId: string, season: Season): Promise
   return (await db.query<Ship>('SELECT * FROM ships WHERE player_id = $1 AND season_id = $2 ORDER BY id', [playerId, season.id])).rows;
 }
 
-type MarketRow = { planet: PlanetId; good: GoodId; level: number; level_at: Date; luck: number; inputs: number };
+type MarketRow = { planet: PlanetId; good: GoodId; level: number; level_at: Date; luck: number; inputs: number; work: number };
 type Market = { price: number; level: number };
 /** How deep the markets of one planet are. */
 export const depthIn = (season: Season, planet: PlanetId) => depthAt(season.depth, season.galaxy, planet);
 /** The stock right now: the row only says what it was after the last trade or step. */
 const levelNow = ({ season, now }: Turn, row: MarketRow) =>
-  levelAfter(row.level, season.galaxy.coef[row.planet][row.good], Math.exp(row.luck) * row.inputs, season.news, row.planet, row.good, row.level_at.getTime(), now.getTime());
+  levelAfter(row.level, season.galaxy.coef[row.planet][row.good], Math.exp(row.luck) * row.inputs * wealthMake(planetOf(season.galaxy, row.planet)), season.news, row.planet, row.good, row.level_at.getTime(), now.getTime(), row.work);
 export async function marketsAt(db: Db, turn: Turn, planet: PlanetId, goods: GoodId[], lock: boolean): Promise<Map<GoodId, Market>> {
   const { rows } = await db.query<MarketRow>(`SELECT * FROM markets WHERE season_id = $1 AND planet = $2 AND good = ANY($3) ORDER BY good ${lock ? 'FOR UPDATE' : ''}`, [turn.season.id, planet, goods]);
   return new Map(rows.map((row) => { const level = levelNow(turn, row); return [row.good, { price: priceOf(row.good, level), level }]; }));
@@ -95,6 +95,13 @@ export async function moveMarket(
 async function moveStock(client: PoolClient, turn: Turn, planet: PlanetId, good: GoodId, level: number, qty: number): Promise<void> {
   await client.query('UPDATE markets SET level = $4, level_at = greatest(level_at, $5) WHERE season_id = $1 AND planet = $2 AND good = $3',
     [turn.season.id, planet, good, level - qty / standardStock(good, depthIn(turn.season, planet)), turn.now]);
+}
+type RushRow = { id: number; planet: PlanetId; good: GoodId; price: number; boxes_left: number; ends_at: Date };
+/** Rush orders still open, at one planet or everywhere. Lock them after the markets and before the purse. */
+export async function rushesAt(db: Db, { season, now }: Turn, planet: PlanetId | null = null, lock = false): Promise<Rush[]> {
+  const { rows } = await db.query<RushRow>(
+    `SELECT id, planet, good, price, boxes_left, ends_at FROM rushes WHERE season_id = $1 AND boxes_left > 0 AND ends_at > $2 AND ($3::text IS NULL OR planet = $3) ORDER BY ends_at, id ${lock ? 'FOR UPDATE' : ''}`, [season.id, now, planet]);
+  return rows.map((row) => ({ id: row.id, planet: row.planet, good: row.good, price: row.price, left: row.boxes_left, endAt: row.ends_at.getTime() }));
 }
 export async function fundsAt(db: Db, { season, now }: Turn, planet: PlanetId, lock: boolean): Promise<number> {
   const { rows: [row] } = await db.query<{ funds: number; funds_at: Date }>(`SELECT funds, funds_at FROM planets WHERE season_id = $1 AND planet = $2 ${lock ? 'FOR UPDATE' : ''}`, [season.id, planet]);
@@ -150,6 +157,11 @@ async function land(client: PoolClient, turn: Turn, ship: Ship): Promise<void> {
        WHERE season_id = $1 AND planet = $2 AND good = ANY($3) AND qty < 0 AND at > $4 AND at <= $5 AND player_id IS DISTINCT FROM $6
        GROUP BY name, actor, good ORDER BY 4 DESC LIMIT 2`,
       [turn.season.id, ship.planet, items.map((item) => item.good), ship.depart_at, ship.arrive_at, ship.player_id]);
+    const { rows: missed } = await client.query<{ good: GoodId; who: string }>(
+      `SELECT DISTINCT ON (good) good, filled_name AS who FROM rushes WHERE season_id = $1 AND planet = $2 AND good = ANY($3)
+       AND posted_at <= $4 AND filled_at > $4 AND filled_at <= $5 AND filled_by IS DISTINCT FROM $6 ORDER BY good, filled_at DESC`,
+      [turn.season.id, ship.planet, items.map((item) => item.good), ship.depart_at, ship.arrive_at, ship.player_id]);
+    for (const each of missed) notes.push({ kind: 'missed', ...each });
     for (const rival of rows) notes.push({ kind: 'rival', who: rival.name, as: rival.actor, good: rival.good, qty: rival.qty });
   }
   Object.assign(ship, { flying: false, items, notes, encounter: null });
@@ -191,16 +203,24 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
   }
   const takes = goodsAt(turn.season.galaxy, ship.planet);
   const markets = await marketsAt(client, turn, ship.planet, ship.items!.map((item) => item.good), true);
+  const rushes = await rushesAt(client, turn, ship.planet, true);
   let funds = await fundsAt(client, turn, ship.planet, true);
   const selling = ship.items!.filter((item) => wanted(item) && takes.includes(item.good));
   if (!selling.length) return;
+  const rushNotes: Note[] = [];
   const sold: { good: GoodId; qty: number; profit: number }[] = [];
   let [income, taxes] = [0, 0];
   for (const { good, qty, cost } of selling) {
     const before = markets.get(good)!;
-    const { revenue, tax, funds: left } = saleOf(good, before.price, qty, depthIn(turn.season, ship.planet), funds);
+    const rush = rushes.find((each) => each.good === good);
+    const { revenue, tax, funds: left, rushed, rest } = saleWithRush(good, before.price, qty, depthIn(turn.season, ship.planet), funds, rush, feeAt(ship.planet));
     funds = left;
-    await moveMarket(client, turn, ship.planet, good, before, -qty, revenue, { id: player.id, actor: player.kind, name: player.name });
+    if (rushed) {
+      await client.query('UPDATE rushes SET boxes_left = boxes_left - $2, filled_at = CASE WHEN boxes_left = $2 THEN $3::timestamptz END, filled_by = CASE WHEN boxes_left = $2 THEN $4::uuid END, filled_name = CASE WHEN boxes_left = $2 THEN $5 END WHERE id = $1',
+        [rush!.id, rushed, turn.now, player.id, player.name]);
+      rushNotes.push({ kind: 'rush', good, qty: rushed, price: rush!.price });
+    }
+    if (qty > rushed) await moveMarket(client, turn, ship.planet, good, before, rushed - qty, rest.revenue, { id: player.id, actor: player.kind, name: player.name });
     sold.push({ good, qty, profit: revenue - cost });
     income += revenue;
     taxes += tax;
@@ -211,7 +231,7 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
   if (player.tutorial === 'new') await client.query("UPDATE players SET tutorial = 'done' WHERE id = $1", [player.id]);
   const left = ship.items!.filter((item) => !selling.includes(item));
   const earlier = ship.last_sale;
-  ship.last_sale = { items: [...(earlier?.items ?? []), ...sold], profit: (earlier?.profit ?? 0) + profit, auto, notes: ship.notes };
+  ship.last_sale = { items: [...(earlier?.items ?? []), ...sold], profit: (earlier?.profit ?? 0) + profit, auto, notes: [...(earlier?.notes.filter((note) => note.kind === 'rush') ?? []), ...ship.notes, ...rushNotes] };
   ship.items = left.length ? left : null;
   await client.query("UPDATE ships SET items = $2, last_sale = $3, estimate = CASE WHEN $4 THEN estimate END, auto_sell = CASE WHEN $4 AND NOT $5 THEN auto_sell ELSE 'ask' END, notes = CASE WHEN $4 THEN notes ELSE '[]' END WHERE id = $1",
     [ship.id, ship.items && JSON.stringify(left), JSON.stringify(ship.last_sale), left.length > 0, auto]);
@@ -281,7 +301,7 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
     const forSale = loaded.filter(({ good }) => takes.includes(good));
     const there = await marketsAt(client, turn, to, forSale.map((item) => item.good), false);
     const landing = forSale.map(({ good, qty }) => ({ good, qty: afterRot(good, qty, hours) }));
-    const { revenue } = sellAll(landing, (good) => there.get(good)!.price, depthIn(turn.season, to), await fundsAt(client, turn, to, false));
+    const { revenue } = sellAll(landing, (good) => there.get(good)!.price, depthIn(turn.season, to), await fundsAt(client, turn, to, false), [], feeAt(to));
     await takeOff(client, turn, ship, to, { items: loaded, estimate: revenue - forSale.reduce((sum, { cost }) => sum + cost, 0), pay: null });
   });
 }
@@ -351,9 +371,10 @@ export async function takeRelief(pool: Pool, turn: Turn, player: Player): Promis
     if (!canTakeRelief(entry, ships)) throw new Refused('not_broke');
     // Old Joe pays for the flight, and for the ice, which comes out of the stock here.
     const { planet } = ships[0];
-    const market = (await marketsAt(client, turn, planet, [RELIEF.good], true)).get(RELIEF.good);
-    if (market) await moveStock(client, turn, planet, RELIEF.good, market.level, RELIEF.qty);
-    await takeOff(client, turn, ships[0], nearest(turn.season.galaxy, ships[0].planet), { items: [{ good: RELIEF.good, qty: RELIEF.qty, cost: 0 }], estimate: RELIEF.pay, pay: RELIEF.pay });
+    const good = reliefGood(turn.season.galaxy.goods);
+    const market = (await marketsAt(client, turn, planet, [good], true)).get(good);
+    if (market) await moveStock(client, turn, planet, good, market.level, RELIEF.qty);
+    await takeOff(client, turn, ships[0], nearest(turn.season.galaxy, ships[0].planet), { items: [{ good, qty: RELIEF.qty, cost: 0 }], estimate: RELIEF.pay, pay: RELIEF.pay });
   });
 }
 
@@ -385,7 +406,7 @@ export async function marketsOf(db: Db, turn: Turn): Promise<{ prices: State['pr
   const flows: Record<PlanetId, Record<GoodId, Flow>> = {};
   for (const row of rows) {
     (prices[row.planet] ??= {} as Record<GoodId, number>)[row.good] = Math.round(priceOf(row.good, levelNow(turn, row)) * 100) / 100;
-    (flows[row.planet] ??= {} as Record<GoodId, Flow>)[row.good] = { make: Math.round(Math.exp(row.luck) * row.inputs * 1000) / 1000, inputs: Math.round(row.inputs * 1000) / 1000 };
+    (flows[row.planet] ??= {} as Record<GoodId, Flow>)[row.good] = { make: Math.round(Math.exp(row.luck) * row.inputs * wealthMake(planetOf(turn.season.galaxy, row.planet)) * 1000) / 1000, inputs: Math.round(row.inputs * 1000) / 1000, work: Math.round(row.work * 1000) / 1000 };
   }
   return { prices, flows, funds };
 }
@@ -410,7 +431,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   });
   // `player` was read before the move, which may have changed the name or ended the guide.
   const { rows } = await pool.query<Player>('SELECT id, kind, name, look, tutorial FROM players WHERE id = $1', [player.id]);
-  const [{ prices, flows, funds }, traffic, pirates] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn)]);
+  const [{ prices, flows, funds }, traffic, pirates, rushes, lastSeason] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn), rushesAt(pool, turn), lastSeasonOf(pool, turn.season, player)]);
   const { galaxy, depth, id, ends_at } = turn.season;
   return {
     now: turn.now.getTime(),
@@ -425,7 +446,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
     })),
     // How long the pirates will stay is for nobody to know.
     news: announced(turn).map((item) => (item.kind === 'pirates' ? { ...item, endAt: ends_at.getTime() } : item)),
-    prices, flows, funds, pirates, inbound: inboundOf(galaxy.planets, traffic), traffic,
+    prices, flows, funds, pirates, rushes, inbound: inboundOf(galaxy.planets, traffic), traffic, lastSeason,
   };
 }
 
@@ -437,13 +458,30 @@ export async function historyFor(pool: Pool, turn: Turn, planet: unknown): Promi
   return { times: rows.map((row) => row.at.getTime()), prices: Object.fromEntries(goods.map((good) => [good, rows.map((row) => row.prices[good])])) as History['prices'] };
 }
 
-export async function boardFor(pool: Pool, season: Season, player: Player, by: 'profit' | 'tax'): Promise<Board> {
-  // `by` is one of two fixed words, never the caller's text. Bots rank too, marked as such.
-  // Whoever hasn't sold anything yet doesn't.
+/** The season before this one; undefined in the very first. */
+async function seasonBefore(pool: Pool, season: Season): Promise<number | undefined> {
+  return (await pool.query<{ id: number | null }>('SELECT max(id) AS id FROM seasons WHERE id < $1', [season.id])).rows[0].id ?? undefined;
+}
+/** Who earned most, this season or in the one before. Bots rank too. Whoever hasn't sold anything yet doesn't. */
+export async function boardFor(pool: Pool, season: Season, player: Player, which: 'now' | 'last'): Promise<Board> {
+  const id = which === 'last' ? await seasonBefore(pool, season) : season.id;
   const { rows } = await pool.query<Board['rows'][number]>(
     `SELECT rank, name, look, kind AS "as", value, me FROM (
-       SELECT rank() OVER (ORDER BY ${by} DESC)::integer AS rank, name, look, kind, ${by} AS value, player_id = $2 AS me
-       FROM entries JOIN players ON players.id = player_id WHERE season_id = $1 AND tutorial = 'done'
-     ) ranked WHERE rank <= 30 OR me ORDER BY rank, name LIMIT 60`, [season.id, player.id]);
+       SELECT rank() OVER (ORDER BY profit DESC)::integer AS rank, name, look, kind, profit AS value, player_id = $2 AS me
+       FROM entries JOIN players ON players.id = player_id WHERE season_id = $1 AND tutorial = 'done' AND trips > 0
+     ) ranked WHERE rank <= 30 OR me ORDER BY rank, name LIMIT 60`, [id ?? null, player.id]);
   return { rows };
+}
+/** How last season ended, for this player: null for whoever didn't fly in it. */
+async function lastSeasonOf(pool: Pool, season: Season, player: Player): Promise<State['lastSeason']> {
+  const id = await seasonBefore(pool, season);
+  if (id === undefined) return null;
+  const { rows } = await pool.query<{ rank: number; ranked: number; name: string; look: number; profit: number; trips: number; me: boolean }>(
+    `SELECT * FROM (
+       SELECT rank() OVER (ORDER BY profit DESC)::integer AS rank, count(*) OVER ()::integer AS ranked, name, look, profit, trips, player_id = $2 AS me
+       FROM entries JOIN players ON players.id = player_id WHERE season_id = $1 AND tutorial = 'done' AND trips > 0
+     ) ranked WHERE rank <= 3 OR me ORDER BY rank, name`, [id, player.id]);
+  const mine = rows.find((row) => row.me);
+  if (!mine) return null;
+  return { season: id, rank: mine.rank, ranked: mine.ranked, profit: mine.profit, trips: mine.trips, top: rows.slice(0, 3).map(({ rank, name, look, profit, me }) => ({ rank, name, look, profit, me })) };
 }

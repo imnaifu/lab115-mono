@@ -1,7 +1,8 @@
 // Numbers, times and events in words.
 import type { Note, State } from '../server/src/api-types.ts';
-import { planetOf, type News } from '../server/src/rules.ts';
+import { planetOf, type News, type Rush } from '../server/src/rules.ts';
 import { boxes, count, goodName, nameOf, say, shipName } from './lang.ts';
+import { BUYERS } from './names.ts';
 
 export const amount = (value: number) => Math.round(value).toLocaleString('en-US');
 /** Whole credits, written with a $ so that a price is never taken for a quantity. */
@@ -22,21 +23,31 @@ export const clock = (time: number) => new Date(time).toLocaleTimeString(say('zh
 
 export function noteText(note: Note): string {
   switch (note.kind) {
-    case 'toll': return say(`给海盗交了 ${note.qty} 箱过路费。`, `Paid the pirates ${count(note.qty)}.`);
-    case 'fled': return say('甩掉了海盗，一箱没丢。', 'Shook off the pirates without losing a box.');
-    case 'plundered': return say(`遇到海盗，被抢走 ${note.qty} 箱。`, `Pirates took ${count(note.qty)}.`);
+    case 'toll': return say(`给赏金猎人交了 ${note.qty} 箱过路费。`, `Paid the bounty hunters ${count(note.qty)}.`);
+    case 'fled': return say('甩掉了赏金猎人，一箱没丢。', 'Shook off the bounty hunters without losing a box.');
+    case 'plundered': return say(`遇到赏金猎人，被抢走 ${note.qty} 箱。`, `Bounty hunters took ${count(note.qty)}.`);
+    case 'rush': return say(`急单收了 ${boxes(note.qty, note.good)}，每箱 ${money(note.price)}。`, `Rush order took ${boxes(note.qty, note.good)} at ${money(note.price)} each.`);
+    case 'missed': return say(`${shipName(note.who)}先到，抢走了${goodName(note.good)}急单。`, `${shipName(note.who)} got to the ${goodName(note.good)} rush order first.`);
     case 'rot': return say(`路上坏了 ${boxes(note.qty, note.good)}。`, `${boxes(note.qty, note.good)} spoiled on the way.`);
     case 'rival': {
-      if (note.as === 'pirate') return say(`海盗在你路上时来卖了 ${boxes(note.qty, note.good)}赃货。`, `Pirates sold ${boxes(note.qty, note.good)} of loot here while you were flying.`);
+      if (note.as === 'pirate') return say(`赏金猎人在你路上时来卖了 ${boxes(note.qty, note.good)}赃货。`, `Bounty hunters sold ${boxes(note.qty, note.good)} of loot here while you were flying.`);
       const who = shipName(note.who);
       return say(`${who}在你路上时先卖了 ${boxes(note.qty, note.good)}。`, `${who} sold ${boxes(note.qty, note.good)} here while you were flying.`);
     }
   }
 }
 
+export const rushTitle = (rush: Rush) => { const [zh, en] = BUYERS[rush.planet]; return say(`${zh}急要${goodName(rush.good)}`, `${en} ${goodName(rush.good)}`); };
+/** For the one line there is room for on the star map. */
+export const rushShort = (rush: Rush, season: State['season'], now: number): [string, string] => {
+  const place = nameOf(planetOf(season, rush.planet).name);
+  const hours = Math.max(1, Math.round((rush.endAt - now) / 3_600_000));
+  return [say(`${place}收 ${boxes(rush.left, rush.good)}`, `${place}: ${rush.left} ${goodName(rush.good)}`), say(`${money(rush.price)}/箱，剩 ${hours} 小时`, `${money(rush.price)} each, ${hours}h`)];
+};
+export const rushTerms = (rush: Rush, now: number) => say(`${rush.left} 箱，每箱 ${money(rush.price)}，还剩 ${duration(rush.endAt - now)}`, `${count(rush.left)} at ${money(rush.price)}, ${duration(rush.endAt - now)} left`);
 export function newsTitle(item: News, season: State['season']): string {
   const place = nameOf(planetOf(season, item.planet).name);
-  if (item.kind === 'pirates') return say(`海盗在${place}附近`, `Pirates near ${place}`);
+  if (item.kind === 'pirates') return say(`赏金猎人在${place}附近`, `Bounty hunters near ${place}`);
   const good = goodName(item.good!);
   return item.kind === 'demand' ? say(`${place}急缺${good}`, `${place}: ${good} shortage`) : say(`${place}的${good}大丰收`, `${place}: ${good} glut`);
 }

@@ -164,6 +164,29 @@ const MIGRATIONS: string[] = [
   `
   UPDATE entries SET cash = cash + 500 FROM players WHERE players.id = player_id AND tutorial = 'new' AND trips = 0;
   `,
+  // Rush orders. What is still to pay for them, price * boxes_left, is already out of the planet's purse.
+  `
+  CREATE TABLE rushes (
+    id serial PRIMARY KEY,
+    season_id integer NOT NULL REFERENCES seasons ON DELETE CASCADE,
+    planet text NOT NULL,
+    good text NOT NULL,
+    price integer NOT NULL CHECK (price > 0),
+    boxes integer NOT NULL CHECK (boxes > 0),
+    boxes_left integer NOT NULL CHECK (boxes_left >= 0),
+    posted_at timestamptz NOT NULL,
+    ends_at timestamptz NOT NULL,
+    refunded boolean NOT NULL DEFAULT false,
+    filled_at timestamptz,
+    filled_by uuid REFERENCES players ON DELETE SET NULL,
+    filled_name text
+  );
+  CREATE INDEX rushes_by_time ON rushes (season_id, ends_at);
+  `,
+  // How much of a good the planet's factories and residents use, against the usual (workOf).
+  `
+  ALTER TABLE markets ADD COLUMN work double precision NOT NULL DEFAULT 1;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

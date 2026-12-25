@@ -51,7 +51,7 @@ async function call<T>(method: 'GET' | 'POST', path: string, body?: object): Pro
 export const getState = () => call<State>('GET', 'state');
 
 // The world moves once a minute, so boards and charts are good for that long. Anything the player does,
-// a refresh they ask for and a new week all start afresh.
+// a refresh they ask for and a new season all start afresh.
 const KEEP_MS = 60_000;
 const kept = new Map<string, { until: number; answer: Promise<unknown> }>();
 export const forget = () => kept.clear();
@@ -65,7 +65,7 @@ function keep<T>(key: string, ask: () => Promise<T>): Promise<T> {
   answer.catch(() => { if (kept.get(key) === entry) kept.delete(key); });
   return answer;
 }
-export const getBoard = (by: 'profit' | 'tax', season: number) => keep(`board ${by} ${season}`, () => call<Board>('GET', `board?by=${by}`));
+export const getBoard = (which: 'now' | 'last', season: number) => keep(`board ${which} ${season}`, () => call<Board>('GET', `board?season=${which}`));
 /** `reading` counts the ten-minute readings, so that a new one is never hidden by the last. */
 export const getHistory = (planet: string, reading: number) => keep(`history ${planet} ${reading}`, () => call<History>('GET', `history?planet=${planet}`));
 export const move = (action: string, body: object = {}) => call<State>('POST', action, body);
@@ -77,8 +77,8 @@ const MESSAGES: Record<string, [zh: string, en: string]> = {
   hold_full: ['货舱装不下这么多', "That doesn't fit in the hold"],
   not_wanted: ['那里不收这批货', 'Nobody there buys this cargo'],
   short_stock: ['这里没那么多货了，少买点', "There isn't that much in stock. Buy less"],
-  season_over: ['这周结束了，新的一周开始了', 'The week is over and a new one has begun'],
-  not_entered: ['新的一周开始了', 'A new week has begun'],
+  season_over: ['这个赛季结束了，新赛季开始了', 'The season is over and a new one has begun'],
+  not_entered: ['新赛季开始了', 'A new season has begun'],
   not_broke: ['还有钱或货的时候接不了运单', 'Delivery jobs are only for an empty purse and an empty ship'],
   bad_look: ['换船失败，再试一次', "Couldn't change the ship. Try again"],
   bad_name: ['名字要 1 到 12 个字，只能用文字、数字、空格和 _ -', 'Use 1 to 12 letters, digits, spaces, _ or -'],

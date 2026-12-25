@@ -1,10 +1,13 @@
 // What the server sends the page. Times are epoch milliseconds by the server's clock (`now`).
-import type { Flow, GoodId, Item, News, Pirates, Planet, PlanetId, Markets } from './rules.ts';
+import type { Flow, GoodId, Item, News, Pirates, Planet, PlanetId, Markets, Rush } from './rules.ts';
 
 export type AutoSell = 'ask' | 'now';
 export type Note =
   // 'toll' and 'fled' are only on trips from before pirates settled themselves.
   | { kind: 'toll' | 'fled' | 'plundered'; qty: number }
+  /** Sold to a rush order; or somebody else filled it first. */
+  | { kind: 'rush'; good: GoodId; qty: number; price: number }
+  | { kind: 'missed'; good: GoodId; who: string }
   | { kind: 'rot'; good: GoodId; qty: number }
   | { kind: 'rival'; who: string; as: 'human' | 'bot' | 'pirate'; good: GoodId; qty: number };
 export type Cargo = { items: Item[]; estimate: number; /** Set for a delivery: a fixed fee instead of the market. */ pay: number | null };
@@ -38,8 +41,12 @@ export type State = {
   pirates: Pirates | null;
   /** Announced and not over yet, newest first. */
   news: News[];
+  /** Open rush orders, the one that ends first on top. */
+  rushes: Rush[];
   inbound: Record<PlanetId, number>;
   traffic: Traffic[];
+  /** How the season before ended, for whoever flew in it; `ranked` is how many ships did. */
+  lastSeason: { season: number; rank: number; ranked: number; profit: number; trips: number; top: { rank: number; name: string; look: number; profit: number; me: boolean }[] } | null;
 };
 /** One planet's prices over the past day, oldest first; prices[good][i] goes with times[i]. */
 export type History = { times: number[]; prices: Record<GoodId, number[]> };

@@ -4,10 +4,11 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { connect, migrate, transaction } from '../src/db.ts';
-import {
-  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, Refused, sell, setAutoSell, settle, stateFor, takeRelief, upgrade, type Player, type Season, type Turn,
+import { currentSeason,
+  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, Refused, sell, setAutoSell, settle, stateFor, takeRelief, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, type GoodId } from '../src/rules.ts';
+import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, taxOf, type GoodId } from '../src/rules.ts';
+import type { State } from '../src/api-types.ts';
 import { ensureSeason, seasonEnd, tick } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://trader:trader-dev@127.0.0.1:55442/trader';
@@ -17,7 +18,7 @@ let admin: pg.Client;
 let pool: pg.Pool;
 let season: Season;
 const start = new Date('2026-12-21T00:00:00Z'); // a Monday
-const random = seeded(3);
+const random = seeded(11);
 const at = (hours: number, dice: () => number = () => 0.99): Turn => ({ season, now: new Date(start.getTime() + hours * HOUR), random: dice });
 const refuses = (code: string, move: Promise<unknown>) => assert.rejects(move, (error: unknown) => error instanceof Refused && error.code === code);
 
@@ -28,7 +29,7 @@ async function newPlayer(name: string, cash?: number): Promise<Player> {
   return rows[0];
 }
 /** A good and somewhere that buys it, from where the tests' ships begin. */
-function route(suits: (good: GoodId) => boolean = () => true, from = season.galaxy.start): { good: GoodId; to: string } {
+function route(suits: (good: GoodId) => boolean = (good) => GOODS[good].base <= 100, from = season.galaxy.start): { good: GoodId; to: string } {
   for (const good of goodsAt(season.galaxy, from).filter(suits)) {
     const to = season.galaxy.planets.find(({ id }) => id !== from && goodsAt(season.galaxy, id).includes(good));
     if (to) return { good, to: to.id };
@@ -58,7 +59,7 @@ test('a newcomer has the money at once, and ranks from the first sale on', async
   const player = await newPlayer('新人');
   const first = await stateFor(pool, at(0), player);
   assert.deepEqual([first.me.cash, first.me.tutorial], [500, 'new']);
-  const ranked = async () => (await boardFor(pool, season, player, 'profit')).rows.some((row) => row.me);
+  const ranked = async () => (await boardFor(pool, season, player, 'now')).rows.some((row) => row.me);
   assert.equal(await ranked(), false);
   const trip = firstTrip(first, first.ships[0], first.me.cash)!;
   await depart(pool, at(0), player, { ship: first.ships[0].id, to: trip.to, buy: [{ good: trip.good, qty: trip.qty }], maxCost: 500 });
@@ -169,7 +170,7 @@ test('everyone begins somewhere else, away from the pirates', async () => {
   // A week of its own, so that no other test's ships are counted.
   const { rows: [week] } = await pool.query<Season>("INSERT INTO seasons (starts_at, ends_at, galaxy, news, depth, luck_at) SELECT starts_at + interval '70 days', ends_at + interval '70 days', galaxy, news, depth, luck_at FROM seasons WHERE id = $1 RETURNING *", [season.id]);
   const turn: Turn = { ...at(1), season: week, random: seeded(8) };
-  const planets = week.galaxy.planets.filter(({ id }) => id !== piratesAt(week.news, turn.now.getTime())!.planet);
+  const planets = week.galaxy.planets.filter(({ id }) => !isStation(id) && id !== piratesAt(week.news, turn.now.getTime())!.planet);
   for (let i = 0; i < planets.length * 2; i++) {
     const { rows } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', '散开', 'done') RETURNING id, kind, name, look, tutorial");
     await transaction(pool, (client) => enterSeason(client, rows[0], turn));
@@ -316,6 +317,38 @@ test('money only changes hands: what a player pays or gets, the planet gets or p
   await step(34, planet, () => sell(pool, at(34), player, ship));
 });
 
+test('a rush order pays its price to whoever comes first, out of money set aside, and the rest goes to the market', async () => {
+  const { good, to } = route();
+  const [first, second] = [await newPlayer('先到', 5000), await newPlayer('后到', 5000)];
+  const [one, two] = [(await stateFor(pool, at(0), first)).ships[0].id, (await stateFor(pool, at(0), second)).ships[0].id];
+  const price = Math.round(GOODS[good].base * 20);
+  const { rows: [rush] } = await pool.query<{ id: number }>(
+    'INSERT INTO rushes (season_id, planet, good, price, boxes, boxes_left, posted_at, ends_at) VALUES ($1, $2, $3, $4, 3, 3, $5, $6) RETURNING id', [season.id, to, good, price, start, new Date(start.getTime() + 6 * HOUR)]);
+  const before = (await stateFor(pool, at(0), first)).rushes.find((each) => each.id === rush.id)!;
+  assert.deepEqual([before.left, before.price, before.planet], [3, price, to]);
+  await depart(pool, at(0), first, { ship: one, to, buy: [{ good, qty: 2 }] });
+  await depart(pool, at(0.05), second, { ship: two, to, buy: [{ good, qty: 2 }] });
+  const state = await stateFor(pool, at(5), first);
+  const market = () => pool.query<{ level: number }>('SELECT level FROM markets WHERE season_id = $1 AND planet = $2 AND good = $3', [season.id, to, good]).then(({ rows }) => rows[0].level);
+  const stock = await market();
+  await sell(pool, at(5), first, one);
+  assert.equal(await market(), stock, 'the boxes never reach the stock');
+  const paid = (await stateFor(pool, at(5), first)).me.cash - state.me.cash;
+  assert.ok(Math.abs(paid - 2 * price * (1 - taxOf(good))) <= 1, `${paid}`);
+  // One box left for the second: the other goes at the market price.
+  await sell(pool, at(5), second, two);
+  const after = await stateFor(pool, at(5), second);
+  assert.ok(!after.rushes.some((each) => each.id === rush.id), 'filled');
+  assert.deepEqual(after.ships[0].lastSale!.notes.filter((note) => note.kind === 'rush'), [{ kind: 'rush', good, qty: 1, price }]);
+  assert.ok(await market() !== stock);
+  // Whoever was on the way with the same good hears who got there first.
+  const late = await newPlayer('迟到', 5000);
+  await pool.query('UPDATE rushes SET posted_at = $2, filled_at = $3 WHERE id = $1', [rush.id, at(5).now, new Date(at(5.1).now.getTime() + 60_000)]);
+  const ship = (await stateFor(pool, at(5.1), late)).ships[0].id;
+  await depart(pool, at(5.1), late, { ship, to, buy: [{ good, qty: 2 }] });
+  assert.ok((await stateFor(pool, at(10), late)).ships[0].notes.some((note) => note.kind === 'missed' && note.who === '后到'));
+});
+
 test('weeks end on Sunday 14:00 UTC', () => {
   assert.equal(seasonEnd(new Date('2026-12-23T08:00:00Z')).toISOString(), '2026-12-27T14:00:00.000Z');
   assert.equal(seasonEnd(new Date('2026-12-27T14:00:01Z')).toISOString(), '2027-01-03T14:00:00.000Z');
@@ -326,19 +359,30 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   const player = await newPlayer('围观', 500);
   const ship = (await stateFor(pool, at(20), player)).ships[0].id;
   const { good, to } = route();
+  // The other tests' people were last here days ago, so bots take their places.
+  await pool.query("UPDATE players SET seen_at = $1 WHERE kind = 'human'", [new Date(start.getTime() - 48 * HOUR)]);
+  const aloft: State['traffic'] = [];
   for (let minute = 0; minute < 24 * 60; minute += 20) {
     const now = new Date(start.getTime() + 20 * HOUR + minute * 60_000);
     // A person's move in the middle of a tick must neither fail nor block it.
     const mine = minute === 40 ? depart(pool, { season, now, random }, player, { ship, to, buy: [{ good, qty: 3 }] }) : null;
     await Promise.all([tick(pool, now, random), mine]);
+    aloft.push(...(await trafficOf(pool, { season, now, random })));
   }
   const { rows } = await pool.query<{ actor: string; count: number }>('SELECT actor, count(*)::integer AS count FROM trades GROUP BY actor');
   const trades = Object.fromEntries(rows.map((row) => [row.actor, row.count]));
-  // Six bots with a ship each: at least four trips a day, bought and sold.
-  assert.ok(trades.bot > 48, JSON.stringify(trades));
+  // Twenty bots come two or three times a day each, and no more.
+  assert.ok(trades.bot > 60, JSON.stringify(trades));
+  const { rows: [busiest] } = await pool.query<{ trips: number }>("SELECT max(trips) AS trips FROM entries JOIN players ON players.id = player_id WHERE kind = 'bot'");
+  assert.ok(busiest.trips <= 5, `${busiest.trips} flights in a day`);
+  // Rush orders come every four hours and stay open for six.
+  const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number }>('SELECT planet, good, boxes FROM rushes WHERE posted_at >= $1', [new Date(start.getTime() + 20 * HOUR)]);
+  assert.ok(rushes.length >= 5 && rushes.length <= 6 && rushes.every((rush) => rush.boxes >= 2 && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
+  const { rows: [old] } = await pool.query<{ count: number }>('SELECT count(*)::integer AS count FROM rushes WHERE ends_at <= $1 AND boxes_left > 0 AND NOT refunded', [new Date(start.getTime() + 43 * HOUR)]);
+  assert.equal(old.count, 0, 'planets get back what nobody earned');
   const state = await stateFor(pool, at(44), player);
-  assert.ok(state.traffic.some((flight) => flight.as === 'bot'));
-  assert.ok(state.traffic.every((flight) => !('good' in flight)), 'cargo stays private');
+  assert.ok(aloft.some((flight) => flight.as === 'bot'));
+  assert.ok(aloft.every((flight) => !('good' in flight)), 'cargo stays private');
   // The pirates sell what they took and buy supplies, only ever where they are, and keep nothing back.
   assert.ok(trades.pirate > 2, JSON.stringify(trades));
   assert.ok(state.pirates!.strength >= 0.6 && state.pirates!.strength <= 1.5);
@@ -347,17 +391,23 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.ok((await pool.query('SELECT FROM loot')).rowCount! < 5, 'at most what was robbed in the last tick');
   assert.ok(state.news.some((item) => item.kind === 'pirates' && item.planet === state.pirates!.planet && item.endAt === season.ends_at.getTime()), 'in the news, but not for how long');
   assert.ok(Object.values(state.funds).every((funds) => funds > -1 && funds < 6), JSON.stringify(state.funds));
-  assert.ok(Object.values(state.flows).every((goods) => Object.values(goods).every((flow) => flow.make > 0.1 && flow.make < 6)));
+  assert.ok(Object.values(state.flows).every((goods) => Object.values(goods).every((flow) => flow.make > 0.03 && flow.make < 20)));
   for (const planet of Object.values(state.prices)) for (const price of Object.values(planet)) assert.ok(price > 1 && price < 5000);
   const past = await historyFor(pool, { season, now: new Date(start.getTime() + 43.8 * HOUR), random }, to);
   assert.ok(past.times.length > 60 && past.times.every((time, i) => !i || time > past.times[i - 1]), `${past.times.length} readings`);
   assert.ok(season.galaxy.goods.every((good) => past.prices[good].length === past.times.length && past.prices[good].every((price) => price > 1)));
   await refuses('bad_planet', historyFor(pool, at(44), 'nowhere'));
-  for (const by of ['profit', 'tax'] as const) {
-    const { rows } = await boardFor(pool, season, player, by);
+  assert.equal((await stateFor(pool, at(44), player)).lastSeason, null, 'the first season has none before it');
+  assert.deepEqual((await boardFor(pool, season, player, 'last')).rows, []);
+  {
+    const { rows } = await boardFor(pool, season, player, 'now');
     assert.ok(rows.some((row) => row.as === 'bot') && rows.some((row) => row.as === 'human' && row.me), 'bots and people share the board');
     assert.ok(rows.every((row, i) => !i || row.value <= rows[i - 1].value));
   }
+
+  const { planets } = (await currentSeason(pool, at(44).now))!.galaxy;
+  const wealth = planets.filter(({ id }) => !isStation(id)).map((planet) => planet.wealth!);
+  assert.ok(new Set(wealth).size > 2 && wealth.every((each) => each >= 0.6 && each <= 1.5), `${wealth}`);
 
   const later = season.ends_at;
   await refuses('season_over', sell(pool, { season, now: later, random }, player, ship));
@@ -366,4 +416,13 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.notEqual(next.id, season.id);
   const fresh = await stateFor(pool, { season: next, now: later, random }, player);
   assert.deepEqual([fresh.me.cash, fresh.me.profit, fresh.ships.length, fresh.ships[0].cargo], [500, 0, 1, null]);
+  // The week that ended stays to be seen: the same ranks as when it closed, and how each player did.
+  const { rows: final } = await boardFor(pool, season, player, 'now');
+  assert.deepEqual((await boardFor(pool, next, player, 'last')).rows, final);
+  const mine = final.find((row) => row.me)!;
+  assert.deepEqual([fresh.lastSeason!.season, fresh.lastSeason!.rank, fresh.lastSeason!.profit], [season.id, mine.rank, mine.value]);
+  assert.deepEqual(fresh.lastSeason!.top.map((row) => [row.rank, row.name, row.profit]), final.slice(0, 3).map((row) => [row.rank, row.name, row.value]));
+  assert.deepEqual((await boardFor(pool, next, player, 'now')).rows, [], 'nobody has flown yet');
+  const { rows: [late] } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', '新来', 'new') RETURNING id, kind, name, look, tutorial");
+  assert.equal((await stateFor(pool, { season: next, now: later, random }, late)).lastSeason, null, 'nothing to tell somebody who was not there');
 });

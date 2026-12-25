@@ -4,7 +4,7 @@
 //   GET  /api/health
 //   POST /api/join              → { token }   a new anonymous player
 //   GET  /api/state             → State (api-types.ts)
-//   GET  /api/board?by=profit|tax → Board
+//   GET  /api/board?season=now|last → Board
 //   GET  /api/history?planet=… → History
 //   POST /api/{depart,sell,auto,pirates,upgrade,tutorial,relief,name}  → State after the move
 //
@@ -124,7 +124,7 @@ async function answer(request: IncomingMessage): Promise<unknown> {
     return { season: await ensureSeason(pool, now, Math.random), now, random: Math.random };
   };
   const turn = await turnNow();
-  if (action === 'board') return boardFor(pool, turn.season, player, url.searchParams.get('by') === 'tax' ? 'tax' : 'profit');
+  if (action === 'board') return boardFor(pool, turn.season, player, url.searchParams.get('season') === 'last' ? 'last' : 'now');
   if (action === 'history') return historyFor(pool, turn, url.searchParams.get('planet'));
   if (isMove) await MOVES[action](turn, player, body);
   return stateFor(pool, await turnNow(), player);

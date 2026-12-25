@@ -1,5 +1,5 @@
 import type { State } from '../server/src/api-types.ts';
-import { planetOf, routePoint, type Planet } from '../server/src/rules.ts';
+import { isStation, planetOf, routePoint, type Planet } from '../server/src/rules.ts';
 import { PirateBurst, PlanetArt } from './art.tsx';
 import { nameOf, say } from './lang.ts';
 import { ShipArt } from './ship.tsx';
@@ -8,15 +8,15 @@ import { ShipArt } from './ship.tsx';
 const STARS = Array.from({ length: 34 }, (_, i) => ({ x: -90 + ((i * 0.754877) % 1) * 474, y: -120 + ((i * 0.56984) % 1) * 600, r: 0.7 + (i % 3) * 0.25 }));
 const LANES = ['#b48acb', '#3fb8a6', '#f2e05a'];
 /** Ships between two planets, either way: one, a few, a crowd. */
-const laneOf = (ships: number) => (ships >= 4 ? 2 : ships >= 2 ? 1 : 0);
+const laneOf = (ships: number) => (ships >= 3 ? 2 : ships >= 2 ? 1 : 0);
 
 function pathOf(a: Planet, b: Planet, done = 1): string {
   return `M${Array.from({ length: 25 }, (_, i) => routePoint(a, b, (i / 24) * done)).map(({ x, y }) => `${x.toFixed(1)} ${y.toFixed(1)}`).join('L')}`;
 }
 /** A label on a strip of paper. */
-function Strip({ x, y, text, pirate }: { x: number; y: number; text: string; pirate?: boolean }) {
+function Strip({ x, y, text, pirate, rush }: { x: number; y: number; text: string; pirate?: boolean; rush?: boolean }) {
   const width = [...text].reduce((sum, letter) => sum + (letter > '\u2e80' ? 11.5 : 5.8), 6);
-  return <g className={`strip ${pirate ? 'pirate' : ''}`}><rect x={x - width / 2} y={y - 11} width={width} height="15" /><text x={x} y={y} textAnchor="middle">{text}</text></g>;
+  return <g className={`strip ${pirate ? 'pirate' : ''} ${rush ? 'rush' : ''}`}><rect x={x - width / 2} y={y - 11} width={width} height="15" /><text x={x} y={y} textAnchor="middle">{text}</text></g>;
 }
 
 export function StarMap({ state, now, onPlanet }: { state: State; now: number; onPlanet: (id: string) => void }) {
@@ -30,7 +30,7 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
   const lanes = planets.flatMap((a, i) => planets.slice(i + 1).map((b) => ({ a, b, ships: aloft.filter(({ from, to }) => (from === a.id && to === b.id) || (from === b.id && to === a.id)).length })));
   const isMine = ({ a, b }: { a: Planet; b: Planet }) => !!mine.flight && [mine.flight.from, mine.flight.to].every((id) => id === a.id || id === b.id);
   const myLane = LANES[laneOf(lanes.find(isMine)?.ships ?? 0)];
-  const scaleOf = ({ size }: Planet) => (size > 1 ? 0.43 : size < 1 ? 0.23 : 0.32);
+  const scaleOf = ({ id, size }: Planet) => (isStation(id) ? 0.36 : 0.16 + 0.18 * Math.sqrt(size));
   const home = at(mine.planet);
   const spot = mine.flight ? routePoint(at(mine.flight.from), home, doneOf(mine.flight)) : { x: home.x, y: home.y - 40 * scaleOf(home) - 11, angle: 0 };
   return (
@@ -50,7 +50,8 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
             {pirates && <g transform={`scale(${scale * 1.45})`}><PirateBurst /></g>}
             <g transform={`scale(${scale})`}><PlanetArt id={planet.id} /></g>
             <text className="name" y={reach + 13} textAnchor="middle">{nameOf(planet.name)}</text>
-            {pirates && <Strip x={0} y={reach + 28} text={say('有海盗', 'Pirates')} pirate />}
+            {pirates && <Strip x={0} y={reach + 28} text={say('赏金猎人', 'Hunters')} pirate />}
+            {state.rushes.some((rush) => rush.planet === planet.id && rush.endAt > now) && <Strip x={0} y={-reach - 4} text={say('急单', 'Rush')} rush />}
             {event?.planet === planet.id && <path d="M-3.5-15H3.5L2-3H-2zM-2-1H2V3H-2z" transform={`translate(${-reach - 5} ${-reach * 0.5 + 6})`} fill="#f2e05a" />}
           </g>
         );

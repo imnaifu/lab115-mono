@@ -20,16 +20,17 @@ export const Inks = () => (
 const SHADE = <path d="M-20 34.64A40 40 0 0 0 34.64-20 50 50 0 0 1-20 34.64z" fill="url(#hatch)" />;
 /** Every planet is about 80 across, centred on 0, 0. */
 const PLANETS: Record<string, ReactNode> = {
-  bay: <><circle r="40" fill="#5b8be0" /><g clipPath="url(#globe)"><path d="M-42-20C-26-34-12-14 4-24S30-34 42-24V-14C28-22 18-8 2-12S-26-20-42-8z M-42 24C-28 14-16 28 0 22S26 12 42 20V28C26 22 16 34 0 32S-28 26-42 34z" fill="#efe5f3" /><path d="M-22 2L-8-4 2 4-4 12-18 12z M14 4L26 0 32 8 22 14z" fill="#2f9b8c" /></g>{SHADE}</>,
+  station: <><path d="M-4-42H4V42H-4z M-42-4H42V4H-42z" fill="#a991b5" /><circle r="29" fill="none" stroke="#efe5f3" strokeWidth="9" /><path d="M-29 0A29 29 0 0 0 29 0" fill="none" stroke="#a991b5" strokeWidth="9" /><circle r="13" fill="#f2e05a" /><path d="M-13 0A13 13 0 0 0 13 0z" fill="#d9a63f" /><path d="M-9-47H9V-37H-9z M-9 37H9V47H-9z M-47-9H-37V9H-47z M37-9H47V9H37z" fill="#5fe0c8" /></>,
+  bay: <><circle r="40" fill="#3f6fae" /><g clipPath="url(#globe)"><path d="M-42 14C-30 6-22 20-10 14S10 6 20 14 34 18 42 12V20C34 26 28 20 20 22S0 16-10 22-30 16-42 22z M-42 29C-26 22-16 34 0 29S28 24 42 30V36C26 32 14 40 0 36S-28 30-42 36z" fill="#9fc6e8" /><path d="M-42-42H42V-14C34-6 26-6 20-12 14-2 0-2-6-10-14-2-28-2-32-12-38-8-42-10-42-14z" fill="#efe5f3" /><path d="M8-16L-6 4H2L-4 20 14-2H6L14-16z" fill="#f2e05a" /></g>{SHADE}</>,
   forge: <><circle r="40" fill="#b6533f" /><g clipPath="url(#globe)"><path d="M-42-6L-26-14-14-2 0-12 10-30 6-42M-14-2L-18 16-2 24-6 42M-18 16L-42 24M0-12L16 0 42-8M16 0L14 20 32 34M-2 24L14 20" fill="none" stroke="#f2b04a" strokeWidth="6.5" strokeLinejoin="round" /></g>{SHADE}</>,
-  ring: <><g transform="rotate(-24)"><path d="M-66 0A66 18 0 0 1 66 0H58A58 13 0 0 0-58 0z" fill="#8b3558" /></g><circle r="32" fill="#e0688a" /><path d="M-29-13A32 32 0 0 1 14-29C6-18-14-20-29-13z" fill="#f6b7bd" /><path d="M-16 27.712A32 32 0 0 0 27.712-16 40 40 0 0 1-16 27.712z" fill="url(#hatch)" /><g transform="rotate(-24)"><path d="M-66 0A66 18 0 0 0 66 0H60A60 14 0 0 1-60 0z M-56 0A56 11 0 0 0 56 0H51A51 8 0 0 1-51 0z" fill="#efe5f3" /></g></>,
+  ring: <><circle r="40" fill="#6a5a9e" /><g clipPath="url(#globe)"><path d="M-42 42V-2H-32V-14H-22V6H-16V-26H-10V-34H-6V-26H0V0H6V-18H18V8H24V-8H34V4H42V42z" fill="#2a1033" /><path d="M-42 42V16H-28V8H-18V20H-6V10H8V22H16V14H30V20H42V42z" fill="#e0688a" /><path d="M-13-20H-9V-16H-13z M-13-11H-9V-7H-13z M-7-15H-3V-11H-7z M-29-9H-25V-5H-29z M9-12H13V-8H9z M9-3H13V1H9z M27-3H31V1H27z M-25 13H-21V17H-25z M-2 15H2V19H-2z M-36 21H-32V25H-36z M21 19H25V23H21z M8 27H12V31H8z M-14 26H-10V30H-14z" fill="#f2e05a" /></g>{SHADE}<path d="M-52-14C-30-30 26-34 52-18L50-15C24-29-28-26-50-11z" fill="#efe5f3" /></>,
   frost: <><circle r="40" fill="#d6ecea" /><g clipPath="url(#globe)"><path d="M-42-8L-26-22-14-6 2-24 16-4 28-16 42 0V8L26-4 16 10 2-10-14 10-26-8-42 6z M-42 26L-24 14-10 28 8 16 22 30 42 18V26L22 40 8 24-10 38-24 22-42 34z" fill="#3a9aa0" /></g>{SHADE}</>,
   vine: <><path d="M-38-14C-48-24-36-36-29-30-30-44-12-48-7-39 0-52 17-48 18-37 30-42 42-28 35-19A40 40 0 1 1-38-14z" fill="#2f9b8c" /><path d="M-30-14L-22-34-14-14z M-14-10L-3-36 8-10z M8-14L17-34 26-14z M-24 14L-16-4-8 14z M-4 18L6-4 16 18z" fill="#c9dc8a" />{SHADE}</>,
-  dune: <><path d="M-64 17C-44-8 44-26 64-17 52-28-58-6-64 17z" fill="#8c6a2c" /><circle r="40" fill="#e0b045" /><g clipPath="url(#globe)"><path d="M-42-27C-14-33 12-20 42-29V-24C12-14-14-28-42-21z M-42-13C-10-20 14-4 42-14V-11C14-1-10-17-42-10z M-42 14C-12 8 16 24 42 14V20C16 30-12 14-42 20z M-42 27C-12 22 12 36 42 27V42H-42z" fill="#a34b3c" /><ellipse cx="-12" cy="4" rx="9" ry="4.5" fill="#a34b3c" /><ellipse cx="-12" cy="4" rx="4.5" ry="2" fill="#e0b045" /></g>{SHADE}<path d="M-64 17C-66 28 52 6 64-17 68-2-46 40-64 17z" fill="#efe5f3" /><path d="M-58 21C-40 26 40 10 60-8 44 14-40 34-58 21z" fill="url(#hatch-light)" /></>,
-  rose: <><circle r="40" fill="#e0688a" /><path d="M-30-26L-12-10-20 8 0 20-6 39M-12-10L12-16 22-33M12-16L20 6 39 8M0 20L20 6" fill="none" stroke="#2a1033" strokeWidth="8" /></>,
-  moon: <><circle cx="-10" cy="6" r="34" fill="#efe5f3" /><g fill="#d6c7dd"><circle cx="-22" cy="-6" r="8" /><circle cx="2" cy="-12" r="4.5" /><circle cx="-8" cy="18" r="6" /><circle cx="-30" cy="16" r="4" /></g><circle cx="36" cy="-20" r="15" fill="#b9a2f0" /><path d="M0 38A34 34 0 0 0 22-6 40 40 0 0 1 0 38z" fill="#2a1033" /></>,
-  rust: <><path d="M-38-10L-24-32 4-40 30-28 40-6 36 22 12 40-20 36-40 14z" fill="#b6a7bb" /><path d="M4-40L30-28 40-6 36 22 12 40 16 14 6-10z" fill="url(#hatch)" /><circle cx="-16" cy="-12" r="9" fill="#2a1033" /><circle cx="-14" cy="-10" r="6.5" fill="#d9cddd" /><circle cx="-18" cy="16" r="6" fill="#2a1033" /><circle cx="-16.5" cy="17.5" r="4" fill="#d9cddd" /></>,
-  dusk: <><circle r="40" fill="#4b3a86" /><circle r="40" fill="url(#dots)" /><path d="M14-37.5A40 40 0 1 0 14 37.5 44 44 0 0 1 14-37.5z" fill="#b9a2f0" /><path d="M-6-39.5A40 40 0 0 0-6 39.5 50 50 0 0 1-6-39.5z" fill="#efe5f3" /></>,
+  dune: <><circle cx="-34" cy="-34" r="11" fill="#f2e05a" /><circle cx="-14" cy="-45" r="7" fill="#ff9a4a" /><circle r="40" fill="#2a1033" /><circle r="38" fill="#e0b045" /><g clipPath="url(#globe)"><path d="M-42-4C-26-18-10-14 4-4 14-12 30-14 42-6V8C26 0 14 2 4 10-10 2-26 0-42 10z" fill="#c47a3c" /><path d="M-42 24C-24 8-6 14 8 24 20 14 34 14 42 20V42H-42z" fill="#a34b3c" /></g>{SHADE}</>,
+  rose: <><circle r="40" fill="#e88fa6" /><g clipPath="url(#globe)"><path d="M-42 42V14C-34 6-24 8-20 14-12 4 4 4 8 14 16 6 30 8 32 16 38 12 42 14 42 18V42z" fill="#efe5f3" /><path d="M-42-26C-24-32-6-24 12-28S34-30 42-26V-21C30-24 22-20 8-22S-24-26-42-20z" fill="#f6c9d0" /></g>{SHADE}<path d="M-24 0H24L16 9H-16z M-3 9H3L1 26H-1z" fill="#2a1033" /><path d="M-18 0V-8H-12V-16H-6V-24H-2V-32H2V-24H6V-16H12V-8H18V0z" fill="#4b3a86" /><path d="M-9-11H-6V-7H-9z M-2-18H2V-13H-2z M6-11H9V-7H6z M-2-7H2V-3H-2z" fill="#f2e05a" /></>,
+  moon: <><path d="M0-46L12-30 30-34 30-16 46-4 34 10 36 30 16 30 0 44-16 30-36 30-34 10-46-4-30-16-30-34-12-30z" fill="#c2453f" /><path d="M0-38L26-22V16L0 34-26 16V-22z" fill="#d6cbdd" /><path d="M0-38L26-22V16L0 34z" fill="url(#hatch)" /><path d="M0-20L14-11V8L0 17-14 8V-11z" fill="#2a1033" /><path d="M0-12L7-7V4L0 9-7 4V-7z" fill="#e0688a" /><path d="M-26-22L-14-11M26-22L14-11M-26 16L-14 8M26 16L14 8" stroke="#2a1033" strokeWidth="3" /></>,
+  rust: <><circle r="40" fill="#8d6f63" /><g clipPath="url(#globe)"><path d="M-42 10C-20 2-4 14 14 8S34 6 42 10V42H-42z" fill="#5d4350" /></g>{SHADE}<path d="M-36 12L-6-34 6-28-14 18z" fill="#b6c3c4" /><path d="M-6-34L6-28-14 18-20 16z" fill="url(#hatch)" /><path d="M-24-2L-40-8-36 12z" fill="#e0688a" /><path d="M4 18L14-12 32-6 34 20z" fill="#d9cddd" /><circle cx="22" cy="-2" r="5" fill="#2a1033" /><path d="M-10 26L20 20 26 30-4 34z" fill="#f2b04a" /></>,
+  dusk: <><circle r="40" fill="#4b3a86" /><circle r="40" fill="url(#dots)" /><path d="M-30 24H30V30H-30z M-26 18H26V24H-26z M-22-8H22V-2H-22z M-26-8L0-28 26-8z" fill="#efe5f3" /><path d="M-20-2H-13V18H-20z M-7-2H-3V18H-7z M3-2H7V18H3z M13-2H20V18H13z" fill="#b9a2f0" /><path d="M0-20L5-14 0-9-5-14z" fill="#5fe0c8" /><path d="M-3 0H3V18H-3z" fill="#5fe0c8" /></>,
 };
 export const PlanetArt = ({ id }: { id: string }) => <>{PLANETS[id]}</>;
 export const PlanetIcon = ({ id, size }: { id: string; size: number }) => (
@@ -40,24 +41,38 @@ export const PirateBurst = () => <path d="M0-46L10-26 32-34 26-12 46 0 26 12 32 
 
 /** A shape in the good's own colour, and what is cut into it. */
 const GOODS_ART: Record<GoodId, [shape: string, cut: string]> = {
-  ice: ['M17 2L27 10 25 23 14 30 5 22 6 9z', 'M17 2L15 13 6 9z M15 13L27 10 25 23z'],
-  grain: ['M9 9C3 16 3 27 9 30H23C29 27 29 16 23 9z M9 2H23L20 8H12z', 'M15 27V15H17V27z M14.5 19C10 19 9 16 9 14 13 14 14.5 16 14.5 19z M17.5 19C22 19 23 16 23 14 19 14 17.5 16 17.5 19z M14.5 25C10 25 9 22 9 20 13 20 14.5 22 14.5 25z M17.5 25C22 25 23 22 23 20 19 20 17.5 22 17.5 25z'],
-  cloth: ['M3 7C3 4 29 4 29 7V20C29 23 27 24 25 24V28C20 25 12 25 3 28z', 'M3 11C12 8 20 8 29 11V14C20 11 12 11 3 14z M3 18C12 15 20 15 29 18V21C20 18 12 18 3 21z'],
+  rime: ['M12 3L22 2 29 12 27 25 17 30 6 27 2 15z', 'M12 3L15 13 2 15z M15 13L29 12 17 30z'],
+  algae: ['M14 31C15 22 8 20 8 13 8 8 11 6 10 1 16 5 15 11 14 14 17 10 17 6 22 3 21 9 25 11 23 17 21 22 18 24 18 31z M3 14C8 15 11 19 12 25 6 25 3 20 3 14z M29 17C24 18 21 21 20 26 26 27 29 22 29 17z', 'M15 31C16 23 14 19 15 15L17 15C17 20 18 24 17 31z'],
+  scrap: ['M13 1H19L20 5 24 7 28 5 31 10 28 13V18L31 21 28 27 24 25 20 27 19 31H13L12 27 8 25 4 27 1 21 4 18V13L1 10 4 5 8 7 12 5z', 'M10 16A6 6 0 1 0 22 16 6 6 0 1 0 10 16z'],
+  steel: ['M11 5H21L24 14H8z M4 17H13L15.5 27H1z M19 17H28L31 27H16.5z', 'M12.5 8H19.5L20 10H12z M5.5 20H11.5L12 22H5z M20.5 20H26.5L27 22H20z'],
+  gem: ['M16 1L23 10 20 31H12L9 10z M5 13L8 18 10 31H4L1 20z M27 13L31 20 28 31H22L24 18z', 'M16 1V31H20L23 10z'],
+  water: ['M12 2H20V6H24C27 6 28 8 28 11V26C28 29 26 30 24 30H8C6 30 4 29 4 26V11C4 8 5 6 8 6H12z', 'M16 10C21 16 22 18 22 21A6 6 0 0 1 10 21C10 18 11 16 16 10z'],
+  ration: ['M5 4H27V9L25 11V27L27 30H5L7 27V11L5 9z', 'M5 4H27V7H5z M11 14H21V17H11z M11 20H21V23H11z'],
+  gel: ['M10 2H22V7H20V11L26 23C27 27 25 30 22 30H10C7 30 5 27 6 23L12 11V7H10z', 'M10 19H22L24.5 24C25 27 24 28 22 28H10C8 28 7 27 7.5 24z'],
+  armour: ['M5 3H27V17C27 24 22 28 16 31 10 28 5 24 5 17z', 'M16 3H27V17C27 24 22 28 16 31z M8 6H11V9H8z'],
+  blaster: ['M2 9H22V7H26V9H31V14H26V17H19L17 21H14L12 30H4L7 17H2z', 'M5 11H20V13H5z M19 15H16L14 19H16.5z'],
+  sword: ['M25 1L30 6 15 22 10 17z M7 16L16 25 13 28 11 26 5 31 1 27 6 21 4 19z', 'M27 3L30 6 15 22 12.5 19.5z'],
+  droid: ['M15 1H17V5H24C27 5 28 7 28 9V20C28 23 26 24 24 24H20V27H25V31H7V27H12V24H8C6 24 4 23 4 20V9C4 7 5 5 8 5H15z M0 11H3V18H0z M29 11H32V18H29z', 'M8 10H14V15H8z M18 10H24V15H18z M10 18H22V20H10z'],
+  ice: ['M12 2H20V6H24C27 6 28 8 28 11V26C28 29 26 30 24 30H8C6 30 4 29 4 26V11C4 8 5 6 8 6H12z', 'M16 10C21 16 22 18 22 21A6 6 0 0 1 10 21C10 18 11 16 16 10z'],
+  grain: ['M5 4H27V9L25 11V27L27 30H5L7 27V11L5 9z', 'M5 4H27V7H5z M11 14H21V17H11z M11 20H21V23H11z'],
+  cloth: ['M16 1C22 1 24 6 23 10L29 28C24 31 20 29 16 31 12 29 8 31 3 28L9 10C8 6 10 1 16 1z', 'M16 5C19 5 20 8 19.5 11L16 14 12.5 11C12 8 13 5 16 5z M15 15H17V30H15z'],
   med: ['M10 2H22V7H20V11L26 23C27 27 25 30 22 30H10C7 30 5 27 6 23L12 11V7H10z', 'M10 19H22L24.5 24C25 27 24 28 22 28H10C8 28 7 27 7.5 24z'],
-  polymer: ['M16 1L24 5.5V14L16 18.5 8 14V5.5z M7 15.5L14.5 19.7V27L7 31 0 27V19.5z M25 15.5L32 19.5V27L25 31 17.5 27V19.7z', 'M16 6L20 8.3V12L16 14.3 12 12V8.3z'],
-  iron: ['M9 5L20 3 29 12 27 24 16 29 5 24 3 13z', 'M9 5L14 14 3 13z M14 14L27 24 16 29z M20 3L29 12 20 11z'],
+  polymer: ['M9 2L13 6H19L23 2 26 7 23 11 25 16 31 20 28 25 23 23 20 28 16 31 12 28 9 23 4 25 1 20 7 16 9 11 6 7z', 'M15 9H17V26H15z'],
+  iron: ['M5 3H27V17C27 24 22 28 16 31 10 28 5 24 5 17z', 'M16 3H27V17C27 24 22 28 16 31z M8 6H11V9H8z'],
   fuel: ['M12 2H20V6H23C26 6 27 8 27 10V26C27 29 25 30 23 30H9C7 30 5 29 5 26V10C5 8 6 6 9 6H12z', 'M16 11C21 17 21 19 21 21A5 5 0 0 1 11 21C11 19 11 17 16 11z'],
   conductor: ['M3 5H29V9H3z M3 23H29V27H3z M6 9H26V23H6z', 'M6 11H26V13.5H6z M6 15H26V17.5H6z M6 19H26V21.5H6z'],
   battery: ['M11 1H21V5H11z M7 5H25V31H7z', 'M18 8L10 19H15L13 28 22 16H17z'],
   part: ['M13 1H19L20 5 24 7 28 5 31 10 28 13V18L31 21 28 27 24 25 20 27 19 31H13L12 27 8 25 4 27 1 21 4 18V13L1 10 4 5 8 7 12 5z', 'M10 16A6 6 0 1 0 22 16 6 6 0 1 0 10 16z'],
-  chip: ['M7 7H25V25H7z M10 2H13V6H10z M19 2H22V6H19z M10 26H13V30H10z M19 26H22V30H19z M2 10H6V13H2z M2 19H6V22H2z M26 10H30V13H26z M26 19H30V22H26z', 'M12 12H20V20H12z'],
-  drone: ['M1 6H13V9H9V12H23V9H19V6H31V9H26V12L28 15V22L23 26H9L4 22V15L6 12V9H1z M8 27H12L10 31H6z M20 27H24L26 31H22z', 'M11.5 19A4.5 4.5 0 1 0 20.5 19 4.5 4.5 0 1 0 11.5 19z'],
+  chip: ['M16 2C22 2 27 5 27 11 30 13 30 19 27 21 27 26 22 28 19 27V31H13V27C10 28 5 26 5 21 2 19 2 13 5 11 5 5 10 2 16 2z', 'M15 6H17V11H22V13H17V17H23V19H17V24H15V19H9V17H15V13H10V11H15z'],
+  drone: ['M15 1H17V5H24C27 5 28 7 28 9V20C28 23 26 24 24 24H20V27H25V31H7V27H12V24H8C6 24 4 23 4 20V9C4 7 5 5 8 5H15z M0 11H3V18H0z M29 11H32V18H29z', 'M8 10H14V15H8z M18 10H24V15H18z M10 18H22V20H10z'],
   spice: ['M2 17H30C30 25 25 30 20 30H12C7 30 2 25 2 17z M5 15C8 10 12 5 16 3 20 5 24 10 27 15z', 'M12 11H14.5V13.5H12z M17 8H19.5V10.5H17z M18 12H20.5V14.5H18z M4 20H28L27 22.5H5z'],
   wine: ['M13 1H19V9C23 11 24 14 24 18V31H8V18C8 14 9 11 13 9z', 'M8 18H24V26H8z'],
-  crystal: ['M16 1L23 12 16 31 9 12z M5 13L8 17 5 26 2 17z M27 13L30 17 27 26 24 17z', 'M16 1V31L9 12z'],
+  crystal: ['M25 1L30 6 15 22 10 17z M7 16L16 25 13 28 11 26 5 31 1 27 6 21 4 19z', 'M27 3L30 6 15 22 12.5 19.5z'],
   relic: ['M7 2H25V6H22C27 10 28 14 28 18 28 24 24 28 21 28V31H11V28C8 28 4 24 4 18 4 14 5 10 10 6H7z', 'M16 11L23 18 16 25 9 18z'],
 };
 export const GOOD_COLORS: Record<GoodId, string> = {
+  rime: '#cfeef2', algae: '#7ed3a2', scrap: '#de8069', steel: '#b9aca4', gem: '#e08af0', water: '#5fa8e6', ration: '#c3d96b', gel: '#f08ba0',
+  armour: '#c08a63', blaster: '#5fc7b5', sword: '#a995f5', droid: '#e9e2cf',
   ice: '#a9e3e6', grain: '#e6c66b', cloth: '#cf9fdc', med: '#f08ba0', polymer: '#a3d468', iron: '#b9aca4', fuel: '#e9e2cf', conductor: '#de8069',
   battery: '#5fc7b5', part: '#96aab5', chip: '#7ed3a2', drone: '#7fb0f0', spice: '#f2a04a', wine: '#d06fa8', crystal: '#a995f5', relic: '#d9b44a',
 };

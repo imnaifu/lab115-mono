@@ -6,7 +6,7 @@ import { Inks, TabIcon, type Tab } from './art.tsx';
 import { Guide, useFirstTrip } from './guide.tsx';
 import { say, useLang } from './lang.ts';
 import { play } from './sound.ts';
-import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, wantedAt, type Order, type Run, type Screen } from './screens.tsx';
+import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, wantedAt, SeasonOver, type Order, type Run, type Screen } from './screens.tsx';
 
 const HOUR = 3_600_000;
 const POLL_MS = 60_000; // the server's world moves once a minute
@@ -106,7 +106,7 @@ export function App() {
     heard.current = newest;
   }, [newest]);
 
-  // A new week or a landing elsewhere can pull the ground from under an open screen.
+  // A new season or a landing elsewhere can pull the ground from under an open screen.
   const ship = state?.ships[0];
   useEffect(() => {
     if (!ship) return;
@@ -159,7 +159,7 @@ export function App() {
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
       {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
       {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onJump={(body) => void jump('depart', body)} />}
-      {screen === 'reveal' && ship.cargo && <Reveal {...{ state, ship, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
+      {screen === 'reveal' && ship.cargo && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
       {screen === 'rank' && <Rank {...{ state, now, asked }} />}
       {screen === 'me' && <Me {...{ state, busy, run, now }} />}
       {error && <button className="toast" role="alert" onClick={() => setError('')}>{error}</button>}
@@ -172,6 +172,7 @@ export function App() {
       )}
       {scanning && <div className="scan" role="status" aria-label={say('正在刷新', 'Refreshing')} />}
       {warping && <Warp />}
+      <SeasonOver state={state} />
     </main>
   );
 }
