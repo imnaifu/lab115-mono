@@ -39,9 +39,9 @@ export type Part = 'hold' | 'engine' | 'weapon';
 export const PARTS: Part[] = ['hold', 'engine', 'weapon'];
 /** What each level costs: the same on every planet, all week. */
 export const UPGRADE_COST: Record<Part, number[]> = {
-  hold: [300, 1200, 4000],
+  hold: [300, 1200, 7000],
   engine: [400, 1500, 4500],
-  weapon: [250, 900, 3000],
+  weapon: [200, 500, 900],
 };
 export const LEVELS = HOLDS.length - 1;
 /** The newcomer's guide suggests the shortest trip that should earn at least this much, on the real market. */
