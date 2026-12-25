@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import { currentSeason, marketsOf,
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, readSummary, Refused, sell, setAutoSell, settle, stateFor, takeRelief, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, dangerOf, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
+import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
 import { ensureSeason, runPlanets, seasonEnd, tick } from '../src/world.ts';
 
@@ -240,7 +240,7 @@ test('an engine shortens the flight; weapons save cargo from pirates', async () 
   const hours = travelHours(home, far);
   const hour = 5;
   const { pirates } = await stateFor(pool, at(hour), await newPlayer('探路', 0));
-  const risk = pirateRisk(hours, dangerOf(season.galaxy, pirates, home, far));
+  const risk = pirateRisk(from, far.id, pirates);
   // Armed or not, the same throw of the dice meets pirates.
   for (const [weapon, dice, expected] of [
     [0, risk - 0.001, 16], [3, risk - 0.001, 19],
@@ -390,9 +390,13 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.ok(trades.bot > 60, JSON.stringify(trades));
   const { rows: [busiest] } = await pool.query<{ trips: number }>("SELECT max(trips) AS trips FROM entries JOIN players ON players.id = player_id WHERE kind = 'bot'");
   assert.ok(busiest.trips <= 5, `${busiest.trips} flights in a day`);
-  // Rush orders come every four hours and stay open for six.
-  const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number }>('SELECT planet, good, boxes FROM rushes WHERE posted_at >= $1', [new Date(start.getTime() + 20 * HOUR)]);
-  assert.ok(rushes.length >= 5 && rushes.length <= 6 && rushes.every((rush) => rush.boxes >= 2 && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
+  // Rush orders come every hour and stay open for four; never two on one planet.
+  const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number; from: Date; till: Date }>('SELECT planet, good, boxes, posted_at AS "from", coalesce(filled_at, ends_at) AS till FROM rushes WHERE posted_at >= $1', [new Date(start.getTime() + 20 * HOUR)]);
+  assert.ok(rushes.length >= 18 && rushes.length <= 24 && rushes.every((rush) => rush.boxes >= 2 && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
+  for (const { from } of rushes) {
+    const open = rushes.filter((rush) => rush.from <= from && rush.till > from).map((rush) => rush.planet);
+    assert.ok(open.length <= 4 && new Set(open).size === open.length, open.join());
+  }
   const { rows: [old] } = await pool.query<{ count: number }>('SELECT count(*)::integer AS count FROM rushes WHERE ends_at <= $1 AND boxes_left > 0 AND NOT refunded', [new Date(start.getTime() + 43 * HOUR)]);
   assert.equal(old.count, 0, 'planets get back what nobody earned');
   const state = await stateFor(pool, at(44), player);
@@ -400,7 +404,6 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.ok(aloft.every((flight) => !('good' in flight)), 'cargo stays private');
   // The pirates sell what they took and buy supplies, only ever where they are, and keep nothing back.
   assert.ok(trades.pirate > 2, JSON.stringify(trades));
-  assert.ok(state.pirates!.strength >= 0.6 && state.pirates!.strength <= 1.5);
   const { rows: raids } = await pool.query<{ planet: string; at: Date }>("SELECT planet, at FROM trades WHERE actor = 'pirate'");
   assert.ok(raids.every((raid) => piratesAt(season.news, raid.at.getTime())!.planet === raid.planet));
   assert.ok((await pool.query('SELECT FROM loot')).rowCount! < 5, 'at most what was robbed in the last tick');

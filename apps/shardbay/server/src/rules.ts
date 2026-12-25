@@ -201,8 +201,8 @@ export function saleOf(good: GoodId, price: number, qty: number, depth: number, 
  * used at once and never reach the stock, so they don't push the market price down.
  */
 export type Rush = { id: number; planet: PlanetId; good: GoodId; price: number; left: number; endAt: number };
-/** One every `every` hours, around the clock, open for `lasts`. `premium` is on top of the planet's price when posted; `worth` is what it pays in all. */
-export const RUSH = { every: 4, lasts: 6, premium: 0.4, worth: [450, 900], mostSlots: 40, leastBoxes: 2 };
+/** One every `every` hours, around the clock, open for `lasts`: up to four at once, on different planets. `premium` is on top of the planet's price when posted; `worth` is what it pays in all. */
+export const RUSH = { every: 1, lasts: 4, premium: 0.4, worth: [450, 900], mostSlots: 40, leastBoxes: 2 };
 /** Boxes that go to the rush order, at its price; the rest goes to the market. */
 export function saleWithRush(good: GoodId, price: number, qty: number, depth: number, funds: number, rush?: Rush, fee = 0): Sale & { rushed: number; rest: Sale } {
   const rushed = rush && rush.price > price ? Math.min(qty, rush.left) : 0;
@@ -252,28 +252,23 @@ export const slotsOf = (items: { good: GoodId; qty: number }[]) => items.reduce(
 
 /** What can go wrong on the way: pirates, at most once per trip. It settles itself, so being offline is no loss. */
 export const TROUBLE = {
-  base: 0.01, perHour: 0.03, // for an ordinary route
-  pirateMost: 0.35,
+  near: 3,
   robbed: 0.2,
 };
 /**
- * One band of pirates roams from planet to planet, staying `stays` hours at each, and the news says where.
- * Routes that touch their planet are `worst` times as dangerous as an ordinary one; that falls off to
- * `safest` with a route's distance from it, in map units.
- * They trade too: whatever they take is sold at the planet they are at, like anyone's goods only untaxed,
- * and the money buys supplies there, which get used up. A band that robs much is well supplied and more
- * dangerous; one that finds nothing weakens. `supplies` is measured in `perDepth` credits per box of
- * depth; at `start` they are of plain strength.
+ * One band of pirates, moving from planet to planet. Whatever they take is sold at the planet they are at,
+ * like anyone's goods only untaxed, and the money buys supplies there, which get used up.
  */
-export const PIRATES = {
-  stays: [10, 14] as [number, number], reach: 38, safest: 0.5, worst: 3,
-  perDepth: 6, start: 0.8, halfLifeH: 12, least: 0.6, most: 1.5, buys: ['ration', 'gel', 'blaster'] as GoodId[],
+export const PIRATES = { stays: [10, 14] as [number, number], buys: ['ration', 'gel', 'blaster'] as GoodId[] };
+/** How lawless the space around each planet is. The two ends of a route added up are its risk, so every pair has its own, for good. */
+export const LAWLESS: Record<PlanetId, number> = {
+  moon: 0.01, ring: 0.01, station: 0.01, // garrison, capital, and a station that guards its trade
+  dusk: 0.02, frost: 0.02, bay: 0.03, vine: 0.03, forge: 0.03,
+  rose: 0.04, dune: 0.05, rust: 0.06, // gamblers, smugglers, and wrecks to hide in
 };
-export const suppliesAfter = (supplies: number, from: number, to: number) => supplies * 0.5 ** (Math.max(0, to - from) / HOUR_MS / PIRATES.halfLifeH);
-export const strengthOf = (supplies: number) => PIRATES.least + (PIRATES.most - PIRATES.least) * (supplies / (supplies + 1));
-/** `danger` is the route's own (dangerOf). Weapons don't keep pirates away, they save cargo (robbedShare). */
-export const pirateRisk = (hours: number, danger: number) =>
-  Math.min(TROUBLE.pirateMost, (TROUBLE.base + TROUBLE.perHour * hours) * danger);
+/** The chance of meeting pirates between two planets, however long the flight; `TROUBLE.near` times that to the planet they are at. */
+export const pirateRisk = (from: PlanetId, to: PlanetId, pirates: Pirates | null) =>
+  (LAWLESS[from] + LAWLESS[to]) * (pirates?.planet === to ? TROUBLE.near : 1);
 /** The share of the cargo pirates get away with. */
 export const robbedShare = (weapon: number) => TROUBLE.robbed * WEAPON_LOSS[weapon];
 /** Boxes lost of each item when `share` of the load goes: spread evenly, but never the last box of a kind. */
@@ -360,12 +355,12 @@ export function wealthAfter(wealth: number, brought: number, average: number, ho
 export const wealthName = (wealth: number) => (wealth >= WEALTH.rich ? 'rich' : wealth <= WEALTH.poor ? 'poor' : 'steady');
 export type Spot = { x: number; y: number };
 /** Where the band is, since when, how strong (1 is plain), and how many boxes of loot it has sold there. */
-export type Pirates = { planet: PlanetId; since: number; strength: number; sold: number };
+export type Pirates = { planet: PlanetId; since: number; sold: number };
 export type Galaxy = { planets: Planet[]; /** This week's goods; the rest don't trade. */ goods: GoodId[]; /** One end of the shortest route; never small. */ start: PlanetId; /** The usual price against the base price. */ coef: Record<PlanetId, Record<GoodId, number>>; markets: Markets };
 /** The goods each planet trades, both ways, cheapest for it first. It keeps the rest to itself. */
 export type Markets = Record<PlanetId, GoodId[]>;
 /** `known`: how many of them it is known to make, and how many to need. */
-export const MARKET = { goods: 7, known: 2, /** And the station. */ leastPlanets: 2, /** Every planet has a good, affordable from the first day, that usually fetches this many times its price somewhere. */ worthwhile: 1.35 };
+export const MARKET = { goods: 8, known: 2, /** And the station. */ leastPlanets: 2, /** Every planet has a good, affordable from the first day, that usually fetches this many times its price somewhere. */ worthwhile: 1.35 };
 export const goodsAt = ({ markets }: { markets: Markets }, planet: PlanetId) => markets[planet];
 
 /**
@@ -462,14 +457,6 @@ export function routePoint(from: Spot, to: Spot, done: number): Spot & { angle: 
 }
 /** Where the pirates are. */
 export const piratesAt = (news: News[], at: number) => news.find((item) => item.kind === 'pirates' && item.startAt <= at && at < item.endAt);
-/** How many times the ordinary pirate risk a route carries, from how close it passes to the pirates. */
-export function dangerOf(galaxy: { planets: Planet[] }, pirates: Pirates | null, from: Spot, to: Spot): number {
-  const { safest, worst, reach } = PIRATES;
-  return pirates ? safest + (worst * pirates.strength - safest) * Math.exp(-((distanceTo(planetOf(galaxy, pirates.planet), from, to) / reach) ** 2)) : safest;
-}
-function distanceTo(spot: Spot, from: Spot, to: Spot): number {
-  return Math.min(...Array.from({ length: 25 }, (_, i) => { const { x, y } = routePoint(from, to, i / 24); return Math.hypot(spot.x - x, spot.y - y); }));
-}
 export const flightHours = (a: Planet, b: Planet, engine: number) => travelHours(a, b) * ENGINE_TIME[engine];
 export function planetOf(galaxy: { planets: Planet[] }, id: PlanetId): Planet {
   const planet = galaxy.planets.find((candidate) => candidate.id === id);
@@ -582,7 +569,7 @@ export function firstTrip(
   const bill = flightCost({ hold, engine });
   const trips = season.planets.filter((there) => there !== here).flatMap((there) => {
     const hours = flightHours(here, there, engine);
-    const lost = pirateRisk(hours, dangerOf(season, pirates, here, there)) * robbedShare(weapon);
+    const lost = pirateRisk(planet, there.id, pirates) * robbedShare(weapon);
     return goodsAt(season, planet).filter((good) => goodsAt(season, there.id).includes(good)).flatMap((good): Trip[] => {
       const from = depthAt(season.depth, season, planet);
       const qty = maxQty(good, prices[planet][good], cash - bill, HOLDS[hold], from);

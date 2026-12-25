@@ -191,6 +191,10 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE players ADD COLUMN summary_read integer NOT NULL DEFAULT 0;
   `,
+  // Pirates are no longer stronger or weaker by what they have robbed.
+  `
+  ALTER TABLE pirates DROP COLUMN supplies, DROP COLUMN supplies_at;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

@@ -8,8 +8,8 @@ import {
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
-  saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, wealthMake,
+  costOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
+  saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, stockOf, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -57,7 +57,7 @@ export async function ensureSeason(pool: Pool, now: Date, random: Random): Promi
       }
     }
     for (const planet of galaxy.planets) await client.query('INSERT INTO planets (season_id, planet, funds_at) VALUES ($1, $2, $3)', [rows[0].id, planet.id, now]);
-    await client.query('INSERT INTO pirates (season_id, supplies, supplies_at) VALUES ($1, $2, $3)', [rows[0].id, PIRATES.start, now]);
+    await client.query('INSERT INTO pirates (season_id) VALUES ($1)', [rows[0].id]);
     return rows[0];
   });
 }
@@ -68,7 +68,7 @@ async function runPirates(pool: Pool, turn: Turn): Promise<void> {
   const stop = piratesAt(season.news, now.getTime());
   if (!stop) return;
   await transaction(pool, async (client) => {
-    const { rows: [band] } = await client.query<{ cash: number; supplies: number; supplies_at: Date }>('SELECT cash, supplies, supplies_at FROM pirates WHERE season_id = $1 FOR UPDATE', [season.id]);
+    const { rows: [band] } = await client.query<{ cash: number }>('SELECT cash FROM pirates WHERE season_id = $1 FOR UPDATE', [season.id]);
     // Emptied and counted in one go: a robbery meanwhile waits for the next tick.
     const { rows: items } = await client.query<{ good: GoodId; qty: number }>(
       'WITH taken AS (DELETE FROM loot WHERE season_id = $1 RETURNING good, qty) SELECT good, sum(qty)::integer AS qty FROM taken GROUP BY good ORDER BY good', [season.id]);
@@ -103,8 +103,7 @@ async function runPirates(pool: Pool, turn: Turn): Promise<void> {
       spent += cost;
     }
     await setFunds(client, turn, to, funds + spent / purseOf(depth));
-    await client.query('UPDATE pirates SET cash = $2, supplies = $3, supplies_at = $4 WHERE season_id = $1',
-      [season.id, cash - spent, suppliesAfter(band.supplies, band.supplies_at.getTime(), now.getTime()) + spent / (PIRATES.perDepth * season.depth), now]);
+    await client.query('UPDATE pirates SET cash = $2 WHERE season_id = $1', [season.id, cash - spent]);
   });
 }
 
@@ -248,7 +247,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
         const hope = style === 'careful' ? 1 / (1 + inbound[planet.id]) : style === 'greedy' ? 1 : 0;
         return { good, qty, cost, gain: rush ? sells() + hope * (sells(rush) - sells()) : sells() };
       };
-      const risk = style === 'careful' ? robbedShare(ship.weapon) * pirateRisk(hours, dangerOf(season.galaxy, pirates, here, planet)) : 0;
+      const risk = style === 'careful' ? robbedShare(ship.weapon) * pirateRisk(ship.planet, planet.id, pirates) : 0;
       const score = (gain: number, cost: number) => (gain - risk * (cost + gain)) / Math.max(hours, hoursBetweenVisits);
       const full = cash < 1 ? [] : goodsAt(season.galaxy, ship.planet).filter((good) => goodsAt(season.galaxy, planet.id).includes(good)).map((good) => load(good, HOLDS[ship.hold], cash)).filter((each) => each.qty);
       if (style === 'reckless') {

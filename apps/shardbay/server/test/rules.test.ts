@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, strengthOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, NEWS, outputNews, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, dangerOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, NEWS, outputNews, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -11,8 +11,8 @@ test('every galaxy fits the rules', () => {
     assert.equal(galaxy.planets.filter(({ id }) => isStation(id)).length, 1);
     for (const { id, x, y } of galaxy.planets) assert.deepEqual({ x, y }, isStation(id) ? { x: STATION.x, y: STATION.y } : PLANET_SPOTS[id], 'always in the same place');
     assert.deepEqual(galaxy.goods, GOOD_IDS);
-    // Seven goods to a planet and all of them at the station, each in three places at least.
-    assert.ok(Object.entries(galaxy.markets).every(([id, list]) => list.length === (isStation(id) ? GOOD_IDS.length : 7)));
+    // Eight goods to a planet and all of them at the station, each in three places at least.
+    assert.ok(Object.entries(galaxy.markets).every(([id, list]) => list.length === (isStation(id) ? GOOD_IDS.length : 8)));
     for (const good of GOOD_IDS) assert.ok(Object.values(galaxy.markets).filter((list) => list.includes(good)).length >= 3, good);
     const hours = galaxy.planets.flatMap((a) => galaxy.planets.filter((b) => b !== a).map((b) => travelHours(a, b)));
     assert.ok(Math.min(...hours) >= ROUTES.shortest && Math.max(...hours) <= ROUTES.longest, `${Math.min(...hours)} to ${Math.max(...hours)}`);
@@ -180,7 +180,7 @@ test('losses are spread over a mixed hold and never take the last box of a kind'
   assert.equal(boxesLost([{ qty: 1 }, { qty: 1 }], 0.5), 0);
 });
 
-test('one band of pirates roams, and routes that touch its planet are the dangerous ones', () => {
+test('one band of pirates roams, and flying to its planet is three times the risk', () => {
   const hour = 3_600_000;
   for (let seed = 1; seed <= 100; seed++) {
     const galaxy = createGalaxy(seeded(seed));
@@ -189,13 +189,14 @@ test('one band of pirates roams, and routes that touch its planet are the danger
     assert.ok(stops.length >= 12 && stops.length <= 17, `${stops.length}`);
     stops.forEach((stop, i) => assert.ok(stop.startAt === (stops[i - 1]?.endAt ?? 0) && stop.planet !== stops[i - 1]?.planet));
     assert.equal(stops.at(-1)!.endAt, 168 * hour);
+    // Every pair has its own risk, the same both ways; flying to where the pirates are is three times that.
     const { planet } = piratesAt(news, 20 * hour)!;
-    const [first, ...others] = galaxy.planets.filter((each) => each.id !== planet);
-    const danger = (from: string, to: string) => dangerOf(galaxy, { planet, since: 0, strength: 1, sold: 0 }, planetOf(galaxy, from), planetOf(galaxy, to));
-    assert.ok(Math.abs(danger(planet, first.id) - 3) < 1e-9 && Math.abs(danger(first.id, planet) - 3) < 1e-9);
-    assert.ok(Math.min(...[first, ...others].flatMap((from) => others.filter((to) => to !== from).map((to) => danger(from.id, to.id)))) < 1);
+    for (const { id: from } of galaxy.planets) for (const { id: to } of galaxy.planets.filter((each) => each.id !== from)) {
+      const usual = pirateRisk(from, to, null);
+      assert.ok(usual >= 0.02 - 1e-9 && usual <= 0.11 + 1e-9 && usual === pirateRisk(to, from, null), `${from} ${to} ${usual}`);
+      assert.equal(pirateRisk(from, to, { planet, since: 0, sold: 0 }), to === planet ? usual * 3 : usual);
+    }
   }
-  assert.equal(pirateRisk(8, 3), 0.35);
 });
 
 test('a poor planet pays less, never nothing, and splitting a sale changes nothing', () => {
@@ -219,7 +220,6 @@ test('every upgrade costs more than the last, and the flight is part of what car
   const loaded = withFlight([{ good: 'rime', qty: 7, cost: 100 }, { good: 'blaster', qty: 3, cost: 500 }, { good: 'sword', qty: 1, cost: 300 }], 41);
   assert.equal(loaded.reduce((sum, { cost }) => sum + cost, 0), 941);
   for (const costs of Object.values(UPGRADE_COST)) assert.ok(costs.length === HOLDS.length - 1 && costs.every((cost, i) => !i || cost > costs[i - 1]));
-  assert.ok(strengthOf(0) === 0.6 && Math.abs(strengthOf(0.8) - 1) < 1e-9 && strengthOf(1e6) <= 1.5);
 });
 
 test('a home of a good makes far more of it, and a full load moves an ordinary market a little', () => {
@@ -263,7 +263,7 @@ test('goods come from one or two places and get dearer with the distance from th
   assert.ok(ends / count > 2 * (neighbours / count), `${ends / count} ${neighbours / count}`);
 });
 
-test('every planet trades seven goods, two it makes and two it needs among them, and no cargo is without a buyer', () => {
+test('every planet trades eight goods, two it makes and two it needs among them, and no cargo is without a buyer', () => {
   const gaps: number[] = [];
   for (let seed = 1; seed <= 200; seed++) {
     const galaxy = createGalaxy(seeded(seed));
@@ -272,7 +272,7 @@ test('every planet trades seven goods, two it makes and two it needs among them,
     assert.deepEqual(markets.station, goods, 'the station trades everything');
     for (const { id } of planets.filter((planet) => !isStation(planet.id))) {
       const byPrice = [...goods].sort((a, b) => coef[id][a] - coef[id][b]);
-      assert.equal(new Set(markets[id]).size, 7);
+      assert.equal(new Set(markets[id]).size, 8);
       assert.deepEqual([markets[id].slice(0, 2), markets[id].slice(-2)], [byPrice.slice(0, 2), byPrice.slice(-2)]);
       const { makes, lacks } = knownFor(galaxy, id);
       assert.ok(makes.every((good) => coef[id][good] < 1) && lacks.every((good) => coef[id][good] > 1));

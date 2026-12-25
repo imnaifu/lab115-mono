@@ -3,10 +3,13 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, HOLDS, INPUT_EFFECT, INPUT_WORTH, LUXURY_SIGMA, MOST_LUCK, MOST_OF_STOCK, MOST_WORK, NEWS,
-  FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, PIRATES, purseOf, perMinute, pirateRisk, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, MARKET,
+  FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, pirateRisk, PIRATES, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, MARKET,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOT_VISITS, TRADERS } from '../src/world.ts';
 
+/** From the safest to the roughest. */
+const LANE_ENDS = Object.keys(LAWLESS).sort((a, b) => LAWLESS[a] - LAWLESS[b]);
+const laneName = (id: string) => PLANET_NAMES[id] ?? STATION.name;
 export const MARKDOWN = new URL('../../design/基础数值.md', import.meta.url);
 export const PLAN = new URL('../../design/第一版方案.html', import.meta.url);
 
@@ -100,12 +103,13 @@ const sections: Section[] = [
   },
   {
     title: '路上遭遇：一趟最多一件', head: ['遭遇', '概率', '结果'], rows: [
-      ['海盗', `(${percent(TROUBLE.base)} + 每小时 ${percent(TROUBLE.perHour)}) × 航线危险度，最高 ${percent(TROUBLE.pirateMost)}`, `自动结算：抢走 ${percent(TROUBLE.robbed)} 的货，有爆能炮丢得更少`],
-    ], note: `航线危险度：全星系只有一伙海盗，进出它所在的星球约 × ${PIRATES.worst}，离得远 × ${PIRATES.safest}，再看海盗强弱。爆能炮不改变遇到海盗的概率，只减少被抢走的货。`,
+      ['海盗', `每条航线固定，见下表；海盗在目的地时 × ${TROUBLE.near}`, `自动结算：抢走 ${percent(TROUBLE.robbed)} 的货，有爆能炮丢得更少`],
+    ], note: '和飞多久、引擎、爆能炮都没关系；爆能炮只减少被抢走的货。',
   },
   {
-    title: '被抢劫的概率', head: ['航程', '远离海盗', '从旁边经过', '进出海盗所在的星球'],
-    rows: [1 / 3, 1, 2, 3, 4].map((hours) => [hours < 1 ? `${Math.round(hours * 60)} 分钟` : `${hours} 小时`, ...[PIRATES.safest, 1, PIRATES.worst].map((danger) => percent(pirateRisk(hours, danger)))]),
+    title: '每两颗星球之间被抢劫的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],
+    rows: LANE_ENDS.map((from) => [laneName(from), ...LANE_ENDS.map((to) => (from === to ? '—' : percent(pirateRisk(from, to, null))))]),
+    note: '两头的治安分相加，来回一样；海盗在目的地时 × 3。列名是星球名的后两个字。',
   },
   {
     title: '被抢时丢多少货', head: ['爆能炮', '被抢走'],
@@ -117,7 +121,6 @@ const sections: Section[] = [
       ['流窜', `全星系一伙，每个星球待 ${range(PIRATES.stays, '小时')}，再随机去下一个`],
       ['销赃', '抢到的货一分钟内卖给它所在的星球，不交税'],
       ['买补给', `卖的钱平均买${PIRATES.buys.map((good) => GOODS[good].name).join('、')}`],
-      ['强弱', `航线危险度 × ${PIRATES.least} 到 × ${PIRATES.most}，补给越多越强，每 ${PIRATES.halfLifeH} 小时用掉一半`],
     ],
   },
   {

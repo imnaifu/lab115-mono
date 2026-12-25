@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Board, ShipView, State } from '../server/src/api-types.ts';
 import {
-  costOf, dangerOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, GOODS, HOLDS, LEVELS, maxQty, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed, WEAPON_LOSS,
+  costOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, GOODS, HOLDS, LEVELS, maxQty, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, TROUBLE, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed, WEAPON_LOSS,
   type GoodId, type Item, type Kind, type Part, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, isStation, sizeName, wealthName, knownFor, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
@@ -138,7 +138,7 @@ const averageOf = (state: State, good: GoodId) => {
   return prices.reduce((sum, price) => sum + price, 0) / prices.length;
 };
 /** Things to know, one to a line. */
-const Tips = ({ lines }: { lines: string[] }) => <ul className="foot">{lines.map((line) => <li key={line}>{line}</li>)}</ul>;
+const Foot = ({ lines }: { lines: string[] }) => <ul className="foot">{lines.map((line) => <li key={line}>{line}</li>)}</ul>;
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const eventsOf = (state: State) => state.news.filter((item) => item.kind !== 'pirates');
 /** "7.5 折" when a planet's purse is so low that it pays less than the price. */
@@ -146,6 +146,91 @@ const discount = (state: State, planet: PlanetId) => {
   const pays = paysAt(state.funds[planet]);
   return pays < 0.995 ? say(`国库紧张，收购价打 ${(pays * 10).toFixed(1)} 折`, `Low treasury: pays ${percent(pays)} of the price`) : '';
 };
+
+/** One line at a time out of several; it rolls on to the next by itself, or under a thumb. */
+function Rolling({ kind, label, every, children }: { kind: string; label: string; every: number; children: ReactNode[] }) {
+  const box = useRef<HTMLDivElement>(null);
+  const touchedAt = useRef(0);
+  const count = children.length;
+  useEffect(() => {
+    if (count < 2) return;
+    const timer = setInterval(() => {
+      const list = box.current;
+      // Whoever is reading or about to tap isn't hurried along.
+      if (!list || Date.now() - touchedAt.current < 6000 || list.contains(document.activeElement)) return;
+      const next = (Math.round(list.scrollTop / list.clientHeight) + 1) % count;
+      list.scrollTo({ top: next * list.clientHeight, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    }, every);
+    return () => clearInterval(timer);
+  }, [count, every]);
+  const touch = () => { touchedAt.current = Date.now(); };
+  return <div className={`rolling ${kind}`} ref={box} role="group" onPointerDown={touch} onTouchMove={touch} onWheel={touch} aria-label={label}>{children}</div>;
+}
+function Rushes({ state, now, onPlanet }: { state: State; now: number; onPlanet: (id: PlanetId) => void }) {
+  const rushes = openRushes(state, now);
+  if (!rushes.length) return null;
+  return (
+    <Rolling kind="rushes" label={say('急单，先到先得', 'Rush orders, first come, first served')} every={3500}>
+      {rushes.map((rush, i) => { const [what, terms] = rushShort(rush, state.season, now); return <button key={rush.id} onClick={() => onPlanet(rush.planet)}><em className="flash">{say('急单', 'Rush')}{rushes.length > 1 && ` ${i + 1}/${rushes.length}`}</em><b>{what}</b><small>{terms}</small></button>; })}
+    </Rolling>
+  );
+}
+/** Hints and asides for each of the four tabs. Every line has to be true, and to fit a phone's width. */
+const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipView, now: number) => string[]> = {
+  map: () => [
+    say('点一颗星球，看它的市场', 'Tap a planet to see its market'),
+    say('远处的差价通常更大，寂寞也是', 'Farther means wider price gaps, and more solitude'),
+    say(`海盗在哪，去那里被抢的概率就是平时的 ${TROUBLE.near} 倍`, `Flying to the pirates: ${TROUBLE.near}× the robbery risk`),
+    say('急单先到先得，后到的只能按市价哭', 'Rush orders: first come, first paid'),
+    say('减产的货往往还会涨，仓库见底需要时间', 'Slumps keep pushing prices up for hours'),
+    say('起飞后不能改道，太空没有掉头车道', 'No turning back: space has no U-turn lane'),
+    say('船在飞，你可以去睡觉，它不会想你', "Your ship flies while you sleep. It won't miss you"),
+    say('帝国要塞有驻军，附近最太平', 'The Imperial fleet keeps its own space safe'),
+    say('飞船坟场最乱，坏人也爱捡破烂', 'The ship graveyard is the roughest corner'),
+    say('空着货舱起飞，等于花钱看风景', 'Flying empty is just paid sightseeing'),
+    say('海盗不预告行程，毕竟没有客服', "Pirates don't post schedules. No help desk either"),
+    say('中转空间站什么都收，就是不收感情', 'The station buys everything except excuses'),
+  ],
+  market: () => [
+    say('百分比是和现在的星系均价比', 'Percentages compare with the average price'),
+    say('蓝色便宜适合买，橙色贵适合卖，别记反', 'Blue is cheap: buy. Orange is dear: sell'),
+    say('低买高卖，说起来就四个字', 'Buy low, sell high. How hard can it be?'),
+    say('产量整点才变，价格可是一刻不闲', 'Output changes hourly; prices never sit still'),
+    say('你买得越多越贵，星球也会看人下菜', 'The more you buy, the more it costs'),
+    say('一口气卖太多，价格会当场躺平', 'Sell too much at once and the price lies down'),
+    say('有人送货就兴旺，没人理就萧条', 'Planets thrive on deliveries, sulk without'),
+    say('国库见底会压价，它是真的没钱了', 'A broke planet pays less. It is not a trick'),
+    say('再点一次星球，偷看它的国库', 'Tap the planet again to peek at its treasury'),
+    say('小星球脾气大，一船货就能让它涨跌', 'Small planets overreact to a single shipload'),
+    say('奢侈品税最高，享受总是要付钱的', 'Luxuries are taxed the most, naturally'),
+    say('废船零件：别人的垃圾，你的房贷', "Scrap: one captain's junk, your mortgage"),
+  ],
+  rank: () => [
+    say('按赛季利润排名，卖出去才算数', 'Ranked by profit: only sold cargo counts'),
+    say('升级花的钱不影响排名，放心花', "Upgrades don't lower your rank. Go on"),
+    say('赛季结束还没卖的货，只剩纪念意义', 'Cargo unsold at the season end is a souvenir'),
+    say('第一名也是从 $500 开始的', 'First place started with $500 too'),
+    say('每个赛季都从头来，输赢都不过夜', 'Every season starts over, for everyone'),
+    say('盯着榜单看，名次不会自己涨', "Staring at the ranks doesn't move them"),
+    say('排在你前面的人，此刻可能正在被抢', 'Whoever is ahead may be getting robbed now'),
+  ],
+  me: (state, ship, now) => [
+    say(`每次起飞 ${money(flightCost(ship))}，远近一个价`, `Each jump costs ${money(flightCost(ship))}, near or far`),
+    say('货舱越大、引擎越快，起飞越贵', 'Bigger hold, faster engine, dearer jumps'),
+    say('爆能炮劝不退海盗，但能让他们少拿点', "Blasters don't stop pirates, they save cargo"),
+    say('升级花的钱不影响利润榜', "Upgrades don't lower your profit rank"),
+    say('引擎快了，你等的时间就少了', 'A faster engine means less waiting'),
+    say('换外形不会飞得更快，但心情会', "A new look isn't faster. It only feels so"),
+    say('给船起个好名字，上榜时才好看', 'Name your ship well: the ranks will show it'),
+    say(`${duration(state.season.endsAt - now)}后新赛季，钱、船和货重新开始`, `New season in ${duration(state.season.endsAt - now)}: all starts over`),
+  ],
+};
+/** One tip at a time along the top of a tab, in another order on every visit. */
+export function Tips({ tab, state, ship, now }: { tab: keyof typeof TIPS; state: State; ship: ShipView; now: number }) {
+  const lines = TIPS[tab](state, ship, now);
+  const [order] = useState(() => lines.map((_, i) => ({ i, at: Math.random() })).sort((a, b) => a.at - b.at).map(({ i }) => i));
+  return <Rolling kind="tips" label={say('小提示', 'Tips')} every={5000}>{order.map((i) => <p key={i}>{lines[i]}</p>)}</Rolling>;
+}
 
 /** How much news there is, in the corner of the star map; a tap opens all of it, newest first, the pirates last. */
 function Headlines({ state, now, onPlanet }: { state: State; now: number; onPlanet: (id: PlanetId) => void }) {
@@ -240,11 +325,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
         <Headlines {...{ state, now, onPlanet }} />
       </header>
       {state.season.endsAt - now < 24 * HOUR && <p className="ending">{say(`本赛季还剩 ${duration(Math.max(0, state.season.endsAt - now))}（${clock(state.season.endsAt)} 截止），到时没卖掉的货不算`, `${duration(Math.max(0, state.season.endsAt - now))} left this season (ends ${clock(state.season.endsAt)}). Unsold cargo won't count`)}</p>}
-      {openRushes(state, now).length > 0 && (
-        <div className="rushes" aria-label={say('急单，先到先得', 'Rush orders, first come, first served')}>
-          {openRushes(state, now).map((rush) => { const [what, terms] = rushShort(rush, state.season, now); return <button key={rush.id} onClick={() => onPlanet(rush.planet)}><em className="flash">{say('急单', 'Rush')}</em><b>{what}</b><small>{terms}</small></button>; })}
-        </div>
-      )}
+      <Rushes {...{ state, now, onPlanet }} />
       <div className="map">
         <StarMap {...{ state, now }} onPlanet={onPlanet} />
       </div>
@@ -319,7 +400,8 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
   const planet = look ?? ship.planet;
   const docked = !ship.flight && planet === ship.planet;
   const canBuy = docked && (ship.cargo?.pay ?? null) === null;
-  const { planets } = state.season;
+  // The station leads the row: it trades everything and is there every season.
+  const planets = [...state.season.planets].sort((a, b) => Number(isStation(b.id)) - Number(isStation(a.id)));
   const depth = depthIn(state, planet);
   // One good at a time shows how many to take, its price chart, stock and tax.
   const [open, setOpen] = useState<GoodId | null>(null);
@@ -447,13 +529,6 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
             ];
           })}
         </div>
-        <Tips lines={[
-          say('百分比是和现在的星系均价比', 'Percentages compare with the average price right now'),
-          say('蓝色便宜，适合买', 'Blue is cheap: good to buy'),
-          say('橙色贵，适合卖', 'Orange is dear: good to sell'),
-          say('产量每个整点变一次，价格一直在慢慢变', 'Output changes on the hour; prices drift all the time'),
-          ...(wealth !== undefined ? [say('有人送货就兴旺，没人送就萧条', 'Planets thrive on deliveries and fade without them')] : []),
-        ]} />
       </div>
       {canBuy && (
         <section className="sheet order">
@@ -468,7 +543,7 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
   );
 }
 
-type Option = { planet: Planet; hours: number; arriveAt: number; gain: number; /** With the average loss on the way taken off. */ likely: number; /** Goods it doesn't buy, which stay aboard. */ kept: GoodId[]; robbery: number; /** Flies past the pirates on the way to somewhere else. */ past: boolean; /** What rush orders would add, if nobody gets there first. */ bonus: number };
+type Option = { planet: Planet; hours: number; arriveAt: number; gain: number; /** With the average loss on the way taken off. */ likely: number; /** Goods it doesn't buy, which stay aboard. */ kept: GoodId[]; robbery: number; /** What rush orders would add, if nobody gets there first. */ bonus: number };
 /** Everything aboard and about to be, and what it would earn at every other planet. */
 export function planTrip(state: State, ship: ShipView, order: Order, now: number, suggested?: PlanetId) {
   const buying = fit(state, ship, order);
@@ -486,13 +561,11 @@ export function planTrip(state: State, ship: ShipView, order: Order, now: number
   const options = takers.map((planet): Option => {
     const hours = flightHours(from, planet, ship.engine);
     const { revenue } = saleAt(state, planet.id, items);
-    const danger = dangerOf(state.season, state.pirates, from, planet);
-    const robbery = pirateRisk(hours, danger);
+    const robbery = pirateRisk(from.id, planet.id, state.pirates);
     const wanted = wantedAt(state, planet.id, items);
     const cost = costOfAll(wanted) + flying;
     return {
       kept: items.filter((item) => !wanted.includes(item)).map(({ good }) => good),
-      past: danger >= 1 && !!state.pirates && ![from.id, planet.id].includes(state.pirates.planet),
       bonus: saleAt(state, planet.id, items, openRushes(state, now + hours * HOUR)).revenue - revenue,
       planet, hours, robbery, arriveAt: now + hours * HOUR, gain: revenue - cost,
       likely: revenue * (1 - robbery * robbedShare(ship.weapon)) - cost,
@@ -528,7 +601,6 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
           const news = events.filter((event) => event.planet === id && items.some((item) => item.good === event.good));
           const extra = [
             option.bonus > 0 ? say(`急单还没被抢走的话，多赚 ${money(option.bonus)}`, `${money(option.bonus)} more if the rush order is still open`) : '',
-            option.past ? say(`途经${planetOf(state.season, state.pirates!.planet).name}附近的海盗`, `Passes the pirates near ${nameOf(planetOf(state.season, state.pirates!.planet).name)}`) : '',
             option.kept.length ? say(`不收${option.kept.map(goodName).join('、')}，会留在船上`, `Doesn't buy ${option.kept.map(goodName).join(', ')}: stays aboard`) : '',
             ...news.map((event) => `${goodName(event.good!)}${say('', ': ')}${newsEffect(event)}`), discount(state, id),
             option.arriveAt > state.season.endsAt ? say('本赛季结束前到不了，货会作废', "Won't land before the season ends: the cargo is lost") : '',
@@ -543,7 +615,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
             </button>
           );
         })}
-        <Tips lines={[
+        <Foot lines={[
           ...(refusing ? [say(`另外 ${refusing} 颗星球不收这批货`, `${refusing} other ${refusing === 1 ? "planet doesn't" : "planets don't"} buy this cargo`)] : []),
           say('利润按现价估算，到港时价格会变', 'Profit is at prices now; they will move before you land'),
           say('已扣税和飞行成本', 'Tax and flight cost are taken off'),
@@ -740,11 +812,6 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
           );
         })}
         {ship.flight && <p className="notice"><b>{say('船在路上，到港后才能升级', 'Upgrades wait until your ship lands')}</b></p>}
-        <Tips lines={[
-          say(`每次起飞 ${money(flightCost(ship))}：货舱越大、引擎越快越贵，爆能炮不加钱`, `Each jump costs ${money(flightCost(ship))}: more for a bigger hold and a faster engine, nothing for blasters`),
-          say('升级花的钱不影响利润榜', "Upgrades don't lower your profit rank"),
-          say(`${duration(state.season.endsAt - now)}后开始新赛季，钱、船和货都重新开始`, `A new season in ${duration(state.season.endsAt - now)}: money, ship and cargo start over`),
-        ]} />
       </div>
     </>
   );

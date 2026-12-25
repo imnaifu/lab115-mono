@@ -6,7 +6,7 @@ import { Inks, TabIcon, type Tab } from './art.tsx';
 import { Guide, useFirstTrip } from './guide.tsx';
 import { say, useLang } from './lang.ts';
 import { play } from './sound.ts';
-import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, wantedAt, SeasonOver, type Order, type Run, type Screen } from './screens.tsx';
+import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, wantedAt, SeasonOver, Tips, type Order, type Run, type Screen } from './screens.tsx';
 
 const HOUR = 3_600_000;
 const POLL_MS = 60_000; // the server's world moves once a minute
@@ -156,6 +156,7 @@ export function App() {
     <main className="app">
       <Inks />
       {(guided || graduated) && <Guide {...{ state, ship, screen, look, order, now, trip, named, busy }} done={!guided} onEnd={() => { setGraduated(false); if (guided) void run('tutorial'); }} />}
+      {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
       {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
       {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onJump={(body) => void jump('depart', body)} />}

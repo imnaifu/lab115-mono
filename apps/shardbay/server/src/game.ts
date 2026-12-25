@@ -12,8 +12,8 @@ import type { Pool, PoolClient } from 'pg';
 import type { AutoSell, Board, History, Note, ShipView, State, Traffic } from './api-types.ts';
 import { transaction } from './db.ts';
 import {
-  boxesLost, costOf, dangerOf, depthAt, flightHours, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
-  priceOf, purseOf, RELIEF, robbedShare, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, withFlight,
+  boxesLost, costOf, depthAt, flightHours, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
+  priceOf, purseOf, RELIEF, robbedShare, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, travelHours, UPGRADE_COST, withFlight,
   type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeAt, isStation, wealthMake,
 } from './rules.ts';
 
@@ -114,14 +114,13 @@ export async function setFunds(client: PoolClient, { season, now }: Turn, planet
 export async function payPlanet(client: PoolClient, turn: Turn, planet: PlanetId, credits: number): Promise<void> {
   await setFunds(client, turn, planet, (await fundsAt(client, turn, planet, true)) + credits / purseOf(depthIn(turn.season, planet)));
 }
-/** The band of pirates: where it is and how strong by now. */
+/** The band of pirates: where it is, and what it has sold there. */
 export async function piratesOf(db: Db, { season, now }: Turn): Promise<Pirates | null> {
   const stop = piratesAt(season.news, now.getTime());
   if (!stop) return null;
-  const { rows: [row] } = await db.query<{ supplies: number; supplies_at: Date; sold: number }>(
-    `SELECT supplies, supplies_at, (SELECT coalesce(-sum(qty), 0)::integer FROM trades WHERE season_id = $1 AND planet = $2 AND at >= $3 AND actor = 'pirate' AND qty < 0) AS sold
-     FROM pirates WHERE season_id = $1`, [season.id, stop.planet, new Date(stop.startAt)]);
-  return { planet: stop.planet, since: stop.startAt, sold: row.sold, strength: Math.round(strengthOf(suppliesAfter(row.supplies, row.supplies_at.getTime(), now.getTime())) * 1000) / 1000 };
+  const { rows: [row] } = await db.query<{ sold: number }>(
+    `SELECT coalesce(-sum(qty), 0)::integer AS sold FROM trades WHERE season_id = $1 AND planet = $2 AND at >= $3 AND actor = 'pirate' AND qty < 0`, [season.id, stop.planet, new Date(stop.startAt)]);
+  return { planet: stop.planet, since: stop.startAt, sold: row.sold };
 }
 /** What the pirates took waits for their next sale (world.ts). */
 async function rob(client: PoolClient, { season }: Turn, ship: Ship, left: Item[]): Promise<void> {
@@ -237,9 +236,8 @@ async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId,
   const duration = hours * HOUR_MS;
   let encounter: Encounter | null = null;
   if (cargo.pay === null && cargo.items.some((item) => item.qty > 1)) {
-    const danger = dangerOf(galaxy, await piratesOf(client, turn), planetOf(galaxy, ship.planet), planetOf(galaxy, to));
-    const pirates = pirateRisk(hours, danger);
-    if (turn.random() < pirates) encounter = { kind: 'pirates', at: Math.round(turn.now.getTime() + duration * (0.3 + 0.4 * turn.random())) };
+    const risk = pirateRisk(ship.planet, to, await piratesOf(client, turn));
+    if (turn.random() < risk) encounter = { kind: 'pirates', at: Math.round(turn.now.getTime() + duration * (0.3 + 0.4 * turn.random())) };
   }
   await client.query(
     `UPDATE ships SET planet = $2, from_planet = $3, depart_at = $4, arrive_at = $5, flying = true, items = $6, estimate = $7, pay = $8,
