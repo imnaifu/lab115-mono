@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, HOLDS, INPUT_EFFECT, INPUT_WORTH, LUXURY_SIGMA, MOST_LUCK, MOST_OF_STOCK, MOST_WORK, NEWS,
-  FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, pirateRisk, PIRATES, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, MARKET,
+  BATTERY, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, pirateRisk, PIRATES, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, MARKET,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOT_VISITS, TRADERS } from '../src/world.ts';
 
@@ -90,7 +90,7 @@ const sections: Section[] = [
   {
     title: '每次起飞的成本', head: ['货舱', ...FLIGHT.byEngine.map((_, level) => (level ? `引擎 ${level} 级` : '没升引擎'))],
     rows: HOLDS.map((slots, hold) => [`${slots} 格`, ...FLIGHT.byEngine.map((_, engine) => flightCost({ hold, engine }))]),
-    note: `货舱每格 ${FLIGHT.perSlot} 信用点，再乘引擎系数 ${FLIGHT.byEngine.join('、')}。远近一样，爆能炮不加钱。`,
+    note: `货舱每格 ${FLIGHT.perSlot} 信用点，再乘引擎系数 ${FLIGHT.byEngine.join('、')}。远近一样，爆能炮不加钱。电量充满能飞 ${BATTERY.hours} 小时，停港 1 小时充回 ${BATTERY.perHour} 小时。`,
   },
   {
     title: '星球国库', head: ['项目', '数值', '说明'], rows: [
@@ -124,11 +124,11 @@ const sections: Section[] = [
     ],
   },
   {
-    title: '星系新闻', head: ['项目', '数值'], rows: [
+    title: '星系情报', head: ['项目', '数值'], rows: [
       ['什么时候播', `产量偏离平时 ${NEWS.start} 个标准差：普通货高到约 ${Math.exp(NEWS.start * YIELD_SIGMA).toFixed(1)} 倍或低到 ${percent(Math.exp(-NEWS.start * YIELD_SIGMA))}，奢侈品约 ${Math.exp(NEWS.start * LUXURY_SIGMA).toFixed(1)} 倍或 ${percent(Math.exp(-NEWS.start * LUXURY_SIGMA))}`],
       ['什么时候撤', `回到 ${NEWS.end} 个标准差以内：普通货约 ${Math.exp(NEWS.end * YIELD_SIGMA).toFixed(1)} 倍以下或 ${percent(Math.exp(-NEWS.end * YIELD_SIGMA))} 以上`],
       ['同时几条', `不限；同一星球的同一种货，撤下后 ${NEWS.again} 小时内不再播`],
-      ['影响', '没有。新闻只报告产量，不改变产量和需求'],
+      ['影响', '没有。情报只报告产量，不改变产量和需求'],
     ],
   },
   {

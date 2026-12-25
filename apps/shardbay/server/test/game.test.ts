@@ -92,7 +92,16 @@ test('buy, jump, and sell: money, tax and market add up', async () => {
   await refuses('not_wanted', depart(pool, at(1), player, { ship, to: unwilling, buy: [{ good, qty: 1 }] }));
   await refuses('bad_destination', depart(pool, at(1), player, { ship, to: here, buy: [{ good, qty: 1 }] }));
   await refuses('price_moved', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 10 }], maxCost: cost - 5 }));
+  const distance = travelHours(planetOf(season.galaxy, here), planetOf(season.galaxy, there));
+  // A battery just short of the trip: refused, and nothing is bought. A little later in port it will do.
+  await pool.query('UPDATE ships SET charge = $2, charge_at = $3 WHERE id = $1', [ship, distance - 0.2, at(0.95).now]);
+  await refuses('no_charge', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 10 }] }));
+  assert.equal((await stateFor(pool, at(1), player)).me.cash, 3000);
+  await pool.query('UPDATE ships SET charge_at = $2 WHERE id = $1', [ship, at(0.8).now]);
   await depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 10 }], maxCost: cost + 1 });
+  const { battery } = (await stateFor(pool, at(1), player)).ships[0];
+  assert.ok(Math.abs(battery.charge - 0.2) < 1e-6, `${battery.charge}`);
+  assert.equal(battery.at, at(1 + distance).now.getTime(), 'it charges from landing on');
   await refuses('flying', depart(pool, at(1), player, { ship, to: here, buy: [{ good, qty: 1 }] }));
 
   const flying = await stateFor(pool, at(1), player);

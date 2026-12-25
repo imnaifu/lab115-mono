@@ -12,7 +12,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { AutoSell, Board, History, Note, ShipView, State, Traffic } from './api-types.ts';
 import { transaction } from './db.ts';
 import {
-  boxesLost, costOf, depthAt, flightHours, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, PLANET_NAMES, planetOf, STATION_NAME_LENGTH,
+  boxesLost, chargeNow, chargeWait, costOf, depthAt, flightHours, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, PLANET_NAMES, planetOf, STATION_NAME_LENGTH,
   priceOf, purseOf, RELIEF, robbedShare, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, travelHours, UPGRADE_COST, withFlight,
   type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeAt, isStation, wealthMake,
 } from './rules.ts';
@@ -33,7 +33,7 @@ export type Player = { id: string; kind: 'human' | 'bot'; name: string; look: nu
 type Entry = { cash: number; profit: number; tax: number; trips: number };
 type Encounter = { kind: 'pirates'; at: number; done?: boolean };
 export type Ship = {
-  id: number; player_id: string; hold: number; engine: number; weapon: number; planet: PlanetId; from_planet: PlanetId | null; depart_at: Date | null; arrive_at: Date | null; flying: boolean;
+  id: number; player_id: string; hold: number; engine: number; weapon: number; planet: PlanetId; from_planet: PlanetId | null; depart_at: Date | null; arrive_at: Date | null; flying: boolean; charge: number; charge_at: Date | null;
   items: Item[] | null; estimate: number | null; pay: number | null; auto_sell: AutoSell;
   encounter: Encounter | null; notes: Note[]; last_sale: ShipView['lastSale'];
 };
@@ -236,10 +236,13 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
     [ship.id, ship.items && JSON.stringify(left), JSON.stringify(ship.last_sale), left.length > 0, auto]);
 }
 
+export const batteryOf = (ship: Ship, now: Date) => chargeNow(ship.charge, ship.charge_at && ship.charge_at.getTime(), now.getTime());
 async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId, cargo: { items: Item[]; estimate: number; pay: number | null }): Promise<void> {
   const { galaxy } = turn.season;
   const hours = flightHours(planetOf(galaxy, ship.planet), planetOf(galaxy, to), ship.engine);
   const duration = hours * HOUR_MS;
+  const charge = batteryOf(ship, turn.now);
+  if (chargeWait(charge, hours) > 0) throw new Refused('no_charge');
   let encounter: Encounter | null = null;
   if (cargo.pay === null && cargo.items.some((item) => item.qty > 1)) {
     const risk = pirateRisk(ship.planet, to, await piratesOf(client, turn));
@@ -247,8 +250,8 @@ async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId,
   }
   await client.query(
     `UPDATE ships SET planet = $2, from_planet = $3, depart_at = $4, arrive_at = $5, flying = true, items = $6, estimate = $7, pay = $8,
-       auto_sell = 'ask', encounter = $9, notes = '[]', last_sale = NULL WHERE id = $1`,
-    [ship.id, to, ship.planet, turn.now, new Date(turn.now.getTime() + duration), JSON.stringify(cargo.items), cargo.estimate, cargo.pay, encounter && JSON.stringify(encounter)]);
+       auto_sell = 'ask', encounter = $9, notes = '[]', last_sale = NULL, charge = $10, charge_at = $5 WHERE id = $1`,
+    [ship.id, to, ship.planet, turn.now, new Date(turn.now.getTime() + duration), JSON.stringify(cargo.items), cargo.estimate, cargo.pay, encounter && JSON.stringify(encounter), charge - hours]);
   await client.query('UPDATE entries SET trips = trips + 1 WHERE player_id = $1 AND season_id = $2', [ship.player_id, turn.season.id]);
 }
 
@@ -436,6 +439,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
       id: ship.id, hold: ship.hold, engine: ship.engine, weapon: ship.weapon, planet: ship.planet,
       flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime() } : null,
       cargo: ship.items ? { items: ship.items, estimate: ship.estimate!, pay: ship.pay } : null,
+      battery: { charge: ship.charge, at: ship.charge_at && ship.charge_at.getTime() },
       autoSell: ship.auto_sell,
       notes: ship.notes, lastSale: ship.last_sale,
     })),

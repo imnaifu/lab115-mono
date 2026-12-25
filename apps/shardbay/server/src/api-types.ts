@@ -19,6 +19,8 @@ export type ShipView = {
   planet: PlanetId;
   flight: { from: PlanetId; to: PlanetId; departAt: number; arriveAt: number } | null;
   cargo: Cargo | null;
+  /** Hours of flight in the battery at `at`, the last landing (or the next, while flying); see chargeNow. */
+  battery: { charge: number; at: number | null };
   autoSell: AutoSell;
   /** Pirates waiting for an answer. */
   notes: Note[];

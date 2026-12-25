@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, NEWS, outputNews, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  BATTERY, chargeNow, chargeWait,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -330,4 +331,16 @@ test('every good has two homes, and is wanted somewhere', () => {
     assert.ok(trades.some(({ lacks }) => lacks.includes(good)), good);
   }
   assert.ok(trades.every(({ makes, lacks }) => !makes.some((good) => lacks.includes(good))));
+});
+
+test('a battery charges only from landing on, never past full', () => {
+  const HOUR = 3_600_000;
+  assert.equal(chargeNow(BATTERY.hours, null, 5 * HOUR), BATTERY.hours);
+  assert.equal(chargeNow(3, 10 * HOUR, 8 * HOUR), 3, 'still flying');
+  assert.equal(chargeNow(3, 10 * HOUR, 12 * HOUR), 3 + 2 * BATTERY.perHour);
+  assert.equal(chargeNow(3, 0, 100 * HOUR), BATTERY.hours);
+  assert.equal(chargeWait(4, 3), 0);
+  assert.equal(chargeWait(1, 4), 3 / BATTERY.perHour);
+  // Empty to full takes the 8 hours that leave 16 of the day to fly.
+  assert.equal(chargeWait(0, BATTERY.hours), 8);
 });

@@ -199,6 +199,10 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE seasons ADD COLUMN station_name text, ADD COLUMN station_by text;
   `,
+  // Hours of flight in the battery at charge_at (the last landing); see BATTERY in rules.ts.
+  `
+  ALTER TABLE ships ADD COLUMN charge double precision NOT NULL DEFAULT 16, ADD COLUMN charge_at timestamptz;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

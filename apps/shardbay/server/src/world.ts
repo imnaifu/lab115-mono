@@ -4,11 +4,11 @@
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from './db.ts';
 import {
-  currentSeason, depart, depthIn, enterSeason, fundsAt, inboundOf, marketsAt, payPlanet, rushesAt, marketsOf, moveMarket, nameForBot, piratesOf, Refused, setFunds, sell, settle, shipsOf, takeRelief, trafficOf, upgrade,
+  batteryOf, currentSeason, depart, depthIn, enterSeason, fundsAt, inboundOf, marketsAt, payPlanet, rushesAt, marketsOf, moveMarket, nameForBot, piratesOf, Refused, setFunds, sell, settle, shipsOf, takeRelief, trafficOf, upgrade,
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  costOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
+  costOf, createGalaxy, createNews, chargeWait, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
   saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, stockOf, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, wealthMake,
 } from './rules.ts';
 
@@ -222,11 +222,13 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
     const [{ prices, flows, funds }, traffic, purse, pirates, rushes] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, bot.id), cashNow(), piratesOf(pool, turn), rushesAt(pool, turn)]);
     const here = planetOf(season.galaxy, ship.planet);
     const flying = flightCost(ship);
+    const battery = batteryOf(ship, turn.now);
     const inbound = inboundOf(planets, traffic);
     const options: { to: PlanetId; buy: { good: GoodId; qty: number }[]; cost: number; score: number }[] = [];
     for (const planet of planets) {
       if (planet.id === ship.planet) continue;
       const hours = flightHours(here, planet, ship.engine);
+      if (chargeWait(battery, hours) > 0) continue;
       const cash = purse - flying;
       const priceThere = (good: GoodId) => {
         const there = prices[planet.id][good];
