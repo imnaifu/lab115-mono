@@ -258,7 +258,7 @@ async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId,
 // ---- Moves ----
 
 export type Departure = { ship: unknown; to: unknown; /** [{ good, qty }]: what to buy on top of what is on board. */ buy?: unknown; maxCost?: unknown };
-/** Buys and jumps, as one move: there is no turning back after. */
+/** Buys and takes off, as one move: there is no turning back after. */
 export async function depart(pool: Pool, turn: Turn, player: Player, move: Departure): Promise<void> {
   await transaction(pool, async (client) => {
     const { entry, ships } = await open(client, turn, player);

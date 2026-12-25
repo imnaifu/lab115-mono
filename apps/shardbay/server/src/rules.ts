@@ -60,8 +60,15 @@ export const YIELD_SIGMA = 0.9;
 export const LUXURY_SIGMA = 1;
 export const sigmaOf = (good: GoodId) => (GOODS[good].kind === 'luxury' ? LUXURY_SIGMA : YIELD_SIGMA);
 export const YIELD_HALF_LIFE_H = 4;
-/** Outputs change on the hour and hold still in between, so there is time to act on what they are. */
+/** Each planet's outputs change once in this long and hold still in between, so there is time to act on what they are. */
 export const STEP_MS = 60 * 60_000;
+/** How long after the full hour each planet's change comes: spread evenly, in the order the season drew them. */
+export const turnOffset = (planets: { id: PlanetId }[], id: PlanetId) => Math.floor((planets.findIndex((planet) => planet.id === id) * (STEP_MS / 60_000)) / planets.length) * 60_000;
+/** When a planet's outputs change next. */
+export function nextTurn(planets: { id: PlanetId }[], id: PlanetId, now: number): number {
+  const offset = turnOffset(planets, id);
+  return (Math.floor((now - offset) / STEP_MS) + 1) * STEP_MS + offset;
+}
 /** How often the charts take a reading of every price. */
 export const CHART_MS = 10 * 60_000;
 /**
@@ -233,7 +240,7 @@ export const marketDepth = (activeTraders: number) => Math.max(DEPTH.least, DEPT
 // ---- Flights ----
 
 /** What is left of `qty` after `hours` on the way. */
-/** Credits for every jump, by the size of the hold and the speed of the engine: a fee for taking off, which short hops feel most, and a little fuel for every hour of the way. Weapons are free to carry. */
+/** Credits for every flight, by the size of the hold and the speed of the engine: a fee for taking off, which short hops feel most, and a little fuel for every hour of the way. Weapons are free to carry. */
 export const FLIGHT = { perSlot: 1, fuelPerSlotHour: 0.1, byEngine: [1, 1.15, 1.3, 1.5] };
 /** `way`: hours before any engine upgrade (travelHours), so a faster engine doesn't save fuel. */
 export const flightCost = ({ hold, engine }: { hold: number; engine: number }, way: number) => Math.round(HOLDS[hold] * (FLIGHT.perSlot + FLIGHT.fuelPerSlotHour * way) * FLIGHT.byEngine[engine]);
@@ -604,7 +611,7 @@ export function knownFor(season: { markets: Markets; coef: Galaxy['coef'] }, pla
   const byPrice = [...goodsAt(season, planet)].sort((a, b) => coef[a] - coef[b]);
   return { makes: byPrice.slice(0, MARKET.known).filter((good) => coef[good] <= 0.93), lacks: byPrice.slice(-MARKET.known).filter((good) => coef[good] >= 1.07).reverse() };
 }
-/** What a jump costs right now. With nothing to buy, a ship short of money pays what it has: its cargo may have no buyer where it is. */
+/** What a flight costs right now. With nothing to buy, a ship short of money pays what it has: its cargo may have no buyer where it is. */
 export const flightBill = (ship: { hold: number; engine: number }, way: number, cash: number, buying: boolean) => (buying ? flightCost(ship, way) : Math.min(flightCost(ship, way), cash));
 
 /** What ships are called before anyone renames them; each has an English name in src/names.ts. */

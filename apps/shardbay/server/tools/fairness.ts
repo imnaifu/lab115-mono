@@ -104,7 +104,7 @@ const base = median(all.filter((row) => row.label === PERSONAS[0].label).map((ro
 for (const { label } of PERSONAS) {
   const rows = all.filter((row) => row.label === label);
   const profits = rows.map((row) => row.profit);
-  print(`${label}\t利润中位 ${median(profits)}（${(median(profits) / base).toFixed(2)} 倍）\t最低 ${Math.min(...profits)} 最高 ${Math.max(...profits)}\t亏损 ${profits.filter((profit) => profit < 0).length}/${rows.length}\t交税 ${median(rows.map((row) => row.tax))}\t跳跃 ${median(rows.map((row) => row.trips))}`);
+  print(`${label}\t利润中位 ${median(profits)}（${(median(profits) / base).toFixed(2)} 倍）\t最低 ${Math.min(...profits)} 最高 ${Math.max(...profits)}\t亏损 ${profits.filter((profit) => profit < 0).length}/${rows.length}\t交税 ${median(rows.map((row) => row.tax))}\t航行 ${median(rows.map((row) => row.trips))}`);
 }
 const winners = (by: 'profit') => weeks.map((rows) => rows.reduce((best, row) => (row[by] > best[by] ? row : best)).label).join('；');
 print('每周利润榜第一：', winners('profit'));

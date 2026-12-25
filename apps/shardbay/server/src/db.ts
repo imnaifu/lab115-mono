@@ -203,6 +203,10 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE ships ADD COLUMN charge double precision NOT NULL DEFAULT 16, ADD COLUMN charge_at timestamptz;
   `,
+  // The luck drawn on the last full hour, which each planet takes on at its own minute; null until the first draw.
+  `
+  ALTER TABLE markets ADD COLUMN luck_next double precision;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

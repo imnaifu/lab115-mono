@@ -1,6 +1,6 @@
 # 碎星湾 / Shardbay
 
-异步多人太空贸易游戏：低价买进，选目的地跳跃（不能反悔），等几十分钟到几小时，到港揭晓。
+异步多人太空贸易游戏：低价买进，选目的地起飞（不能反悔），等几十分钟到几小时，到港揭晓。
 所有人共用一个市场，每个赛季约一周，换一批开放的星球。线上是 https://shardbay.lab115.com ，设计文档在 https://shardbay.lab115.com/guide/ 。推到 `main` 就会部署（根目录 `docker-compose.yml` 的 `shardbay` 和 `shardbay-api`）。原名「曲速商人 / Warp Trader」，旧网址 warp-trader.lab115.com 会带着玩家的进度跳到新网址（`src/moved.ts`），不要停掉。
 
 - `design/整体设计.md`：**先看这份**，系统怎么连在一起、经济循环、已知问题、去掉的设计和原因
@@ -39,4 +39,4 @@ cd apps/shardbay && npm install && npm run dev
 
 ## 还没做
 
-到港提醒、绑定登录、防脚本和小号、跳跃门、优胜者命名、打包 App。
+到港提醒、绑定登录、防脚本和小号、星门、优胜者命名、打包 App。

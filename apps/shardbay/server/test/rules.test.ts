@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, NEWS, outputNews, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
-  BATTERY, chargeNow, chargeWait,
+  BATTERY, chargeNow, chargeWait, nextTurn, turnOffset,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -345,4 +345,17 @@ test('a battery charges only from landing on, never past full', () => {
   assert.equal(chargeWait(1, 4), 3 / BATTERY.perHour);
   // Empty to full takes the 8 hours that leave 16 of the day to fly.
   assert.equal(chargeWait(0, BATTERY.hours), 8);
+});
+
+test("every planet's output changes once an hour, at a minute of its own", () => {
+  const { planets } = createGalaxy(seeded(4));
+  const HOUR = 3_600_000;
+  const minutes = planets.map(({ id }) => turnOffset(planets, id) / 60_000);
+  assert.equal(new Set(minutes).size, planets.length);
+  assert.ok(minutes[0] === 0 && minutes.every((minute, i) => Number.isInteger(minute) && minute < 60 && (!i || minute - minutes[i - 1] >= 7)), `${minutes}`);
+  for (const { id } of planets) {
+    const next = nextTurn(planets, id, 5.4 * HOUR);
+    assert.ok(next > 5.4 * HOUR && next <= 6.4 * HOUR && next % HOUR === turnOffset(planets, id));
+    assert.equal(nextTurn(planets, id, next), next + HOUR);
+  }
 });

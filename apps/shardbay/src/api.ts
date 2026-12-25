@@ -72,7 +72,7 @@ export const move = (action: string, body: object = {}) => call<State>('POST', a
 
 const MESSAGES: Record<string, [zh: string, en: string]> = {
   offline: ['连不上服务器，请检查网络后再试', "Can't reach the server. Check your connection and try again"],
-  price_moved: ['刚才价格变了，看一眼新价格再跳', 'The price just changed. Have a look, then jump'],
+  price_moved: ['刚才价格变了，看一眼新价格再起飞', 'The price just changed. Have a look, then launch'],
   no_money: ['钱不够了', 'Not enough money'],
   hold_full: ['货舱装不下这么多', "That doesn't fit in the hold"],
   not_wanted: ['那里不收这批货', 'Nobody there buys this cargo'],

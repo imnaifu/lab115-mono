@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import { currentSeason, marketsOf,
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, nameStation, readSummary, Refused, sell, setAutoSell, settle, stateFor, takeRelief, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
+import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, slotsOf, HOLDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
 import { ensureSeason, runPlanets, seasonEnd, tick } from '../src/world.ts';
 
@@ -75,7 +75,7 @@ test('skipping the guide changes nothing else, however often it is tapped', asyn
   assert.deepEqual([me.cash, me.profit, me.trips, me.tutorial], [500, 0, 0, 'done']);
 });
 
-test('buy, jump, and sell: money, tax and market add up', async () => {
+test('buy, fly, and sell: money, tax and market add up', async () => {
   const player = await newPlayer('阿明', 3000);
   const here = season.galaxy.start;
   const { good, to: there } = route((each) => GOODS[each].size === 1);
@@ -238,6 +238,31 @@ test('news is made as outputs swing, tells what they really are, and is not ther
   for (const item of open) assert.ok(Math.abs(flows[item.planet][item.good!].make / Math.exp(item.shift) - 1) < 0.02);
   await pool.query('DELETE FROM markets WHERE season_id = $1', [week.id]);
   await pool.query('DELETE FROM planets WHERE season_id = $1', [week.id]);
+  await pool.query('DELETE FROM seasons WHERE id = $1', [week.id]);
+});
+
+test('planets change their output one after another, each once an hour', async () => {
+  const { rows: [week] } = await pool.query<Season>("INSERT INTO seasons (starts_at, ends_at, galaxy, news, depth, luck_at) SELECT starts_at + interval '210 days', ends_at + interval '210 days', galaxy, '[]', depth, starts_at + interval '210 days' FROM seasons WHERE id = $1 RETURNING *", [season.id]);
+  await pool.query('INSERT INTO markets (season_id, planet, good, luck, level, level_at) SELECT $1, planet, good, 0, 1, $2 FROM markets WHERE season_id = $3', [week.id, week.starts_at, season.id]);
+  await pool.query('INSERT INTO planets (season_id, planet, funds_at) SELECT $1, planet, $2 FROM planets WHERE season_id = $3', [week.id, week.starts_at, season.id]);
+  // An hour at a time, until some good somewhere is far off.
+  const dice = seeded(5);
+  const { planets } = week.galaxy;
+  const lucks = async () => Object.fromEntries((await pool.query<{ planet: string; luck: string }>("SELECT planet, string_agg(luck::text, ' ' ORDER BY good) AS luck FROM markets WHERE season_id = $1 GROUP BY planet", [week.id])).rows.map((row) => [row.planet, row.luck]));
+  const changes: Record<string, number[]> = Object.fromEntries(planets.map(({ id }) => [id, []]));
+  let before = await lucks();
+  for (let minute = 1; minute <= 180; minute++) {
+    await transaction(pool, (client) => runPlanets(client, { season: week, now: new Date(week.starts_at.getTime() + minute * 60_000), random: dice }));
+    const after = await lucks();
+    for (const { id } of planets) if (after[id] !== before[id]) changes[id].push(minute);
+    before = after;
+  }
+  // The first hour has no draw of its own: everyone starts on the opening luck.
+  for (const { id } of planets) {
+    const minute = turnOffset(planets, id) / 60_000;
+    assert.deepEqual(changes[id], minute ? [60 + minute, 120 + minute] : [60, 120, 180], id);
+  }
+  for (const table of ['markets', 'planets']) await pool.query(`DELETE FROM ${table} WHERE season_id = $1`, [week.id]);
   await pool.query('DELETE FROM seasons WHERE id = $1', [week.id]);
 });
 

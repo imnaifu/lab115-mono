@@ -121,7 +121,7 @@ export function App() {
   const guided = state.me.tutorial === 'new';
   const named = trip && order.length === 1 && order[0].good === trip.good ? trip.to : undefined;
 
-  const jump = async (action: string, body?: object) => {
+  const launch = async (action: string, body?: object) => {
     if (!(await run(action, body))) return;
     setOrder([]);
     setScreen('map');
@@ -159,7 +159,7 @@ export function App() {
       {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
       {screen === 'market' && <Market {...{ state, ship, now, asked, run }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
-      {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onJump={(body) => void jump('depart', body)} />}
+      {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onLaunch={(body) => void launch('depart', body)} />}
       {screen === 'reveal' && ship.cargo && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
       {screen === 'rank' && <Rank {...{ state, now, asked }} />}
       {screen === 'me' && <Me {...{ state, busy, run, now }} />}

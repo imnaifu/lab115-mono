@@ -9,7 +9,7 @@ import {
 } from './game.ts';
 import {
   costOf, createGalaxy, createNews, chargeWait, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
-  saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, stockOf, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, wealthMake,
+  saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -123,51 +123,72 @@ async function runWealth(client: PoolClient, { season, now }: Turn, hours: numbe
   await client.query('UPDATE seasons SET galaxy = $2 WHERE id = $1', [season.id, JSON.stringify(season.galaxy)]);
 }
 
-/** Plays the planets' output on, at every full hour: new luck, and what the stock of each input allows. */
+/**
+ * Plays the planets' output on. Luck is drawn for all of them on the full hour, so that neighbours stay alike;
+ * each planet takes its own on at its own minute (turnOffset), along with what the stock of each input allows.
+ */
 export async function runPlanets(client: PoolClient, { season, now, random }: Turn): Promise<void> {
   // NO KEY: a plain FOR UPDATE would block every trade's foreign key check, and could deadlock with one.
   const { rows: [{ luck_at }] } = await client.query<{ luck_at: Date }>('SELECT luck_at FROM seasons WHERE id = $1 FOR NO KEY UPDATE', [season.id]);
-  const first = Math.floor(luck_at.getTime() / STEP_MS);
-  const steps = Math.floor(now.getTime() / STEP_MS) - first;
-  if (steps < 1) return;
   const { planets, goods, coef } = season.galaxy;
-  await runWealth(client, { season, now, random }, (steps * STEP_MS) / HOUR_MS);
-  const richly = Object.fromEntries(planets.map((planet) => [planet.id, wealthMake(planet)]));
+  // Everything due since the last time. The first planet's change is on the full hour, right after the draw.
+  const due: { at: number; planet: PlanetId }[] = [];
+  for (let hour = Math.floor(luck_at.getTime() / STEP_MS) * STEP_MS; hour <= now.getTime(); hour += STEP_MS) {
+    for (const { id } of planets) {
+      const at = hour + turnOffset(planets, id);
+      if (at > luck_at.getTime() && at <= now.getTime()) due.push({ at, planet: id });
+    }
+  }
+  if (!due.length) return;
+  const draws = due.filter(({ planet }) => planet === planets[0].id).length;
+  let richly = Object.fromEntries(planets.map((planet) => [planet.id, wealthMake(planet)]));
   // Holds every market for a moment, so no sale can slip in between reading a stock and writing it.
   // Trades lock theirs in this same order.
-  const { rows } = await client.query<{ planet: PlanetId; good: GoodId; level: number; level_at: Date; luck: number; inputs: number; work: number }>(
-    'SELECT planet, good, level, level_at, luck, inputs, work FROM markets WHERE season_id = $1 ORDER BY planet, good FOR UPDATE', [season.id]);
+  const { rows } = await client.query<{ planet: PlanetId; good: GoodId; level: number; level_at: Date; luck: number; luck_next: number; inputs: number; work: number }>(
+    'SELECT planet, good, level, level_at, luck, coalesce(luck_next, luck) AS luck_next, inputs, work FROM markets WHERE season_id = $1 ORDER BY planet, good FOR UPDATE', [season.id]);
   const find = new Map(rows.map((row) => [`${row.planet} ${row.good}`, row]));
   const row = (planet: PlanetId, good: GoodId) => find.get(`${planet} ${good}`)!;
-  for (let step = 1; step <= steps; step++) {
-    const at = (first + step) * STEP_MS;
-    for (const each of rows) {
+  const makes = (each: (typeof rows)[number]) => Math.exp(each.luck) * each.inputs * richly[each.planet];
+  const bringTo = (at: number, some: typeof rows) => {
+    for (const each of some) {
       if (each.level_at.getTime() >= at) continue;
-      each.level = levelAfter(each.level, coef[each.planet][each.good], Math.exp(each.luck) * each.inputs * richly[each.planet], each.level_at.getTime(), at, each.work);
+      each.level = levelAfter(each.level, coef[each.planet][each.good], makes(each), each.level_at.getTime(), at, each.work);
       each.level_at = new Date(at);
     }
-    for (const good of goods) {
-      const luck = stepLuck(planets.map((planet) => row(planet.id, good).luck), planets, random, sigmaOf(good));
-      planets.forEach((planet, i) => {
-        const made = row(planet.id, good);
-        made.luck = luck[i];
-        made.inputs = inputsFor(good, goods, (input) => row(planet.id, input).level, coef[planet.id]);
-      });
+  };
+  let wealthDue = draws > 0;
+  for (const { at, planet } of due) {
+    if (planet === planets[0].id) {
+      if (wealthDue) {
+        // Up to now every stock moved by the wealth there was.
+        bringTo(at, rows);
+        await runWealth(client, { season, now, random }, (draws * STEP_MS) / HOUR_MS);
+        richly = Object.fromEntries(planets.map((each) => [each.id, wealthMake(each)]));
+        wealthDue = false;
+      }
+      for (const good of goods) {
+        const luck = stepLuck(planets.map(({ id }) => row(id, good).luck_next), planets, random, sigmaOf(good));
+        planets.forEach(({ id }, i) => { row(id, good).luck_next = luck[i]; });
+      }
+    }
+    const here = rows.filter((each) => each.planet === planet);
+    bringTo(at, here);
+    for (const each of here) {
+      each.luck = each.luck_next;
+      each.inputs = inputsFor(each.good, goods, (input) => row(planet, input).level, coef[planet]);
     }
     // Only now is it known how busy every factory is, and so how much it takes.
-    for (const each of rows) {
-      each.work = workOf(each.good, goods, (good) => { const made = row(each.planet, good); return Math.exp(made.luck) * made.inputs * richly[each.planet]; });
-    }
+    for (const each of here) each.work = workOf(each.good, goods, (good) => makes(row(planet, good)));
     const outputs = rows.filter((each) => !isStation(each.planet) && goodsAt(season.galaxy, each.planet).includes(each.good))
-      .map((each) => ({ planet: each.planet, good: each.good, shift: Math.log(Math.exp(each.luck) * each.inputs * richly[each.planet]), sigma: sigmaOf(each.good) }));
+      .map((each) => ({ planet: each.planet, good: each.good, shift: Math.log(makes(each)), sigma: sigmaOf(each.good) }));
     season.news = outputNews(season.news, outputs, at, season.ends_at.getTime());
   }
   await client.query(
-    `UPDATE markets SET level = made.level, level_at = made.level_at, luck = made.luck, inputs = made.inputs, work = made.work
-     FROM unnest($2::text[], $3::text[], $4::float8[], $5::timestamptz[], $6::float8[], $7::float8[], $8::float8[]) AS made (planet, good, level, level_at, luck, inputs, work)
+    `UPDATE markets SET level = made.level, level_at = made.level_at, luck = made.luck, inputs = made.inputs, work = made.work, luck_next = made.luck_next
+     FROM unnest($2::text[], $3::text[], $4::float8[], $5::timestamptz[], $6::float8[], $7::float8[], $8::float8[], $9::float8[]) AS made (planet, good, level, level_at, luck, inputs, work, luck_next)
      WHERE season_id = $1 AND markets.planet = made.planet AND markets.good = made.good`,
-    [season.id, rows.map((each) => each.planet), rows.map((each) => each.good), rows.map((each) => each.level), rows.map((each) => each.level_at), rows.map((each) => each.luck), rows.map((each) => each.inputs), rows.map((each) => each.work)]);
-  await client.query('UPDATE seasons SET luck_at = $2, news = $3 WHERE id = $1', [season.id, new Date((first + steps) * STEP_MS), JSON.stringify(season.news)]);
+    [season.id, rows.map((each) => each.planet), rows.map((each) => each.good), rows.map((each) => each.level), rows.map((each) => each.level_at), rows.map((each) => each.luck), rows.map((each) => each.inputs), rows.map((each) => each.work), rows.map((each) => each.luck_next)]);
+  await client.query('UPDATE seasons SET luck_at = $2, news = $3 WHERE id = $1', [season.id, new Date(due[due.length - 1].at), JSON.stringify(season.news)]);
 }
 
 /** How eagerly a computer trader buys each part: a price counts as this many times cheaper. */
