@@ -29,7 +29,7 @@ export type Traffic = { from: PlanetId; to: PlanetId; departAt: number; arriveAt
 export type State = {
   now: number;
   season: { id: number; endsAt: number; planets: Planet[]; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; markets: Markets; /** Boxes in a standard stock. */ depth: number };
-  me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; cash: number; profit: number; tax: number; trips: number; tutorial: 'new' | 'done'; canTakeRelief: boolean };
+  me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; /** 1 to 3 for the first three of last season. */ medal: number | null; /** Last season's champion, while the station has no name yet. */ mayNameStation: boolean; cash: number; profit: number; tax: number; trips: number; tutorial: 'new' | 'done'; canTakeRelief: boolean };
   /** Always one. */
   ships: ShipView[];
   prices: Record<PlanetId, Record<GoodId, number>>;
@@ -48,4 +48,4 @@ export type State = {
 };
 /** One planet's prices over the past day, oldest first; prices[good][i] goes with times[i]. */
 export type History = { times: number[]; prices: Record<GoodId, number[]> };
-export type Board = { rows: { rank: number; name: string; look: number; as: 'human' | 'bot'; value: number; me: boolean }[] };
+export type Board = { rows: { rank: number; name: string; look: number; as: 'human' | 'bot'; value: number; /** 1 to 3 for the first three of the season before that one. */ medal: number | null; me: boolean }[] };

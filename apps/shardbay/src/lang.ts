@@ -25,7 +25,9 @@ export const useLang = () => useSyncExternalStore((listener) => { listeners.add(
 
 export const goodName = (good: GoodId) => say(GOODS[good].name, GOODS_EN[good]);
 /** A planet. */
-export const nameOf = (name: string) => say(name, NAMES_EN[name] ?? name);
+export const nameOf = (name: string) => say(name, NAMES_EN[name] ?? stationEn(name) ?? name);
+/** A station that goes by the ship of the computer trader who won. */
+const stationEn = (name: string) => { const ship = name.endsWith('站') && NAMES_EN[name.slice(0, -1)]; return ship ? `${ship} Station` : undefined; };
 /** A ship: a name it was given is translated, one somebody chose stays as it is. */
 export const shipName = (name: string) => say(name, name.replace(/^[^-]+(?=$|-\d+$)/, (given) => NAMES_EN[given] ?? given));
 export const boxes = (qty: number, good: GoodId) => say(`${qty} 箱${goodName(good)}`, `${qty} ${qty === 1 ? 'box' : 'boxes'} of ${goodName(good)}`);

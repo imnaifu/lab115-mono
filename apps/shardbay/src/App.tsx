@@ -158,7 +158,7 @@ export function App() {
       {(guided || graduated) && <Guide {...{ state, ship, screen, look, order, now, trip, named, busy }} done={!guided} onEnd={() => { setGraduated(false); if (guided) void run('tutorial'); }} />}
       {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
-      {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
+      {screen === 'market' && <Market {...{ state, ship, now, asked, run }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
       {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onJump={(body) => void jump('depart', body)} />}
       {screen === 'reveal' && ship.cargo && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
       {screen === 'rank' && <Rank {...{ state, now, asked }} />}

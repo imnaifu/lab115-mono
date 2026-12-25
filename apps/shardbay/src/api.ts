@@ -82,6 +82,9 @@ const MESSAGES: Record<string, [zh: string, en: string]> = {
   not_broke: ['还有钱或货的时候接不了运单', 'Delivery jobs are only for an empty purse and an empty ship'],
   bad_look: ['换船失败，再试一次', "Couldn't change the ship. Try again"],
   bad_name: ['名字要 1 到 12 个字，只能用文字、数字、空格和 _ -', 'Use 1 to 12 letters, digits, spaces, _ or -'],
+  name_taken: ['这是别的星球的名字，换一个吧', 'A planet already has that name. Try another'],
+  not_champion: ['只有上赛季冠军能给空间站命名', "Only last season's champion can name the station"],
+  named_already: ['空间站已经有名字了', 'The station already has a name'],
   too_many: ['这个网络新开的账号太多了，过一小时再试', 'Too many new accounts from this network. Try again in an hour'],
 };
 export const messageOf = (error: unknown) => say(...((error instanceof ApiError && MESSAGES[error.message]) || ['没成功，请再试一次', "That didn't work. Please try again"]));

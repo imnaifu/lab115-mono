@@ -4,7 +4,7 @@
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from './db.ts';
 import {
-  currentSeason, depart, depthIn, enterSeason, fundsAt, inboundOf, marketsAt, payPlanet, rushesAt, marketsOf, moveMarket, piratesOf, Refused, setFunds, sell, settle, shipsOf, takeRelief, trafficOf, upgrade,
+  currentSeason, depart, depthIn, enterSeason, fundsAt, inboundOf, marketsAt, payPlanet, rushesAt, marketsOf, moveMarket, nameForBot, piratesOf, Refused, setFunds, sell, settle, shipsOf, takeRelief, trafficOf, upgrade,
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
@@ -58,7 +58,7 @@ export async function ensureSeason(pool: Pool, now: Date, random: Random): Promi
     }
     for (const planet of galaxy.planets) await client.query('INSERT INTO planets (season_id, planet, funds_at) VALUES ($1, $2, $3)', [rows[0].id, planet.id, now]);
     await client.query('INSERT INTO pirates (season_id) VALUES ($1)', [rows[0].id]);
-    return rows[0];
+    return nameForBot(client, rows[0]);
   });
 }
 

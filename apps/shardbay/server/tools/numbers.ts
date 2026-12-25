@@ -109,7 +109,7 @@ const sections: Section[] = [
   {
     title: '每两颗星球之间被抢劫的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],
     rows: LANE_ENDS.map((from) => [laneName(from), ...LANE_ENDS.map((to) => (from === to ? '—' : percent(pirateRisk(from, to, null))))]),
-    note: '两头的治安分相加，来回一样；海盗在目的地时 × 3。列名是星球名的后两个字。',
+    note: '两头的危险度相加，来回一样；海盗在目的地时 × 3。列名是星球名的后两个字。',
   },
   {
     title: '被抢时丢多少货', head: ['爆能炮', '被抢走'],

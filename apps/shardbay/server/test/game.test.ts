@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { connect, migrate, transaction } from '../src/db.ts';
 import { currentSeason, marketsOf,
-  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, readSummary, Refused, sell, setAutoSell, settle, stateFor, takeRelief, trafficOf, upgrade, type Player, type Season, type Turn,
+  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, nameStation, readSummary, Refused, sell, setAutoSell, settle, stateFor, takeRelief, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
 import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, slotsOf, HOLDS, GOODS, travelHours, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
@@ -449,6 +449,24 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.equal((await stateFor(pool, nextTurn, player)).lastSeason, null);
   assert.equal((await pool.query('SELECT summary_read FROM players WHERE id = $1', [player.id])).rows[0].summary_read, season.id);
   assert.deepEqual((await boardFor(pool, next, player, 'now')).rows, [], 'nobody has flown yet');
+  // The first three shine, and only the first names the station: a person by choice, once; a computer trader by its ship.
+  const { rows: podium } = await pool.query<Player & { rank: number }>(
+    "SELECT * FROM (SELECT players.id, kind, name, look, tutorial, rank() OVER (ORDER BY profit DESC)::integer AS rank FROM entries JOIN players ON players.id = player_id WHERE season_id = $1 AND tutorial = 'done' AND trips > 0) placed WHERE rank <= 4 ORDER BY rank", [season.id]);
+  for (const each of podium) assert.equal(await medalOf(pool, next, each), each.rank <= 3 ? each.rank : null);
+  assert.equal(await medalOf(pool, season, podium[0]), null, 'nobody came before the first season');
+  const winner = podium[0];
+  const stationNow = async () => planetOf((await currentSeason(pool, later))!.galaxy, 'station');
+  assert.deepEqual([(await stationNow()).name, (await stationNow()).namedBy], winner.kind === 'bot' ? [`${winner.name}站`, winner.name] : [STATION.name, undefined]);
+  await pool.query('UPDATE seasons SET station_name = NULL, station_by = NULL WHERE id = $1', [next.id]);
+  await refuses('not_champion', nameStation(pool, nextTurn, podium[1], '老二站'));
+  await refuses('bad_name', nameStation(pool, nextTurn, winner, '九个字九个字九个字'));
+  await refuses('bad_name', nameStation(pool, nextTurn, winner, ' '));
+  await refuses('name_taken', nameStation(pool, nextTurn, winner, '帝国要塞'));
+  assert.ok((await stateFor(pool, { ...nextTurn, season: (await currentSeason(pool, later))! }, winner)).me.mayNameStation);
+  await nameStation(pool, nextTurn, winner, ' 月光码头 ');
+  assert.deepEqual([(await stationNow()).name, (await stationNow()).namedBy], ['月光码头', winner.name]);
+  await refuses('named_already', nameStation(pool, nextTurn, winner, '再改一次'));
+  assert.equal((await stateFor(pool, { ...nextTurn, season: (await currentSeason(pool, later))! }, winner)).me.mayNameStation, false);
   const { rows: [late] } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', '新来', 'new') RETURNING id, kind, name, look, tutorial");
   assert.equal((await stateFor(pool, { season: next, now: later, random }, late)).lastSeason, null, 'nothing to tell somebody who was not there');
 });

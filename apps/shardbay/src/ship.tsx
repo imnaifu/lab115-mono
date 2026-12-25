@@ -58,7 +58,22 @@ export function ShipArt({ look, burning = true }: { look: number; burning?: bool
     </>
   );
 }
+/** Light and shade of gold, silver and bronze. */
+const HONOURS = [['#f2e05a', '#ffb02e'], ['#dcecff', '#8fb8f0'], ['#ffb27a', '#e0643c']] as const;
+export const honourOf = (medal: number) => HONOURS[medal - 1][0];
+const STARS = [[8, 6], [88, 8], [98, 44], [30, -3], [66, 62]] as const;
+/** What the first three of last season fly with, on the ship's own grid: a glowing wake, and the better the place the more stars around it. */
+export function ShipGlory({ medal }: { medal: number }) {
+  const [light, shade] = HONOURS[medal - 1];
+  return (
+    <g className="glory">
+      {medal === 1 && <g className="halo" fill={shade}><ellipse cx="50" cy="32" rx="58" ry="37" fillOpacity=".16" /><ellipse cx="50" cy="32" rx="49" ry="30" fillOpacity=".2" /></g>}
+      <g className="wake" fill="none" strokeWidth="3" strokeLinecap="round"><path d="M8 20H-22" stroke={shade} /><path d="M6 32H-34" stroke={light} strokeWidth="4.5" /><path d="M8 44H-22" stroke={shade} /></g>
+      {STARS.slice(0, [5, 3, 1][medal - 1]).map(([x, y], i) => <path key={i} className="twinkle" style={{ animationDelay: `${i * -0.47}s` }} d={`M${x} ${y - 7}L${x + 1.8} ${y - 1.8} ${x + 7} ${y} ${x + 1.8} ${y + 1.8} ${x} ${y + 7} ${x - 1.8} ${y + 1.8} ${x - 7} ${y} ${x - 1.8} ${y - 1.8}z`} fill={light} />)}
+    </g>
+  );
+}
 /** A ship's portrait, for the ranks and the ship's own page. */
-export const ShipFace = ({ look, width }: { look: number; width: number }) => (
-  <svg viewBox="-4 -1 102 62" width={width} height={Math.round(width * 0.61)} className="ship" aria-hidden="true"><g className="sway"><ShipArt look={look} /></g></svg>
+export const ShipFace = ({ look, width, medal }: { look: number; width: number; medal?: number | null }) => (
+  <svg viewBox="-4 -1 102 62" width={width} height={Math.round(width * 0.61)} className="ship" aria-hidden="true">{medal && <ShipGlory medal={medal} />}<g className="sway"><ShipArt look={look} /></g></svg>
 );

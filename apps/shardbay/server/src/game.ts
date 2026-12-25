@@ -12,7 +12,7 @@ import type { Pool, PoolClient } from 'pg';
 import type { AutoSell, Board, History, Note, ShipView, State, Traffic } from './api-types.ts';
 import { transaction } from './db.ts';
 import {
-  boxesLost, costOf, depthAt, flightHours, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
+  boxesLost, costOf, depthAt, flightHours, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, PLANET_NAMES, planetOf, STATION_NAME_LENGTH,
   priceOf, purseOf, RELIEF, robbedShare, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, travelHours, UPGRADE_COST, withFlight,
   type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeAt, isStation, wealthMake,
 } from './rules.ts';
@@ -28,7 +28,7 @@ export class Refused extends Error {
   }
 }
 
-export type Season = { id: number; starts_at: Date; ends_at: Date; galaxy: Galaxy; news: News[]; depth: number; luck_at: Date };
+export type Season = { id: number; starts_at: Date; ends_at: Date; galaxy: Galaxy; news: News[]; depth: number; luck_at: Date; station_name: string | null; station_by: string | null };
 export type Player = { id: string; kind: 'human' | 'bot'; name: string; look: number; tutorial: 'new' | 'done' };
 type Entry = { cash: number; profit: number; tax: number; trips: number };
 type Encounter = { kind: 'pirates'; at: number; done?: boolean };
@@ -42,7 +42,13 @@ export type Turn = { season: Season; now: Date; random: Random };
 
 export async function currentSeason(db: Db, now: Date): Promise<Season | undefined> {
   const { rows } = await db.query<Season>('SELECT * FROM seasons WHERE starts_at <= $1 AND ends_at > $1 ORDER BY id DESC LIMIT 1', [now]);
-  return rows[0];
+  return rows[0] && withStation(rows[0]);
+}
+/** The station under the name the champion gave it, if any. Kept apart from the galaxy, which every hour's update writes back whole. */
+export function withStation(season: Season): Season {
+  const { station_name: name, station_by: namedBy } = season;
+  if (!name || !namedBy) return season;
+  return { ...season, galaxy: { ...season.galaxy, planets: season.galaxy.planets.map((planet) => (isStation(planet.id) ? { ...planet, name, namedBy } : planet)) } };
 }
 
 /**
@@ -420,12 +426,12 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   });
   // `player` was read before the move, which may have changed the name or ended the guide.
   const { rows } = await pool.query<Player>('SELECT id, kind, name, look, tutorial FROM players WHERE id = $1', [player.id]);
-  const [{ prices, flows, funds }, traffic, pirates, rushes, lastSeason] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn), rushesAt(pool, turn), lastSeasonOf(pool, turn.season, player)]);
+  const [{ prices, flows, funds }, traffic, pirates, rushes, lastSeason, medal] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn), rushesAt(pool, turn), lastSeasonOf(pool, turn.season, player), medalOf(pool, turn.season, player)]);
   const { galaxy, depth, id, ends_at } = turn.season;
   return {
     now: turn.now.getTime(),
     season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: galaxy.coef, markets: galaxy.markets, depth },
-    me: { name: rows[0].name, look: rows[0].look, ...entry, tutorial: rows[0].tutorial, canTakeRelief: canTakeRelief(entry, ships) },
+    me: { name: rows[0].name, look: rows[0].look, medal, mayNameStation: medal === 1 && !turn.season.station_name, ...entry, tutorial: rows[0].tutorial, canTakeRelief: canTakeRelief(entry, ships) },
     ships: ships.map((ship) => ({
       id: ship.id, hold: ship.hold, engine: ship.engine, weapon: ship.weapon, planet: ship.planet,
       flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime() } : null,
@@ -451,13 +457,42 @@ export async function historyFor(pool: Pool, turn: Turn, planet: unknown): Promi
 async function seasonBefore(pool: Pool, season: Season): Promise<number | undefined> {
   return (await pool.query<{ id: number | null }>('SELECT max(id) AS id FROM seasons WHERE id < $1', [season.id])).rows[0].id ?? undefined;
 }
+/** The first three of the season before `season`: their ships shine through this one. */
+const HONOURS = `(SELECT player_id, rank AS medal FROM (
+    SELECT player_id, rank() OVER (ORDER BY profit DESC)::integer AS rank FROM entries JOIN players ON players.id = player_id
+    WHERE season_id = (SELECT max(id) FROM seasons WHERE id < $1) AND tutorial = 'done' AND trips > 0
+  ) placed WHERE rank <= 3) honours`;
+export async function medalOf(db: Db, season: Season, player: Player): Promise<number | null> {
+  return (await db.query<{ medal: number }>(`SELECT medal FROM ${HONOURS} WHERE player_id = $2`, [season.id, player.id])).rows[0]?.medal ?? null;
+}
+/** Letters, digits and a little punctuation: no invisible or direction-changing characters. */
+export function cleanName(value: unknown, longest: number): string {
+  const name = typeof value === 'string' ? value.normalize('NFKC').trim() : '';
+  if ([...name].length > longest || !/^[\p{L}\p{N}_ ·-]+$/u.test(name)) throw new Refused('bad_name');
+  return name;
+}
+/** Last season's champion names the station, once. */
+export async function nameStation(pool: Pool, { season }: Turn, player: Player, value: unknown): Promise<void> {
+  const name = cleanName(value, STATION_NAME_LENGTH);
+  if (Object.values(PLANET_NAMES).includes(name)) throw new Refused('name_taken');
+  if ((await medalOf(pool, season, player)) !== 1) throw new Refused('not_champion');
+  const { rowCount } = await pool.query('UPDATE seasons SET station_name = $2, station_by = (SELECT name FROM players WHERE id = $3) WHERE id = $1 AND station_name IS NULL', [season.id, name, player.id]);
+  if (!rowCount) throw new Refused('named_already');
+}
+/** A new season's station when a computer trader won the last one: it goes by the winner's ship. A person gets to choose (nameStation). */
+export async function nameForBot(client: PoolClient, season: Season): Promise<Season> {
+  const { rows } = await client.query<{ name: string; kind: string }>(`SELECT name, kind FROM ${HONOURS} JOIN players ON players.id = player_id WHERE medal = 1 ORDER BY kind DESC, name`, [season.id]);
+  if (rows[0]?.kind !== 'bot') return season;
+  const { rows: [named] } = await client.query<Season>('UPDATE seasons SET station_name = $2, station_by = $3 WHERE id = $1 RETURNING *', [season.id, `${rows[0].name}站`, rows[0].name]);
+  return withStation(named);
+}
 /** Who earned most, this season or in the one before. Bots rank too. Whoever hasn't sold anything yet doesn't. */
 export async function boardFor(pool: Pool, season: Season, player: Player, which: 'now' | 'last'): Promise<Board> {
   const id = which === 'last' ? await seasonBefore(pool, season) : season.id;
   const { rows } = await pool.query<Board['rows'][number]>(
-    `SELECT rank, name, look, kind AS "as", value, me FROM (
-       SELECT rank() OVER (ORDER BY profit DESC)::integer AS rank, name, look, kind, profit AS value, player_id = $2 AS me
-       FROM entries JOIN players ON players.id = player_id WHERE season_id = $1 AND tutorial = 'done' AND trips > 0
+    `SELECT rank, name, look, kind AS "as", value, medal, me FROM (
+       SELECT rank() OVER (ORDER BY profit DESC)::integer AS rank, name, look, kind, profit AS value, medal, player_id = $2 AS me
+       FROM entries JOIN players ON players.id = player_id LEFT JOIN ${HONOURS} USING (player_id) WHERE season_id = $1 AND tutorial = 'done' AND trips > 0
      ) ranked WHERE rank <= 30 OR me ORDER BY rank, name LIMIT 60`, [id ?? null, player.id]);
   return { rows };
 }

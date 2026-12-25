@@ -91,3 +91,14 @@ const TABS = {
 };
 export type Tab = keyof typeof TABS;
 export const TabIcon = ({ tab }: { tab: Tab }) => <svg viewBox="0 0 26 26" width="24" height="24" aria-hidden="true">{TABS[tab]}</svg>;
+
+/** The chatty robot's head. Its mouth moves as each new tip comes up (styles.css). */
+export const ChattyRobot = () => (
+  <svg className="chatty" viewBox="0 0 34 32" width="34" height="32" aria-hidden="true">
+    <path d="M16 5H18V10H16z" fill="#a991b5" /><circle className="bulb" cx="17" cy="4" r="3" fill="#f2e05a" />
+    <path d="M1 16H4V24H1z M30 16H33V24H30z" fill="#e0688a" />
+    <rect x="4" y="9" width="26" height="21" rx="4" fill="#efe5f3" /><path d="M17 9H26A4 4 0 0 1 30 13V26A4 4 0 0 1 26 30H17z" fill="#d6c7dd" />
+    <rect x="7" y="13" width="20" height="8" rx="3" fill="#2a1033" /><g className="eyes" fill="#5fe0c5"><circle cx="12.5" cy="17" r="2" /><circle cx="21.5" cy="17" r="2" /></g>
+    <rect className="mouth" x="12" y="24" width="10" height="2.6" rx="1" fill="#2a1033" />
+  </svg>
+);

@@ -266,6 +266,8 @@ export const LAWLESS: Record<PlanetId, number> = {
   dusk: 0.02, frost: 0.02, bay: 0.03, vine: 0.03, forge: 0.03,
   rose: 0.04, dune: 0.05, rust: 0.06, // gamblers, smugglers, and wrecks to hide in
 };
+/** The same as people see it: out of 100, higher is safer. */
+export const safetyOf = (planet: PlanetId) => Math.round(110 - 1500 * LAWLESS[planet]);
 /** The chance of meeting pirates between two planets, however long the flight; `TROUBLE.near` times that to the planet they are at. */
 export const pirateRisk = (from: PlanetId, to: PlanetId, pirates: Pirates | null) =>
   (LAWLESS[from] + LAWLESS[to]) * (pirates?.planet === to ? TROUBLE.near : 1);
@@ -334,7 +336,7 @@ export function createNews(galaxy: { planets: { id: PlanetId }[] }, start: numbe
 // ---- The week's galaxy ----
 
 export type PlanetId = string;
-export type Planet = { id: PlanetId; name: string; x: number; y: number; /** How big its market is against an ordinary one: stocks, output, needs and purse alike. */ size: number; /** How it is doing, 1 as it began; not set at the station. */ wealth?: number; /** Set in every galaxy drawn since the longest route went from 8 hours to 4, so that a week never changes midway. */ quick?: true };
+export type Planet = { id: PlanetId; name: string; x: number; y: number; /** How big its market is against an ordinary one: stocks, output, needs and purse alike. */ size: number; /** How it is doing, 1 as it began; not set at the station. */ wealth?: number; /** The ship whose captain named it: the station only. */ namedBy?: string };
 /**
  * How well a planet does: one that is brought more than the average planet, for its size, over the last
  * `window` hours grows, and one passed by shrinks. Its whole market and purse go with it, and its
@@ -412,6 +414,8 @@ export const PLANET_COUNT = { least: 5, most: 6 };
  * the profit. Its small stock and the fee on every sale keep it from beating a straight haul.
  */
 export const STATION = { id: 'station', name: '中转空间站', x: 147, y: 176, size: 0.5, fee: 0.05 };
+/** How long a name the champion can give it. */
+export const STATION_NAME_LENGTH = 8;
 export const isStation = (planet: PlanetId) => planet === STATION.id;
 /** On top of the tax. */
 export const feeAt = (planet?: PlanetId) => (planet === STATION.id ? STATION.fee : 0);

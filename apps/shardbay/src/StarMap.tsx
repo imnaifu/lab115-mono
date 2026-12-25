@@ -2,7 +2,7 @@ import type { State } from '../server/src/api-types.ts';
 import { isStation, planetOf, routePoint, type Planet } from '../server/src/rules.ts';
 import { PirateBadge, PlanetArt } from './art.tsx';
 import { nameOf, say } from './lang.ts';
-import { ShipArt } from './ship.tsx';
+import { honourOf, ShipArt, ShipGlory } from './ship.tsx';
 
 /** Few and small, spread over more than the map so the sky runs on behind the header. */
 const STARS = Array.from({ length: 34 }, (_, i) => ({ x: -90 + ((i * 0.754877) % 1) * 474, y: -120 + ((i * 0.56984) % 1) * 600, r: 0.7 + (i % 3) * 0.25 }));
@@ -24,6 +24,7 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
   const at = (id: string) => planetOf(state.season, id);
   const doneOf = (flight: { departAt: number; arriveAt: number }) => Math.min(1, Math.max(0, (now - flight.departAt) / (flight.arriveAt - flight.departAt)));
   const mine = state.ships[0];
+  const { medal } = state.me;
   const talkedOf = new Set(state.news.filter((item) => item.kind !== 'pirates').map((item) => item.planet));
   // One lane for every pair of planets with ships between them, whichever way its ships are going. Mine counts, and runs the way I fly.
   const aloft = [...state.traffic.filter((flight) => flight.arriveAt > now), ...(mine.flight ? [mine.flight] : [])];
@@ -60,7 +61,8 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
       })}
       <g pointerEvents="none">
         <circle className="ping" cx={spot.x} cy={spot.y} r="15" /><circle className="ping late" cx={spot.x} cy={spot.y} r="15" />
-        <circle className="here" cx={spot.x} cy={spot.y} r="15" />
+        <circle className="here" cx={spot.x} cy={spot.y} r="15" style={medal ? { stroke: honourOf(medal) } : undefined} />
+        {medal && <g transform={`translate(${spot.x} ${spot.y}) scale(.5) translate(-48 -32)`}><ShipGlory medal={medal} /></g>}
         <g transform={`translate(${spot.x} ${spot.y}) rotate(${spot.angle}) scale(.265) translate(-48 -32)`}><g className="sway"><ShipArt look={state.me.look} burning={!!mine.flight} /></g></g>
         <Strip x={spot.x} y={spot.y - 21} text={say('你的船', 'You')} />
       </g>

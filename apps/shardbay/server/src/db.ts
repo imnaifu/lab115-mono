@@ -195,6 +195,10 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE pirates DROP COLUMN supplies, DROP COLUMN supplies_at;
   `,
+  // What the champion of the season before called the station, and the champion's ship.
+  `
+  ALTER TABLE seasons ADD COLUMN station_name text, ADD COLUMN station_by text;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

@@ -6,7 +6,7 @@
 //   GET  /api/state             → State (api-types.ts)
 //   GET  /api/board?season=now|last → Board
 //   GET  /api/history?planet=… → History
-//   POST /api/{depart,sell,auto,pirates,upgrade,tutorial,summary,relief,name}  → State after the move
+//   POST /api/{depart,sell,auto,pirates,upgrade,tutorial,summary,relief,name,look,station}  → State after the move
 //
 // Environment: DATABASE_URL (required), PORT (8797), ALLOWED_ORIGINS (comma separated).
 
@@ -14,7 +14,7 @@ import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import { connect, migrate } from './db.ts';
 import {
-  boardFor, historyFor, depart, finishTutorial, readSummary, Refused, sell, setAutoSell, stateFor, takeRelief, upgrade, type Departure, type Player, type Turn,
+  boardFor, cleanName, historyFor, nameStation, depart, finishTutorial, readSummary, Refused, sell, setAutoSell, stateFor, takeRelief, upgrade, type Departure, type Player, type Turn,
 } from './game.ts';
 import { LOOKS, SHIP_NAMES } from './rules.ts';
 import { ensureSeason, tick } from './world.ts';
@@ -84,10 +84,7 @@ async function join(request: IncomingMessage): Promise<{ token: string }> {
 }
 
 async function rename(player: Player, value: unknown): Promise<void> {
-  const name = typeof value === 'string' ? value.normalize('NFKC').trim() : '';
-  // Letters, digits and a little punctuation: no invisible or direction-changing characters.
-  if (!/^[\p{L}\p{N}_ ·-]{1,12}$/u.test(name)) throw new Refused('bad_name');
-  await pool.query('UPDATE players SET name = $2 WHERE id = $1', [player.id, name]);
+  await pool.query('UPDATE players SET name = $2 WHERE id = $1', [player.id, cleanName(value, 12)]);
 }
 
 async function repaint(player: Player, look: unknown): Promise<void> {
@@ -104,6 +101,7 @@ const MOVES: Record<string, (turn: Turn, player: Player, body: Record<string, un
   summary: (turn, player, body) => readSummary(pool, turn, player, body.season),
   relief: (turn, player) => takeRelief(pool, turn, player),
   name: (_turn, player, body) => rename(player, body.name),
+  station: (turn, player, body) => nameStation(pool, turn, player, body.name),
   look: (_turn, player, body) => repaint(player, body.look),
 };
 
