@@ -1,4 +1,4 @@
-# trader-api: Node runs the TypeScript as is (type stripping, Node 22.18+), so there's no build step.
+# shardbay-api: Node runs the TypeScript as is (type stripping, Node 22.18+), so there's no build step.
 FROM node:22-alpine
 WORKDIR /app
 ENV NODE_ENV=production

@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Board, ShipView, State } from '../server/src/api-types.ts';
 import {
-  costOf, dangerOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, GOODS, HOLDS, LEVELS, maxQty, newsFlow, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed, WEAPON_LOSS,
+  costOf, dangerOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, GOODS, HOLDS, LEVELS, maxQty, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed, WEAPON_LOSS,
   type GoodId, type Item, type Kind, type Part, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, isStation, sizeName, wealthName, knownFor, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
@@ -260,11 +260,10 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
   const depth = depthIn(state, planet);
   const usual = coef[planet][good];
   const { make, inputs, work } = state.flows[planet][good];
-  const news = newsFlow(state.news, planet, good, now);
   const stock = stockOf(good, state.prices[planet][good], depth);
-  const makes = perMinute(good, depth) * usualMake(usual) * make * news.make;
+  const makes = perMinute(good, depth) * usualMake(usual) * make;
   // What is really used goes with the stock: plenty is used freely, a little is stretched.
-  const uses = (perMinute(good, depth) * usualNeed(usual) * news.need * work * stock) / standardStock(good, depth);
+  const uses = (perMinute(good, depth) * usualNeed(usual) * work * stock) / standardStock(good, depth);
   const change = makes - uses;
   const recipe = (isStation(planet) ? [] : RECIPES[good] ?? []).filter((input) => goods.includes(input));
   // The one it is shortest of, against what the planet usually has, holds the output back.
@@ -309,8 +308,6 @@ const costOfAll = (items: Item[]) => items.reduce((sum, { cost }) => sum + cost,
 
 const KIND_TEXT: Record<Kind, () => string> = {
   raw: () => say('原料', 'Raw'), need: () => say('必需品', 'Essential'), arms: () => say('武器', 'Arms'), luxury: () => say('奢侈品', 'Luxury'),
-  // Goods of earlier seasons.
-  daily: () => say('日用品', 'Daily'), industry: () => say('工业品', 'Industrial'), tech: () => say('科技品', 'Tech'),
 };
 const WEALTH_TEXT = { rich: () => say('兴旺', 'thriving'), steady: () => say('平稳', 'steady'), poor: () => say('萧条', 'struggling') };
 
@@ -322,7 +319,7 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
   const planet = look ?? ship.planet;
   const docked = !ship.flight && planet === ship.planet;
   const canBuy = docked && (ship.cargo?.pay ?? null) === null;
-  const { planets, goods } = state.season;
+  const { planets } = state.season;
   const depth = depthIn(state, planet);
   // One good at a time shows how many to take, its price chart, stock and tax.
   const [open, setOpen] = useState<GoodId | null>(null);
@@ -359,7 +356,6 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
     onOrder(next.some((each) => each.good === good) || qty < 1 ? next : [...next, { good, qty }]);
   };
   const list = (names: GoodId[]) => names.map(goodName).join(say('、', ', '));
-  const columns = state.season.markets ? 2 : 3;
   const params: [string, ReactNode][] = [
     [say('体量', 'Size'), `× ${size.toFixed(2)}`],
     [say('繁荣度', 'Wealth'), wealth === undefined ? '—' : `${Math.round(wealth * 100)} ${WEALTH_TEXT[wealthName(wealth)]()}`],
@@ -411,7 +407,7 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
         {low && <p className="notice"><b>{low}</b></p>}
         {pirates && <p className="notice">{say(`海盗来了 ${duration(now - pirates.since)}`, `Pirates here for ${duration(now - pirates.since)}`)}{pirates.sold > 0 ? say(`，已卖掉 ${pirates.sold} 箱赃货`, `, ${count(pirates.sold)} of loot sold`) : ''}</p>}
         {ship.lastSale && docked && !order.length && <p className="notice">{say('上一趟卖出', 'Last sale:')} {load(ship.lastSale.items)}{say('，', ', ')}<b className={tone(ship.lastSale.profit)}>{signed(ship.lastSale.profit)}</b></p>}
-        <div className={`goods ${columns === 2 ? 'pairs' : ''}`}>
+        <div className="goods">
           {listed.map((good, i) => {
             const price = state.prices[planet][good];
             const average = averageOf(state, good);
@@ -423,8 +419,8 @@ export function Market({ state, ship, now, asked, look, order, hint, onLook, onO
             const step = Math.max(1, Math.round(slots / GOODS[good].size / 10));
             const item = state.news.find((each) => each.planet === planet && each.good === good);
             const rush = rushes.find((each) => each.good === good);
-            const tag = chosen ? say(`买 ${chosen} 箱`, `Buying ${chosen}`) : have && docked ? say(`船上 ${have} 箱`, `${have} aboard`) : rush ? (rush.planet === planet ? say('急单', 'Rush order') : say('别处急单', 'Rush elsewhere')) : item ? (item.kind === 'demand' ? say('正急缺', 'Shortage') : item.kind === 'slump' ? say('减产', 'Slump') : say('大丰收', 'Boom')) : known.makes.includes(good) ? say('产出', 'Made here') : known.lacks.includes(good) ? say('需求', 'Needed') : '';
-            const row = Math.floor(i / columns) * 2;
+            const tag = chosen ? say(`买 ${chosen} 箱`, `Buying ${chosen}`) : have && docked ? say(`船上 ${have} 箱`, `${have} aboard`) : rush ? (rush.planet === planet ? say('急单', 'Rush order') : say('别处急单', 'Rush elsewhere')) : item ? (item.kind === 'slump' ? say('减产', 'Slump') : say('大丰收', 'Boom')) : known.makes.includes(good) ? say('产出', 'Made here') : known.lacks.includes(good) ? say('需求', 'Needed') : '';
+            const row = Math.floor(i / 2) * 2;
             return [
               <button key={good} className={`good ${chosen ? 'chosen' : ''} ${hint === good && !chosen ? 'hinted' : ''}`} style={{ order: row }} aria-expanded={open === good} onClick={() => setOpen(open === good ? null : good)}>
                 <b className="name">{goodName(good)}</b><span className="what"><small>{[KIND_TEXT[GOODS[good].kind](), tag].filter(Boolean).join(' · ')}</small><GoodIcon good={good} plain={chosen > 0} /></span>

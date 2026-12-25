@@ -11,8 +11,8 @@ import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, dangerOf, s
 import type { State } from '../src/api-types.ts';
 import { ensureSeason, runPlanets, seasonEnd, tick } from '../src/world.ts';
 
-const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://trader:trader-dev@127.0.0.1:55442/trader';
-const DATABASE = `trader_test_${process.pid}`;
+const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay';
+const DATABASE = `shardbay_test_${process.pid}`;
 const HOUR = 3_600_000;
 let admin: pg.Client;
 let pool: pg.Pool;

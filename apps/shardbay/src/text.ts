@@ -23,12 +23,9 @@ export const clock = (time: number) => new Date(time).toLocaleTimeString(say('zh
 
 export function noteText(note: Note): string {
   switch (note.kind) {
-    case 'toll': return say(`给海盗交了 ${note.qty} 箱过路费。`, `Paid the pirates ${count(note.qty)}.`);
-    case 'fled': return say('甩掉了海盗，一箱没丢。', 'Shook off the pirates without losing a box.');
     case 'plundered': return say(`遇到海盗，被抢走 ${note.qty} 箱。`, `Pirates took ${count(note.qty)}.`);
     case 'rush': return say(`急单收了 ${boxes(note.qty, note.good)}，每箱 ${money(note.price)}。`, `Rush order took ${boxes(note.qty, note.good)} at ${money(note.price)} each.`);
     case 'missed': return say(`${shipName(note.who)}先到，抢走了${goodName(note.good)}急单。`, `${shipName(note.who)} got to the ${goodName(note.good)} rush order first.`);
-    case 'rot': return say(`路上坏了 ${boxes(note.qty, note.good)}。`, `${boxes(note.qty, note.good)} spoiled on the way.`);
     case 'rival': {
       if (note.as === 'pirate') return say(`海盗在你路上时来卖了 ${boxes(note.qty, note.good)}赃货。`, `Pirates sold ${boxes(note.qty, note.good)} of loot here while you were flying.`);
       const who = shipName(note.who);
@@ -50,16 +47,13 @@ export function newsTitle(item: News, season: State['season']): string {
   if (item.kind === 'pirates') return say(`海盗在${place}附近`, `Pirates near ${place}`);
   const good = goodName(item.good!);
   if (item.kind === 'boom') return say(`${place}${good}大丰收`, `${place}: ${good} boom`);
-  if (item.kind === 'slump') return say(`${place}${good}减产`, `${place}: ${good} slump`);
-  return item.kind === 'demand' ? say(`${place}急缺${good}`, `${place}: ${good} shortage`) : say(`${place}的${good}大丰收`, `${place}: ${good} glut`);
+  return say(`${place}${good}减产`, `${place}: ${good} slump`);
 }
 export function newsEffect(item: News): string {
   if (item.kind === 'pirates') return say('进出这里容易被抢，赃货在这里低价出手', 'ships to and from here get robbed, and the loot is sold here');
   const times = Math.exp(item.shift);
   if (item.kind === 'boom') return say(`产量是平时的 ${times.toFixed(1)} 倍`, `output ${times.toFixed(1)}× the usual`);
-  if (item.kind === 'slump') return say(`产量只有平时的 ${Math.round(times * 100)}%`, `output ${Math.round(times * 100)}% of the usual`);
-  const change = `+${Math.round((Math.exp(item.shift) - 1) * 100)}%`;
-  return item.kind === 'demand' ? say(`需求 ${change}，价格会涨`, `need ${change}, price rising`) : say(`产量 ${change}，价格会跌`, `output ${change}, price falling`);
+  return say(`产量只有平时的 ${Math.round(times * 100)}%`, `output ${Math.round(times * 100)}% of the usual`);
 }
 export function newsTime(item: News, now: number): string {
   if (item.kind === 'pirates') return say(`${duration(now - item.startAt)}前到的`, `arrived ${duration(now - item.startAt)} ago`);

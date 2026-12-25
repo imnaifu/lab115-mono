@@ -4,12 +4,12 @@
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from './db.ts';
 import {
-  announced, currentSeason, depart, depthIn, enterSeason, fundsAt, inboundOf, marketsAt, payPlanet, rushesAt, marketsOf, moveMarket, piratesOf, Refused, setFunds, sell, settle, shipsOf, takeRelief, trafficOf, upgrade,
+  currentSeason, depart, depthIn, enterSeason, fundsAt, inboundOf, marketsAt, payPlanet, rushesAt, marketsOf, moveMarket, piratesOf, Refused, setFunds, sell, settle, shipsOf, takeRelief, trafficOf, upgrade,
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, newsFlow, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
-  saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, reportsOutput, wealthMake,
+  costOf, dangerOf, createGalaxy, createNews, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
+  saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, stockOf, suppliesAfter, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -49,7 +49,7 @@ export async function ensureSeason(pool: Pool, now: Date, random: Random): Promi
       [now, seasonEnd(now), JSON.stringify(galaxy),
         JSON.stringify(createNews(galaxy, now.getTime(), seasonEnd(now).getTime(), random)), marketDepth(0)]);
     for (const good of galaxy.goods) {
-      const luck = openingLuck(galaxy.planets, random, sigmaOf(galaxy.goods, good));
+      const luck = openingLuck(galaxy.planets, random, sigmaOf(good));
       for (const [i, planet] of galaxy.planets.entries()) {
         // As if the week's first luck had already been at work on the stock for a while.
         await client.query('INSERT INTO markets (season_id, planet, good, luck, level, level_at) VALUES ($1, $2, $3, $4, $5, $6)',
@@ -65,7 +65,6 @@ export async function ensureSeason(pool: Pool, now: Date, random: Random): Promi
 /** The pirates' own trade: what they took since the last tick is sold where they are, and the money buys supplies there. */
 async function runPirates(pool: Pool, turn: Turn): Promise<void> {
   const { season, now } = turn;
-  const { galaxy } = season;
   const stop = piratesAt(season.news, now.getTime());
   if (!stop) return;
   await transaction(pool, async (client) => {
@@ -77,7 +76,7 @@ async function runPirates(pool: Pool, turn: Turn): Promise<void> {
     const to = stop.planet;
     const depth = depthIn(season, to);
     const who = { id: null, actor: 'pirate' as const, name: '海盗' };
-    const buys = PIRATES.buys.filter((good) => galaxy.goods.includes(good));
+    const buys = PIRATES.buys;
     const markets = await marketsAt(client, turn, to, [...new Set([...items.map((item) => item.good), ...buys])], true);
     let funds = await fundsAt(client, turn, to, true);
     let { cash } = band;
@@ -141,16 +140,15 @@ export async function runPlanets(client: PoolClient, { season, now, random }: Tu
     'SELECT planet, good, level, level_at, luck, inputs, work FROM markets WHERE season_id = $1 ORDER BY planet, good FOR UPDATE', [season.id]);
   const find = new Map(rows.map((row) => [`${row.planet} ${row.good}`, row]));
   const row = (planet: PlanetId, good: GoodId) => find.get(`${planet} ${good}`)!;
-  const reports = reportsOutput(season.news);
   for (let step = 1; step <= steps; step++) {
     const at = (first + step) * STEP_MS;
     for (const each of rows) {
       if (each.level_at.getTime() >= at) continue;
-      each.level = levelAfter(each.level, coef[each.planet][each.good], Math.exp(each.luck) * each.inputs * richly[each.planet], season.news, each.planet, each.good, each.level_at.getTime(), at, each.work);
+      each.level = levelAfter(each.level, coef[each.planet][each.good], Math.exp(each.luck) * each.inputs * richly[each.planet], each.level_at.getTime(), at, each.work);
       each.level_at = new Date(at);
     }
     for (const good of goods) {
-      const luck = stepLuck(planets.map((planet) => row(planet.id, good).luck), planets, random, sigmaOf(goods, good));
+      const luck = stepLuck(planets.map((planet) => row(planet.id, good).luck), planets, random, sigmaOf(good));
       planets.forEach((planet, i) => {
         const made = row(planet.id, good);
         made.luck = luck[i];
@@ -159,13 +157,11 @@ export async function runPlanets(client: PoolClient, { season, now, random }: Tu
     }
     // Only now is it known how busy every factory is, and so how much it takes.
     for (const each of rows) {
-      each.work = workOf(each.good, goods, (good) => { const made = row(each.planet, good); return Math.exp(made.luck) * made.inputs * richly[each.planet] * newsFlow(season.news, each.planet, good, at).make; });
+      each.work = workOf(each.good, goods, (good) => { const made = row(each.planet, good); return Math.exp(made.luck) * made.inputs * richly[each.planet]; });
     }
-    if (reports) {
-      const outputs = rows.filter((each) => !isStation(each.planet) && goodsAt(season.galaxy, each.planet).includes(each.good))
-        .map((each) => ({ planet: each.planet, good: each.good, shift: Math.log(Math.exp(each.luck) * each.inputs * richly[each.planet]), sigma: sigmaOf(goods, each.good) }));
-      season.news = outputNews(season.news, outputs, at, season.ends_at.getTime());
-    }
+    const outputs = rows.filter((each) => !isStation(each.planet) && goodsAt(season.galaxy, each.planet).includes(each.good))
+      .map((each) => ({ planet: each.planet, good: each.good, shift: Math.log(Math.exp(each.luck) * each.inputs * richly[each.planet]), sigma: sigmaOf(each.good) }));
+    season.news = outputNews(season.news, outputs, at, season.ends_at.getTime());
   }
   await client.query(
     `UPDATE markets SET level = made.level, level_at = made.level_at, luck = made.luck, inputs = made.inputs, work = made.work
@@ -221,7 +217,6 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
   else if (idle && (await cashNow()) < RELIEF.below) return takeRelief(pool, turn, bot);
 
   const { planets } = season.galaxy;
-  const news = announced(turn);
   const now = turn.now.getTime();
   for (const ship of await shipsOf(pool, bot.id, season)) {
     if (ship.flying) continue;
@@ -237,9 +232,9 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
       const priceThere = (good: GoodId) => {
         const there = prices[planet.id][good];
         if (style !== 'careful') return there;
-        // Reads the planet's stock, output and need on to the hour it would arrive, news included.
+        // Reads the planet's stock, output and need on to the hour it would arrive.
         // Luck fades meanwhile, so it counts on part of it; and crowds push prices down.
-        const level = levelAfter(stockOf(good, there, 1) / standardStock(good, 1), season.galaxy.coef[planet.id][good], flows[planet.id][good].make ** 0.6, news, planet.id, good, now, now + hours * HOUR_MS, flows[planet.id][good].work ** 0.6);
+        const level = levelAfter(stockOf(good, there, 1) / standardStock(good, 1), season.galaxy.coef[planet.id][good], flows[planet.id][good].make ** 0.6, now, now + hours * HOUR_MS, flows[planet.id][good].work ** 0.6);
         return priceOf(good, level) * (1 - 0.01 * Math.min(10, inbound[planet.id]));
       };
       const load = (good: GoodId, room: number, money: number) => {

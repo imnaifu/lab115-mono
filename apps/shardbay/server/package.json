@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "start": "node src/main.ts",
-    "dev": "DATABASE_URL=postgres://trader:trader-dev@127.0.0.1:55442/trader node --watch src/main.ts",
+    "dev": "DATABASE_URL=postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay node --watch src/main.ts",
     "dev:db": "docker compose -f docker-compose.dev.yml up -d --wait",
     "check": "tsc --noEmit -p .",
     "test": "node --test test/*.test.ts",

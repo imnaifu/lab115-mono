@@ -15,7 +15,7 @@
 #   3. Point the subdomain's DNS at the server, then `git push`.
 #
 # ── Three Coolify apps ──────────────────────────────────────────────────────
-#   This file: the sites (and two APIs, lingo-api and trader-api), redeployed on every push to main.
+#   This file: the sites (and two APIs, lingo-api and shardbay-api), redeployed on every push to main.
 #   docker-compose.platform.yml: Logto, Nakama and Umami, deployed only when it or
 #     apps/survivors/nakama changes.
 #   docker-compose.data.yml: the one Postgres with every database, deployed only when it
@@ -265,7 +265,7 @@ services:
   # 碎星湾 (Shardbay), an asynchronous multiplayer trading game (apps/shardbay): the page, and
   # the design document at /guide/. Until 2026-12-24 it was at warp-trader.lab115.com, which stays: a
   # player's account is only in their browser, and that address hands it over (src/moved.ts).
-  trader:
+  shardbay:
     build:
       context: ./apps/shardbay
     restart: unless-stopped
@@ -274,29 +274,29 @@ services:
       - traefik.http.middlewares.gzip.compress=true
       - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
       # HTTP → HTTPS redirect
-      - traefik.http.routers.trader-http.entryPoints=http
-      - traefik.http.routers.trader-http.rule=Host(`shardbay.lab115.com`) || Host(`warp-trader.lab115.com`)
-      - traefik.http.routers.trader-http.middlewares=redirect-to-https
+      - traefik.http.routers.shardbay-http.entryPoints=http
+      - traefik.http.routers.shardbay-http.rule=Host(`shardbay.lab115.com`) || Host(`warp-trader.lab115.com`)
+      - traefik.http.routers.shardbay-http.middlewares=redirect-to-https
       # HTTPS router
-      - traefik.http.routers.trader-https.entryPoints=https
-      - traefik.http.routers.trader-https.rule=Host(`shardbay.lab115.com`) || Host(`warp-trader.lab115.com`)
-      - traefik.http.routers.trader-https.tls=true
-      - traefik.http.routers.trader-https.tls.certresolver=letsencrypt
-      - traefik.http.routers.trader-https.middlewares=gzip
+      - traefik.http.routers.shardbay-https.entryPoints=https
+      - traefik.http.routers.shardbay-https.rule=Host(`shardbay.lab115.com`) || Host(`warp-trader.lab115.com`)
+      - traefik.http.routers.shardbay-https.tls=true
+      - traefik.http.routers.shardbay-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.shardbay-https.middlewares=gzip
       # nginx listens on 80 inside the container
-      - traefik.http.services.trader.loadbalancer.server.port=80
+      - traefik.http.services.shardbay.loadbalancer.server.port=80
 
   # The game's server (apps/shardbay/server): the shared market, flights, bots and weekly
-  # seasons, moved on once a minute, in the `trader` database of the shared Postgres
-  # (docker-compose.data.yml), owned by the role `trader`. At shardbay.lab115.com/api, like lingo-api.
-  trader-api:
+  # seasons, moved on once a minute, in the `shardbay` database of the shared Postgres
+  # (docker-compose.data.yml), owned by the role `shardbay`. At shardbay.lab115.com/api, like lingo-api.
+  shardbay-api:
     build:
       context: ./apps/shardbay/server
     restart: unless-stopped
     environment:
-      # The `trader` role's password (`openssl rand -hex 24`: hex, so it fits the address as is).
+      # The `shardbay` role's password (`openssl rand -hex 24`: hex, so it fits the address as is).
       # Missing, the API can't reach its database and keeps restarting; the page then can't load the game.
-      - DATABASE_URL=postgres://trader:${TRADER_DB_PASSWORD:-}@postgres:5432/trader
+      - DATABASE_URL=postgres://shardbay:${SHARDBAY_DB_PASSWORD:-}@postgres:5432/shardbay
     # The database is only on lab115-data; Coolify adds this app's own network, which Traefik uses.
     networks:
       - lab115-data
@@ -304,13 +304,13 @@ services:
       - traefik.enable=true
       # Two networks here (this app's and lab115-data): Traefik must reach it over this app's.
       - traefik.docker.network=n10qjwn3449b1ru14it6nyw0
-      # HTTPS only: over HTTP, the site's trader-http router sends every path to HTTPS first.
-      - traefik.http.routers.trader-api-https.entryPoints=https
-      - traefik.http.routers.trader-api-https.rule=(Host(`shardbay.lab115.com`) || Host(`warp-trader.lab115.com`)) && PathPrefix(`/api`)
-      - traefik.http.routers.trader-api-https.tls=true
-      - traefik.http.routers.trader-api-https.tls.certresolver=letsencrypt
-      - traefik.http.routers.trader-api-https.middlewares=gzip
-      - traefik.http.services.trader-api.loadbalancer.server.port=8797
+      # HTTPS only: over HTTP, the site's shardbay-http router sends every path to HTTPS first.
+      - traefik.http.routers.shardbay-api-https.entryPoints=https
+      - traefik.http.routers.shardbay-api-https.rule=(Host(`shardbay.lab115.com`) || Host(`warp-trader.lab115.com`)) && PathPrefix(`/api`)
+      - traefik.http.routers.shardbay-api-https.tls=true
+      - traefik.http.routers.shardbay-api-https.tls.certresolver=letsencrypt
+      - traefik.http.routers.shardbay-api-https.middlewares=gzip
+      - traefik.http.services.shardbay-api.loadbalancer.server.port=8797
 
   # 大厂幸存者 (Tech Survivors), a Godot game (apps/survivors/game/). The image exports it to a web build and
   # serves that with nginx, so building it downloads Godot (apps/survivors/README.md).

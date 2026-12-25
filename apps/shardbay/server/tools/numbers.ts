@@ -2,7 +2,7 @@
 //   npm run numbers      (test/numbers.test.ts fails when they are out of date)
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, HOLDS, INPUT_EFFECT, INPUT_WORTH, levelAfter, LUXURY_SIGMA, MOST_LUCK, MOST_OF_STOCK, MOST_WORK, NEWS,
+  ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, HOLDS, INPUT_EFFECT, INPUT_WORTH, LUXURY_SIGMA, MOST_LUCK, MOST_OF_STOCK, MOST_WORK, NEWS,
   FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, PIRATES, purseOf, perMinute, pirateRisk, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, MARKET,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOT_VISITS, TRADERS } from '../src/world.ts';
@@ -10,7 +10,7 @@ import { BOT_FLOOR, BOT_VISITS, TRADERS } from '../src/world.ts';
 export const MARKDOWN = new URL('../../design/基础数值.md', import.meta.url);
 export const PLAN = new URL('../../design/第一版方案.html', import.meta.url);
 
-const KINDS: Partial<Record<Kind, string>> = { raw: '原料', need: '生存必需品', arms: '武器装备', luxury: '奢侈品' };
+const KINDS: Record<Kind, string> = { raw: '原料', need: '生存必需品', arms: '武器装备', luxury: '奢侈品' };
 const percent = (share: number) => `${Math.round(share * 1000) / 10}%`;
 const round = (value: number) => Math.round(value * 100) / 100;
 const money = (value: number) => Math.round(value).toLocaleString('en-US');
@@ -32,7 +32,7 @@ const sections: Section[] = [
   },
   {
     title: `货物：共 ${GOOD_IDS.length} 种，每赛季全部开放`, head: ['货物', '类别', '基准价', '占格', '每格价值', '数量', '货物税', '卖出总税率'],
-    rows: GOOD_IDS.map((id) => { const good = GOODS[id]; return [good.name, KINDS[good.kind]!, good.base, good.size, Math.round(good.base / good.size), `× ${good.volume}`, percent(good.tax), percent(taxOf(id))]; }),
+    rows: GOOD_IDS.map((id) => { const good = GOODS[id]; return [good.name, KINDS[good.kind], good.base, good.size, Math.round(good.base / good.size), `× ${good.volume}`, percent(good.tax), percent(taxOf(id))]; }),
     note: '数量：这种货的标准库存、产出、需求都乘这个数，净水是 1。便宜货多，贵货少。',
   },
   {
@@ -116,7 +116,7 @@ const sections: Section[] = [
     title: '海盗的买卖', head: ['项目', '数值'], rows: [
       ['流窜', `全星系一伙，每个星球待 ${range(PIRATES.stays, '小时')}，再随机去下一个`],
       ['销赃', '抢到的货一分钟内卖给它所在的星球，不交税'],
-      ['买补给', `卖的钱平均买${PIRATES.buys.filter((good) => GOOD_IDS.includes(good)).map((good) => GOODS[good].name).join('、')}`],
+      ['买补给', `卖的钱平均买${PIRATES.buys.map((good) => GOODS[good].name).join('、')}`],
       ['强弱', `航线危险度 × ${PIRATES.least} 到 × ${PIRATES.most}，补给越多越强，每 ${PIRATES.halfLifeH} 小时用掉一半`],
     ],
   },

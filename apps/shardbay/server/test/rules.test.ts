@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, strengthOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, newsFlow, NEWS, outputNews, reportsOutput, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, usedFor, workOf, workShare, saleOf, reliefGood, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, dangerOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, strengthOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, NEWS, outputNews, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, dangerOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -12,13 +12,10 @@ test('every galaxy fits the rules', () => {
     for (const { id, x, y } of galaxy.planets) assert.deepEqual({ x, y }, isStation(id) ? { x: STATION.x, y: STATION.y } : PLANET_SPOTS[id], 'always in the same place');
     assert.deepEqual(galaxy.goods, GOOD_IDS);
     // Seven goods to a planet and all of them at the station, each in three places at least.
-    assert.ok(Object.entries(galaxy.markets!).every(([id, list]) => list.length === (isStation(id) ? GOOD_IDS.length : 7)));
-    for (const good of GOOD_IDS) assert.ok(Object.values(galaxy.markets!).filter((list) => list.includes(good)).length >= 3, good);
+    assert.ok(Object.entries(galaxy.markets).every(([id, list]) => list.length === (isStation(id) ? GOOD_IDS.length : 7)));
+    for (const good of GOOD_IDS) assert.ok(Object.values(galaxy.markets).filter((list) => list.includes(good)).length >= 3, good);
     const hours = galaxy.planets.flatMap((a) => galaxy.planets.filter((b) => b !== a).map((b) => travelHours(a, b)));
     assert.ok(Math.min(...hours) >= ROUTES.shortest && Math.max(...hours) <= ROUTES.longest, `${Math.min(...hours)} to ${Math.max(...hours)}`);
-    // A galaxy drawn before the longest route went from 8 hours to 4 keeps its own.
-    const [a, b] = galaxy.planets.map(({ quick, ...planet }) => planet);
-    assert.ok(Math.abs((travelHours(a, b) - 1 / 3) / 8 - (travelHours(galaxy.planets[0], galaxy.planets[1]) - 1 / 3) / 3.8) < 0.04);
     for (const good of galaxy.goods) {
       const factors = galaxy.planets.map((planet) => galaxy.coef[planet.id][good]);
       assert.ok(Math.max(...factors) / Math.min(...factors) >= 1.3 && Math.max(...factors) / Math.min(...factors) < 2.6, `${good} ${factors}`);
@@ -27,12 +24,12 @@ test('every galaxy fits the rules', () => {
 });
 
 test('splitting an order gains nothing', () => {
-  const [depth, base] = [1000, GOODS.iron.base];
-  const [stock, after] = [(base * depth) / 60, (base * depth) / 60 - 50]; // 60 apiece: a thin stock
-  assert.ok(Math.abs(costOf('iron', 60, 100, depth) - costOf('iron', 60, 50, depth) - costOf('iron', (base * depth) / after, 50, depth)) <= 1);
-  const parts = [saleOf('iron', 60, 50, depth, 1), saleOf('iron', (base * depth) / (stock + 50), 50, depth, 1)];
-  assert.ok(Math.abs(saleOf('iron', 60, 100, depth, 1).revenue - parts[0].revenue - parts[1].revenue) <= 3);
-  assert.equal(costOf('iron', 60, Math.ceil(stock), depth), Infinity);
+  const [depth, base] = [1000, GOODS.water.base];
+  const [stock, after] = [(base * depth) / 72, (base * depth) / 72 - 50]; // 72 apiece: a thin stock
+  assert.ok(Math.abs(costOf('water', 72, 100, depth) - costOf('water', 72, 50, depth) - costOf('water', (base * depth) / after, 50, depth)) <= 1);
+  const parts = [saleOf('water', 72, 50, depth, 1), saleOf('water', (base * depth) / (stock + 50), 50, depth, 1)];
+  assert.ok(Math.abs(saleOf('water', 72, 100, depth, 1).revenue - parts[0].revenue - parts[1].revenue) <= 3);
+  assert.equal(costOf('water', 72, Math.ceil(stock), depth), Infinity);
 });
 
 test('buying and selling on the spot loses money', () => {
@@ -44,21 +41,21 @@ test('buying and selling on the spot loses money', () => {
 
 test('a rush can make a good dear but never empty the shelf', () => {
   // Thirty of the biggest ships with all the money in the world, one straight after another.
-  let price = GOODS.ice.base;
-  let stock = standardStock('ice', 1000);
+  let price = GOODS.rime.base;
+  let stock = standardStock('rime', 1000);
   const full = stock;
   for (let ship = 0; ship < 30; ship++) {
-    const qty = maxQty('ice', price, 1e9, 120, 1000);
-    assert.ok(qty <= stock / 2 && Number.isFinite(costOf('ice', price, qty, 1000)));
+    const qty = maxQty('rime', price, 1e9, 120, 1000);
+    assert.ok(qty <= stock / 2 && Number.isFinite(costOf('rime', price, qty, 1000)));
     stock -= qty;
-    price = (GOODS.ice.base * full) / stock;
+    price = (GOODS.rime.base * full) / stock;
   }
-  assert.ok(stock >= 1 && price > GOODS.ice.base * 100);
+  assert.ok(stock >= 1 && price > GOODS.rime.base * 100);
 });
 
 test('maxQty is affordable and one more is not', () => {
-  const qty = maxQty('ice', 21.3, 333, 120, 1000);
-  assert.ok(costOf('ice', 21.3, qty, 1000) <= 333 && costOf('ice', 21.3, qty + 1, 1000) > 333);
+  const qty = maxQty('rime', 21.3, 333, 120, 1000);
+  assert.ok(costOf('rime', 21.3, qty, 1000) <= 333 && costOf('rime', 21.3, qty + 1, 1000) > 333);
   assert.equal(maxQty('relic', 800, 1e6, 20, 1000), 2);
 });
 
@@ -77,7 +74,7 @@ test('the guide always finds a newcomer a trip that pays, wherever they start', 
 });
 
 test('every sale pays the trade tax on top of the good\'s own', () => {
-  for (const [good, rate] of [['ice', 0.03], ['iron', 0.05], ['chip', 0.08], ['relic', 0.12]] as const) {
+  for (const [good, rate] of [['rime', 0.03], ['water', 0.05], ['sword', 0.08], ['relic', 0.12]] as const) {
     const { revenue, tax } = saleOf(good, 1000, 20, 1000, 1);
     assert.ok(Math.abs(tax / (revenue + tax) - rate) < 0.001, good);
   }
@@ -85,30 +82,27 @@ test('every sale pays the trade tax on top of the good\'s own', () => {
 
 test('a stock goes back to where output and need meet, half the way in 3 hours', () => {
   const hour = 3_600_000;
-  assert.ok(Math.abs(levelAfter(2, 1, 1, [], 'bay', 'ice', 0, 3 * hour) - 1.5) < 1e-9);
-  assert.ok(Math.abs(priceOf('ice', levelAfter(0.2, 1.3, 1, [], 'bay', 'ice', 0, 99 * hour)) - 26) < 0.01);
-  // In one go or in two, with news starting and ending on the way.
-  const news = [{ kind: 'demand', planet: 'bay', good: 'ice', shift: 0.4, announceAt: 0, startAt: 2 * hour, endAt: 5 * hour }] as const;
-  const whole = levelAfter(1, 1, 1, [...news], 'bay', 'ice', 0, 8 * hour);
-  const half = levelAfter(1, 1, 1, [...news], 'bay', 'ice', 0, 3 * hour);
-  assert.ok(Math.abs(whole - levelAfter(half, 1, 1, [...news], 'bay', 'ice', 3 * hour, 8 * hour)) < 1e-9);
-  assert.ok(half < 1 && Math.abs(levelAfter(1, 1, 1, [...news], 'bay', 'ice', 0, 48 * hour) - 1) < 0.001);
+  assert.ok(Math.abs(levelAfter(2, 1, 1, 0, 3 * hour) - 1.5) < 1e-9);
+  assert.ok(Math.abs(priceOf('rime', levelAfter(0.2, 1.3, 1, 0, 99 * hour)) - 32.5) < 0.01);
+  // In one go or in two.
+  const half = levelAfter(2, 1.2, 1, 0, 3 * hour);
+  assert.ok(Math.abs(levelAfter(2, 1.2, 1, 0, 8 * hour) - levelAfter(half, 1.2, 1, 3 * hour, 8 * hour)) < 1e-9);
 });
 
 test('with nobody trading, prices keep moving but never run away, inputs included', () => {
   const random = seeded(7);
   const { planets, goods, coef } = createGalaxy(random);
-  const luck = Object.fromEntries(goods.map((good) => [good, openingLuck(planets, random, sigmaOf(goods, good))]));
+  const luck = Object.fromEntries(goods.map((good) => [good, openingLuck(planets, random, sigmaOf(good))]));
   const level = Object.fromEntries(goods.map((good) => [good, planets.map((planet) => 1 / coef[planet.id][good])]));
   const strays: number[] = [];
   for (let step = 0; step < 60 * 144; step++) {
     const before = structuredClone(level);
-    for (const good of goods) luck[good] = stepLuck(luck[good], planets, random, sigmaOf(goods, good));
+    for (const good of goods) luck[good] = stepLuck(luck[good], planets, random, sigmaOf(good));
     for (const good of goods) {
       planets.forEach((planet, i) => {
         const inputs = (made: GoodId) => inputsFor(made, goods, (input) => before[input][i], coef[planet.id]);
         const work = workOf(good, goods, (made) => Math.exp(luck[made][i]) * inputs(made));
-        level[good][i] = levelAfter(level[good][i], coef[planet.id][good], Math.exp(luck[good][i]) * inputs(good), [], planet.id, good, 0, STEP_MS, work);
+        level[good][i] = levelAfter(level[good][i], coef[planet.id][good], Math.exp(luck[good][i]) * inputs(good), 0, STEP_MS, work);
         strays.push(-Math.log(level[good][i] * coef[planet.id][good]));
       });
     }
@@ -136,13 +130,7 @@ test('made goods take one input or two, the scarcer one decides, and making them
   assert.ok(Math.abs(workOf('gem', GOOD_IDS, swords) - 1 - workShare('gem', 'sword')) < 1e-9 && workOf('scrap', GOOD_IDS, swords) === 1);
   for (const good of GOOD_IDS) assert.ok(workOf(good, GOOD_IDS, () => 0) > 0.2, `${good} is still wanted when every factory stands still`);
   const hour = 3_600_000;
-  assert.ok(levelAfter(1, 1, 1, [], 'bay', 'gem', 0, 4 * hour, workOf('gem', GOOD_IDS, swords)) < 1);
-});
-
-test('a week drawn before these goods keeps its own rules', () => {
-  const older: GoodId[] = ['ice', 'grain', 'med', 'spice'];
-  assert.deepEqual([sigmaOf(older, 'spice'), usedFor('ice', older), reliefGood(older)], [0.55, [], 'ice']);
-  assert.deepEqual([sigmaOf(GOOD_IDS, 'spice'), sigmaOf(GOOD_IDS, 'water'), reliefGood(GOOD_IDS)], [1, 0.9, 'water']);
+  assert.ok(levelAfter(1, 1, 1, 0, 4 * hour, workOf('gem', GOOD_IDS, swords)) < 1);
 });
 
 test('whoever makes a good is usually short of what goes into it', () => {
@@ -169,14 +157,13 @@ test('a planet usually makes what its kind makes', () => {
   assert.ok(wrong / (right + wrong) < 0.25, `${wrong} of ${right + wrong}`);
 });
 
-test('news reports outputs that have swung far, and moves nothing itself', () => {
+test('news reports outputs that have swung far', () => {
   const hour = 3_600_000;
   const end = 168 * hour;
   const of = (planet: string, good: GoodId, shift: number) => ({ planet, good, shift, sigma: 1 });
   const read = (news: ReturnType<typeof outputNews>, at: number) => news.filter((item) => item.endAt > at).map(({ kind, planet, good }) => `${kind} ${planet} ${good}`);
   let news = outputNews([], [of('bay', 'water', 2.2), of('dune', 'water', -2.4), of('moon', 'sword', 1.9)], hour, end);
   assert.deepEqual(read(news, hour), ['boom bay water', 'slump dune water']);
-  assert.deepEqual(newsFlow(news, 'bay', 'water', hour), { make: 1, need: 1 });
   // It stays until the output is nearly usual again, and says how it stands by then.
   news = outputNews(news, [of('bay', 'water', 1.2), of('dune', 'water', -0.9), of('moon', 'sword', 0)], 2 * hour, end);
   assert.deepEqual(read(news, 2 * hour), ['boom bay water']);
@@ -185,8 +172,6 @@ test('news reports outputs that have swung far, and moves nothing itself', () =>
   const many = [of('bay', 'water', 1.5), of('dune', 'water', -2.5), of('moon', 'sword', 2.1), of('moon', 'gel', 2.3), of('rust', 'steel', -2.4)];
   assert.deepEqual(read(outputNews(news, many, 3 * hour, end), 3 * hour), ['boom bay water', 'boom moon sword', 'boom moon gel', 'slump rust steel']);
   assert.ok(read(outputNews(news, many, (3 + NEWS.again) * hour, end), (3 + NEWS.again) * hour).includes('slump dune water'));
-  assert.equal(reportsOutput(news), true);
-  assert.equal(reportsOutput([{ kind: 'glut', planet: 'bay', good: 'ice', shift: 0.5, announceAt: 0, startAt: 0, endAt: hour }]), false);
 });
 
 test('losses are spread over a mixed hold and never take the last box of a kind', () => {
@@ -231,7 +216,7 @@ test('a poor planet pays less, never nothing, and splitting a sale changes nothi
 
 test('every upgrade costs more than the last, and the flight is part of what cargo costs', () => {
   assert.deepEqual([[0, 0], [3, 0], [0, 3], [3, 3]].map(([hold, engine]) => flightCost({ hold, engine })), [20, 120, 30, 180]);
-  const loaded = withFlight([{ good: 'ice', qty: 7, cost: 100 }, { good: 'part', qty: 3, cost: 500 }, { good: 'chip', qty: 1, cost: 300 }], 41);
+  const loaded = withFlight([{ good: 'rime', qty: 7, cost: 100 }, { good: 'blaster', qty: 3, cost: 500 }, { good: 'sword', qty: 1, cost: 300 }], 41);
   assert.equal(loaded.reduce((sum, { cost }) => sum + cost, 0), 941);
   for (const costs of Object.values(UPGRADE_COST)) assert.ok(costs.length === HOLDS.length - 1 && costs.every((cost, i) => !i || cost > costs[i - 1]));
   assert.ok(strengthOf(0) === 0.6 && Math.abs(strengthOf(0.8) - 1) < 1e-9 && strengthOf(1e6) <= 1.5);
@@ -283,7 +268,7 @@ test('every planet trades seven goods, two it makes and two it needs among them,
   for (let seed = 1; seed <= 200; seed++) {
     const galaxy = createGalaxy(seeded(seed));
     const { planets, goods, coef } = galaxy;
-    const markets = galaxy.markets!;
+    const markets = galaxy.markets;
     assert.deepEqual(markets.station, goods, 'the station trades everything');
     for (const { id } of planets.filter((planet) => !isStation(planet.id))) {
       const byPrice = [...goods].sort((a, b) => coef[id][a] - coef[id][b]);

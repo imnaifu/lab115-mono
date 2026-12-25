@@ -9,7 +9,7 @@ import { currentSeason, depthIn, enterSeason, marketsOf, Refused, type Player } 
 import { GOODS, purseOf, seeded, stockOf, type GoodId } from '../src/rules.ts';
 import { ensureSeason, tick, visit, type Style } from '../src/world.ts';
 
-const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://trader:trader-dev@127.0.0.1:55442/trader';
+const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay';
 const HOUR = 3_600_000;
 const STEP_MIN = 10;
 const WEEKS = Number(process.argv[2] ?? 8);
@@ -46,7 +46,7 @@ async function count(pool: pg.Pool, now: Date): Promise<{ players: number; plane
 async function playWeek(week: number): Promise<{ label: string; profit: number; tax: number; trips: number; style: Style }[]> {
   const admin = new pg.Client(ADMIN_URL);
   await admin.connect();
-  const database = `trader_fairness_${process.pid}_${week}`;
+  const database = `shardbay_fairness_${process.pid}_${week}`;
   await admin.query(`CREATE DATABASE ${database}`);
   // A throwaway database needn't wait for the disk after every move; that wait was most of the run.
   await admin.query(`ALTER DATABASE ${database} SET synchronous_commit = off`);

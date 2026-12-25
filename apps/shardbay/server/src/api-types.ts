@@ -3,13 +3,10 @@ import type { Flow, GoodId, Item, News, Pirates, Planet, PlanetId, Markets, Rush
 
 export type AutoSell = 'ask' | 'now';
 export type Note =
-  // 'toll' and 'fled' are only on trips from before pirates settled themselves.
-  | { kind: 'toll' | 'fled' | 'plundered'; qty: number }
+  | { kind: 'plundered'; qty: number }
   /** Sold to a rush order; or somebody else filled it first. */
   | { kind: 'rush'; good: GoodId; qty: number; price: number }
   | { kind: 'missed'; good: GoodId; who: string }
-  /** Only on trips from when food and gel still spoiled. */
-  | { kind: 'rot'; good: GoodId; qty: number }
   | { kind: 'rival'; who: string; as: 'human' | 'bot' | 'pirate'; good: GoodId; qty: number };
 export type Cargo = { items: Item[]; estimate: number; /** Set for a delivery: a fixed fee instead of the market. */ pay: number | null };
 export type ShipView = {
@@ -31,7 +28,7 @@ export type ShipView = {
 export type Traffic = { from: PlanetId; to: PlanetId; departAt: number; arriveAt: number; name: string; look: number; as: 'human' | 'bot' };
 export type State = {
   now: number;
-  season: { id: number; endsAt: number; planets: Planet[]; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; markets?: Markets; /** Boxes in a standard stock. */ depth: number };
+  season: { id: number; endsAt: number; planets: Planet[]; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; markets: Markets; /** Boxes in a standard stock. */ depth: number };
   me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; cash: number; profit: number; tax: number; trips: number; tutorial: 'new' | 'done'; canTakeRelief: boolean };
   /** Always one. */
   ships: ShipView[];

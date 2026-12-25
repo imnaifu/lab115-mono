@@ -12,8 +12,8 @@ import type { Pool, PoolClient } from 'pg';
 import type { AutoSell, Board, History, Note, ShipView, State, Traffic } from './api-types.ts';
 import { transaction } from './db.ts';
 import {
-  boxesLost, costOf, dangerOf, depthAt, flightHours, flightCost, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
-  priceOf, purseOf, RELIEF, reliefGood, robbedShare, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, withFlight,
+  boxesLost, costOf, dangerOf, depthAt, flightHours, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, planetOf,
+  priceOf, purseOf, RELIEF, robbedShare, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, strengthOf, suppliesAfter, travelHours, UPGRADE_COST, withFlight,
   type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeAt, isStation, wealthMake,
 } from './rules.ts';
 
@@ -76,7 +76,7 @@ type Market = { price: number; level: number };
 export const depthIn = (season: Season, planet: PlanetId) => depthAt(season.depth, season.galaxy, planet);
 /** The stock right now: the row only says what it was after the last trade or step. */
 const levelNow = ({ season, now }: Turn, row: MarketRow) =>
-  levelAfter(row.level, season.galaxy.coef[row.planet][row.good], Math.exp(row.luck) * row.inputs * wealthMake(planetOf(season.galaxy, row.planet)), season.news, row.planet, row.good, row.level_at.getTime(), now.getTime(), row.work);
+  levelAfter(row.level, season.galaxy.coef[row.planet][row.good], Math.exp(row.luck) * row.inputs * wealthMake(planetOf(season.galaxy, row.planet)), row.level_at.getTime(), now.getTime(), row.work);
 export async function marketsAt(db: Db, turn: Turn, planet: PlanetId, goods: GoodId[], lock: boolean): Promise<Map<GoodId, Market>> {
   const { rows } = await db.query<MarketRow>(`SELECT * FROM markets WHERE season_id = $1 AND planet = $2 AND good = ANY($3) ORDER BY good ${lock ? 'FOR UPDATE' : ''}`, [turn.season.id, planet, goods]);
   return new Map(rows.map((row) => { const level = levelNow(turn, row); return [row.good, { price: priceOf(row.good, level), level }]; }));
@@ -269,7 +269,6 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
     if (slotsOf(items) + slotsOf(wanted) > HOLDS[ship.hold]) throw new Refused('hold_full');
     if (!items.length && !wanted.length) throw new Refused('bad_cargo');
     if (![...items, ...wanted].some(({ good }) => takes.includes(good))) throw new Refused('not_wanted');
-    const [from, target] = [planetOf(galaxy, ship.planet), planetOf(galaxy, to)];
     const markets = await marketsAt(client, turn, ship.planet, wanted.map((order) => order.good), true);
     const bill = wanted.map(({ good, qty }) => {
       const { price, level } = markets.get(good)!;
@@ -361,9 +360,9 @@ export async function takeRelief(pool: Pool, turn: Turn, player: Player): Promis
   await transaction(pool, async (client) => {
     const { entry, ships } = await open(client, turn, player);
     if (!canTakeRelief(entry, ships)) throw new Refused('not_broke');
-    // Old Joe pays for the flight, and for the ice, which comes out of the stock here.
+    // Old Joe pays for the flight, and for the water, which comes out of the stock here.
     const { planet } = ships[0];
-    const good = reliefGood(turn.season.galaxy.goods);
+    const { good } = RELIEF;
     const market = (await marketsAt(client, turn, planet, [good], true)).get(good);
     if (market) await moveStock(client, turn, planet, good, market.level, RELIEF.qty);
     await takeOff(client, turn, ships[0], nearest(turn.season.galaxy, ships[0].planet), { items: [{ good, qty: RELIEF.qty, cost: 0 }], estimate: RELIEF.pay, pay: RELIEF.pay });
