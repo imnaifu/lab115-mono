@@ -94,7 +94,7 @@ export const TabIcon = ({ tab }: { tab: Tab }) => <svg viewBox="0 0 26 26" width
 
 /** The chatty robot's head. Its mouth moves as each new tip comes up (styles.css). */
 export const ChattyRobot = () => (
-  <svg className="chatty" viewBox="0 0 34 32" width="34" height="32" aria-hidden="true">
+  <svg className="chatty" viewBox="0 0 34 32" width="23" height="22" aria-hidden="true">
     <path d="M16 5H18V10H16z" fill="#a991b5" /><circle className="bulb" cx="17" cy="4" r="3" fill="#f2e05a" />
     <path d="M1 16H4V24H1z M30 16H33V24H30z" fill="#e0688a" />
     <rect x="4" y="9" width="26" height="21" rx="4" fill="#efe5f3" /><path d="M17 9H26A4 4 0 0 1 30 13V26A4 4 0 0 1 26 30H17z" fill="#d6c7dd" />

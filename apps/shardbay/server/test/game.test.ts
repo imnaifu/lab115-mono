@@ -81,7 +81,7 @@ test('buy, jump, and sell: money, tax and market add up', async () => {
   const { good, to: there } = route((each) => GOODS[each].size === 1);
   const before = await stateFor(pool, at(1), player);
   const ship = before.ships[0].id;
-  const cost = costOf(good, before.prices[here][good], 10, depthIn(season, here)) + flightCost({ hold: 0, engine: 0 });
+  const cost = costOf(good, before.prices[here][good], 10, depthIn(season, here)) + flightCost({ hold: 0, engine: 0 }, travelHours(planetOf(season.galaxy, here), planetOf(season.galaxy, there)));
   assert.ok(cost < 3000, `${good} ${before.prices[here][good]}`);
   await refuses('hold_full', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 21 }] }));
   await refuses('bad_cargo', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 1.5 }] }));

@@ -86,9 +86,9 @@ em.flash { background: var(--signal); }
 .map .name { font: 13.5px var(--title); fill: var(--paper); stroke: #34163f; stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
 .strip text { font: 11.5px var(--title); fill: var(--space); } .strip rect { fill: var(--paper); } .strip.rush rect { fill: var(--signal); }
 .rolling { position: relative; z-index: 1; flex: none; overflow-y: auto; overscroll-behavior: contain; scroll-snap-type: y mandatory; scrollbar-width: none; } .rolling::-webkit-scrollbar { display: none; } .rolling > * { scroll-snap-align: start; }
-.tipster { flex: none; display: flex; align-items: center; gap: 11px; padding: 6px 12px 6px 10px; background: var(--deep); } .chatty { flex: none; overflow: visible; }
-.tipster > div { flex: 1; min-width: 0; } .tipster { position: relative; z-index: 1; } .tipster::after { content: ''; position: absolute; left: 49px; top: 50%; margin-top: -5px; border: 5px solid transparent; border-left: 0; border-right: 7px solid #4a2656; }
-.tips { height: 32px; background: #4a2656; border-radius: 6px; } .tips p { height: 32px; margin: 0; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--paper); font-size: 14px; line-height: 32px; }
+.tipster { flex: none; display: flex; align-items: center; gap: 9px; padding: 3px 12px 3px 12px; background: var(--deep); } .chatty { flex: none; overflow: visible; }
+.tipster > div { flex: 1; min-width: 0; } .tipster { position: relative; z-index: 1; } .tipster::after { content: ''; position: absolute; left: 39px; top: 50%; margin-top: -4px; border: 4px solid transparent; border-left: 0; border-right: 6px solid #4a2656; }
+.tips { height: 24px; background: #4a2656; border-radius: 6px; } .tips p { height: 24px; margin: 0; padding: 0 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #c3b0cd; font-size: 12px; line-height: 24px; }
 /* In step with the line rolling on every five seconds. */
 .chatty .mouth { transform-origin: 17px 25.3px; animation: talk 5s linear infinite; } @keyframes talk { 0%, 5%, 10%, 15%, 20%, 25%, to { transform: none; } 2.5%, 7.5%, 12.5%, 17.5%, 22.5% { transform: scale(.7, 1.9); } }
 .chatty .eyes { transform-origin: 17px 17px; animation: wink 5s linear infinite; } @keyframes wink { 0%, 56%, 60%, to { transform: none; } 58% { transform: scaleY(.1); } }
@@ -187,7 +187,7 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 /* A text box has a wide natural width on iPhones: both it and its form must be allowed to shrink. */
 .hangar form { flex: 1; min-width: 0; display: flex; gap: 8px; } .hangar input { flex: 1; width: 0; min-width: 0; height: 48px; border: 3px solid var(--paper); border-radius: 4px; background: var(--deep); padding: 0 10px; font: 700 20px/1.2 var(--body); }
 .stats b.low { color: var(--low); } .stats b.high { color: var(--high); }
-.stats { flex: none; display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 10px; padding: 10px 16px 6px; background: var(--deep); font-size: 12px; line-height: 17px; color: var(--dim); } .stats b { display: block; color: var(--paper); font-size: 32px; line-height: 34px; }
+.stats { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; padding: 10px 16px 6px; background: var(--deep); font-size: 12px; line-height: 17px; color: var(--dim); } .stats b { display: block; color: var(--paper); font-size: 32px; line-height: 34px; }
 .part { min-height: 62px; padding: 5px 6px 5px 12px; border-radius: 4px; background: var(--tile); display: flex; align-items: center; gap: 10px; } .part > span { flex: 1; min-width: 0; } .part .title { display: flex; align-items: center; gap: 10px; font-size: 21px; line-height: 25px; } .part > b { padding: 0 18px; } .part > span small { display: block; font-size: 12px; line-height: 17px; color: var(--dim); }
 .pips { display: flex; gap: 3px; } .pips i { width: 12px; height: 12px; background: #6a4a76; } .pips .on { background: var(--signal); }
 .buy { flex: none; min-width: 82px; min-height: 50px; padding: 3px 10px; background: var(--paper); color: var(--space); text-align: center; } .buy b { display: block; font-size: 25px; line-height: 25px; } .buy small { display: block; font-size: 12px; line-height: 16px; font-weight: 700; } .buy:disabled { background: #54335f; color: var(--dim); }

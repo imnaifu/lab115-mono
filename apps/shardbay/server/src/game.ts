@@ -282,7 +282,7 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
       if (qty > level * standardStock(good, depth) * MOST_OF_STOCK) throw new Refused('short_stock');
       return costOf(good, price, qty, depth);
     });
-    const flying = flightBill(ship, entry.cash, wanted.length > 0);
+    const flying = flightBill(ship, travelHours(planetOf(galaxy, ship.planet), planetOf(galaxy, to)), entry.cash, wanted.length > 0);
     const total = bill.reduce((sum, cost) => sum + cost, flying);
     // The page showed a price a few seconds old; don't spend more than the player agreed to.
     if (typeof move.maxCost === 'number' && total > move.maxCost) throw new Refused('price_moved');

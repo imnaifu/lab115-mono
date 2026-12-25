@@ -26,7 +26,7 @@ const sections: Section[] = [
     title: '开局和赛季', head: ['项目', '数值'], rows: [
       ['赛季', '1 周，UTC 周日 14:00（北京周日 22:00）全球同时换新星系，没卖掉的货不算'],
       ['开局资金', money(START_CASH)],
-      ['飞行成本', `开局小船每次起飞 ${flightCost({ hold: 0, engine: 0 })}，算进货物成本，付给当地国库`],
+      ['飞行成本', `开局小船每次 ${flightCost({ hold: 0, engine: 0 }, ROUTES.shortest)} 到 ${flightCost({ hold: 0, engine: 0 }, ROUTES.longest)}，越远越贵，算进货物成本，付给当地国库`],
       ['开局飞船', `1 条，${HOLDS[0]} 格`],
       ['新人第一趟', `就在本赛季星系里，引导推荐预计至少赚 ${money(FIRST_TRIP_LEAST)} 的航线里最短的一条，航程和行情都是真的`],
       ['没钱时的运单', `现金低于 ${RELIEF.below} 且船上没货时可接，得 ${RELIEF.pay}，不算进榜单`],
@@ -88,9 +88,9 @@ const sections: Section[] = [
     note: `只花钱，在哪个星球升级都一个价。每人只有 1 条船。升级只在本赛季有效，花掉的钱不影响利润榜。`,
   },
   {
-    title: '每次起飞的成本', head: ['货舱', ...FLIGHT.byEngine.map((_, level) => (level ? `引擎 ${level} 级` : '没升引擎'))],
-    rows: HOLDS.map((slots, hold) => [`${slots} 格`, ...FLIGHT.byEngine.map((_, engine) => flightCost({ hold, engine }))]),
-    note: `货舱每格 ${FLIGHT.perSlot} 信用点，再乘引擎系数 ${FLIGHT.byEngine.join('、')}。远近一样，爆能炮不加钱。电量充满能飞 ${BATTERY.hours} 小时，停港 1 小时充回 ${BATTERY.perHour} 小时。`,
+    title: '每次飞行的成本（起飞费到飞满 4 小时）', head: ['货舱', ...FLIGHT.byEngine.map((_, level) => (level ? `引擎 ${level} 级` : '没升引擎'))],
+    rows: HOLDS.map((slots, hold) => [`${slots} 格`, ...FLIGHT.byEngine.map((_, engine) => `${flightCost({ hold, engine }, 0)} 到 ${flightCost({ hold, engine }, ROUTES.longest)}`)]),
+    note: `起飞费：货舱每格 ${FLIGHT.perSlot}。燃料费：每格每小时 ${FLIGHT.fuelPerSlotHour}，按没升引擎时的航程算。两样都再乘引擎系数 ${FLIGHT.byEngine.join('、')}，爆能炮不加钱。电量充满能飞 ${BATTERY.hours} 小时，停港 1 小时充回 ${BATTERY.perHour} 小时。`,
   },
   {
     title: '星球国库', head: ['项目', '数值', '说明'], rows: [

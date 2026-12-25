@@ -221,7 +221,6 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
     if (ship.flying) continue;
     const [{ prices, flows, funds }, traffic, purse, pirates, rushes] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, bot.id), cashNow(), piratesOf(pool, turn), rushesAt(pool, turn)]);
     const here = planetOf(season.galaxy, ship.planet);
-    const flying = flightCost(ship);
     const battery = batteryOf(ship, turn.now);
     const inbound = inboundOf(planets, traffic);
     const options: { to: PlanetId; buy: { good: GoodId; qty: number }[]; cost: number; score: number }[] = [];
@@ -229,6 +228,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
       if (planet.id === ship.planet) continue;
       const hours = flightHours(here, planet, ship.engine);
       if (chargeWait(battery, hours) > 0) continue;
+      const flying = flightCost(ship, travelHours(here, planet));
       const cash = purse - flying;
       const priceThere = (good: GoodId) => {
         const there = prices[planet.id][good];
