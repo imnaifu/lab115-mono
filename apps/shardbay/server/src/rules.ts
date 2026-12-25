@@ -208,8 +208,21 @@ export function saleOf(good: GoodId, price: number, qty: number, depth: number, 
  * used at once and never reach the stock, so they don't push the market price down.
  */
 export type Rush = { id: number; planet: PlanetId; good: GoodId; price: number; left: number; endAt: number };
-/** One every `every` hours, around the clock, open for `lasts`: up to four at once, on different planets. `premium` is on top of the planet's price when posted; `worth` is what it pays in all. */
-export const RUSH = { every: 1, lasts: 4, premium: 0.4, worth: [450, 900], mostSlots: 40, leastBoxes: 2 };
+/** One every `every` hours, around the clock, open for `lasts`: up to four at once, on different planets. `premium` is on top of the planet's price when posted. It asks for `slots` of cargo, so that the smallest ship can carry any of them, but never for more than `purse` of what the planet usually has. */
+export const RUSH = { every: 1, lasts: 4, premium: 0.4, slots: [10, 20], purse: 0.1, scarcity: 2 };
+/** Boxes to ask for at `price` each; 0 when the planet can't afford even one. `roll` is from 0 to 1. */
+export function rushBoxes(good: GoodId, price: number, depth: number, roll: number): number {
+  const [least, most] = RUSH.slots;
+  const boxes = Math.max(1, Math.floor(Math.round(least + (most - least) * roll) / GOODS[good].size));
+  return Math.min(boxes, Math.floor((RUSH.purse * purseOf(depth)) / price));
+}
+/** How readily a good is asked for: half the stock counts 2 ** scarcity times as much, so what runs low hints at the next order. */
+export const rushWeight = (good: GoodId, price: number) => (price / GOODS[good].base) ** RUSH.scarcity;
+/** One of `items`, each as likely as its weight. `roll` is from 0 up to 1. */
+export function weighted<T extends { weight: number }>(items: T[], roll: number): T {
+  let left = roll * items.reduce((sum, { weight }) => sum + weight, 0);
+  return items.find(({ weight }) => (left -= weight) < 0) ?? items[items.length - 1];
+}
 /** Boxes that go to the rush order, at its price; the rest goes to the market. */
 export function saleWithRush(good: GoodId, price: number, qty: number, depth: number, funds: number, rush?: Rush, fee = 0): Sale & { rushed: number; rest: Sale } {
   const rushed = rush && rush.price > price ? Math.min(qty, rush.left) : 0;

@@ -8,7 +8,7 @@ import {
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  costOf, createGalaxy, createNews, chargeWait, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, RUSH, GOODS, saleWithRush, SHIP_NAMES,
+  costOf, createGalaxy, createNews, chargeWait, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, rushBoxes, rushWeight, weighted, RUSH, GOODS, saleWithRush, SHIP_NAMES,
   saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, UPGRADE_COST, workOf, type GoodId, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, wealthMake,
 } from './rules.ts';
 
@@ -307,19 +307,18 @@ async function runRushes(pool: Pool, turn: Turn): Promise<void> {
     if (last && now.getTime() - last.posted_at.getTime() < RUSH.every * HOUR_MS) return;
     const [{ prices }, open] = [await marketsOf(client, turn), await rushesAt(client, turn)];
     const { galaxy } = season;
-    const [least, most] = RUSH.worth;
-    const worth = least + (most - least) * random();
+    const roll = random();
     // Something it pays at least as much for as others do, that a ship can fetch in time.
     const options = galaxy.planets.filter(({ id }) => !isStation(id) && !open.some((rush) => rush.planet === id)).flatMap((planet) => goodsAt(galaxy, planet.id).flatMap((good) => {
       const others = galaxy.planets.filter((other) => other !== planet && goodsAt(galaxy, other.id).includes(good));
       const here = prices[planet.id][good];
       const price = Math.round(here * (1 + RUSH.premium));
-      const boxes = Math.min(Math.round(worth / price), Math.floor(RUSH.mostSlots / GOODS[good].size));
+      const boxes = rushBoxes(good, price, depthIn(season, planet.id), roll);
       const inReach = others.some((other) => prices[other.id][good] < here && travelHours(other, planet) <= RUSH.lasts / 2);
-      return inReach && boxes >= RUSH.leastBoxes ? [{ planet: planet.id, good, price, boxes }] : [];
+      return inReach && boxes > 0 ? [{ planet: planet.id, good, price, boxes, weight: rushWeight(good, here) }] : [];
     }));
     if (!options.length) return;
-    const { planet, good, price, boxes } = options[Math.floor(random() * options.length)];
+    const { planet, good, price, boxes } = weighted(options, random());
     await client.query('INSERT INTO rushes (season_id, planet, good, price, boxes, boxes_left, posted_at, ends_at) VALUES ($1, $2, $3, $4, $5, $5, $6, $7)',
       [season.id, planet, good, price, boxes, now, new Date(now.getTime() + RUSH.lasts * HOUR_MS)]);
     await payPlanet(client, turn, planet, -price * boxes);

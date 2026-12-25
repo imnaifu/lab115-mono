@@ -15,7 +15,7 @@ button, input { font: inherit; color: inherit; }
 button { cursor: pointer; touch-action: manipulation; border: 0; border-radius: 4px; background: none; padding: 0; }
 button:not(:disabled):active { transform: scale(.985); }
 button:disabled { cursor: default; }
-:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; }
+:focus-visible { outline: 3px solid var(--signal); outline-offset: 2px; } dialog:focus-visible { outline: none; }
 p, h1, h2, h3, dl, dd { margin: 0; }
 h1, h2, h3, .title { font-family: var(--title); font-weight: 400; }
 h1 { font-size: 30px; line-height: 38px; } h2 { font-size: 32px; line-height: 38px; } h2.smaller { font-size: 24px; line-height: 30px; } h3 { font-size: 22px; line-height: 26px; }
@@ -75,7 +75,7 @@ em.flash { background: var(--signal); }
 .headlines em { min-width: 22px; padding: 0 5px; background: var(--signal); color: var(--space); font-size: 18px; line-height: 22px; text-align: center; }
 .news > div { max-height: min(76dvh, 620px); }
 .news ul { list-style: none; margin: 0; padding: 0; min-height: 0; overflow-y: auto; } .news li + li { border-top: 1px solid #34163f2e; }
-.news li button { width: 100%; min-height: 54px; display: flex; align-items: center; gap: 10px; text-align: left; } .news li .good-icon, .news li svg { flex: none; } .news li b, .news li small { display: block; line-height: 18px; } .news li small { color: var(--soft); font-size: 12px; }
+.news li button { width: 100%; min-height: 54px; padding: 8px 0; display: flex; align-items: center; gap: 10px; text-align: left; } .news li .good-icon, .news li svg { flex: none; } .news li b, .news li small { display: block; line-height: 18px; } .news li small { color: var(--soft); font-size: 12px; }
 .ending { position: relative; z-index: 1; margin: 8px 16px 0; padding: 6px 10px; background: var(--signal); color: var(--space); font-size: 14px; line-height: 18px; font-weight: 700; }
 
 /* Map */

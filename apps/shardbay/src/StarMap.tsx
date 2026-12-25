@@ -33,7 +33,9 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
   const myLane = LANES[laneOf(lanes.find(isMine)?.ships ?? 0)];
   const scaleOf = ({ id, size }: Planet) => (isStation(id) ? 0.36 : 0.16 + 0.18 * Math.sqrt(size));
   const home = at(mine.planet);
-  const spot = mine.flight ? routePoint(at(mine.flight.from), home, doneOf(mine.flight)) : { x: home.x, y: home.y - 40 * scaleOf(home) - 11, angle: 0 };
+  // In port it lies beside the planet, on the side with more room: above, it would cover the name of whatever is next up.
+  const berth = home.x > 147 ? -1 : 1;
+  const spot = mine.flight ? routePoint(at(mine.flight.from), home, doneOf(mine.flight)) : { x: home.x + berth * (40 * scaleOf(home) + 18), y: home.y - 4, angle: 0 };
   return (
     <svg viewBox="0 0 294 350" preserveAspectRatio="xMidYMid meet" role="group" aria-label={say('星图，航线颜色表示船多船少', 'Star map; lane colours show how many ships are on them')}>
       {[225, 150, 75].map((radius, i) => <circle key={radius} cx={spot.x} cy={spot.y} r={radius} fill={['#30143b', '#371842', '#41204d'][i]} />)}
@@ -45,17 +47,18 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
         const pirates = state.pirates?.planet === planet.id;
         const reach = 40 * scale;
         const rush = state.rushes.some((each) => each.planet === planet.id && each.endAt > now);
-        // Beside the planet instead of above it where a label or my ship already is.
-        const crowded = rush || (!mine.flight && mine.planet === planet.id);
+        // My ship beside the planet sends the marks to its other side; a label above it sends the pirates to the side.
+        const docked = !mine.flight && mine.planet === planet.id;
+        const free = docked ? -berth : -1;
         return (
           <g key={planet.id} transform={`translate(${planet.x} ${planet.y})`} className="planet" role="button" tabIndex={0} aria-label={say(`看${planet.name}的行情${pirates ? '，海盗在这里' : ''}`, `Prices at ${nameOf(planet.name)}${pirates ? ', pirates here' : ''}`)}
             onClick={() => onPlanet(planet.id)} onKeyDown={(press) => { if (press.key === 'Enter') onPlanet(planet.id); }}>
             <circle r="24" fill="transparent" />
             <g transform={`scale(${scale})`}><PlanetArt id={planet.id} /></g>
             <text className="name" y={reach + 13} textAnchor="middle">{nameOf(planet.name)}</text>
-            {pirates && <g transform={crowded ? `translate(${reach + 5} -1)` : `translate(${reach * 0.85} ${-reach * 0.85})`}><PirateBadge /></g>}
-            {rush && <Strip x={0} y={-reach - 4} text={say('急单', 'Rush')} rush />}
-            {talkedOf.has(planet.id) && <path d="M-3.5-15H3.5L2-3H-2zM-2-1H2V3H-2z" transform={`translate(${-reach - 5} ${-reach * 0.5 + 6})`} fill="#f2e05a" />}
+            {pirates && <g transform={docked ? `translate(${free * (reach + 6)} -1)` : rush ? `translate(${reach + 5} -1)` : `translate(${reach * 0.85} ${-reach * 0.85})`}><PirateBadge /></g>}
+            {rush && <Strip x={0} y={-reach - 4} text={say('悬赏', 'Bounty')} rush />}
+            {talkedOf.has(planet.id) && <path d="M-3.5-15H3.5L2-3H-2zM-2-1H2V3H-2z" transform={`translate(${free * (reach + (docked && pirates ? 19 : 5))} ${-reach * 0.5 + 6})`} fill="#f2e05a" />}
           </g>
         );
       })}
@@ -64,7 +67,7 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
         <circle className="here" cx={spot.x} cy={spot.y} r="15" style={medal ? { stroke: honourOf(medal) } : undefined} />
         {medal && <g transform={`translate(${spot.x} ${spot.y}) scale(.5) translate(-48 -32)`}><ShipGlory medal={medal} /></g>}
         <g transform={`translate(${spot.x} ${spot.y}) rotate(${spot.angle}) scale(.265) translate(-48 -32)`}><g className="sway"><ShipArt look={state.me.look} burning={!!mine.flight} /></g></g>
-        <Strip x={spot.x} y={spot.y - 21} text={say('你的船', 'You')} />
+        {mine.flight && <Strip x={spot.x} y={spot.y - 21} text={say('你的船', 'You')} />}
       </g>
     </svg>
   );

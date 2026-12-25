@@ -98,11 +98,11 @@ function Settings() {
   const language = say('zh', 'en');
   return (
     <>
-      <button className="gear" aria-label={say('设置', 'Settings')} onClick={() => box.current?.showModal()}>
+      <button className="gear" aria-label={say('设置', 'Settings')} onClick={() => openBox(box.current)}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3" /><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.2 2.2M16.2 16.2l2.2 2.2M5.6 18.4l2.2-2.2M16.2 7.8l2.2-2.2" /><circle cx="12" cy="12" r="6.5" /></svg>
       </button>
       {/* A tap on the dimmed page around it closes it. */}
-      <dialog ref={box} className="settings" aria-label={say('设置', 'Settings')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
+      <dialog tabIndex={-1} ref={box} className="settings" aria-label={say('设置', 'Settings')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
         <div>
           <h2>{say('设置', 'Settings')}</h2>
           <p className="soft">语言 / Language</p>
@@ -139,6 +139,8 @@ const averageOf = (state: State, good: GoodId) => {
 };
 /** Things to know, one to a line. */
 const Foot = ({ lines }: { lines: string[] }) => <ul className="foot">{lines.map((line) => <li key={line}>{line}</li>)}</ul>;
+/** Focus goes to the box itself: the browser would pick its first button and draw a ring around it. */
+const openBox = (box: HTMLDialogElement | null) => { box?.showModal(); box?.focus(); };
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const eventsOf = (state: State) => state.news.filter((item) => item.kind !== 'pirates');
 /** "7.5 折" when a planet's purse is so low that it pays less than the price. */
@@ -170,18 +172,17 @@ function Rushes({ state, now, onPlanet }: { state: State; now: number; onPlanet:
   const rushes = openRushes(state, now);
   if (!rushes.length) return null;
   return (
-    <Rolling kind="rushes" label={say('急单，先到先得', 'Rush orders, first come, first served')} every={3500}>
-      {rushes.map((rush, i) => { const [what, terms] = rushShort(rush, state.season, now); return <button key={rush.id} onClick={() => onPlanet(rush.planet)}><em className="flash">{say('急单', 'Rush')}{rushes.length > 1 && ` ${i + 1}/${rushes.length}`}</em><b>{what}</b><small>{terms}</small></button>; })}
+    <Rolling kind="rushes" label={say('悬赏，先到先得', 'Bounties, first come, first served')} every={3500}>
+      {rushes.map((rush, i) => { const [what, terms] = rushShort(rush, state.season, now); return <button key={rush.id} onClick={() => onPlanet(rush.planet)}><em className="flash">{say('悬赏', 'Bounty')}{rushes.length > 1 && ` ${i + 1}/${rushes.length}`}</em><b>{what}</b><small>{terms}</small></button>; })}
     </Rolling>
   );
 }
 /** Hints and asides for each of the four tabs. Every line has to be true, and to fit a phone's width. */
 const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipView, now: number) => string[]> = {
   map: () => [
-    say('点一颗星球，看它的市场', 'Tap a planet to see its market'),
     say('远处的差价通常更大，寂寞也是', 'Fly farther: wider gaps, more solitude'),
     say(`海盗在哪，去那里被抢的概率就是平时的 ${TROUBLE.near} 倍`, `Flying to the pirates: ${TROUBLE.near}× the robbery risk`),
-    say('急单先到先得，后到的只能按市价哭', 'Rush orders: first come, first paid'),
+    say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
     say('减产的货往往还会涨，仓库见底需要时间', 'Slumps keep pushing prices up for hours'),
     say('船在飞，你可以去睡觉，它不会想你', "Go to sleep. Your ship flies itself"),
     say('帝国要塞有驻军，附近最太平', 'The Imperial fleet keeps its own space safe'),
@@ -191,7 +192,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('空间站什么都收，就是不收感情', 'The station buys everything except excuses'),
   ],
   market: () => [
-    say('百分比是和现在的星系均价比', 'Percentages compare with the average price'),
+    say('百分比是和碎星湾现在的均价比', 'Percentages compare with the average price'),
     say('蓝色便宜适合买，橙色贵适合卖，别记反', 'Blue is cheap: buy. Orange is dear: sell'),
     say('低买高卖，说起来就四个字', 'Buy low, sell high. How hard can it be?'),
     say('每颗星球每小时换一次产量，时间各不相同', 'Outputs change hourly, each planet in turn'),
@@ -254,11 +255,11 @@ function Headlines({ state, now, onPlanet }: { state: State; now: number; onPlan
   const all = [...swings, ...state.news.filter((item) => item.kind === 'pirates')];
   return (
     <>
-      <button className="headlines" onClick={() => box.current?.showModal()}>{say('情报', 'Intel')}{swings.length > 0 && <em className="number">{swings.length}</em>}</button>
+      <button className="headlines" onClick={() => openBox(box.current)}>{say('情报', 'Intel')}{swings.length > 0 && <em className="number">{swings.length}</em>}</button>
       {/* A tap on the dimmed page around it closes it. */}
-      <dialog ref={box} className="settings news" aria-label={say('情报', 'Intel')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
+      <dialog tabIndex={-1} ref={box} className="settings news" aria-label={say('情报', 'Intel')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
         <div>
-          <h2>{say('星系情报', 'Galaxy intel')}</h2>
+          <h2>{say('碎星湾情报', 'Shardbay intel')}</h2>
           <ul>{all.map((item) => (
             <li key={`${item.planet} ${item.good}`}><button onClick={() => { box.current?.close(); onPlanet(item.planet); }}>
               {item.good ? <GoodIcon good={item.good} plain size={32} /> : <PlanetIcon id={item.planet} size={32} />}
@@ -367,7 +368,7 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
   const facts: [string, ReactNode][] = [
     [say('库存', 'In stock'), <>{amount(stock)}{change > 0.15 ? ' ↑' : change < -0.15 ? ' ↓' : ''}</>], [say('税率', 'Tax'), percent(taxOf(good, planet))],
     [isStation(planet) ? say('每分钟运来', 'Arrives per min') : say('每分钟产出', 'Made per min'), makes.toFixed(1)], [isStation(planet) ? say('每分钟运走', 'Leaves per min') : say('每分钟消耗', 'Used per min'), uses.toFixed(1)],
-    [say('每箱占', 'Per box'), say(`${GOODS[good].size} 格`, `${GOODS[good].size} ${GOODS[good].size === 1 ? 'slot' : 'slots'}`)], [say('星系均价', 'Average'), money(averageOf(state, good))],
+    [say('每箱占', 'Per box'), say(`${GOODS[good].size} 格`, `${GOODS[good].size} ${GOODS[good].size === 1 ? 'slot' : 'slots'}`)], [say('各地均价', 'Average'), money(averageOf(state, good))],
   ];
   return (
     <>
@@ -421,8 +422,8 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
   const depth = depthIn(state, planet);
   // One good at a time shows how many to take, its price chart, stock and tax.
   const [open, setOpen] = useState<GoodId | null>(null);
-  // The planet whose figures are unfolded; looking at another one folds them again.
-  const [unfolded, setUnfolded] = useState<PlanetId | null>(null);
+  // Whether the figures are unfolded; they stay so from one planet to the next.
+  const [unfolded, setUnfolded] = useState(false);
   const detail = useRef<HTMLDivElement>(null);
   useEffect(() => { detail.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [open]);
   const history = useHistory(planet, now, asked);
@@ -468,7 +469,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
     <>
       <nav className="planets" ref={strip} aria-label={say('星球', 'Planets')}>
         {planets.map((each) => (
-          <button key={each.id} aria-pressed={each.id === planet} onClick={() => { if (each.id === planet) return setUnfolded(unfolded === planet ? null : planet); setOpen(null); setUnfolded(null); onLook(each.id); }}>
+          <button key={each.id} aria-pressed={each.id === planet} onClick={() => { if (each.id === planet) return setUnfolded(!unfolded); setOpen(null); onLook(each.id); }}>
             <PlanetIcon id={each.id} size={36} /><span>{nameOf(each.name)}</span>{each.id === ship.planet && !ship.flight && <em>{say('船在这', 'Ship')}</em>}
           </button>
         ))}
@@ -484,10 +485,10 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
             {known.lacks.length > 0 && <><dt>{say('需求', 'Needs')}</dt><dd>{list(known.lacks)}</dd></>}
             {feeAt(planet) > 0 && <><dt>{say('手续费', 'Fee')}</dt><dd>{say(`卖出另收 ${percent(feeAt(planet))}`, `${percent(feeAt(planet))} more on every sale`)}</dd></>}
           </dl>
-          <button className="unfold" aria-expanded={unfolded === planet} aria-label={say(`${name}的参数`, `Figures for ${nameOf(name)}`)} onClick={() => setUnfolded(unfolded === planet ? null : planet)} />
+          <button className="unfold" aria-expanded={unfolded} aria-label={say(`${name}的参数`, `Figures for ${nameOf(name)}`)} onClick={() => setUnfolded(!unfolded)} />
         </header>
         {isStation(planet) && state.me.mayNameStation && <StationName run={run} />}
-        {unfolded === planet && (
+        {unfolded && (
           <dl className="params">
             {params.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
@@ -501,7 +502,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
         {rushes.filter((rush) => rush.planet === planet).map((rush) => (
           <button key={rush.id} className="happening" onClick={() => setOpen(rush.good)}>
             <GoodIcon good={rush.good} plain size={32} />
-            <span><b>{say(`急单：${rushTitle(rush)}`, `Rush: ${rushTitle(rush)}`)}</b><small>{rushTerms(rush, now)}{say('，先到先得', '. First come, first served')}</small></span>
+            <span><b>{say(`悬赏：${rushTitle(rush)}`, `Bounty: ${rushTitle(rush)}`)}</b><small>{rushTerms(rush, now)}{say('，先到先得', '. First come, first served')}</small></span>
           </button>
         ))}
         {!canBuy && !ship.flight && <p className="notice"><b>{docked ? say('先把机器人的货交了', "Hand over the robot's delivery first") : say(`船停在${planetOf(state.season, ship.planet).name}，这里只能看价`, `Prices only: your ship is at ${nameOf(planetOf(state.season, ship.planet).name)}`)}</b>{!docked && <button className="quiet" onClick={() => { setOpen(null); onLook(ship.planet); }}>{say('回去', 'Go there')}</button>}</p>}
@@ -520,7 +521,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
             const step = Math.max(1, Math.round(slots / GOODS[good].size / 10));
             const item = state.news.find((each) => each.planet === planet && each.good === good);
             const rush = rushes.find((each) => each.good === good);
-            const tag = chosen ? say(`买 ${chosen} 箱`, `Buying ${chosen}`) : have && docked ? say(`船上 ${have} 箱`, `${have} aboard`) : rush ? (rush.planet === planet ? say('急单', 'Rush order') : say('别处急单', 'Rush elsewhere')) : item ? (item.kind === 'slump' ? say('减产', 'Slump') : say('大丰收', 'Boom')) : known.makes.includes(good) ? say('产出', 'Made here') : known.lacks.includes(good) ? say('需求', 'Needed') : '';
+            const tag = chosen ? say(`买 ${chosen} 箱`, `Buying ${chosen}`) : have && docked ? say(`船上 ${have} 箱`, `${have} aboard`) : rush ? (rush.planet === planet ? say('悬赏', 'Bounty') : say('别处悬赏', 'Bounty elsewhere')) : item ? (item.kind === 'slump' ? say('减产', 'Slump') : say('大丰收', 'Boom')) : known.makes.includes(good) ? say('产出', 'Made here') : known.lacks.includes(good) ? say('需求', 'Needed') : '';
             const row = Math.floor(i / 2) * 2;
             return [
               <button key={good} className={`good ${chosen ? 'chosen' : ''} ${hint === good && !chosen ? 'hinted' : ''}`} style={{ order: row }} aria-expanded={open === good} onClick={() => setOpen(open === good ? null : good)}>
@@ -540,7 +541,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
                   </div>
                   {canBuy && most < 1 && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
                   {item && <p><b>{newsEffect(item)}{say('，', ', ')}{newsTime(item, now)}</b></p>}
-                  {rush && <p><b>{say('急单：', 'Rush: ')}{rushTitle(rush)}{say('，', ', ')}{rushTerms(rush, now)}</b></p>}
+                  {rush && <p><b>{say('悬赏：', 'Bounty: ')}{rushTitle(rush)}{say('，', ', ')}{rushTerms(rush, now)}</b></p>}
                   <TrendChart points={trend(good)} average={average} />
                   <StockLine state={state} planet={planet} good={good} now={now} />
                 </div>
@@ -665,14 +666,14 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
           const news = events.filter((event) => event.planet === id && items.some((item) => item.good === event.good));
           const extra = [
             option.wait ? say(`电量不够，再充 ${duration(option.wait * HOUR)}才能飞`, `Battery too low: ready in ${duration(option.wait * HOUR)}`) : '',
-            option.bonus > 0 ? say(`急单还没被抢走的话，多赚 ${money(option.bonus)}`, `${money(option.bonus)} more if the rush order is still open`) : '',
+            option.bonus > 0 ? say(`悬赏还没被抢走的话，多赚 ${money(option.bonus)}`, `${money(option.bonus)} more if the bounty is still open`) : '',
             option.kept.length ? say(`不收${option.kept.map(goodName).join('、')}，会留在船上`, `Doesn't buy ${option.kept.map(goodName).join(', ')}: stays aboard`) : '',
             ...news.map((event) => `${goodName(event.good!)}${say('', ': ')}${newsEffect(event)}`), discount(state, id),
             option.arriveAt > state.season.endsAt ? say('本赛季结束前到不了，货会作废', "Won't land before the season ends: the cargo is lost") : '',
           ].filter(Boolean);
           return (
             <button key={id} ref={on ? row : undefined} className={`dest ${option.wait ? 'far' : ''}`} aria-pressed={on} onClick={() => setPicked(id)}>
-              <span className="line"><PlanetIcon id={id} size={52} /><span><b className="title">{nameOf(name)}</b>{state.pirates?.planet === id && <em className="pirate">{say('海盗', 'Pirates')}</em>}{option.bonus > 0 && <em className="flash">{say('急单', 'Rush')}</em>}{news && <em className="flash">{say('事件', 'Event')}</em>}<small>{duration(option.hours * HOUR)}</small></span><Gain value={option.gain} /></span>
+              <span className="line"><PlanetIcon id={id} size={52} /><span><b className="title">{nameOf(name)}</b>{state.pirates?.planet === id && <em className="pirate">{say('海盗', 'Pirates')}</em>}{option.bonus > 0 && <em className="flash">{say('悬赏', 'Bounty')}</em>}{news && <em className="flash">{say('事件', 'Event')}</em>}<small>{duration(option.hours * HOUR)}</small></span><Gain value={option.gain} /></span>
               {on && <span className="odds">
                 <span><b className={`number ${option.robbery >= 0.1 ? 'danger' : ''}`}>{percent(option.robbery)}</b>{say('被抢劫', 'Robbery')}</span><span><b className="number">{state.inbound[id]}</b>{say('艘也在飞去', 'also going there')}</span>
                 {extra.map((line) => <b key={line} className="extra">{line}</b>)}
@@ -813,7 +814,7 @@ function StationName({ run }: { run: Run }) {
   const send = () => { if (!name.trim() || sending) return; setSending(true); void run('station', { name }).finally(() => setSending(false)); };
   return (
     <form className="naming" onSubmit={(event) => { event.preventDefault(); send(); }}>
-      <label htmlFor="station-name"><b>{say('冠军特权：给空间站命名', "Champion's right: name the station")}</b><small>{say(`最多 ${STATION_NAME_LENGTH} 个字，全星系都看得到，定了就不能改`, `Up to ${STATION_NAME_LENGTH} characters. Everyone sees it, and it can't be changed`)}</small></label>
+      <label htmlFor="station-name"><b>{say('冠军特权：给空间站命名', "Champion's right: name the station")}</b><small>{say(`最多 ${STATION_NAME_LENGTH} 个字，整个碎星湾都看得到，定了就不能改`, `Up to ${STATION_NAME_LENGTH} characters. Everyone sees it, and it can't be changed`)}</small></label>
       <span><input id="station-name" maxLength={STATION_NAME_LENGTH} value={name} onChange={(event) => setName(event.target.value)} /><button className="tile" disabled={!name.trim() || sending}>{say('命名', 'Name it')}</button></span>
     </form>
   );
@@ -826,12 +827,12 @@ export function SeasonOver({ state, run }: { state: State; run: Run }) {
   const [read, setRead] = useState(0);
   const box = useRef<HTMLDialogElement>(null);
   const due = !!last && last.season > read;
-  useEffect(() => { if (due && !box.current?.open) box.current?.showModal(); }, [due]);
+  useEffect(() => { if (due && !box.current?.open) openBox(box.current); }, [due]);
   if (!due) return null;
   const close = () => { setRead(last.season); void run('summary', { season: last.season }); };
   const won = last.rank === 1;
   return (
-    <dialog className="settings season-over" ref={box} onClose={close} aria-label={say('上赛季总结', 'Last season')}>
+    <dialog tabIndex={-1} className="settings season-over" ref={box} onClose={close} aria-label={say('上赛季总结', 'Last season')}>
       <div>
         <h2>{won ? say('你是上赛季冠军！', 'You won the season!') : say(`碎星湾第 ${last.season} 赛季结束`, `Shardbay season ${last.season} is over`)}</h2>
         <ShipFace look={state.me.look} medal={state.me.medal} width={110} />

@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, HOLDS, INPUT_EFFECT, INPUT_WORTH, LUXURY_SIGMA, MOST_LUCK, MOST_OF_STOCK, MOST_WORK, NEWS,
-  BATTERY, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, pirateRisk, PIRATES, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, MARKET,
+  BATTERY, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, pirateRisk, PIRATES, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, MARKET,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOT_VISITS, TRADERS } from '../src/world.ts';
 
@@ -124,7 +124,7 @@ const sections: Section[] = [
     ],
   },
   {
-    title: '星系情报', head: ['项目', '数值'], rows: [
+    title: '碎星湾情报', head: ['项目', '数值'], rows: [
       ['什么时候播', `产量偏离平时 ${NEWS.start} 个标准差：普通货高到约 ${Math.exp(NEWS.start * YIELD_SIGMA).toFixed(1)} 倍或低到 ${percent(Math.exp(-NEWS.start * YIELD_SIGMA))}，奢侈品约 ${Math.exp(NEWS.start * LUXURY_SIGMA).toFixed(1)} 倍或 ${percent(Math.exp(-NEWS.start * LUXURY_SIGMA))}`],
       ['什么时候撤', `回到 ${NEWS.end} 个标准差以内：普通货约 ${Math.exp(NEWS.end * YIELD_SIGMA).toFixed(1)} 倍以下或 ${percent(Math.exp(-NEWS.end * YIELD_SIGMA))} 以上`],
       ['同时几条', `不限；同一星球的同一种货，撤下后 ${NEWS.again} 小时内不再播`],
@@ -132,10 +132,11 @@ const sections: Section[] = [
     ],
   },
   {
-    title: '急单', head: ['项目', '数值'], rows: [
+    title: '悬赏', head: ['项目', '数值'], rows: [
       ['多久一张', `每 ${RUSH.every} 小时，${RUSH.lasts} 小时内有效`],
       ['价格', `比贴单时的当地价高 ${percent(RUSH.premium)}`],
-      ['大小', `总价约 $${RUSH.worth[0]} 到 $${RUSH.worth[1]}，至少 ${RUSH.leastBoxes} 箱，最多占 ${RUSH.mostSlots} 格`],
+      ['大小', `${RUSH.slots[0]} 到 ${RUSH.slots[1]} 格的货，总价最多是当地平时国库的 ${percent(RUSH.purse)}`],
+      ['箱数', GOOD_IDS.map((good) => `${GOODS[good].name} ${[0, 1].map((roll) => rushBoxes(good, 0.01, 1e6, roll)).join('–')}`).join('、')],
     ],
   },
   {

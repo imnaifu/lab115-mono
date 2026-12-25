@@ -24,8 +24,8 @@ export const clock = (time: number) => new Date(time).toLocaleTimeString(say('zh
 export function noteText(note: Note): string {
   switch (note.kind) {
     case 'plundered': return say(`遇到海盗，被抢走 ${note.qty} 箱。`, `Pirates took ${count(note.qty)}.`);
-    case 'rush': return say(`急单收了 ${boxes(note.qty, note.good)}，每箱 ${money(note.price)}。`, `Rush order took ${boxes(note.qty, note.good)} at ${money(note.price)} each.`);
-    case 'missed': return say(`${shipName(note.who)}先到，抢走了${goodName(note.good)}急单。`, `${shipName(note.who)} got to the ${goodName(note.good)} rush order first.`);
+    case 'rush': return say(`悬赏收了 ${boxes(note.qty, note.good)}，每箱 ${money(note.price)}。`, `A bounty took ${boxes(note.qty, note.good)} at ${money(note.price)} each.`);
+    case 'missed': return say(`${shipName(note.who)}先到，抢走了${goodName(note.good)}悬赏。`, `${shipName(note.who)} got to the ${goodName(note.good)} bounty first.`);
     case 'rival': {
       if (note.as === 'pirate') return say(`海盗在你路上时来卖了 ${boxes(note.qty, note.good)}赃货。`, `Pirates sold ${boxes(note.qty, note.good)} of loot here while you were flying.`);
       const who = shipName(note.who);
@@ -34,12 +34,12 @@ export function noteText(note: Note): string {
   }
 }
 
-export const rushTitle = (rush: Rush) => { const [zh, en] = BUYERS[rush.planet]; return say(`${zh}急要${goodName(rush.good)}`, `${en} ${goodName(rush.good)}`); };
+export const rushTitle = (rush: Rush) => { const [zh, en] = BUYERS[rush.planet]; return say(`${zh}要${goodName(rush.good)}`, `${en} ${goodName(rush.good)}`); };
 /** For the one line there is room for on the star map. */
 export const rushShort = (rush: Rush, season: State['season'], now: number): [string, string] => {
   const place = nameOf(planetOf(season, rush.planet).name);
   const hours = Math.max(1, Math.round((rush.endAt - now) / 3_600_000));
-  return [say(`${place}收 ${boxes(rush.left, rush.good)}`, `${place}: ${rush.left} ${goodName(rush.good)}`), say(`${money(rush.price)}/箱，剩 ${hours} 小时`, `${money(rush.price)} each, ${hours}h`)];
+  return [say(`${place}收 ${boxes(rush.left, rush.good)}`, `${place}: ${rush.left} ${goodName(rush.good)}`), say(`${money(rush.price)}/箱，剩 ${hours} 小时`, `${money(rush.price)}, ${hours}h`)];
 };
 export const rushTerms = (rush: Rush, now: number) => say(`${rush.left} 箱，每箱 ${money(rush.price)}，还剩 ${duration(rush.endAt - now)}`, `${count(rush.left)} at ${money(rush.price)}, ${duration(rush.endAt - now)} left`);
 export function newsTitle(item: News, season: State['season']): string {

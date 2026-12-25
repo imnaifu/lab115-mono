@@ -426,7 +426,7 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.ok(busiest.trips <= 5, `${busiest.trips} flights in a day`);
   // Rush orders come every hour and stay open for four; never two on one planet.
   const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number; from: Date; till: Date }>('SELECT planet, good, boxes, posted_at AS "from", coalesce(filled_at, ends_at) AS till FROM rushes WHERE posted_at >= $1', [new Date(start.getTime() + 20 * HOUR)]);
-  assert.ok(rushes.length >= 18 && rushes.length <= 24 && rushes.every((rush) => rush.boxes >= 2 && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
+  assert.ok(rushes.length >= 18 && rushes.length <= 24 && rushes.every((rush) => rush.boxes >= 1 && rush.boxes * GOODS[rush.good].size <= HOLDS[0] && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
   for (const { from } of rushes) {
     const open = rushes.filter((rush) => rush.from <= from && rush.till > from).map((rush) => rush.planet);
     assert.ok(open.length <= 4 && new Set(open).size === open.length, open.join());

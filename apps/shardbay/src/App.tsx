@@ -115,7 +115,7 @@ export function App() {
   }, [screen, ship, order]);
 
   if (!state || !ship) {
-    return <main className="app splash">{error ? <><p>{error}</p><button className="main" onClick={() => location.reload()}>{say('再试一次', 'Try again')}</button></> : <p>{say('正在连接星系…', 'Finding the galaxy…')}</p>}</main>;
+    return <main className="app splash">{error ? <><p>{error}</p><button className="main" onClick={() => location.reload()}>{say('再试一次', 'Try again')}</button></> : <p>{say('正在连接碎星湾…', 'Finding Shardbay…')}</p>}</main>;
   }
 
   const guided = state.me.tutorial === 'new';

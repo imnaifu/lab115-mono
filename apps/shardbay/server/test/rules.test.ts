@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, NEWS, outputNews, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
-  BATTERY, chargeNow, chargeWait, nextTurn, turnOffset,
+  BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, rushBoxes, rushWeight, weighted,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -358,4 +358,23 @@ test("every planet's output changes once an hour, at a minute of its own", () =>
     assert.ok(next > 5.4 * HOUR && next <= 6.4 * HOUR && next % HOUR === turnOffset(planets, id));
     assert.equal(nextTurn(planets, id, next), next + HOUR);
   }
+});
+
+test('the less there is of a good, the likelier a rush order for it', () => {
+  // Half the stock is twice the price.
+  assert.equal(rushWeight('steel', GOODS.steel.base * 2) / rushWeight('steel', GOODS.steel.base), 4);
+  const items = [{ id: 'plenty', weight: 1 }, { id: 'scarce', weight: 4 }];
+  const drawn = Array.from({ length: 1000 }, (_, i) => weighted(items, i / 1000).id);
+  assert.equal(drawn.filter((id) => id === 'scarce').length, 800);
+  assert.equal(weighted(items, 0.9999999).id, 'scarce');
+});
+
+test('any rush order fits the smallest ship, and none costs a planet more than a tenth of its purse', () => {
+  for (const good of GOOD_IDS) for (const roll of [0, 0.5, 1]) {
+    const boxes = rushBoxes(good, GOODS[good].base, 1e6, roll);
+    assert.ok(boxes >= 1 && boxes * GOODS[good].size <= HOLDS[0], `${good} ${boxes}`);
+    const [depth, price] = [1000, GOODS[good].base * 3];
+    assert.ok(rushBoxes(good, price, depth, roll) * price <= purseOf(depth) / 10);
+  }
+  assert.deepEqual((['rime', 'gem', 'armour', 'sword', 'relic'] as const).map((good) => [0, 1].map((roll) => rushBoxes(good, 1, 1e6, roll))), [[10, 20], [5, 10], [3, 6], [2, 4], [1, 2]]);
 });

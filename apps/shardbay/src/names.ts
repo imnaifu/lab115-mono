@@ -7,7 +7,7 @@ export const GOODS_EN: Record<GoodId, string> = {
   armour: 'body armour', blaster: 'blasters', sword: 'energy swords', droid: 'battle robots',
   spice: 'smuggled spice', relic: 'ancient relics',
 };
-/** Who posts a planet's rush orders; the good's name follows. */
+/** Who posts a planet's bounties; the good's name follows. */
 export const BUYERS: Record<string, [zh: string, en: string]> = {
   bay: ['码头工头', 'The dock boss wants'], forge: ['矿工们', 'The miners want'], ring: ['议员', 'A senator wants'], frost: ['反抗军', 'The rebels want'], vine: ['森林部落', 'The forest tribe wants'],
   dune: ['走私贩', 'A smuggler wants'], rose: ['赌场老板', 'The casino boss wants'], moon: ['帝国军', 'The Empire wants'], rust: ['拾荒者', 'The scavengers want'], dusk: ['教团长老', 'The old order wants'],
