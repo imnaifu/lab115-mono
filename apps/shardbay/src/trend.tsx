@@ -1,12 +1,12 @@
-// The price chart of the good that is open in the market.
+// The price and stock charts of the good that is open in the market.
 import { useEffect, useState, type PointerEvent } from 'react';
 import type { History } from '../server/src/api-types.ts';
 import { CHART_MS, type PlanetId } from '../server/src/rules.ts';
 import { getHistory } from './api.ts';
 import { say } from './lang.ts';
-import { clock, money } from './text.ts';
+import { clock } from './text.ts';
 
-export type Point = { at: number; price: number };
+export type Point = { at: number; value: number };
 
 /** The past day at one planet, asked for again whenever the server has a new reading. */
 export function useHistory(planet: PlanetId, now: number, asked: number): History | null {
@@ -22,26 +22,27 @@ export function useHistory(planet: PlanetId, now: number, asked: number): Histor
 }
 
 function scale(points: Point[], width: number, height: number, include: number[] = []) {
-  const prices = [...points.map(({ price }) => price), ...include];
-  const middle = (Math.min(...prices) + Math.max(...prices)) / 2;
-  // At least a tenth of the price from top to bottom, so that a flat price looks flat.
-  const reach = Math.max((Math.max(...prices) - Math.min(...prices)) / 2, middle * 0.05);
+  const values = [...points.map(({ value }) => value), ...include];
+  const middle = (Math.min(...values) + Math.max(...values)) / 2;
+  // At least a tenth of the value from top to bottom, so that a flat line looks flat.
+  const reach = Math.max((Math.max(...values) - Math.min(...values)) / 2, middle * 0.05);
   const first = points[0].at;
   const span = Math.max(1, points[points.length - 1].at - first);
   const x = (at: number) => ((at - first) / span) * width;
-  const y = (price: number) => height / 2 - ((price - middle) / reach) * (height / 2);
-  return { x, y, line: points.map(({ at, price }, i) => `${i ? 'L' : 'M'}${x(at).toFixed(1)} ${y(price).toFixed(1)}`).join('') };
+  const y = (value: number) => height / 2 - ((value - middle) / reach) * (height / 2);
+  return { x, y, line: points.map(({ at, value }, i) => `${i ? 'L' : 'M'}${x(at).toFixed(1)} ${y(value).toFixed(1)}`).join('') };
 }
 
-export function TrendChart({ points, average }: { points: Point[]; average: number }) {
+/** `mark` is where the dashed line goes, and `markText` says what it is. */
+export function TrendChart({ name, points, show, mark, markText }: { name: string; points: Point[]; show: (value: number) => string; mark: number; markText: string }) {
   const [touched, setTouched] = useState<number | null>(null);
   if (points.length < 2) return <p className="soft">{say('走势图正在积累，每 10 分钟记一次价。', 'The chart is still filling up: one reading every 10 minutes.')}</p>;
   const width = 300;
   const height = 84;
-  const { x, y, line } = scale(points, width, height, [average]);
+  const { x, y, line } = scale(points, width, height, [mark]);
   const last = points[points.length - 1];
   const shown = touched === null ? last : points[Math.min(touched, points.length - 1)];
-  const prices = points.map(({ price }) => price);
+  const values = points.map(({ value }) => value);
   const touch = (event: PointerEvent<SVGSVGElement>) => {
     const box = event.currentTarget.getBoundingClientRect();
     const at = points[0].at + Math.min(1, Math.max(0, (event.clientX - box.left) / box.width)) * (last.at - points[0].at);
@@ -49,17 +50,17 @@ export function TrendChart({ points, average }: { points: Point[]; average: numb
   };
   return (
     <figure className="trend">
-      <figcaption><b>{money(shown.price)}</b> <span>{shown === last ? say('现在', 'now') : clock(shown.at)}</span><span className="range">{say('最低', 'low')} {money(Math.min(...prices))} · {say('最高', 'high')} {money(Math.max(...prices))}</span></figcaption>
-      <svg viewBox={`0 -6 ${width} ${height + 12}`} preserveAspectRatio="none" role="img" aria-label={say(`价格走势：最低 ${money(Math.min(...prices))}，最高 ${money(Math.max(...prices))}，现在 ${money(last.price)}`, `Price trend: low ${money(Math.min(...prices))}, high ${money(Math.max(...prices))}, now ${money(last.price)}`)}
+      <figcaption><span>{name}</span><b>{show(shown.value)}</b> <span>{shown === last ? say('现在', 'now') : clock(shown.at)}</span><span className="range">{say('最低', 'low')} {show(Math.min(...values))} · {say('最高', 'high')} {show(Math.max(...values))}</span></figcaption>
+      <svg viewBox={`0 -6 ${width} ${height + 12}`} preserveAspectRatio="none" role="img" aria-label={say(`${name}走势：最低 ${show(Math.min(...values))}，最高 ${show(Math.max(...values))}，现在 ${show(last.value)}`, `${name} trend: low ${show(Math.min(...values))}, high ${show(Math.max(...values))}, now ${show(last.value)}`)}
         onContextMenu={(event) => event.preventDefault()} onPointerDown={touch} onPointerMove={touch} onPointerLeave={() => setTouched(null)} onPointerUp={() => setTouched(null)} onPointerCancel={() => setTouched(null)}>
         <path className="area" d={`${line}V${height + 6}H0z`} />
-        <path className="base" d={`M0 ${y(average).toFixed(1)}H${width}`} />
+        <path className="base" d={`M0 ${y(mark).toFixed(1)}H${width}`} />
         <path className="line" d={line} />
         {touched !== null && <path className="cross" d={`M${x(shown.at).toFixed(1)} -6V${height + 6}`} />}
         {/* A dot of no length: its round cap stays round however the chart is stretched. */}
-        <path className="dot" d={`M${x(shown.at).toFixed(1)} ${y(shown.price).toFixed(1)}h.01`} />
+        <path className="dot" d={`M${x(shown.at).toFixed(1)} ${y(shown.value).toFixed(1)}h.01`} />
       </svg>
-      <div className="row soft"><small>{clock(points[0].at)}</small><small>{say(`虚线：现在的均价 ${money(average)}`, `Dashed: average now, ${money(average)}`)}</small><small>{say('现在', 'now')}</small></div>
+      <div className="row soft"><small>{clock(points[0].at)}</small><small>{markText}</small><small>{say('现在', 'now')}</small></div>
     </figure>
   );
 }

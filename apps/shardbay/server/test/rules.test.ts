@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, NEWS, outputNews, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
-  BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, rushBoxes, rushWeight, weighted,
+  BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -19,7 +19,7 @@ test('every galaxy fits the rules', () => {
     assert.ok(Math.min(...hours) >= ROUTES.shortest && Math.max(...hours) <= ROUTES.longest, `${Math.min(...hours)} to ${Math.max(...hours)}`);
     for (const good of galaxy.goods) {
       const factors = galaxy.planets.map((planet) => galaxy.coef[planet.id][good]);
-      assert.ok(Math.max(...factors) / Math.min(...factors) >= 1.3 && Math.max(...factors) / Math.min(...factors) < 2.6, `${good} ${factors}`);
+      assert.ok(Math.max(...factors) / Math.min(...factors) > 1.75 && Math.max(...factors) / Math.min(...factors) < 8.5, `${good} ${factors}`);
     }
   }
 });
@@ -190,13 +190,15 @@ test('one band of pirates roams, and flying to its planet is three times the ris
     assert.ok(stops.length >= 12 && stops.length <= 17, `${stops.length}`);
     stops.forEach((stop, i) => assert.ok(stop.startAt === (stops[i - 1]?.endAt ?? 0) && stop.planet !== stops[i - 1]?.planet));
     assert.equal(stops.at(-1)!.endAt, 168 * hour);
-    // Every pair has its own risk, the same both ways; flying to where the pirates are is three times that.
+    // Every pair has its own risk, the same both ways; where the pirates are, safety falls and every flight there or away is riskier.
     const { planet } = piratesAt(news, 20 * hour)!;
     for (const { id: from } of galaxy.planets) for (const { id: to } of galaxy.planets.filter((each) => each.id !== from)) {
       const usual = pirateRisk(from, to, null);
       assert.ok(usual >= 0.02 - 1e-9 && usual <= 0.11 + 1e-9 && usual === pirateRisk(to, from, null), `${from} ${to} ${usual}`);
-      assert.equal(pirateRisk(from, to, { planet, since: 0, sold: 0 }), to === planet ? usual * 3 : usual);
+      const now = pirateRisk(from, to, { planet, since: 0, sold: 0 });
+      assert.ok(from === planet || to === planet ? Math.abs(now - usual - 0.04) < 1e-9 : now === usual, `${from} ${to} ${now}`);
     }
+    for (const { id } of galaxy.planets) assert.ok(safetyOf(id, null) >= 45 && safetyOf(id, { planet, since: 0, sold: 0 }) === safetyOf(id, null) - (id === planet ? 40 : 0));
   }
 });
 
@@ -360,13 +362,9 @@ test("every planet's output changes once an hour, at a minute of its own", () =>
   }
 });
 
-test('the less there is of a good, the likelier a rush order for it', () => {
-  // Half the stock is twice the price.
-  assert.equal(rushWeight('steel', GOODS.steel.base * 2) / rushWeight('steel', GOODS.steel.base), 4);
-  const items = [{ id: 'plenty', weight: 1 }, { id: 'scarce', weight: 4 }];
-  const drawn = Array.from({ length: 1000 }, (_, i) => weighted(items, i / 1000).id);
-  assert.equal(drawn.filter((id) => id === 'scarce').length, 800);
-  assert.equal(weighted(items, 0.9999999).id, 'scarce');
+test('the scarcest good against its standard stock gets the rush order, however cheap it is', () => {
+  const at = (good: GoodId, times: number) => ({ good, here: GOODS[good].base * times });
+  assert.equal(scarcest([at('relic', 1.5), at('rime', 3), at('sword', 2)]).good, 'rime');
 });
 
 test('any rush order fits the smallest ship, and none costs a planet more than a tenth of its purse', () => {

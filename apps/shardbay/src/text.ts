@@ -50,7 +50,7 @@ export function newsTitle(item: News, season: State['season']): string {
   return say(`${place}${good}减产`, `${place}: ${good} slump`);
 }
 export function newsEffect(item: News): string {
-  if (item.kind === 'pirates') return say('飞来这里容易被抢，赃货在这里低价出手', 'ships flying here often get robbed, and the loot is sold here');
+  if (item.kind === 'pirates') return say('治安少 40 分，进出都容易被抢，赃货在这里低价出手', 'safety is down 40: flights in and out get robbed more, and the loot is sold here');
   const times = Math.exp(item.shift);
   if (item.kind === 'boom') return say(`产量是平时的 ${times.toFixed(1)} 倍`, `output ${times.toFixed(1)}× the usual`);
   return say(`产量只有平时的 ${Math.round(times * 100)}%`, `output ${Math.round(times * 100)}% of the usual`);

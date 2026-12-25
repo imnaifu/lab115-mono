@@ -287,7 +287,7 @@ test('an engine shortens the flight; weapons save cargo from pirates', async () 
     await depart(pool, at(hour, () => dice), player, { ship, to: far.id, buy: [{ good, qty: 20 }] });
     assert.equal((await stateFor(pool, at(hour + hours), player)).ships[0].cargo!.items[0].qty, expected);
   }
-  const player = await newPlayer('快船', 9000);
+  const player = await newPlayer('快船', 20000);
   const ship = (await stateFor(pool, at(hour), player)).ships[0].id;
   for (let level = 0; level < 3; level++) await upgrade(pool, at(hour), player, ship, 'engine');
   await depart(pool, at(hour), player, { ship, to: far.id, buy: [{ good, qty: 5 }] });
@@ -424,12 +424,13 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.ok(trades.bot > 60, JSON.stringify(trades));
   const { rows: [busiest] } = await pool.query<{ trips: number }>("SELECT max(trips) AS trips FROM entries JOIN players ON players.id = player_id WHERE kind = 'bot'");
   assert.ok(busiest.trips <= 5, `${busiest.trips} flights in a day`);
-  // Rush orders come every hour and stay open for four; never two on one planet.
-  const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number; from: Date; till: Date }>('SELECT planet, good, boxes, posted_at AS "from", coalesce(filled_at, ends_at) AS till FROM rushes WHERE posted_at >= $1', [new Date(start.getTime() + 20 * HOUR)]);
-  assert.ok(rushes.length >= 18 && rushes.length <= 24 && rushes.every((rush) => rush.boxes >= 1 && rush.boxes * GOODS[rush.good].size <= HOLDS[0] && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
+  // Rush orders come every four hours, one at a time, and never the same twice in a row.
+  const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number; from: Date; till: Date }>('SELECT planet, good, boxes, posted_at AS "from", coalesce(filled_at, ends_at) AS till FROM rushes WHERE posted_at >= $1 ORDER BY posted_at', [new Date(start.getTime() + 20 * HOUR)]);
+  assert.ok(rushes.every((rush, i) => !i || rush.planet !== rushes[i - 1].planet || rush.good !== rushes[i - 1].good));
+  assert.ok(rushes.length >= 5 && rushes.length <= 6 && rushes.every((rush) => rush.boxes >= 1 && rush.boxes * GOODS[rush.good].size <= HOLDS[0] && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
   for (const { from } of rushes) {
     const open = rushes.filter((rush) => rush.from <= from && rush.till > from).map((rush) => rush.planet);
-    assert.ok(open.length <= 4 && new Set(open).size === open.length, open.join());
+    assert.equal(open.length, 1, open.join());
   }
   const { rows: [old] } = await pool.query<{ count: number }>('SELECT count(*)::integer AS count FROM rushes WHERE ends_at <= $1 AND boxes_left > 0 AND NOT refunded', [new Date(start.getTime() + 43 * HOUR)]);
   assert.equal(old.count, 0, 'planets get back what nobody earned');

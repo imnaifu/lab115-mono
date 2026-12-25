@@ -45,7 +45,7 @@ const sections: Section[] = [
   },
   {
     title: '每分钟产出和需求（中等星球的净水，D = 1000，单位：箱）', head: ['星球的平时价', '每分钟产出', '每分钟需求', '平时库存'],
-    rows: [0.65, 0.8, 1, 1.25, 1.55].map((coef) => [`基准价 × ${coef}`, (perMinute('water', 1000) * usualMake(coef)).toFixed(1), (perMinute('water', 1000) * usualNeed(coef)).toFixed(1), money(1000 / coef)]),
+    rows: [0.5, 0.7, 1, 1.4, 2].map((coef) => [`基准价 × ${coef}`, (perMinute('water', 1000) * usualMake(coef)).toFixed(1), (perMinute('water', 1000) * usualNeed(coef)).toFixed(1), money(1000 / coef)]),
     note: '实际消耗 = 需求 × 当前库存 ÷ 标准库存：库存少时省着用，多时用得快。其他货乘“数量”，大小星球再乘体量。',
   },
   {
@@ -103,13 +103,13 @@ const sections: Section[] = [
   },
   {
     title: '路上遭遇：一趟最多一件', head: ['遭遇', '概率', '结果'], rows: [
-      ['海盗', `每条航线固定，见下表；海盗在目的地时 × ${TROUBLE.near}`, `自动结算：抢走 ${percent(TROUBLE.robbed)} 的货，有爆能炮丢得更少`],
+      ['海盗', `每条航线固定，见下表；海盗所在的星球治安少 40 分，进出都多 ${percent(TROUBLE.near)}`, `自动结算：抢走 ${percent(TROUBLE.robbed)} 的货，有爆能炮丢得更少`],
     ], note: '和飞多久、引擎、爆能炮都没关系；爆能炮只减少被抢走的货。',
   },
   {
     title: '每两颗星球之间被抢劫的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],
     rows: LANE_ENDS.map((from) => [laneName(from), ...LANE_ENDS.map((to) => (from === to ? '—' : percent(pirateRisk(from, to, null))))]),
-    note: '两头的危险度相加，来回一样；海盗在目的地时 × 3。列名是星球名的后两个字。',
+    note: '两头的危险度相加，来回一样；海盗在其中一头时，再加 4%。列名是星球名的后两个字。',
   },
   {
     title: '被抢时丢多少货', head: ['爆能炮', '被抢走'],
@@ -133,7 +133,8 @@ const sections: Section[] = [
   },
   {
     title: '悬赏', head: ['项目', '数值'], rows: [
-      ['多久一张', `每 ${RUSH.every} 小时，${RUSH.lasts} 小时内有效`],
+      ['多久一张', `每 ${RUSH.every} 小时，${RUSH.lasts} 小时内有效，同时只有一张`],
+      ['贴什么', '全场库存最低的货（和标准库存比），不连着贴同一张'],
       ['价格', `比贴单时的当地价高 ${percent(RUSH.premium)}`],
       ['大小', `${RUSH.slots[0]} 到 ${RUSH.slots[1]} 格的货，总价最多是当地平时国库的 ${percent(RUSH.purse)}`],
       ['箱数', GOOD_IDS.map((good) => `${GOODS[good].name} ${[0, 1].map((roll) => rushBoxes(good, 0.01, 1e6, roll)).join('–')}`).join('、')],

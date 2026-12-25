@@ -3,7 +3,7 @@
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Board, ShipView, State } from '../server/src/api-types.ts';
 import {
-  BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, HOLDS, LEVELS, maxQty, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, safetyOf, STATION_NAME_LENGTH, TROUBLE, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed, WEAPON_LOSS,
+  BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, HOLDS, LEVELS, maxQty, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, safetyOf, STATION_NAME_LENGTH, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed, WEAPON_LOSS,
   type GoodId, type Item, type Kind, type Part, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, isStation, sizeName, wealthName, knownFor, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
@@ -181,7 +181,7 @@ function Rushes({ state, now, onPlanet }: { state: State; now: number; onPlanet:
 const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipView, now: number) => string[]> = {
   map: () => [
     say('远处的差价通常更大，寂寞也是', 'Fly farther: wider gaps, more solitude'),
-    say(`海盗在哪，去那里被抢的概率就是平时的 ${TROUBLE.near} 倍`, `Flying to the pirates: ${TROUBLE.near}× the robbery risk`),
+    say('海盗在哪，哪里的治安就少 40 分', 'Where the pirates are, safety drops by 40'),
     say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
     say('减产的货往往还会涨，仓库见底需要时间', 'Slumps keep pushing prices up for hours'),
     say('船在飞，你可以去睡觉，它不会想你', "Go to sleep. Your ship flies itself"),
@@ -428,7 +428,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
   useEffect(() => { detail.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, [open]);
   const history = useHistory(planet, now, asked);
   /** The readings so far and the price right now. */
-  const trend = (good: GoodId): Point[] => (history ? [...history.times.map((at, i) => ({ at, price: history.prices[good][i] })), { at: now, price: state.prices[planet][good] }] : []);
+  const trend = (good: GoodId): Point[] => (history ? [...history.times.map((at, i) => ({ at, value: history.prices[good][i] })), { at: now, value: state.prices[planet][good] }] : []);
   const known = knownFor(state.season, planet);
   // What it makes, what it needs, then the ordinary goods.
   const special = [...known.makes, ...known.lacks];
@@ -458,7 +458,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
   const params: [string, ReactNode][] = [
     [say('体量', 'Size'), `× ${size.toFixed(2)}`],
     [say('繁荣度', 'Wealth'), wealth === undefined ? '—' : `${Math.round(wealth * 100)} ${WEALTH_TEXT[wealthName(wealth)]()}`],
-    [say('治安', 'Safety'), `${safetyOf(planet)} / 100`],
+    [say('治安', 'Safety'), <span className={pirates ? 'danger' : undefined}>{pirates ? say(`${safetyOf(planet, pirates)}，平时 ${safetyOf(planet, null)}`, `${safetyOf(planet, pirates)}, not ${safetyOf(planet, null)}`) : `${safetyOf(planet, null)} / 100`}</span>],
     [say('国库', 'Treasury'), money(state.funds[planet] * purseOf(depth))],
     [say('平时国库', 'Usually'), money(purseOf(depth))],
     [say('收购价', 'Pays'), percent(paysAt(state.funds[planet]))],
@@ -479,7 +479,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
           <svg viewBox="-54 -54 108 108" className="big-planet" aria-hidden="true"><PlanetArt id={planet} /></svg>
           <Corner cash={state.me.cash} />
           <h1>{nameOf(name)}</h1>
-          <p><span>{isStation(planet) ? namedBy ? say(`空间站，由上赛季冠军${namedBy}命名`, `The station, named by champion ${shipName(namedBy)}`) : say('什么都能买卖，价格居中，海盗不来', 'Trades everything at middling prices; no pirates') : sizeName(size) === 'big' ? say('大星球，价格稳', 'Big planet, steady prices') : sizeName(size) === 'small' ? say('小星球，价格一碰就动', 'Small planet, prices move easily') : say('中等星球', 'Medium planet')}</span>{pirates && <em className="pirate">{say('海盗', 'Pirates')}</em>}</p>
+          <p><span>{isStation(planet) ? namedBy ? say(`空间站，由上赛季冠军${namedBy}命名`, `The station, named by champion ${shipName(namedBy)}`) : say('什么都能买卖，价格居中，海盗不来', 'Trades everything at middling prices; no pirates') : sizeName(size) === 'big' ? say('大星球，价格稳', 'Big planet, steady prices') : sizeName(size) === 'small' ? say('小星球，价格一碰就动', 'Small planet, prices move easily') : say('中等星球', 'Medium planet')}</span>{pirates && <em className="pirate">{say('海盗在附近', 'Pirates nearby')}</em>}</p>
           <dl>
             {known.makes.length > 0 && <><dt>{say('产出', 'Makes')}</dt><dd>{list(known.makes)}</dd></>}
             {known.lacks.length > 0 && <><dt>{say('需求', 'Needs')}</dt><dd>{list(known.lacks)}</dd></>}
@@ -542,7 +542,9 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
                   {canBuy && most < 1 && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
                   {item && <p><b>{newsEffect(item)}{say('，', ', ')}{newsTime(item, now)}</b></p>}
                   {rush && <p><b>{say('悬赏：', 'Bounty: ')}{rushTitle(rush)}{say('，', ', ')}{rushTerms(rush, now)}</b></p>}
-                  <TrendChart points={trend(good)} average={average} />
+                  <TrendChart name={say('价格', 'Price')} points={trend(good)} show={money} mark={average} markText={say(`虚线：现在的均价 ${money(average)}`, `Dashed: average now, ${money(average)}`)} />
+                  {/* The price is the base price over the stock, so past prices tell the past stocks. */}
+                  {history && history.times.length > 0 && <TrendChart name={say('库存', 'Stock')} points={trend(good).map(({ at, value }) => ({ at, value: GOODS[good].base / value }))} show={percent} mark={1} markText={say('虚线：标准库存 100%', 'Dashed: standard stock, 100%')} />}
                   <StockLine state={state} planet={planet} good={good} now={now} />
                 </div>
               ),

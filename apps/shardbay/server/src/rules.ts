@@ -39,9 +39,9 @@ export type Part = 'hold' | 'engine' | 'weapon';
 export const PARTS: Part[] = ['hold', 'engine', 'weapon'];
 /** What each level costs: the same on every planet, all week. */
 export const UPGRADE_COST: Record<Part, number[]> = {
-  hold: [300, 1200, 7000],
-  engine: [400, 1500, 4500],
-  weapon: [200, 500, 900],
+  hold: [600, 2400, 14000],
+  engine: [800, 3000, 9000],
+  weapon: [400, 1000, 1800],
 };
 export const LEVELS = HOLDS.length - 1;
 /** The newcomer's guide suggests the shortest trip that should earn at least this much, on the real market. */
@@ -91,7 +91,7 @@ export const MOST_OF_STOCK = 0.5;
  * from where it's made; `twoMakers` is the chance of a second place; `taste` is what a planet's own
  * nature adds on top, and `noise` keeps weeks from being all alike.
  */
-export const REGIONS = { spread: 0.65, full: 3, twoMakers: 0.35, taste: 0.03, noise: 0.02, /** On top for a planet whose factories eat the good. */ factory: 0.12 };
+export const REGIONS = { spread: 1.43, full: 3, twoMakers: 0.35, taste: 0.066, noise: 0.044, /** On top for a planet whose factories eat the good. */ factory: 0.264 };
 /** Markets this many hours apart still move largely together, so a real gap in price takes a real distance. */
 export const ALIKE_HOURS = 4;
 const HOUR_MS = 3_600_000;
@@ -114,7 +114,7 @@ const gauss = (random: Random) => Math.sqrt(-2 * Math.log(1 - random())) * Math.
 // stock of a good is that times the good's volume. A `level` is a stock measured in standard stocks.
 // Price = base / level: half the stock, twice the price. `coef` is a planet's usual price factor,
 // which is need over make.
-/** How much of a price gap comes from the output. At 1.45 a home of a good makes about three times what the places short of it do. */
+/** How much of a price gap comes from the output. At 1.45 a home of a good makes about eight times what the places short of it do. */
 export const MAKE_POWER = 1.45;
 export const usualMake = (coef: number) => coef ** -MAKE_POWER;
 export const usualNeed = (coef: number) => coef ** (1 - MAKE_POWER);
@@ -208,21 +208,16 @@ export function saleOf(good: GoodId, price: number, qty: number, depth: number, 
  * used at once and never reach the stock, so they don't push the market price down.
  */
 export type Rush = { id: number; planet: PlanetId; good: GoodId; price: number; left: number; endAt: number };
-/** One every `every` hours, around the clock, open for `lasts`: up to four at once, on different planets. `premium` is on top of the planet's price when posted. It asks for `slots` of cargo, so that the smallest ship can carry any of them, but never for more than `purse` of what the planet usually has. */
-export const RUSH = { every: 1, lasts: 4, premium: 0.4, slots: [10, 20], purse: 0.1, scarcity: 2 };
+/** One at a time, around the clock: the next comes `every` hours after the last, which was open for `lasts`. `premium` is on top of the planet's price when posted. It asks for `slots` of cargo, so that the smallest ship can carry any of them, but never for more than `purse` of what the planet usually has. */
+export const RUSH = { every: 4, lasts: 4, premium: 0.4, slots: [10, 20], purse: 0.1 };
 /** Boxes to ask for at `price` each; 0 when the planet can't afford even one. `roll` is from 0 to 1. */
 export function rushBoxes(good: GoodId, price: number, depth: number, roll: number): number {
   const [least, most] = RUSH.slots;
   const boxes = Math.max(1, Math.floor(Math.round(least + (most - least) * roll) / GOODS[good].size));
   return Math.min(boxes, Math.floor((RUSH.purse * purseOf(depth)) / price));
 }
-/** How readily a good is asked for: half the stock counts 2 ** scarcity times as much, so what runs low hints at the next order. */
-export const rushWeight = (good: GoodId, price: number) => (price / GOODS[good].base) ** RUSH.scarcity;
-/** One of `items`, each as likely as its weight. `roll` is from 0 up to 1. */
-export function weighted<T extends { weight: number }>(items: T[], roll: number): T {
-  let left = roll * items.reduce((sum, { weight }) => sum + weight, 0);
-  return items.find(({ weight }) => (left -= weight) < 0) ?? items[items.length - 1];
-}
+/** The one there is least stock of, against the standard: the highest price against the base price. */
+export const scarcest = <T extends { good: GoodId; here: number }>(items: T[]): T => items.reduce((best, each) => (each.here / GOODS[each.good].base > best.here / GOODS[best.good].base ? each : best));
 /** Boxes that go to the rush order, at its price; the rest goes to the market. */
 export function saleWithRush(good: GoodId, price: number, qty: number, depth: number, funds: number, rush?: Rush, fee = 0): Sale & { rushed: number; rest: Sale } {
   const rushed = rush && rush.price > price ? Math.min(qty, rush.left) : 0;
@@ -273,7 +268,8 @@ export const slotsOf = (items: { good: GoodId; qty: number }[]) => items.reduce(
 
 /** What can go wrong on the way: pirates, at most once per trip. It settles itself, so being offline is no loss. */
 export const TROUBLE = {
-  near: 3,
+  /** How much more lawless it gets where the pirates are: 40 points of safety. */
+  near: 0.04,
   robbed: 0.2,
 };
 /**
@@ -287,11 +283,12 @@ export const LAWLESS: Record<PlanetId, number> = {
   dusk: 0.02, frost: 0.02, bay: 0.03, vine: 0.03, forge: 0.03,
   rose: 0.04, dune: 0.05, rust: 0.06, // gamblers, smugglers, and wrecks to hide in
 };
-/** The same as people see it: out of 100, higher is safer. */
-export const safetyOf = (planet: PlanetId) => Math.round(110 - 1500 * LAWLESS[planet]);
-/** The chance of meeting pirates between two planets, however long the flight; `TROUBLE.near` times that to the planet they are at. */
+const lawlessAt = (planet: PlanetId, pirates: Pirates | null) => LAWLESS[planet] + (pirates?.planet === planet ? TROUBLE.near : 0);
+/** The same as people see it: out of 100, ten points to each percent, higher is safer. */
+export const safetyOf = (planet: PlanetId, pirates: Pirates | null) => Math.round(105 - 1000 * lawlessAt(planet, pirates));
+/** The chance of meeting pirates between two planets, however long the flight. */
 export const pirateRisk = (from: PlanetId, to: PlanetId, pirates: Pirates | null) =>
-  (LAWLESS[from] + LAWLESS[to]) * (pirates?.planet === to ? TROUBLE.near : 1);
+  lawlessAt(from, pirates) + lawlessAt(to, pirates);
 /** The share of the cargo pirates get away with. */
 export const robbedShare = (weapon: number) => TROUBLE.robbed * WEAPON_LOSS[weapon];
 /** Boxes lost of each item when `share` of the load goes: spread evenly, but never the last box of a kind. */
