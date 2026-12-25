@@ -29,8 +29,8 @@ export function Guide({ state, ship, screen, look, order, now, trip, named, done
   const [step, text] = ((): [number, string] => {
     if (done) return [5, say('第一趟完成！价格由所有玩家一起推动，不是每趟都赚，多比比价再出发', 'First trip done! Everyone moves the prices, so not every trip pays. Compare before you fly')];
     if (screen === 'reveal') return [5, say('低价买、高价卖，差价就是你赚的。点「卖出」', 'Buy low, sell high, keep the difference. Tap Sell')];
-    if (ship.flight) return [4, say(`在飞了，${clock(ship.flight.arriveAt)} 到。可以关掉页面，到时回来收货`, `On the way, landing ${clock(ship.flight.arriveAt)}. You can close this page and come back then`)];
-    if (ship.cargo && screen === 'map') return [5, say('到了！点「收货」看看赚了多少', 'You have landed! Tap Unload to see how you did')];
+    if (ship.flight) return [4, say(`在飞了，${clock(ship.flight.arriveAt)} 到。可以关掉页面，到时回来卸货`, `On the way, landing ${clock(ship.flight.arriveAt)}. You can close this page and come back then`)];
+    if (ship.cargo && screen === 'map') return [5, say('到了！点「卸货」看看赚了多少', 'You have landed! Tap Unload to see how you did')];
     if (screen === 'dest') {
       const { easy } = planTrip(state, ship, order, now, named);
       return [3, easy.gain > 0

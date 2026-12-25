@@ -249,7 +249,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
       if (planet.id === ship.planet) continue;
       const hours = flightHours(here, planet, ship.engine);
       if (chargeWait(battery, hours) > 0) continue;
-      const flying = flightCost(ship, travelHours(here, planet));
+      const flying = flightCost(travelHours(here, planet));
       const cash = purse - flying;
       const priceThere = (good: GoodId) => {
         const there = prices[planet.id][good];

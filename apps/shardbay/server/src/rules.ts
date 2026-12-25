@@ -240,10 +240,10 @@ export const marketDepth = (activeTraders: number) => Math.max(DEPTH.least, DEPT
 // ---- Flights ----
 
 /** What is left of `qty` after `hours` on the way. */
-/** Credits for every flight, by the size of the hold and the speed of the engine: a fee for taking off, which short hops feel most, and a little fuel for every hour of the way. Weapons are free to carry. */
-export const FLIGHT = { perSlot: 1, fuelPerSlotHour: 0.1, byEngine: [1, 1.15, 1.3, 1.5] };
-/** `way`: hours before any engine upgrade (travelHours), so a faster engine doesn't save fuel. */
-export const flightCost = ({ hold, engine }: { hold: number; engine: number }, way: number) => Math.round(HOLDS[hold] * (FLIGHT.perSlot + FLIGHT.fuelPerSlotHour * way) * FLIGHT.byEngine[engine]);
+/** Credits for a flight: by how far it is and nothing else, so no upgrade changes it. A base that short hops feel most, and a little for every hour. */
+export const FLIGHT = { base: 20, perHour: 2 };
+/** `way`: hours before any engine upgrade (travelHours). */
+export const flightCost = (way: number) => Math.round(FLIGHT.base + FLIGHT.perHour * way);
 /** The flight cost becomes part of what the cargo cost, by room taken, so that profit counts it. */
 export function withFlight(items: Item[], bill: number): Item[] {
   const slots = slotsOf(items);
@@ -251,11 +251,11 @@ export function withFlight(items: Item[], bill: number): Item[] {
   return items.map((item, i) => {
     const share = i === items.length - 1 ? left : Math.round((bill * item.qty * GOODS[item.good].size) / slots);
     left -= share;
-    return { ...item, cost: item.cost + share };
+    return { ...item, cost: item.cost + share, flown: (item.flown ?? 0) + share };
   });
 }
 
-export type Item = { good: GoodId; qty: number; /** Paid for all of it, whatever has been lost since. */ cost: number };
+export type Item = { good: GoodId; qty: number; /** Paid for all of it, whatever has been lost since, its flights included. */ cost: number; /** How much of the cost went on flights. */ flown?: number };
 export const slotsOf = (items: { good: GoodId; qty: number }[]) => items.reduce((sum, { good, qty }) => sum + qty * GOODS[good].size, 0);
 
 /** What can go wrong on the way: pirates, at most once per trip. It settles itself, so being offline is no loss. */
@@ -589,7 +589,7 @@ export function firstTrip(
   const here = planetOf(season, planet);
   const trips = season.planets.filter((there) => there !== here).flatMap((there) => {
     const hours = flightHours(here, there, engine);
-    const bill = flightCost({ hold, engine }, travelHours(here, there));
+    const bill = flightCost(travelHours(here, there));
     const lost = pirateRisk(planet, there.id, pirates) * robbedShare(weapon);
     return goodsAt(season, planet).filter((good) => goodsAt(season, there.id).includes(good)).flatMap((good): Trip[] => {
       const from = depthAt(season.depth, season, planet);
@@ -612,7 +612,7 @@ export function knownFor(season: { markets: Markets; coef: Galaxy['coef'] }, pla
   return { makes: byPrice.slice(0, MARKET.known).filter((good) => coef[good] <= 0.93), lacks: byPrice.slice(-MARKET.known).filter((good) => coef[good] >= 1.07).reverse() };
 }
 /** What a flight costs right now. With nothing to buy, a ship short of money pays what it has: its cargo may have no buyer where it is. */
-export const flightBill = (ship: { hold: number; engine: number }, way: number, cash: number, buying: boolean) => (buying ? flightCost(ship, way) : Math.min(flightCost(ship, way), cash));
+export const flightBill = (way: number, cash: number, buying: boolean) => (buying ? flightCost(way) : Math.min(flightCost(way), cash));
 
 /** What ships are called before anyone renames them; each has an English name in src/names.ts. */
 export const SHIP_NAMES = [

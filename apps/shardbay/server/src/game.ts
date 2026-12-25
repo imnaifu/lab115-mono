@@ -282,7 +282,7 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
       if (qty > level * standardStock(good, depth) * MOST_OF_STOCK) throw new Refused('short_stock');
       return costOf(good, price, qty, depth);
     });
-    const flying = flightBill(ship, travelHours(planetOf(galaxy, ship.planet), planetOf(galaxy, to)), entry.cash, wanted.length > 0);
+    const flying = flightBill(travelHours(planetOf(galaxy, ship.planet), planetOf(galaxy, to)), entry.cash, wanted.length > 0);
     const total = bill.reduce((sum, cost) => sum + cost, flying);
     // The page showed a price a few seconds old; don't spend more than the player agreed to.
     if (typeof move.maxCost === 'number' && total > move.maxCost) throw new Refused('price_moved');
@@ -291,7 +291,7 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
       await moveMarket(client, turn, ship.planet, good, markets.get(good)!, qty, bill[i], { id: player.id, actor: player.kind, name: player.name });
       const aboard = items.findIndex((item) => item.good === good);
       if (aboard < 0) items.push({ good, qty, cost: bill[i] });
-      else items[aboard] = { good, qty: items[aboard].qty + qty, cost: items[aboard].cost + bill[i] };
+      else items[aboard] = { ...items[aboard], qty: items[aboard].qty + qty, cost: items[aboard].cost + bill[i] };
     }
     await payPlanet(client, turn, ship.planet, total);
     await client.query('UPDATE entries SET cash = cash - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, total]);

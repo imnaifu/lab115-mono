@@ -69,7 +69,7 @@ test('the guide always finds a newcomer a trip that pays, wherever they start', 
       const trip = firstTrip(world, { planet: id, hold: 0, engine: 0, weapon: 0 }, START_CASH)!;
       assert.ok(trip.gain >= FIRST_TRIP_LEAST && trip.to !== id, `${seed} ${id}`);
       const cost = costOf(trip.good, prices[id][trip.good], trip.qty, 1000 * planetOf(galaxy, id).size);
-      assert.ok(cost + flightCost({ hold: 0, engine: 0 }, trip.hours) <= START_CASH && trip.qty * GOODS[trip.good].size <= HOLDS[0]);
+      assert.ok(cost + flightCost(trip.hours) <= START_CASH && trip.qty * GOODS[trip.good].size <= HOLDS[0]);
     }
   }
 });
@@ -217,10 +217,10 @@ test('a poor planet pays less, never nothing, and splitting a sale changes nothi
 });
 
 test('every upgrade costs more than the last, and the flight is part of what cargo costs', () => {
-  assert.deepEqual([[0, 0], [3, 0], [0, 3], [3, 3]].map(([hold, engine]) => flightCost({ hold, engine }, 0)), [20, 120, 30, 180]);
-  // Fuel on top, by the hour: a little next to what a long trip earns.
-  assert.deepEqual([[0, 0], [3, 3]].map(([hold, engine]) => [1.5, 4].map((way) => flightCost({ hold, engine }, way))), [[23, 28], [207, 252]]);
+  assert.deepEqual([0.5, 1.5, 4].map(flightCost), [21, 23, 28]);
   const loaded = withFlight([{ good: 'rime', qty: 7, cost: 100 }, { good: 'blaster', qty: 3, cost: 500 }, { good: 'sword', qty: 1, cost: 300 }], 41);
+  // Known apart from what was paid for the goods, and adding up over several flights.
+  assert.deepEqual([loaded, withFlight(loaded, 41)].map((items) => items.reduce((sum, { flown }) => sum + flown!, 0)), [41, 82]);
   assert.equal(loaded.reduce((sum, { cost }) => sum + cost, 0), 941);
   for (const costs of Object.values(UPGRADE_COST)) assert.ok(costs.length === HOLDS.length - 1 && costs.every((cost, i) => !i || cost > costs[i - 1]));
 });
