@@ -1,0 +1,489 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>碎星湾 · 第一版方案</title>
+<style>
+@font-face{font-family:Nunito;font-weight:800;src:url(data:font/woff2;base64,__FONT__) format("woff2")}
+:root{color-scheme:light;--ink:#2f3542;--muted:#666b7a;--paper:#fff;--soft:#faf7f0;--sunk:#f3efe6;--line:#e6e0d4;--brand:#f7c948;--brand-deep:#e0a91b;--brand-soft:#fdf1cc;--low:#2f6fb0;--high:#b8500f}
+*{box-sizing:border-box}
+h1,h2,h3,.formula,.phone{font-family:Nunito,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif}
+html{scroll-behavior:smooth;scroll-padding-top:60px}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.7 -apple-system,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif}
+a{color:var(--low)}
+:focus-visible{outline:3px solid var(--low);outline-offset:2px}
+nav{position:sticky;top:0;z-index:5;background:var(--paper);border-bottom:1px solid var(--line);margin-top:36px}
+nav div{padding:8px 0;display:flex;gap:4px;overflow-x:auto;white-space:nowrap;scrollbar-width:none}
+nav button{border:0;background:none;font:inherit;font-size:14px;color:var(--ink);padding:8px 14px;border-radius:99px;cursor:pointer}
+nav button:hover{background:var(--soft)}nav [aria-current]{background:var(--brand);font-weight:700}
+nav~section{padding-top:28px}.toc{columns:3 150px;font-size:14px;list-style:none;padding:0;margin:14px 0 8px}.toc a{color:inherit}#rules h3,#overview h3{scroll-margin-top:64px}[hidden]{display:none!important}
+main{max-width:1080px;margin:auto;padding:0 20px 72px}
+header{display:grid;grid-template-columns:1fr 200px;gap:32px;align-items:center;padding:48px 0 20px}
+header img{width:100%}
+h1{font-size:32px;line-height:1.25;margin:0 0 12px;font-weight:800}
+h2{font-size:21px;margin:0 0 14px;font-weight:800;line-height:1.35}
+h2 span,h1 span{background:linear-gradient(transparent 62%,var(--brand) 62%)}
+h3{font-size:16px;margin:26px 0 6px;font-weight:800}
+p{margin:8px 0;max-width:46em}
+section{padding:44px 0 0}
+.muted{color:var(--muted);font-size:14px}
+ul,ol{padding-left:22px;margin:8px 0;max-width:46em}li{margin:4px 0}
+.scroll{overflow-x:auto;margin:14px 0}
+table{border-collapse:collapse;width:100%;min-width:560px;font-size:14px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid var(--line)}
+th{background:var(--soft);font-weight:800;white-space:nowrap}
+td:first-child{font-weight:700}
+.formula{background:var(--soft);border-radius:16px;padding:18px 22px;font-size:16px;font-weight:800;margin:14px 0}
+.flow{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0;padding:0;list-style:none;max-width:none}
+.flow li{border:2px solid var(--ink);border-radius:99px;padding:4px 16px;font-weight:700;margin:0}
+.flow .hot{background:var(--brand)}
+.try{display:grid;grid-template-columns:310px 1fr;gap:48px;align-items:center;background:var(--soft);border-radius:28px;padding:32px}
+.screens{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:36px 24px;justify-items:center;margin:20px auto 0;max-width:800px}
+.screens figure{margin:0;width:300px}
+figcaption{margin-top:12px;font-size:14px}figcaption b{font-size:15px}
+/* phone：游戏界面用暗色，只在手机框内覆盖色板 */
+.phone{--ink:#f2efe6;--muted:#a8aec6;--paper:#1c2136;--soft:#141829;--sunk:#2b3150;--line:#363d5e;--brand-soft:#343a5c;--low:#82b8f5;--high:#f7a561;color:var(--ink)}
+.phone .btn.main{color:#1c2136;border-color:var(--brand)}
+.phone .bar i{background:var(--brand)}
+.phone .reveal img{background:#fdf1cc;border-radius:50%;padding:12px;margin-top:6px}
+.phone{zoom:.77;width:390px;height:766px;flex:none;border:4px solid #0c0f1c;border-radius:44px;background:var(--paper);overflow:hidden;position:relative;display:flex;flex-direction:column;font-size:14px;line-height:1.45}
+.phone p{margin:0}
+.top{display:flex;justify-content:space-between;align-items:center;padding:16px 18px 8px;font-weight:800;min-height:56px}
+.top small{color:var(--muted);font-weight:700;font-size:12px}
+.back{border:0;background:none;font:inherit;font-weight:800;color:var(--ink);padding:8px 8px 8px 0;cursor:pointer;min-height:40px}
+.map{flex:1;min-height:0;background:var(--soft)}
+.map svg{display:block;width:100%;height:100%}
+.map .pl{cursor:pointer}
+.sheet{padding:14px 18px 20px;border-top:1px solid var(--line)}
+.sheet .row{display:flex;justify-content:space-between;gap:8px}
+.btn{display:block;width:100%;min-height:44px;border:1.5px solid var(--ink);border-radius:99px;background:var(--paper);color:var(--ink);font:inherit;font-weight:800;font-size:15px;cursor:pointer;margin-top:10px;position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.btn.main{background:var(--brand)}
+.btn:disabled{background:var(--sunk);border-color:var(--line);color:var(--muted);cursor:default}
+.btn i{position:absolute;inset:0;background:var(--brand-deep);transform:scaleX(0);transform-origin:left}
+.btn.holding i{transform:scaleX(1);transition:transform 1s linear}
+.btn span{position:relative}
+.bar{height:5px;border-radius:9px;background:var(--sunk);margin:10px 0 4px;overflow:hidden}.bar i{display:block;height:100%;background:var(--ink);width:0}
+.body{flex:1;overflow-y:auto;padding:0 18px}
+.tabs{display:grid;grid-template-columns:repeat(4,1fr);border-top:1px solid var(--line);background:var(--soft);padding:4px 6px 12px}
+.tabs button{border:0;background:none;color:var(--muted);font:inherit;font-size:11px;font-weight:700;min-height:48px;padding:6px 0 0;cursor:pointer;position:relative}
+.tabs svg{display:block;margin:0 auto 2px;width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tabs [aria-current]{color:var(--brand)}
+.tabs em{position:absolute;top:5px;left:calc(50% + 10px);width:8px;height:8px;border-radius:50%;background:#e8607a}
+.seg.many{overflow-x:auto;scrollbar-width:none}.seg.many button{flex:none;padding:0 14px}
+.seg{display:flex;gap:6px;padding:4px 0 8px}
+.seg button{flex:1;min-height:44px;border:1.5px solid var(--line);border-radius:99px;background:none;color:var(--muted);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+.seg [aria-pressed=true]{border-color:var(--ink);color:var(--ink);background:var(--brand-soft)}
+.rank{display:grid;grid-template-columns:30px 1fr auto;padding:11px 10px;border-bottom:1px solid var(--line)}
+.rank.you{background:var(--brand-soft);border-radius:12px;border-color:transparent}
+.box{background:var(--soft);border-radius:16px;padding:14px;margin:10px 0}
+.box .row{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.good{display:grid;grid-template-columns:28px 1fr auto;gap:12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}
+.good strong{font-size:17px}
+.good small{display:block;font-weight:700;font-size:12px}
+.buy{min-width:52px;min-height:44px;font-size:13px!important;border:1.5px solid var(--ink);border-radius:99px;background:var(--paper);font:inherit;font-weight:800;color:var(--ink);cursor:pointer}
+.buy:hover,.btn:hover:not(:disabled):not(.main){background:var(--brand-soft)}
+.low{color:var(--low)}.high{color:var(--high)}.mid{color:var(--muted)}
+.dest{display:grid;grid-template-columns:36px 1fr auto;gap:12px;align-items:center;width:100%;text-align:left;border:2px solid var(--line);border-radius:18px;background:var(--paper);font:inherit;color:var(--ink);padding:12px;margin:10px 0;cursor:pointer}
+.dest[aria-pressed=true]{border-color:var(--brand);background:var(--brand-soft)}
+.dest small{display:block;color:var(--muted);font-size:12px;font-weight:600}
+.dest .est{text-align:right;font-weight:800;font-size:16px}
+.qty{display:flex;align-items:center;justify-content:space-between;background:var(--soft);border-radius:18px;padding:10px 12px;margin:4px 0 12px}
+.qty button{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--ink);background:var(--paper);font:inherit;font-size:17px;font-weight:800;color:var(--ink);cursor:pointer}
+.reveal{text-align:center}.reveal img{width:150px;margin:0 auto;display:block}
+.reveal .pnl{font-size:38px;font-weight:800;line-height:1.2}
+.why{background:var(--soft);border-radius:16px;padding:10px 12px;margin:12px 0!important;font-size:13px;text-align:left}
+.warp{position:absolute;inset:0;background:var(--paper);display:grid;place-items:center;z-index:3}
+.warp line{stroke:var(--ink);stroke-width:3;stroke-linecap:round;stroke-dasharray:30 400;animation:w .9s ease-in forwards}
+.warp line:nth-child(3n){stroke:var(--brand-deep);stroke-width:5}
+@keyframes w{from{stroke-dashoffset:0;stroke-dasharray:4 400}to{stroke-dashoffset:-330;stroke-dasharray:160 400}}
+@media (prefers-reduced-motion:reduce){.warp line{animation:none}html{scroll-behavior:auto}}
+.planets.ships svg{width:110px;height:67px}.planets{background:#2a1033;color:#f2efe6;border-radius:20px;padding:18px 24px;display:flex;flex-wrap:wrap;gap:14px 26px;margin:16px 0}.planets div{text-align:center;font-weight:700;font-size:14px}.planets svg{display:block;width:92px;height:92px}
+.sw{display:flex;flex-wrap:wrap;gap:12px 22px;margin:12px 0;font-size:14px}.sw i{display:inline-block;width:26px;height:26px;border-radius:50%;border:2px solid var(--ink);vertical-align:middle;margin-right:7px}
+@media(max-width:760px){header{grid-template-columns:1fr}header img{width:170px;order:-1}h1{font-size:27px}.try{grid-template-columns:1fr;padding:22px 10px;gap:20px;justify-items:center}.try>div:last-child{padding:0 10px}}
+</style>
+</head>
+<body>
+
+<main>
+<header><div>
+<h1>低价买进，跳向远方，<br><span>几小时后揭晓</span></h1>
+<p>「碎星湾」是手机上的多人太空贸易游戏。价格由所有玩家共同推动，船一旦跳跃就不能改目的地。每次打开玩 1 到 2 分钟。</p>
+<p class="muted">第一版方案，2026-12-23。2026-12-24 改名「碎星湾 / Shardbay」，原名「曲速商人 / Warp Trader」。</p>
+</div><img src="data:image/webp;base64,__ASTRO__" alt="宇航员插画"></header>
+<ol class="flow"><li>到港</li><li>卖出，或带去下一站</li><li>看行情</li><li>装货，可以混装</li><li class="hot">选目的地，跳跃</li><li>等几十分钟到几小时</li></ol>
+
+<section id="try"><div class="try"><div class="phone" id="play" aria-label="可以试玩的手机样稿"></div><div>
+<h2><span>先点一趟试试</span></h2>
+<ol><li><b>按住</b>黄色按钮 1 秒，替老乔跑一趟 10 秒的船，拿到 500。</li><li>在市场买一种便宜的货。</li><li>选目的地，看能赚多少、有几条船也在去。</li><li>路上看着价格变，到港后收货。</li><li>赚到 300 以后，去「我的」把货舱扩到 40 格。</li><li>第 2 趟会遇到海盗，选交过路费还是逃跑。</li></ol>
+<p>这是早期样稿，只有 4 种货，遇到海盗还要手动选（现在自动结算），没有新闻、混装、库存、海盗流窜和升级，还留着已经去掉的固定 NPC；最新玩法以联网原型为准。样稿为了方便试，航程压缩成了几秒，海盗也比正式数值来得勤。</p>
+<p>点的时候留意：哪一步停下来想了？哪个字没看懂？到港那一下有没有期待？</p>
+<button class="btn" id="reset" style="max-width:200px">换一个新星系</button></div></div></section>
+
+<nav aria-label="方案内容"><div><button data-doc="overview">整体设计</button><button data-doc="rules">机制</button><button data-doc="ui">画面</button><button data-doc="num">数值</button><button data-doc="money">花钱和命名</button><button data-doc="bot">Bot</button><button data-doc="tech">技术</button><button data-doc="plan">步骤和待定</button></div></nav>
+<section id="ui" data-in="ui"><h2><span>主要画面</span></h2>
+<p>每次打开，按顺序回答三个问题：我的船怎么样了？赚了还是亏了？下一步去哪？</p>
+<div class="screens" id="shots"></div>
+<h3>界面规则</h3>
+<ul><li>底部 4 个 tab：星图、市场、榜单、我的；语言、音乐和音效在「我的」页右上角的设置里。船到港时，星图上出现红点。星图顶上固定一条现在的随机事件，下面是还没交满的急单；点它进那颗星球的市场，市场里有一条事件说明；海盗在哪，直接标在星图上。</li><li>选目的地和到港揭晓不显示 tab，让人专心做完这一步。</li><li>常用按钮放在下半屏，单手能按到；每屏只有一个大按钮。</li><li>跳跃不能反悔，所以用长按，防止误触。</li><li>直接写“便宜 22%”，不让人自己算；走势图点开货物再看。</li><li>便宜和亏损用蓝色，贵和盈利用橙色，再配箭头和正负号。避开红涨绿跌在中外相反的问题。</li><li>亏了要说原因，比如“小七（bot）在你路上时先卖了 50 箱”。</li></ul></section>
+
+<section id="overview" data-in="overview"><!--overview--></section>
+
+<section id="rules" data-in="rules"><!--rule--></section>
+
+<section id="pace" data-in="ui"><h2><span>节奏</span></h2>
+<h3>短途和长途怎么分工</h3>
+<div class="scroll"><table><tr><th>航程</th><th>适合</th><th>特点</th></tr>
+<tr><td>20 到 45 分钟</td><td>休息时跑一两趟</td><td>邻近星球行情相似，赚小钱，一般很少遇到海盗</td></tr>
+<tr><td>45 分钟到 3 小时</td><td>白天抽空看</td><td>中等利润</td></tr>
+<tr><td>3 到 4 小时</td><td>上班、上课或睡前发船，回来收货</td><td>差价最大，被抢的机会最大，易坏货不划算</td></tr></table></div>
+<p>“邻近星球行情相似”是关键规则。没有它，来回刷短航线就能赢：整天玩的人会是休闲玩家的 47 倍。</p><h3>等长途船的时候能干嘛</h3>
+<div class="scroll"><table><tr><th>做什么</th><th>为什么有意思</th><th>什么时候做</th></tr>
+<tr><td>改到港指令</td><td>目的地不能改，但能开关「自动出货」，每趟默认关闭，路上随时能改</td><td>原型</td></tr>
+<tr><td>看别的星球行情，想好下一趟</td><td>到港后能马上接着出发</td><td>原型</td></tr>
+<tr><td>猜价格</td><td>每天一题：“明晚 8 点，奥比斯的基因药会高于 150 吗？”猜中得一点钱和连中记录</td><td>原型之后</td></tr>
+<tr><td>修跳跃门、看榜单</td><td>和别人一起推进度</td><td>第一版</td></tr></table></div>
+<p>不加小游戏和每日任务。这游戏每次玩 1 到 2 分钟，长途本来就是留给睡觉和上班的，玩家放心离开是优点。</p>
+</section>
+
+<section id="num" data-in="num"><h2><span>数值</span></h2>
+<p>下面的表直接从游戏代码生成，和游戏里用的数值保证一致。单独一份在 <b>design/基础数值.md</b>。</p>
+<!--numbers--><!--/numbers-->
+<h2 style="margin-top:44px"><span>公平性测试</span></h2>
+<p>用真正的服务器代码，把时钟调快跑完整赛季，每种打法每周 2 人。规则、税、海盗、新闻和 bot 都和真人玩时一样；不一样的是人，这些打法是写死的程序。有两个数的是换了星系跑的两批。前三列是换成库存经济之前的结果，只作参考。</p>
+<div class="scroll"><table><tr><th>打法</th><th>最初</th><th>远途加成 + 递增税（已撤）</th><th>固定 2% 交易税（旧价格公式）</th><th>国库、燃料、材料、海盗买卖</th><th>分产区，仍烧氦-3</th><th>每次起飞固定 20</th><th>每人一条船，按船收起飞成本，武器只减损失</th><th>星球分大小，一伙海盗流窜，价格波动更大</th><th>现在：最长 4 小时，一次一个突发事件</th><th>每个星球只卖 4 种、收 4 种</th><th>每个星球交易 6 种，都能买卖</th></tr><tr><td>每天约 3 次，会判断（基准）</td><td>8,804</td><td>18,730 / 24,403</td><td>14,676 / 10,211</td><td>7,172 / 9,198</td><td>12,271 / 12,736</td><td>20,200 / 26,885</td><td>23,365 / 39,355</td><td>11,418 / 27,511</td><td>5,517 / 9,648</td></tr>
+<tr><td>每天约 3 次，只看现价</td><td>0.96 倍</td><td>0.82 / 0.57 倍</td><td>0.48 / 0.61 倍</td><td>0.68 / 0.65 倍</td><td>0.65 / 0.79 倍</td><td>0.66 / 0.53 倍</td><td>0.41 / 0.48 倍</td><td>0.69 / 0.44 倍</td><td>0.89 / 0.61 倍</td><td>0.20 / 0.76 倍</td><td>0.54 / 0.36 倍</td></tr>
+<tr><td>每 2 小时</td><td>3.0 倍</td><td>1.7 / 1.4 倍</td><td>1.7 / 1.3 倍</td><td>3.2 / 2.3 倍</td><td>3.5 / 3.8 倍</td><td>2.1 / 2.1 倍</td><td>2.3 / 1.4 倍</td><td>1.8 / 1.5 倍</td><td>4.1 / 2.7 倍</td><td>2.97 / 2.23 倍</td><td>2.34 / 2.10 倍</td></tr>
+<tr><td>每半小时</td><td>14.8 倍</td><td>2.6 / 1.4 倍</td><td><b>4.4 / 4.4 倍</b></td><td>7.4 / 6.0 倍</td><td>5.4 / 5.0 倍</td><td>2.9 / 3.6 倍</td><td>3.2 / 2.0 倍</td><td>4.7 / 2.0 倍</td><td>8.9 / 7.6 倍</td><td>6.5 / 5.1 倍</td><td>4.6 / 4.8 倍</td></tr>
+<tr><td>脚本不睡觉</td><td>48.5 倍</td><td>3.9 / 2.7 倍</td><td><b>17 / 22 倍</b></td><td><b>30 / 23 倍</b></td><td><b>20 / 19 倍</b></td><td><b>11 / 9 倍</b></td><td><b>5.7 / 3.4 倍</b></td><td><b>6.9 / 3.3 倍</b></td><td><b>16 / 12 倍</b></td><td><b>14 / 10 倍</b></td><td><b>9 / 10 倍</b></td></tr>
+<tr><td>美国时区</td><td>1.04 倍</td><td>1.43 / 0.80 倍</td><td>0.99 / 1.03 倍</td><td>1.09 / 0.93 倍</td><td>0.95 / 0.82 倍</td><td>1.07 / 0.87 倍</td><td>0.93 / 0.71 倍</td><td>0.91 / 0.66 倍</td><td>1.23 / 1.95 倍</td><td>1.04 / 1.62 倍</td><td>1.24 / 1.12 倍</td></tr>
+<tr><td>欧洲时区</td><td>1.05 倍</td><td>1.42 / 0.86 倍</td><td>0.93 / 1.31 倍</td><td>1.49 / 0.97 倍</td><td>0.89 / 0.93 倍</td><td>1.18 / 0.63 倍</td><td>0.76 / 0.61 倍</td><td>1.44 / 0.87 倍</td><td>1.10 / 1.03 倍</td><td>0.72 / 0.87 倍</td><td>0.95 / 0.52 倍</td></tr>
+<tr><td>第 4 天才来</td><td>0.2 倍</td><td>0.35 / 0.22 倍</td><td>0.17 / 0.25 倍</td><td>0.12 / 0.13 倍</td><td>0.15 / 0.08 倍</td><td>0.08 / 0.22 倍</td><td>0.14 / 0.07 倍</td><td>0.19 / 0.30 倍</td><td>0.16 / 0.26 倍</td><td>0.28 / 0.08 倍</td><td>0.09 / 0.36 倍</td></tr></table></div>
+<ul><li>前两列每批 8 周，后面几列每批 4 周，每种打法每周 2 人，所以单个倍数有不小误差。</li><li><b>现在保留的</b>：附近星球行情更相近，每笔 2% 交易税。</li><li><b>撤掉的</b>：远途加成（飞得远就多给钱，不合理）；超过 6 笔后逐笔加税（改成每笔一样）。</li><li><b>提高固定税率没有用</b>：试过 5% 和 8%，脚本是 20 倍和 31 倍，休闲玩家反而赚得更少。同样的比例，对谁都一样重。</li><li><b>乱选的人多数亏</b>，会判断的约是只看现价的 1.4 到 2.3 倍：判断有用。</li><li>脚本每周拿下两个榜的第一。公开前要防脚本，或给榜单加限制，见「步骤和待定」。</li><li>各时区看不出稳定的优势。第 4 天才来的人追不上总榜。</li></ul>
+<h2 style="margin-top:44px"><span>早期模拟</span></h2>
+<p class="muted">定规则时跑的简化模拟，用的是当时的规则，只用来比较方案，数字不能和现在的游戏直接比。</p>
+<h3>机器人模拟：120 人，28 天</h3>
+<div class="scroll"><table><tr><th>玩法</th><th>单趟利润中位数</th><th>亏损的趟数</th></tr>
+<tr><td>估算价格回落和在途货量</td><td>约 +20%</td><td>17% 到 24%</td></tr>
+<tr><td>只看当前最高价</td><td>+7% 到 +9%</td><td>38%</td></tr>
+<tr><td>乱选</td><td>约 −3%</td><td>约 54%</td></tr></table></div>
+<ul><li>动脑子有回报，600 人时结果相近。</li><li>乱选的人几乎都会破产，所以必须有破产保护。</li><li><b>常玩的人优势很大。</b>一周下来，每半小时上线的人利润是每天几次的人的约 8 倍（旧规则，没有升级）。每天只算前 4 趟是 3.9 倍，只算前 2 趟是 2.5 倍，前 10 名里仍几乎没有休闲玩家。所以打算<b>按上周活跃度分组，约 30 人一组，各组有自己的榜</b>，命名权看总榜。分组还没模拟。</li></ul>
+<h3>一周赛季加海盗：120 人，每种跑 12 局</h3>
+<div class="scroll"><table><tr><th>情况</th><th>会判断的人单趟利润</th><th>会判断的休闲玩家，一周利润</th></tr>
+<tr><td>没有遭遇</td><td>+18%</td><td>约 35,600</td></tr>
+<tr><td>方案里的海盗和货箱</td><td>+18%</td><td>约 31,700</td></tr>
+<tr><td>同样的遭遇，加随机星系</td><td>+21%</td><td>约 32,100</td></tr>
+<tr><td>海盗抢走 40%</td><td>+16%</td><td>约 20,200</td></tr></table></div>
+<ul><li>轻度海盗添了意外，但不毁掉一周；抢 40% 太狠，休闲玩家少赚四成多。</li><li>一周内判断力仍然压得住运气：同样是休闲玩家，会判断的有 75% 左右的机会赢过只看现价的。</li></ul>
+<h3>税收和损耗：12 个真人加两类 bot，一周，每种 60 局</h3>
+<div class="scroll"><table><tr><th>情况</th><th>会判断的休闲玩家，一周利润</th></tr>
+<tr><td>统一 3% 税，不损耗</td><td>约 42,800</td></tr>
+<tr><td>各地税率 1% 到 6%（旧方案）</td><td>约 42,000</td></tr>
+<tr><td>粮、药每小时坏 3%</td><td>约 40,500</td></tr>
+<tr><td>两项都加（旧方案）</td><td>约 38,600</td></tr>
+<tr><td>税最高 12%，每小时坏 8%</td><td>约 24,300</td></tr></table></div>
+<p>轻度的税和损耗只让利润少一成；加重就会少四成多。</p>
+<h3>税按货物分类：8 到 10 个星球，每种 60 局</h3>
+<div class="scroll"><table><tr><th>税率</th><th>两榜第一是同一人</th><th>会判断的休闲玩家，一周利润</th></tr>
+<tr><td>统一 3%</td><td>37%</td><td>约 47,200</td></tr>
+<tr><td>1 / 3 / 6 / 10%（方案）</td><td>20%</td><td>约 36,900</td></tr>
+<tr><td>1 / 4 / 8 / 15%</td><td>23%</td><td>约 31,500</td></tr></table></div>
+<p>方案这一档把两个榜分得最开，再加重也没有好处。</p>
+<h3>邻近行情相似有多重要</h3>
+<div class="scroll"><table><tr><th>规则</th><th>休闲，每天约 3 次</th><th>普通，每 2 小时</th><th>整天，每半小时</th></tr>
+<tr><td>邻近星球行情相似（方案）</td><td>约 12,900</td><td>2.9 倍</td><td>7.5 倍</td></tr>
+<tr><td>各星球行情互不相关</td><td>约 13,100</td><td>11.5 倍</td><td>46.9 倍</td></tr>
+<tr><td>方案再加体力限制</td><td>约 12,100</td><td>3.4 倍</td><td>5.8 倍</td></tr></table></div>
+<ul><li>体力帮助不大，还多一条规则，不加。</li><li>8 种货各占成交的 8% 到 16%，便宜货一直有人运。</li><li>差距仍有 7.5 倍，人多以后榜单还是要按活跃度分组。</li></ul>
+<h3>货物从 8 种加到 12 种会不会太散</h3>
+<p>不会。和别人撞上同一市场的比例从 59% 降到 55%，每种货都占成交的 3% 到 9%，没有没人运的货。</p>
+<p class="muted">模拟很简化：每人 1 条船，没有市场事件、升级和 NPC 运单；机器人知道在途货量，真人只看得到船数。表里用的是 6 星球的早期地图，换成更短的航线后结果相近。</p></section>
+
+<section id="money" data-in="money"><h2><span>赚了钱干什么</span></h2>
+<div class="scroll"><table><tr><th>花法</th><th>第一版</th><th>以后</th></tr>
+<tr><td>换玩法</td><td>每条船的货舱（一趟搬更多）、引擎（抢在别人前面到）、武器（被抢时少丢货）分开升级；每人只有 1 条船</td><td>冷藏船，能运别人运不了的货</td></tr>
+<tr><td>留名字</td><td>全服共建一座跳跃门，修好后某条航线从 4 小时缩到约 2.5 小时，所有人受益，门上刻出资前 10 名</td><td>空间站、灯塔、商会</td></tr>
+<tr><td>赌一把</td><td>无</td><td>竞拍全服限量的外星文物</td></tr>
+<tr><td>好看</td><td>几种船身涂装</td><td>尾焰、跳跃特效、母港装饰</td></tr></table></div>
+<p>每周结束清零钱、船、货，保留称号和涂装。只有一周，所以跳跃门要在周中能修好，否则没时间用。跳跃门的总价还没模拟。</p>
+<h3>赛季内升级</h3>
+<p>价格和效果见「数值」。先升哪样就是在选打法：货舱赚得多，引擎跑得勤，武器跑得稳。升级只花钱，在哪个星球都一个价。升级只在本周有效，花掉的钱不扣利润榜的成绩。</p>
+<h3>优胜者给下周的星系命名</h3>
+<div class="scroll"><table><tr><th>谁</th><th>命名什么</th><th>例子</th></tr>
+<tr><td>利润榜第 1 名</td><td>新星系里的一颗星球</td><td>阿明星</td></tr>
+<tr><td>纳税榜第 1 名</td><td>下周要共建的跳跃门</td><td>小雨之门</td></tr>
+<tr><td>单趟赚得最多的人</td><td>下周的一次市场事件</td><td>阿强庆典，基因药需求大增</td></tr></table></div>
+<ul><li><b>只管一周。</b>星系每周都是新的，旧名字自然消失，只留在“历届星图”里供人翻看。</li><li><b>只改名字。</b>不给钱、不给折扣，不改价格和航程。</li><li><b>用昵称加固定后缀</b>，比如星、号、之门，不能自由输入；昵称要过敏感词检查。</li><li>系统结算时直接用上，不用等优胜者操作。注销账号后，名字换回系统名。</li></ul></section>
+
+<section id="bot" data-in="bot"><h2><span>玩家 bot</span></h2>
+<p>替补玩家，填补真人不足。数量 = 20 − 当天活跃真人，真人够了就没有。每个 bot 一天飞两三趟。本金、税、损耗、航程、海盗都和真人一样，会赚也会亏，和真人一起上榜，界面上不标明。</p>
+<p><b>固定 NPC 已经去掉</b>：他们不花自己的钱，亏了也按时刻表照跑，不符合经济规律。</p>
+<h3>玩家 bot 的规矩</h3>
+<ul><li>随真人数每天增减，不会在某个人出发后专门去抢他。</li><li>和玩家同时看到新闻，按自己上线的时间才反应，不会一公布就冲过去。</li><li>破产后每天补一点本金，免得市场越来越冷清。</li><li>测留存、算活跃人数时一律不计入。</li></ul>
+<h3>早期模拟：12 个真人，一周，每种 60 局（当时还有固定 NPC）</h3>
+<div class="scroll"><table><tr><th>场上有谁</th><th>会判断的休闲玩家</th><th>只看现价的休闲玩家</th><th>差距</th></tr>
+<tr><td>只有 12 个真人</td><td>约 77,900</td><td>约 60,100</td><td>1.3 倍</td></tr>
+<tr><td>加 4 位固定 NPC</td><td>约 73,700</td><td>约 52,100</td><td>1.4 倍</td></tr>
+<tr><td>加 18 个玩家 bot</td><td>约 47,100</td><td>约 30,000</td><td>1.6 倍</td></tr>
+<tr><td>两类都加</td><td>约 42,800</td><td>约 25,300</td><td>1.7 倍</td></tr></table></div>
+<ul><li>没有 bot 时钱太好赚，随便跑都行；加了玩家 bot，动脑子才更有用。</li></ul>
+<h3>早期测试：星球加到 8 到 10 个会不会太散（现在是 5 到 6 个加一个空间站）</h3>
+<div class="scroll"><table><tr><th>星球</th><th>玩家 bot</th><th>会判断的人单趟利润</th><th>和别人撞上同一市场</th></tr>
+<tr><td>6 个</td><td>18</td><td>+19%</td><td>58%</td></tr>
+<tr><td>8 个</td><td>18</td><td>+23%</td><td>54%</td></tr>
+<tr><td>10 个</td><td>18</td><td>+25%</td><td>52%</td></tr>
+<tr><td>10 个</td><td>28</td><td>+22%</td><td>56%</td></tr></table></div>
+<p>12 个真人加 4 位固定 NPC，含旧版的各地税率和损耗，每种 36 局。“撞上”指到港前 3 小时内，有别的玩家或 bot 在同一星球卖过同一种货。星球变多会散一点，bot 跟着加就能补回来。</p>
+<p class="muted">上一张表用的是 6 个星球、8 种货、随机星系和海盗。模拟里的固定 NPC 没有按性格分短程和远程，真人也没有利用时刻表。</p></section>
+
+<section id="words" data-in="ui"><h2><span>名字和用词</span></h2>
+<p>星球直接用太空歌剧里常见的地方起名，不编音译名：双日沙漠、冰封基地、银河都会、帝国要塞、云上赌城、飞船坟场、古老圣殿、巨树森林、暴雨海港、熔岩矿星。一共 10 个，名字和位置固定，每赛季开放 5 到 6 个，正中另有一个中转空间站。海盗叫海盗，急单有买家（反抗军、帝国军、赌场老板……）。只用通用元素，不用任何影视、游戏里的专有名字和造型。早期样稿和旧测试里还是旧名字。</p>
+<div class="scroll"><table><tr><th>用词</th><th>English</th><th>用在哪</th></tr>
+<tr><td>信用点</td><td>Credits</td><td>钱，已用</td></tr>
+<tr><td>跳跃 / 超空间</td><td>Jump / Hyperspace</td><td>出发，已用</td></tr>
+<tr><td>超空间引擎</td><td>Hyperdrive</td><td>航速升级，已用</td></tr>
+<tr><td>偏转护盾</td><td>Deflector</td><td>没在用，护盾已换成武器</td></tr>
+<tr><td>星港、货舱、船坞</td><td>Starport, Cargo bay, Drydock</td><td>可以用在停靠、升级</td></tr>
+<tr><td>星区、边缘星域、星云、小行星带</td><td>Sector, Frontier, Nebula, Asteroid belt</td><td>可以用在星图和特殊星况</td></tr>
+<tr><td>走私者、赏金、黑市、封锁</td><td>Smuggler, Bounty, Black market, Blockade</td><td>可以用在新闻和事件</td></tr>
+<tr><td>跃迁、曲速、虫洞、子空间通讯</td><td>Warp, Wormhole, Subspace</td><td>可以用在跳跃门和新闻</td></tr></table></div>
+<p><b>不要用</b>具体作品的专有名字：Jedi、Sith、Lightsaber、Droid、Tatooine、Kessel、Millennium Falcon；Starfleet、Enterprise、Klingon、Vulcan、Dilithium。</p></section>
+
+<section id="art" data-in="ui"><h2><span>画风</span></h2>
+<p>按「套色航图」这套设计做：像套色印刷的海报，深紫底色、平涂色块、斜线排线当阴影，不用渐变和光影。上半屏是暗色的星图或列表，下半屏一张浅色纸面，只放一个大按钮。标题用站酷庆科黄油体，数字用 Sofia Sans 窄体，都是免费可商用字体。</p>
+<p>星球靠颜色和特征区分，不看名字也能认出，一共 10 种：</p>
+<div class="planets"><svg width="0" height="0" class="inks" aria-hidden="true"><defs><pattern id="hatch" width="4" height="4" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><path d="M0 0H4V2.3H0z" fill="#2a1033"></path></pattern><pattern id="hatch-light" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><path d="M0 0H5V1.3H0z" fill="#2a1033"></path></pattern><pattern id="dots" width="5" height="5" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><circle cx="2.5" cy="2.5" r="1.2" fill="#2a1033"></circle></pattern><clipPath id="globe"><circle r="40"></circle></clipPath></defs></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><circle r="40" fill="#5b8be0"></circle><g clip-path="url(#globe)"><path d="M-42-20C-26-34-12-14 4-24S30-34 42-24V-14C28-22 18-8 2-12S-26-20-42-8z M-42 24C-28 14-16 28 0 22S26 12 42 20V28C26 22 16 34 0 32S-28 26-42 34z" fill="#efe5f3"></path><path d="M-22 2L-8-4 2 4-4 12-18 12z M14 4L26 0 32 8 22 14z" fill="#2f9b8c"></path></g><path d="M-20 34.64A40 40 0 0 0 34.64-20 50 50 0 0 1-20 34.64z" fill="url(#hatch)"></path></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><circle r="40" fill="#b6533f"></circle><g clip-path="url(#globe)"><path d="M-42-6L-26-14-14-2 0-12 10-30 6-42M-14-2L-18 16-2 24-6 42M-18 16L-42 24M0-12L16 0 42-8M16 0L14 20 32 34M-2 24L14 20" fill="none" stroke="#f2b04a" stroke-width="6.5" stroke-linejoin="round"></path></g><path d="M-20 34.64A40 40 0 0 0 34.64-20 50 50 0 0 1-20 34.64z" fill="url(#hatch)"></path></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><g transform="rotate(-24)"><path d="M-66 0A66 18 0 0 1 66 0H58A58 13 0 0 0-58 0z" fill="#8b3558"></path></g><circle r="32" fill="#e0688a"></circle><path d="M-29-13A32 32 0 0 1 14-29C6-18-14-20-29-13z" fill="#f6b7bd"></path><path d="M-16 27.712A32 32 0 0 0 27.712-16 40 40 0 0 1-16 27.712z" fill="url(#hatch)"></path><g transform="rotate(-24)"><path d="M-66 0A66 18 0 0 0 66 0H60A60 14 0 0 1-60 0z M-56 0A56 11 0 0 0 56 0H51A51 8 0 0 1-51 0z" fill="#efe5f3"></path></g></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><circle r="40" fill="#d6ecea"></circle><g clip-path="url(#globe)"><path d="M-42-8L-26-22-14-6 2-24 16-4 28-16 42 0V8L26-4 16 10 2-10-14 10-26-8-42 6z M-42 26L-24 14-10 28 8 16 22 30 42 18V26L22 40 8 24-10 38-24 22-42 34z" fill="#3a9aa0"></path></g><path d="M-20 34.64A40 40 0 0 0 34.64-20 50 50 0 0 1-20 34.64z" fill="url(#hatch)"></path></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><path d="M-38-14C-48-24-36-36-29-30-30-44-12-48-7-39 0-52 17-48 18-37 30-42 42-28 35-19A40 40 0 1 1-38-14z" fill="#2f9b8c"></path><path d="M-30-14L-22-34-14-14z M-14-10L-3-36 8-10z M8-14L17-34 26-14z M-24 14L-16-4-8 14z M-4 18L6-4 16 18z" fill="#c9dc8a"></path><path d="M-20 34.64A40 40 0 0 0 34.64-20 50 50 0 0 1-20 34.64z" fill="url(#hatch)"></path></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><path d="M-64 17C-44-8 44-26 64-17 52-28-58-6-64 17z" fill="#8c6a2c"></path><circle r="40" fill="#e0b045"></circle><g clip-path="url(#globe)"><path d="M-42-27C-14-33 12-20 42-29V-24C12-14-14-28-42-21z M-42-13C-10-20 14-4 42-14V-11C14-1-10-17-42-10z M-42 14C-12 8 16 24 42 14V20C16 30-12 14-42 20z M-42 27C-12 22 12 36 42 27V42H-42z" fill="#a34b3c"></path><ellipse cx="-12" cy="4" rx="9" ry="4.5" fill="#a34b3c"></ellipse><ellipse cx="-12" cy="4" rx="4.5" ry="2" fill="#e0b045"></ellipse></g><path d="M-20 34.64A40 40 0 0 0 34.64-20 50 50 0 0 1-20 34.64z" fill="url(#hatch)"></path><path d="M-64 17C-66 28 52 6 64-17 68-2-46 40-64 17z" fill="#efe5f3"></path><path d="M-58 21C-40 26 40 10 60-8 44 14-40 34-58 21z" fill="url(#hatch-light)"></path></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><circle r="40" fill="#e0688a"></circle><path d="M-30-26L-12-10-20 8 0 20-6 39M-12-10L12-16 22-33M12-16L20 6 39 8M0 20L20 6" fill="none" stroke="#2a1033" stroke-width="8"></path></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><circle cx="-10" cy="6" r="34" fill="#efe5f3"></circle><g fill="#d6c7dd"><circle cx="-22" cy="-6" r="8"></circle><circle cx="2" cy="-12" r="4.5"></circle><circle cx="-8" cy="18" r="6"></circle><circle cx="-30" cy="16" r="4"></circle></g><circle cx="36" cy="-20" r="15" fill="#b9a2f0"></circle><path d="M0 38A34 34 0 0 0 22-6 40 40 0 0 1 0 38z" fill="#2a1033"></path></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><path d="M-38-10L-24-32 4-40 30-28 40-6 36 22 12 40-20 36-40 14z" fill="#b6a7bb"></path><path d="M4-40L30-28 40-6 36 22 12 40 16 14 6-10z" fill="url(#hatch)"></path><circle cx="-16" cy="-12" r="9" fill="#2a1033"></circle><circle cx="-14" cy="-10" r="6.5" fill="#d9cddd"></circle><circle cx="-18" cy="16" r="6" fill="#2a1033"></circle><circle cx="-16.5" cy="17.5" r="4" fill="#d9cddd"></circle></svg><svg viewBox="-54 -54 108 108" width="84" height="84" class="planet-icon" aria-hidden="true"><circle r="40" fill="#4b3a86"></circle><circle r="40" fill="url(#dots)"></circle><path d="M14-37.5A40 40 0 1 0 14 37.5 44 44 0 0 1 14-37.5z" fill="#b9a2f0"></path><path d="M-6-39.5A40 40 0 0 0-6 39.5 50 50 0 0 1-6-39.5z" fill="#efe5f3"></path></svg></div>
+<p>每艘飞船由一个随机数拼成：6 种船身、5 种机翼、5 种舷窗、5 种引擎、6 种花纹、6 种顶部装饰、8 种配色，共 21.6 万种。</p>
+<div class="planets ships"><svg viewBox="-4 -1 102 62" width="110" height="67" class="ship" aria-hidden="true"><g class="sway"><path class="flame" d="M9 26L-1 32 9 38z" fill="#f2e05a"></path><path d="M21 25L8 20V44L21 39z" fill="#9d86a8"></path><path d="M30 22H52V5H30z" fill="#c9dc8a"></path><path d="" fill="#c9dc8a"></path><path d="M20 32C20 18 34 12 52 12 74 12 88 22 88 32 88 42 74 50 52 50 34 50 20 46 20 32z" fill="#2f9b8c"></path><path d="M27 20H32V44H27z M36 20H41V44H36z" fill="#efe5f3"></path><path d="M21 37H87C83 45 70 50 52 50 35 50 22 46 21 37z" fill="#2a1033" fill-opacity=".42"></path><path d="M48.5 30A4.5 4.5 0 1 0 57.5 30 4.5 4.5 0 1 0 48.5 30z M61.5 30A4.5 4.5 0 1 0 70.5 30 4.5 4.5 0 1 0 61.5 30z" fill="#1b0822"></path><path d="M30 43H54V55H30z" fill="#c9dc8a"></path><path d="M30 43H54V55H30z" fill="#2a1033" fill-opacity=".22"></path></g></svg><svg viewBox="-4 -1 102 62" width="110" height="67" class="ship" aria-hidden="true"><g class="sway"><path class="flame" d="M6 23L-2 32 6 41z" fill="#f2e05a"></path><path d="M5 17H15V47H5z M17 21H22V43H17z" fill="#9d86a8"></path><path d="M26 22L14 3H34L54 22z" fill="#a34b3c"></path><path d="M53 1C55 12 66 16 76 10z M61 11H65V24H61z" fill="#a34b3c"></path><path d="M20 20H58C74 20 88 27 95 32 84 42 70 45 58 46H20z" fill="#e0b045"></path><path d="M26 27A3 3 0 1 0 32 27 3 3 0 1 0 26 27z M36 27A3 3 0 1 0 42 27 3 3 0 1 0 36 27z M31 35A3 3 0 1 0 37 35 3 3 0 1 0 31 35z" fill="#a34b3c"></path><path d="M20 37H91C82 43 70 45 58 46H20z" fill="#2a1033" fill-opacity=".42"></path><path d="M48 26H54V34H48z M57 26H63V34H57z M66 27H72V34H66z" fill="#1b0822"></path><path d="M30 42H56L34 59H16z" fill="#a34b3c"></path><path d="M30 42H56L34 59H16z" fill="#2a1033" fill-opacity=".22"></path></g></svg><svg viewBox="-4 -1 102 62" width="110" height="67" class="ship" aria-hidden="true"><g class="sway"><path class="flame" d="M9 26L-1 32 9 38z" fill="#f2e05a"></path><path d="M21 25L8 20V44L21 39z" fill="#9d86a8"></path><path d="M30 22H52V5H30z" fill="#c9dc8a"></path><path d="M54 4H60V24H54z M64 7H70V24H64z" fill="#c9dc8a"></path><path d="M20 32C20 18 34 12 52 12 74 12 88 22 88 32 88 42 74 50 52 50 34 50 20 46 20 32z" fill="#2f9b8c"></path><path d="M27 20H32V44H27z M36 20H41V44H36z" fill="#efe5f3"></path><path d="M21 37H87C83 45 70 50 52 50 35 50 22 46 21 37z" fill="#2a1033" fill-opacity=".42"></path><path d="M48.5 30A4.5 4.5 0 1 0 57.5 30 4.5 4.5 0 1 0 48.5 30z M61.5 30A4.5 4.5 0 1 0 70.5 30 4.5 4.5 0 1 0 61.5 30z" fill="#1b0822"></path><path d="M30 43H54V55H30z" fill="#c9dc8a"></path><path d="M30 43H54V55H30z" fill="#2a1033" fill-opacity=".22"></path></g></svg><svg viewBox="-4 -1 102 62" width="110" height="67" class="ship" aria-hidden="true"><g class="sway"><path class="flame" d="M10 17L4 20 10 23z M10 29L0 32 10 35z M10 41L4 44 10 47z" fill="#f2e05a"></path><path d="M9 15H22V24H9z M9 27.5H22V36.5H9z M9 40H22V49H9z" fill="#9d86a8"></path><path d="M26 22L14 3H34L54 22z" fill="#7d63c9"></path><path d="M61 24H64V7H61z M58.5 5A4 4 0 1 0 66.5 5 4 4 0 1 0 58.5 5z" fill="#7d63c9"></path><path d="M18 14L62 18 94 40 60 46H18z" fill="#d6ecea"></path><path d="M29 20H40V44H29z" fill="#3a9aa0"></path><path d="M18 37H90L94 40 60 46H18z" fill="#2a1033" fill-opacity=".42"></path><path d="M54 25H68C73 26 77 30 78 33H54z" fill="#1b0822"></path><path d="M30 42H56L34 59H16z" fill="#7d63c9"></path><path d="M30 42H56L34 59H16z" fill="#2a1033" fill-opacity=".22"></path></g></svg><svg viewBox="-4 -1 102 62" width="110" height="67" class="ship" aria-hidden="true"><g class="sway"><path class="flame" d="M10 19L1 23 10 27z M10 37L1 41 10 45z" fill="#f2e05a"></path><path d="M9 17H22V29H9z M9 35H22V47H9z" fill="#9d86a8"></path><path d="M26 22L14 3H34L54 22z" fill="#e0b045"></path><path d="M58 1H61V24H58z M61 2H77L72 7 77 12H61z" fill="#e0b045"></path><path d="M18 26L28 18C48 10 74 16 92 32 74 50 48 52 28 46L18 40z" fill="#b9a2f0"></path><path d="M29 20H40V44H29z" fill="#6a4fb0"></path><path d="M18 37H87C73 50 48 52 28 46L18 40z" fill="#2a1033" fill-opacity=".42"></path><path d="M57.5 30A6.5 6.5 0 1 0 70.5 30 6.5 6.5 0 1 0 57.5 30z" fill="#1b0822"></path><path d="M30 42H56L34 59H16z" fill="#e0b045"></path><path d="M30 42H56L34 59H16z" fill="#2a1033" fill-opacity=".22"></path></g></svg><svg viewBox="-4 -1 102 62" width="110" height="67" class="ship" aria-hidden="true"><g class="sway"><path class="flame" d="M9 28L-1 32 9 36z" fill="#f2e05a"></path><path d="M9 12H15V52H9z M15 27H22V37H15z" fill="#9d86a8"></path><path d="M20 22L8 4H22L38 22z" fill="#c9dc8a"></path><path d="M61 24H64V7H61z M58.5 5A4 4 0 1 0 66.5 5 4 4 0 1 0 58.5 5z" fill="#c9dc8a"></path><path d="M18 16H70L86 26V42L80 48H18z" fill="#2f9b8c"></path><path d="M26 20H32L41 32 32 44H26L35 32z" fill="#efe5f3"></path><path d="M18 37H86V42L80 48H18z" fill="#2a1033" fill-opacity=".42"></path><path d="M48.5 30A4.5 4.5 0 1 0 57.5 30 4.5 4.5 0 1 0 48.5 30z M61.5 30A4.5 4.5 0 1 0 70.5 30 4.5 4.5 0 1 0 61.5 30z" fill="#1b0822"></path><path d="M20 42H34L24 58H8z M42 43H56L46 57H33z" fill="#c9dc8a"></path><path d="M20 42H34L24 58H8z M42 43H56L46 57H33z" fill="#2a1033" fill-opacity=".22"></path></g></svg><svg viewBox="-4 -1 102 62" width="110" height="67" class="ship" aria-hidden="true"><g class="sway"><path class="flame" d="M10 17L4 20 10 23z M10 29L0 32 10 35z M10 41L4 44 10 47z" fill="#f2e05a"></path><path d="M9 15H22V24H9z M9 27.5H22V36.5H9z M9 40H22V49H9z" fill="#9d86a8"></path><path d="M30 22H52V5H30z" fill="#efe5f3"></path><path d="M52 24A11 19 0 0 1 74 24z" fill="#efe5f3"></path><path d="M18 26L28 18C48 10 74 16 92 32 74 50 48 52 28 46L18 40z" fill="#e0688a"></path><path d="M29 20H40V44H29z" fill="#8b3558"></path><path d="M18 37H87C73 50 48 52 28 46L18 40z" fill="#2a1033" fill-opacity=".42"></path><path d="M54 25H68C73 26 77 30 78 33H54z" fill="#1b0822"></path><path d="M30 43H54V55H30z" fill="#efe5f3"></path><path d="M30 43H54V55H30z" fill="#2a1033" fill-opacity=".22"></path></g></svg><svg viewBox="-4 -1 102 62" width="110" height="67" class="ship" aria-hidden="true"><g class="sway"><path class="flame" d="M9 28L-1 32 9 36z" fill="#f2e05a"></path><path d="M9 12H15V52H9z M15 27H22V37H15z" fill="#9d86a8"></path><path d="M22 22H56L18 3z" fill="#e0b045"></path><path d="M54 4H60V24H54z M64 7H70V24H64z" fill="#e0b045"></path><path d="M18 14L62 18 94 40 60 46H18z" fill="#b6533f"></path><path d="M26 27A3 3 0 1 0 32 27 3 3 0 1 0 26 27z M36 27A3 3 0 1 0 42 27 3 3 0 1 0 36 27z M31 35A3 3 0 1 0 37 35 3 3 0 1 0 31 35z" fill="#efe5f3"></path><path d="M18 37H90L94 40 60 46H18z" fill="#2a1033" fill-opacity=".42"></path><path d="M57.5 30A6.5 6.5 0 1 0 70.5 30 6.5 6.5 0 1 0 57.5 30z" fill="#1b0822"></path><path d="M24 42H60L18 59z" fill="#e0b045"></path><path d="M24 42H60L18 59z" fill="#2a1033" fill-opacity=".22"></path></g></svg></div>
+<div class="sw"><span><i style="background:#2a1033"></i>星空</span><span><i style="background:#1b0822"></i>列表底</span><span><i style="background:#3b1b46"></i>格子</span><span><i style="background:#efe5f3"></i>纸面、文字</span><span><i style="background:#f2e05a"></i>引导、选中、按住起飞</span><span><i style="background:#74c4fa"></i>便宜、亏损</span><span><i style="background:#ff9a50"></i>贵、盈利</span><span><i style="background:#e0688a"></i>海盗</span></div>
+<ul><li>到港赚了是橙色大太阳，亏了是蓝色月牙。</li><li>任意两颗星球之间都能飞，星图只画现在有船的航线，颜色表示来回一共有多忙，自己的船也算，图例在星图下面：1 条船紫色（空闲），2 条青色（一般），3 条以上黄色（繁忙）。自己那条更粗，前方是流动的虚线。不画别人的船在哪。</li><li>星球、飞船和货物图标都是自己画的 SVG，代码在 src/art.tsx 和 src/ship.tsx。</li></ul></section>
+
+<section id="tech" data-in="tech"><h2><span>技术</span></h2>
+<div class="scroll"><table><tr><th>部分</th><th>用什么</th><th>原因</th></tr>
+<tr><td>界面</td><td>TypeScript + React + Vite</td><td>列表、数字、按钮多，网页最合适</td></tr>
+<tr><td>星图</td><td>先用 SVG，船多了再换 PixiJS</td><td>原型只有几十条船，SVG 够用</td></tr>
+<tr><td>打包 App</td><td>Capacitor</td><td>网页、iOS、Android 共用一套代码</td></tr>
+<tr><td>后端</td><td>TypeScript HTTP 服务</td><td>按小时玩，不需要一直开着连接</td></tr>
+<tr><td>数据库</td><td>现有 Postgres，单独建库</td><td>多人同时改价格，用事务保证不算错</td></tr>
+<tr><td>登录</td><td>先匿名，之后绑定现有 Logto</td><td>打开就能玩</td></tr>
+<tr><td>推送</td><td>iOS 用 APNs，Android 用 FCM</td><td>到港提醒是回访的关键</td></tr></table></div>
+<ul><li>价格、扣钱、到港时间全由服务器算，手机只发指令。</li><li>价格公式只写一份，服务器和模拟器共用。</li><li>服务器每分钟跑一次：更新产出和库存、让 bot 行动、到港自动卖出。到港推送以后加。</li></ul>
+<h3>上架要留意</h3><ul><li>App 不能只是套壳网页，推送、震动、离线提示要做好。</li><li>用 Google 登录就再加 Apple 登录，并且 App 内能删除账号。</li><li>中国大陆上架游戏需要版号，先做其他地区。</li></ul></section>
+
+<section id="plan" data-in="plan"><h2><span>做到哪了</span></h2>
+<div class="scroll"><table><tr><th>机制</th><th>状态</th></tr>
+<tr><td>共享价格、跳跃、每周随机星系、14 种货</td><td>已做</td></tr>
+<tr><td>新手引导、破产运单</td><td>已做</td></tr>
+<tr><td>海盗、星系新闻</td><td>已做</td></tr>
+<tr><td>易坏货损耗</td><td>做过，已去掉</td></tr>
+<tr><td>货舱、引擎、武器升级，每人 1 条船</td><td>已做</td></tr>
+<tr><td>到港指令（自动卖出）</td><td>已做</td></tr>
+<tr><td>货物税、交易税、利润榜（本赛季和上赛季）、赛季总结</td><td>已做</td></tr>
+<tr><td>每分钟产出、需求、库存、原料；星球状态实时可查</td><td>已做</td></tr>
+<tr><td>混装、分开卖；一伙海盗在星球间流窜，星图上标着，每条航线风险不同</td><td>已做</td></tr>
+<tr><td>玩家 bot</td><td>已做（固定 NPC 已去掉，不符合经济规律）</td></tr>
+<tr><td>全球统一每周截止、中英双语</td><td>已做</td></tr>
+<tr><td>分产区：每种货一两个产地，越远越贵</td><td>已做</td></tr>
+<tr><td>星球分大中小；便宜货多，贵货少；产地产量约为缺货地的 3 倍</td><td>已做</td></tr>
+<tr><td>星球国库、飞行成本、升级费、海盗销赃和买补给</td><td>已做</td></tr>
+<tr><td>原料真的被用掉：造得多，原料就更缺</td><td>已做</td></tr>
+<tr><td>真实缺货新闻</td><td>没做，建议见「整体设计」</td></tr>
+<tr><td>到港提醒、绑定登录、防脚本和小号</td><td>没做，公开前要有</td></tr>
+<tr><td>跳跃门、优胜者命名、涂装、猜价格</td><td>没做</td></tr>
+<tr><td>部署上线：shardbay.lab115.com</td><td>已做</td></tr>
+<tr><td>打包 App</td><td>没做</td></tr></table></div>
+<h2 style="margin-top:44px"><span>步骤</span></h2>
+<ol><li><b>定界面。</b>完成。</li><li><b>做联网原型。</b>已经能在本机玩：共享价格、匿名账号、升级、新闻、玩家 bot、两个榜、中英双语。</li><li><b>补到港提醒。</b>还没做，先用邮件。</li><li><b>放到网上，找 10 到 20 个朋友玩两周。</b>正好两个赛季，看清零后有多少人开第二局。留存只算真人。</li><li><b>决定去留。</b>第 3 天还有一半人主动回来收货，就做第一版；不到两成，先改核心玩法；中间就看反馈再定。</li><li><b>留得住人，再打包 App。</b>跳跃门、命名奖励也放在这之后。</li></ol>
+<p class="muted">一半和两成是凭经验定的线，可以改。</p></section>
+
+<section id="open" data-in="plan"><h2><span>还没定的</span></h2>
+<div class="scroll"><table><tr><th>问题</th><th>我的建议</th></tr>
+<tr><td>名字</td><td>已定：碎星湾 / Shardbay。上架前还要查商标</td></tr>
+<tr><td>整天在线的人和脚本优势太大</td><td>利润榜每天只算最赚的 4 趟，另外限制脚本；早期模拟里有效，新规则下还没测</td></tr>
+<tr><td>自动卖会不会让人不回来</td><td>原型里看数据：用自动卖的人，到港后多久回来</td></tr>
+<tr><td>小号互相拉价格</td><td>新号头几天限制交易量，登录后才能上榜</td></tr>
+<tr><td>收费</td><td>只卖涂装和赛季通行证，不卖游戏币和加速</td></tr></table></div></section>
+</main>
+<script>
+const GOODS={water:{n:'水',b:20,tax:.01,size:1,c:'#a9d3ee'},iron:{n:'铁',b:50,tax:.03,size:1,c:'#c9ced8'},med:{n:'药',b:130,tax:.01,rot:.03,size:2,c:'#f4b9b0'},chip:{n:'芯片',b:340,tax:.06,size:4,c:'#b9dcc0'}};
+const NAMES={bay:['阿祖拉','塔洛斯','涅里昂'],forge:['伊格纳','安伯隆','卡尔德拉'],ring:['奥比斯','安努拉','泽科尼斯'],frost:['格拉西亚','博雷利斯','尼瓦拉'],vine:['维尔丹','希尔瓦','弗洛林'],dune:['萨哈里斯','安布拉','卡罗斯'],rose:['罗萨利亚','卡迈恩','奥拉利斯'],moon:['杰米纳','赛尔沃斯','迪奥玛'],rust:['费洛克斯','奥西顿','科尔文'],dusk:['诺克特恩','安布雷尔','维斯佩拉']};
+const rnd=a=>a[Math.floor(Math.random()*a.length)];
+// 图上距离换算航程：最近 20 分钟，最远不超过 8 小时。1 小时以上按 10 分钟取整
+const toHours=d=>{const t=1/3+Math.max(0,(d-58)/232)**1.6*8;return t<1?Math.round(t*60)/60:Math.round(t*6)/6};
+// 越近的星球行情越像，短途只能赚小钱，不然来回刷短途就赢了
+function blend(g,size){const ids=Object.keys(g.pl),z=ids.map(()=>gauss()*size);return ids.map((a,i)=>{let sum=0,sq=0;ids.forEach((b,k)=>{const w=i===k?1:Math.exp(-hrs({g},a,b)/2);sum+=w*z[k];sq+=w*w});return sum/Math.sqrt(sq)})}
+function link(g){const ids=Object.keys(g.pl);g.h={};ids.forEach((a,i)=>ids.slice(i+1).forEach(b=>g.h[[a,b].sort().join('-')]=toHours(Math.hypot(g.pl[a].x-g.pl[b].x,g.pl[a].y-g.pl[b].y))));return g}
+// 随机撒 8 到 10 个星球，再检查：不挤、最远够远、每种货都有产地和缺货的地方
+function galaxy(){for(;;){const n=8+Math.floor(Math.random()*3),ids=Object.keys(NAMES).sort(()=>Math.random()-.5).slice(0,n),g={pl:{},coef:{}},spots=[];
+ for(let k=0;k<400&&spots.length<n;k++){const q={x:34+Math.random()*226,y:34+Math.random()*272};if(spots.every(o=>Math.hypot(o.x-q.x,o.y-q.y)>=58))spots.push(q)}
+ if(spots.length<n)continue;
+ ids.forEach((k,i)=>{g.pl[k]={n:rnd(NAMES[k]),...spots[i]};g.coef[k]={}});
+ link(g);const hs=Object.values(g.h);if(Math.min(...hs)>.42||Math.max(...hs)<7||Math.max(...hs)>8)continue;
+ for(const q in GOODS){let v;do v=blend(g,.16).map(Math.exp);while(Math.min(...v)>.88||Math.max(...v)<1.12||Math.max(...v)>1.45);ids.forEach((k,i)=>g.coef[k][q]=v[i])}
+ // 老乔跑中等距离里差价第二大的路线，最大的留给玩家
+ const lanes=ids.flatMap(a=>ids.filter(b=>b!==a).flatMap(b=>Object.keys(GOODS).map(q=>({a,b,g:q,v:g.coef[b][q]/g.coef[a][q],h:g.h[[a,b].sort().join('-')]})))).filter(l=>l.h>=1&&l.h<=4).sort((x,y)=>y.v-x.v);
+ if(lanes.length<2)continue;g.lane=lanes[1];
+ // 开局停在有最短航线的星球上
+ const near=Object.entries(g.h).sort((a,b)=>a[1]-b[1])[0][0].split('-')[0];g.pl={[near]:g.pl[near],...g.pl};return g}}
+// 样稿固定的开局星系，静态画面也用它
+const HOME=link({pl:{bay:{n:'阿祖拉',x:56,y:246},forge:{n:'伊格纳',x:108,y:284},ring:{n:'奥比斯',x:150,y:158},frost:{n:'格拉西亚',x:48,y:62},vine:{n:'维尔丹',x:136,y:50},dune:{n:'萨哈里斯',x:236,y:44},rose:{n:'罗萨利亚',x:246,y:140},moon:{n:'杰米纳',x:222,y:232},rust:{n:'费洛克斯',x:62,y:152}},
+ coef:{bay:{water:.84,iron:1.1,med:1,chip:1.14},forge:{water:.93,iron:1.02,med:1.04,chip:1.1},ring:{water:1.1,iron:1.08,med:.86,chip:.88},frost:{water:.9,iron:1.02,med:1.18,chip:1.06},vine:{water:1.02,iron:1.15,med:.94,chip:1.2},dune:{water:1.26,iron:.96,med:1.2,chip:1.1},rose:{water:.98,iron:.9,med:.88,chip:1.05},moon:{water:1.06,iron:1,med:1.04,chip:.86},rust:{water:1.05,iron:.86,med:1.1,chip:.98}},
+ lane:{a:'bay',b:'ring',g:'water'}});
+const hrs=(s,a,b)=>s.g.h[[a,b].sort().join('-')];
+const danger=h=>Math.min(.2,.01+.03*h);
+const DEPTH=1000,GIFT=500,HOLDS=[20,40,70,120],UPGRADE=[300,1200,4000],SIGMA=.25;
+const fmt=v=>Math.round(v).toLocaleString('en-US'),sign=v=>(Math.round(v)<0?'−':'+')+fmt(Math.abs(v)),tone=v=>Math.round(v)<0?'low':'high';
+const dur=h=>h<1/60?Math.max(1,Math.ceil(h*3600))+' 秒':h<1?Math.round(h*60)+' 分钟':(Math.floor(h)+' 小时'+(Math.round(h%1*60)?' '+Math.round(h%1*60)+' 分':''));
+const gauss=()=>Math.sqrt(-2*Math.log(1-Math.random()))*Math.cos(2*Math.PI*Math.random());
+const NOISE={bay:{water:-.1,iron:.04,med:.02,chip:-.05},forge:{water:.02,iron:-.06,med:.12,chip:.05},ring:{water:.19,iron:.16,med:-.08,chip:.03}};
+function fresh(g=HOME){const ids=Object.keys(g.pl),s={g,screen:'map',at:ids[0],cash:GIFT,lv:0,tut:false,cargo:null,pick:null,qty:0,dest:ids[2],sort:'time',trip:null,trips:0,profit:0,tax:0,gate:12200,noise:{},imp:{},inbound:{}};
+ ids.forEach((k,i)=>{s.imp[k]={};s.inbound[k]=[2,1,5,0,3,4,1,2,0,3][i];s.noise[k]=g===HOME?{water:0,iron:0,med:0,chip:0,...NOISE[k]}:{}});if(g!==HOME)for(const q in GOODS)blend(g,.12).forEach((v,i)=>s.noise[ids[i]][q]=v);return s}
+const price=(s,p,g)=>GOODS[g].b*s.g.coef[p][g]*Math.exp(s.noise[p][g]+(s.imp[p][g]||0));
+const cost=(s,p,g,n)=>price(s,p,g)*DEPTH*(Math.exp(n/DEPTH)-1);
+const revenue=(s,p,g,n)=>price(s,p,g)*DEPTH*(1-Math.exp(-n/DEPTH))*(1-GOODS[g].tax);
+// 易坏货按小时损耗；到港估算要把税和损耗都算进去
+const left=(g,n,h)=>GOODS[g].rot?Math.max(1,Math.round(n*(1-GOODS[g].rot)**h)):n;
+const estimate=(s,p,g,n)=>revenue(s,p,g,left(g,n,hrs(s,s.at,p)));
+// 开局行情也是随机的，所以连行情一起检查：起点至少有一条现价能赚 15% 的路
+const bestStart=s=>Math.max(...Object.keys(GOODS).flatMap(q=>{const n=maxQty(s,q);return n<1?[-1]:Object.keys(s.g.pl).filter(p=>p!==s.at).map(p=>estimate(s,p,q,n)/cost(s,s.at,q,n)-1)}));
+function newWeek(){let s;do s=fresh(galaxy());while(bestStart(s)<.15);return s}
+const maxQty=(s,g)=>Math.min(Math.floor(HOLDS[s.lv]/GOODS[g].size),Math.floor(DEPTH*Math.log(1+s.cash/(price(s,s.at,g)*DEPTH))));
+// 一步 = 游戏里 10 分钟；行情半衰期 6 小时，玩家影响半衰期 3 小时
+function step(s){const k=.5**(1/36),d=.5**(1/18),ids=Object.keys(s.g.pl);for(const g in GOODS){const z=blend(s.g,SIGMA*Math.sqrt(1-k*k));ids.forEach((p,i)=>{s.noise[p][g]=s.noise[p][g]*k+z[i];s.imp[p][g]=(s.imp[p][g]||0)*d})}}
+
+const I='stroke="#0c0f1c" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"';
+let uid=0;
+function planet(id){const c=uid++,ball=(f,inner)=>`<defs><clipPath id="c${c}"><circle r="27"/></clipPath></defs><circle r="27" fill="${f}"/><g clip-path="url(#c${c})">${inner}</g><circle r="27" fill="none" ${I}/>`;
+ return{bay:()=>ball('#a9d3ee','<path d="M-30-6q8-8 16 0t16 0 16 0 16 0V-16H-30z" fill="#fff"/><path d="M-22 10q6-5 12 0t12 0M2 19q5-4 10 0t10 0" fill="none" stroke="#2f6fb0" stroke-width="2.5" stroke-linecap="round"/>'),
+ forge:()=>ball('#ef9a7f','<path d="M-30 8l12-5 8 8 11-9 9 7 20-6V30H-30z" fill="#f7c948"/><circle cx="-8" cy="-11" r="5" fill="#cf6f55"/><circle cx="11" cy="-14" r="3" fill="#cf6f55"/>'),
+ ring:()=>{const e='<ellipse rx="43" ry="11" transform="rotate(-16)" fill="none"';return `${e} stroke="#0c0f1c" stroke-width="9"/>${e} stroke="#fdf1cc" stroke-width="4.5"/>`+`<g>${ball('#c9b8e0','<path d="M-30-14H30v7H-30z" fill="#e2d7f0"/>')}</g><defs><clipPath id="r${c}"><path d="M-50 14L50-15V40H-50z"/></clipPath></defs><g clip-path="url(#r${c})">${e} stroke="#0c0f1c" stroke-width="9"/>${e} stroke="#fdf1cc" stroke-width="4.5"/></g>`},
+ frost:()=>ball('#eef6fa','<path d="M-30 12L-12-4-2 8 10-8 30 12V30H-30z" fill="#bfe0ea"/>'),
+ vine:()=>ball('#b9dcc0','<circle cx="-10" cy="-8" r="10" fill="#7fb98c"/><circle cx="12" cy="9" r="13" fill="#7fb98c"/><circle cx="-13" cy="17" r="5" fill="#7fb98c"/>'),
+ rose:()=>ball('#f2b8cb','<path d="M-30-13q15 6 30 0t30 0v9q-15 6-30 0t-30 0zM-30 9q15 6 30 0t30 0v6q-15 6-30 0t-30 0z" fill="#dd8fab"/>'),
+ moon:()=>ball('#e9e2d0','<circle cx="-8" cy="6" r="8" fill="#cfc5ab"/><circle cx="9" cy="-9" r="5" fill="#cfc5ab"/>')+`<circle cx="31" cy="-22" r="8" fill="#a9d3ee" ${I}/>`,
+ rust:()=>ball('#b98a72','<circle cx="-9" cy="-7" r="8" fill="#94664f"/><circle cx="10" cy="10" r="9" fill="#94664f"/><circle cx="12" cy="-13" r="4" fill="#94664f"/>'),
+ dusk:()=>ball('#5f6fb3','<path d="M-12-5h.1M4-13h.1M12 3h.1M-4 10h.1M-17 12h.1M8 17h.1" stroke="#f7c948" stroke-width="5" stroke-linecap="round"/>'),
+ dune:()=>ball('#ecd3a4','<path d="M-30-8q15-9 30 0t30 0V2q-15 9-30 0t-30 0z" fill="#d8b173"/><path d="M-30 15q15-7 30 0t30 0" fill="none" stroke="#d8b173" stroke-width="4"/>')}[id]()}
+const pic=(id,s)=>`<svg viewBox="-46 -46 92 92" width="${s}" height="${s}" aria-hidden="true">${planet(id)}</svg>`;
+const rocket=f=>`<path d="M-11-5l-7 0 3 5-3 5 7 0" fill="#ef9a7f" ${I}/><path d="M-11-7H4Q14-6 17 0 14 6 4 7H-11z" fill="${f}" ${I}/><circle cx="4" r="2.8" fill="#a9d3ee" stroke="#0c0f1c" stroke-width="1.8"/>`;
+function icon(g){const c=GOODS[g].c,b={water:`<path d="M19 5Q30 18 30 24a11 11 0 0 1-22 0Q8 18 19 5z" fill="${c}" ${I}/>`,iron:`<path d="M10 13H28L34 29H4z" fill="${c}" ${I}/><path d="M12 19H26" ${I}/>`,med:`<rect x="5" y="9" width="28" height="22" rx="5" fill="${c}" ${I}/><path d="M19 14V26M13 20H25" ${I}/>`,chip:`<path d="M13 4V34M25 4V34M4 13H34M4 25H34" stroke="#b9dcc0" stroke-width="2.5" stroke-linecap="round"/><rect x="8" y="8" width="22" height="22" rx="3" fill="${c}" ${I}/><rect x="14" y="14" width="10" height="10" fill="#fff" ${I}/>`}[g];return `<svg viewBox="0 0 38 38" width="28" height="28" aria-hidden="true">${b}</svg>`}
+function curve(s,a,b){const p=s.g.pl[a],q=s.g.pl[b],dx=q.x-p.x,dy=q.y-p.y;return{p,q,m:{x:(p.x+q.x)/2-dy*.16,y:(p.y+q.y)/2+dx*.16}}}
+function along(s,a,b,t){const{p,q,m}=curve(s,a,b),u=1-t,x=u*u*p.x+2*u*t*m.x+t*t*q.x,y=u*u*p.y+2*u*t*m.y+t*t*q.y,dx=2*u*(m.x-p.x)+2*t*(q.x-m.x),dy=2*u*(m.y-p.y)+2*t*(q.y-m.y);return `translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${(Math.atan2(dy,dx)*57.3).toFixed(1)})`}
+const pathD=(s,a,b)=>{const{p,q,m}=curve(s,a,b);return `M${p.x} ${p.y}Q${m.x} ${m.y} ${q.x} ${q.y}`};
+const STARS=[[30,40],[262,52],[230,140],[40,150],[118,180],[272,300],[150,322],[20,322],[92,30],[190,170]];
+function mapSvg(s){const t=s.trip,PL=s.g.pl,ids=Object.keys(PL),L=s.g.lane;return `<svg viewBox="0 0 294 350" preserveAspectRatio="xMidYMid meet" role="img" aria-label="星图">
+${STARS.map(([x,y],i)=>i%3?`<circle cx="${x}" cy="${y}" r="2" fill="#5c668f"/>`:`<path d="M${x-5} ${y}h10M${x} ${y-5}v10" stroke="#5c668f" stroke-width="2" stroke-linecap="round"/>`).join('')}
+<path d="${pathD(s,L.a,L.b)}" fill="none" stroke="#7fd1b9" stroke-opacity=".55" stroke-width="1.5" stroke-dasharray="1.5 6" stroke-linecap="round"/>
+${t?`<path d="${pathD(s,t.from,t.to)}" fill="none" stroke="#f7c948" stroke-width="2.5" stroke-dasharray="7 6"/>`:''}
+${Object.entries(PL).map(([id,p])=>`<g transform="translate(${p.x} ${p.y})" class="pl"><g transform="scale(.5)">${planet(id)}</g><text y="26" text-anchor="middle" font-size="10" font-weight="800" fill="#f2efe6" stroke="#141829" stroke-width="4" stroke-linejoin="round" paint-order="stroke">${p.n}</text></g>`).join('')}
+${[[0,6,.45],[7,2,.55],[4,1,.35],[5,3,.5],[3,7,.7]].map(([a,b,k])=>`<g transform="${along(s,ids[a],ids[b],k)} scale(.36)">${rocket('#fff')}</g>`).join('')}
+${(k=>`<g transform="${k} scale(.5)">${rocket('#7fd1b9')}</g><text transform="${k.replace(/ rotate.*/,'')}" x="10" y="4" font-size="10" font-weight="800" fill="#7fd1b9" stroke="#141829" stroke-width="4" stroke-linejoin="round" paint-order="stroke">老乔 · ${GOODS[s.g.lane.g].n}</text>`)(along(s,s.g.lane.a,s.g.lane.b,.64))}
+<g class="ship" transform="${t?along(s,t.from,t.to,t.done):`translate(${PL[s.at].x+17} ${PL[s.at].y-16}) rotate(-45)`}"><g transform="scale(.62)">${rocket('#f7c948')}</g></g>${t&&t.pirate?`<g transform="${along(s,t.from,t.to,Math.min(.95,t.done+.14))} scale(-.62 .62)">${rocket('#e8607a')}</g>`:''}</svg>`}
+const head=(l,s,back)=>`<div class="top">${back?`<button class="back" data-act="${back}">‹ ${l}</button>`:`<span>${l}</span>`}<small>资金 ${fmt(s.cash)}</small></div>`;
+const toll=n=>Math.min(n-1,Math.ceil(n*.1)),plunder=n=>Math.min(n-1,Math.ceil(n*.25));
+const flightText=s=>{const t=s.trip,c=s.cargo,v=revenue(s,t.to,c.g,left(c.g,c.n,t.h*(1-t.done)))-c.cost;return `<div class="row"><b>还有 ${dur(t.h*(1-t.done))}</b>${s.tut?`<b class="high">送到得 ${GIFT}</b>`:`<b class="${tone(v)}">现价 ${sign(v)}</b>`}</div>`};
+const VIEW={
+map(s){const t=s.trip,PL=s.g.pl;let b;
+ if(!t&&s.tut)b=`<b>老乔：新来的？帮我送 20 箱水到${PL[s.dest].n}</b><p class="mid">10 秒就到，卖的钱归你</p><button class="btn main" data-hold="1"><i></i><span>按住，跳向${PL[s.dest].n}</span></button>`;
+ else if(!t)b=s.cargo?`<b>停在${PL[s.at].n}，船上有 ${s.cargo.n} 箱${GOODS[s.cargo.g].n}</b><button class="btn main" data-act="unload">去卖掉</button>`:`<b>停在${PL[s.at].n}，空舱</b><p class="mid">${s.sold!=null?`上一趟卖出，<b class="${tone(s.sold)}">${sign(s.sold)}</b>`:'先买点货再出发'}</p><button class="btn main" data-act="market">看市场</button>`;
+ else if(t.pirate){const n=s.cargo.n,g=GOODS[s.cargo.g].n;b=`<b>海盗拦住了你</b><p class="mid">船上有 ${n} 箱${g}。不选就自动交过路费。</p><button class="btn main" data-act="pay">交 ${toll(n)} 箱过路费</button><button class="btn" data-act="flee">逃跑：六成没事，四成丢 ${plunder(n)} 箱</button>`}
+ else if(t.done>=1)b=`<b>到了${PL[t.to].n}</b><p class="mid">${s.cargo.n} 箱${GOODS[s.cargo.g].n}，看看赚了没有</p><button class="btn main" data-act="arrive">收货</button>`;
+ else b=`<div class="live">${flightText(s)}</div><div class="bar"><i style="width:${t.done*100}%"></i></div><p class="mid">${s.cargo.n} 箱${GOODS[s.cargo.g].n}飞往${PL[t.to].n}，不能改道</p>${s.tut?'':`<button class="btn" data-act="auto">到港后：${['等我决定',`赚 ${fmt(s.cargo.cost*.1)} 以上就自动卖`,'马上自动卖'][t.auto||0]}</button>`}`;
+ return head('星图',s)+`<div class="map">${mapSvg(s)}</div><div class="sheet">${b}</div>`},
+market(s){const PL=s.g.pl,at=s.look||s.at,here=!s.trip&&at===s.at,can=here&&!s.cargo;
+ return head('市场',s)+`<div class="body"><div class="seg many">${[s.at,...Object.keys(PL).filter(p=>p!==s.at)].map(p=>`<button data-act="look" data-p="${p}" aria-pressed="${p===at}">${PL[p].n}</button>`).join('')}</div><p class="mid" style="font-size:12px">${can?`船停在这里，货舱 ${HOLDS[s.lv]} 格`:here?'船上有货，卖掉才能再买':s.trip?'船在路上，只能看价':`船在${PL[s.at].n}，这里只能看价`}</p>${s.sold!=null?`<p class="why">上一趟 <b class="${tone(s.sold)}">${sign(s.sold)}</b></p>`:''}${Object.keys(GOODS).map(g=>{const v=price(s,at,g),r=Math.round((v/GOODS[g].b-1)*100),q=can?maxQty(s,g):0;return `<div class="good">${icon(g)}<div><strong>${fmt(v)}</strong> <span>${GOODS[g].n}<small class="mid" style="display:inline"> 税 ${Math.round(GOODS[g].tax*100)}%${GOODS[g].size>1?` · 占 ${GOODS[g].size} 格`:''}${GOODS[g].rot?' · 易坏':''}</small></span><small class="${r<=-10?'low':r>=10?'high':'mid'}">${r<=-10?'▼ 便宜 '+-r+'%':r>=10?'▲ 贵 '+r+'%':'价格正常'}</small></div>${can?`<button class="buy" data-act="buy" data-g="${g}" aria-label="买${GOODS[g].n}" ${q<1?'disabled':''}>买</button>`:'<span></span>'}</div>`}).join('')}<p class="mid" style="padding:12px 0">便宜和贵，都是和平时价格比</p></div>`},
+rank(s){const byTax=s.board==='tax',rows=(byTax?[['小雨',412],['老周',365],['阿明',240],['Kiki',188],['大福',45],['阿强',12]]:[['阿明',9840],['Kiki',7320],['老周',5110],['小雨',2960],['大福',1240],['阿强',-380]]).concat([['你',byTax?s.tax:s.profit]]).sort((a,b)=>b[1]-a[1]);
+ return head('榜单',s)+`<div class="body"><div class="seg"><button data-act="board" data-b="profit" aria-pressed="${!byTax}">利润榜</button><button data-act="board" data-b="tax" aria-pressed="${byTax}">纳税榜</button></div><p class="mid" style="font-size:12px;padding-bottom:6px">本周还剩 3 天 4 小时。第 1 名${byTax?'给下周的跳跃门命名':'给下周的一颗星球命名'}</p>${rows.map(([n,v],i)=>`<div class="rank ${n==='你'?'you':''}"><span class="mid">${i+1}</span><b>${n}</b><b>${byTax?fmt(v):sign(v)}</b></div>`).join('')}</div>`},
+me(s){const pct=Math.min(100,Math.round(s.gate/200));return head('我的',s)+`<div class="body"><div class="box row" style="display:flex;justify-content:space-around;text-align:center"><span><b class="${tone(s.profit)}" style="font-size:17px">${sign(s.profit)}</b><br><small class="mid">本周利润</small></span><span><b style="font-size:17px">${s.trips}</b><br><small class="mid">跳跃次数</small></span></div>
+ <p><b>飞船</b></p><div class="box row"><div class="row"><span style="display:flex;gap:12px;align-items:center"><svg viewBox="-20 -12 40 24" width="40" height="24" aria-hidden="true">${rocket('#f7c948')}</svg><span><b>我的船</b><br><small class="mid">货舱 ${HOLDS[s.lv]} 格</small></span></span><small class="mid">${s.trip&&s.trip.done<1?'在路上':'停靠中'}</small></div>${s.lv<UPGRADE.length?`<button class="btn" data-act="upgrade" ${s.cash<UPGRADE[s.lv]||s.trip||s.tut?'disabled':''}>扩到 ${HOLDS[s.lv+1]} 格，${fmt(UPGRADE[s.lv])}</button>`:''}</div>
+ 
+ <p><b>全服共建：跳跃门</b></p><div class="box"><div class="row"><small class="mid">修好后，最远的航线缩短约四成</small><b>${pct}%</b></div><div class="bar"><i style="width:${pct}%"></i></div><button class="btn" data-act="give" ${s.cash<700||pct>=100?'disabled':''}>出资 200</button></div></div>`},
+
+dest(s){const PL=s.g.pl,g=s.cargo?s.cargo.g:s.pick,n=s.cargo?s.cargo.n:s.qty,c=s.cargo?s.cargo.cost:cost(s,s.at,g,n);
+ return head('选目的地',s,s.cargo?'unload':'market')+`<div class="body"><div class="qty">${s.cargo?`<b>带着 ${n} 箱${GOODS[g].n}</b>`:`<button data-act="less" aria-label="少买 5 箱">−</button><div style="text-align:center"><b>${n} 箱${GOODS[g].n}</b><br><small class="mid">成本 ${fmt(c)} · 税 ${Math.round(GOODS[g].tax*100)}%</small></div><button data-act="more" aria-label="多买 5 箱">+</button>`}</div>
+ <div class="seg"><button data-act="sort" data-s="time" aria-pressed="${s.sort==='time'}">近的在前</button><button data-act="sort" data-s="gain" aria-pressed="${s.sort==='gain'}">赚得多在前</button></div>
+ ${Object.keys(PL).filter(p=>p!==s.at).sort((a,b)=>s.sort==='time'?hrs(s,s.at,a)-hrs(s,s.at,b):estimate(s,b,g,n)-estimate(s,a,g,n)).map(p=>{const v=estimate(s,p,g,n)-c,bad=n-left(g,n,hrs(s,s.at,p));return `<button class="dest" data-act="pick" data-p="${p}" aria-pressed="${s.dest===p}">${pic(p,36)}<span><b>${PL[p].n}</b><small>${dur(hrs(s,s.at,p))} · 海盗 ${Math.round(danger(hrs(s,s.at,p))*100)}%</small><small>${s.inbound[p]?s.inbound[p]+' 条船也在飞去':'没有船飞去'}${bad?` · 约坏 ${bad} 箱`:''}</small></span><span class="est ${tone(v)}">${sign(v)}<small>现价估算</small></span></button>`}).join('')}
+ <p class="mid" style="font-size:13px">到港时价格会变</p></div><div class="sheet"><button class="btn main" data-hold="1" style="margin:0"><i></i><span>按住，跳向${PL[s.dest].n}</span></button><p class="mid" style="text-align:center;font-size:13px;margin-top:8px">出发后不能改</p></div>`},
+reveal(s){if(s.tut)return head(s.g.pl[s.at].n,s)+`<div class="body reveal"><img src="${ASTRO()}" alt=""><p>你的第一桶金</p><div class="pnl high" data-v="${GIFT}">${sign(GIFT)}</div><p class="why">老乔：路子你会了。以后自己买货，低买高卖，赚了钱来换大船。</p></div><div class="sheet"><button class="btn main" data-act="sell" style="margin:0">收下 ${GIFT}</button></div>`;
+ const PL=s.g.pl,c=s.cargo,v=revenue(s,s.at,c.g,c.n)-c.cost;return head(PL[s.at].n,s)+`<div class="body reveal"><img src="${ASTRO()}" alt=""><p>${c.n} 箱${GOODS[c.g].n}，现在卖</p><div class="pnl ${tone(v)}" data-v="${v}">${sign(v)}</div><p class="why">出发时估 ${sign(c.est)}。${s.reason||'路上没有大单，变化来自行情起伏。'}</p></div><div class="sheet"><button class="btn main" data-act="sell" style="margin:0">卖出</button><button class="btn" data-act="carry">先不卖，去下一站</button></div>`}};
+const TAB={map:['星图','<circle cx="12" cy="12" r="5"/><path d="M4 16c-6 5 3 5 11-1S25 4 19 7"/>'],market:['市场','<path d="M4 9h16l-1.5 11h-13zM8 9a4 4 0 0 1 8 0"/>'],rank:['榜单','<path d="M4 20v-7h5v7M9 20V5h6v15M15 20v-9h5v9z"/>'],me:['我的','<circle cx="12" cy="8" r="4"/><path d="M4 21c1-9 15-9 16 0"/>']};
+// 选目的地和到港揭晓是一口气做完的流程，不显示底部 tab
+const render=s=>VIEW[s.screen](s)+(TAB[s.screen]?`<div class="tabs">${Object.entries(TAB).map(([k,[n,d]])=>`<button data-act="tab" data-t="${k}" ${k===s.screen?'aria-current="page"':''}><svg viewBox="0 0 24 24" aria-hidden="true">${d}</svg>${n}${k==='map'&&k!==s.screen&&s.trip&&(s.trip.pirate||s.trip.done>=1)?'<em></em>':''}</button>`).join('')}</div>`:'');
+const ASTRO=()=>document.querySelector('header img').src;
+
+// 试玩
+const el=document.getElementById('play');let S,raf=0,holdTimer=0;
+const calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+let shown='';
+function tutorial(){const s=fresh();s.tut=true;s.cash=0;s.dest='forge';return s}
+function draw(){const pos=q=>el.querySelector(q),keep=shown===S.screen?[pos('.body')?.scrollTop,pos('.many')?.scrollLeft]:[];el.innerHTML=render(S);shown=S.screen;if(keep[0])pos('.body').scrollTop=keep[0];if(keep[1])pos('.many').scrollLeft=keep[1]}
+function launch(){const s=S,to=s.dest;
+ if(s.tut)s.cargo={g:'water',n:20,cost:0};
+ if(!s.cargo){const g=s.pick,n=s.qty,c=cost(s,s.at,g,n);s.cargo={g,n,cost:c};s.cash-=c;s.imp[s.at][g]=(s.imp[s.at][g]||0)+n/DEPTH}
+ s.cargo.est=estimate(s,to,s.cargo.g,s.cargo.n)-s.cargo.cost;s.reason='';s.sold=null;
+ s.trips++;const h=s.tut?10/3600:hrs(s,s.at,to);s.trip={from:s.at,to,h,done:0};s.screen='map';draw();
+ el.insertAdjacentHTML('beforeend',`<div class="warp"><svg viewBox="-150 -295 300 590" width="100%" height="100%">${Array.from({length:30},(_,i)=>{const a=i*.2094+(i%3)*.05,r=20+i%4*12;return `<line x1="${Math.cos(a)*r}" y1="${Math.sin(a)*r}" x2="${Math.cos(a)*420}" y2="${Math.sin(a)*420}"/>`}).join('')}</svg></div>`);
+ setTimeout(()=>{if(S!==s)return;el.querySelector('.warp')?.remove();fly(s,h)},calm?200:900)}
+function fly(s,h){const t=s.trip,total=Math.max(2,Math.round(h*6)),ms=s.tut?10000:2000+Math.sqrt(h)*2600;let steps=0,last=performance.now();
+ const joe=!s.tut&&t.to===s.g.lane.b&&s.cargo.g===s.g.lane.g,rival=!s.tut&&Math.random()<(joe?.7:.4)?{at:Math.ceil(total*.6),n:joe?150:50+10*Math.floor(Math.random()*6),who:joe?'固定 NPC 老乔':rnd(['小七','Momo','大熊'])+'（bot）'}:null;
+ // 样稿里遭遇调得比正式数值频繁：第 1 趟太平，第 2 趟必遇海盗，方便试
+ const dice=Math.random();let meet=s.trips===1?'':s.trips===2||dice<.35?'pirate':dice<.55?'crate':'';
+ const frame=now=>{if(S!==s)return;if(t.pirate){last=now;raf=requestAnimationFrame(frame);return}
+  t.done=Math.min(1,t.done+(now-last)/ms);last=now;
+  while(steps<Math.floor(t.done*total)){step(s);steps++;if(rival&&steps===rival.at){s.imp[t.to][s.cargo.g]-=rival.n/DEPTH;s.reason+=`${rival.who}比你先到，卖了 ${rival.n} 箱${GOODS[s.cargo.g].n}。`}}
+  if(meet&&t.done>=.45){const n=s.cargo.n;
+   if(meet==='pirate'&&n>1){meet='';t.pirate=true;draw();raf=requestAnimationFrame(frame);return}
+   if(meet==='crate'){const extra=Math.max(1,Math.round(n*.1));s.cargo.n+=extra;s.reason+=`路上捡到 ${extra} 箱漂流的${GOODS[s.cargo.g].n}。`;draw()}
+   meet=''}
+  if(t.done>=1){const c=s.cargo,n=left(c.g,c.n,h);if(n<c.n){s.reason+=`路上坏了 ${c.n-n} 箱。`;c.n=n}
+   const v=revenue(s,t.to,c.g,c.n)-c.cost;if(t.auto===2||(t.auto===1&&v>=c.cost*.1)){const here=s.screen;ACT.arrive();ACT.sell();s.screen=here}
+   draw();return}
+  if(s.screen!=='map'){raf=requestAnimationFrame(frame);return}
+  el.querySelector('.ship').setAttribute('transform',along(s,t.from,t.to,t.done));el.querySelector('.bar i').style.width=t.done*100+'%';el.querySelector('.live').innerHTML=flightText(s);raf=requestAnimationFrame(frame)};
+ raf=requestAnimationFrame(frame)}
+function countUp(){const n=el.querySelector('.pnl');if(!n||calm)return;const v=+n.dataset.v,t0=performance.now();const f=t=>{if(!n.isConnected)return;const k=Math.min(1,(t-t0)/800);n.textContent=sign(v*(1-(1-k)**3));if(k<1)requestAnimationFrame(f)};requestAnimationFrame(f)}
+const ACT={sort(d){S.sort=d.s},auto(){S.trip.auto=((S.trip.auto||0)+1)%3},tab(d){S.screen=d.t;S.look=null},look(d){S.look=d.p},board(d){S.board=d.b},give(){S.cash-=200;S.gate+=200},market(){S.look=null;S.screen='market'},unload(){S.screen='reveal'},
+ pay(){const n=toll(S.cargo.n);S.cargo.n-=n;S.trip.pirate=false;S.reason+=`给海盗交了 ${n} 箱过路费。`},
+ flee(){const n=Math.random()<.6?0:plunder(S.cargo.n);S.cargo.n-=n;S.trip.pirate=false;S.reason+=n?`没跑掉，被海盗抢走 ${n} 箱。`:'甩掉了海盗，一箱没丢。'},
+ buy(d){S.pick=d.g;S.qty=maxQty(S,d.g);S.dest=Object.keys(S.g.pl).filter(p=>p!==S.at).sort((a,b)=>estimate(S,b,d.g,S.qty)-estimate(S,a,d.g,S.qty))[0];S.screen='dest'},
+ less(){S.qty=Math.max(1,S.qty-5)},more(){S.qty=Math.min(maxQty(S,S.pick),S.qty+5)},upgrade(){S.cash-=UPGRADE[S.lv];S.lv++},pick(d){S.dest=d.p},
+ arrive(){S.at=S.trip.to;S.trip=null;S.screen='reveal';for(const p in S.g.pl)S.inbound[p]=1+Math.floor(Math.random()*6)},
+ sell(){if(S.tut){S.tut=false;S.cash=GIFT;S.sold=null;S.cargo=null;S.look=null;S.screen='market';return}const c=S.cargo,r=revenue(S,S.at,c.g,c.n);S.cash+=r;S.sold=r-c.cost;S.profit+=S.sold;const paid=r/(1-GOODS[c.g].tax)*GOODS[c.g].tax;S.tax+=paid;S.gate+=paid/2;S.look=null;S.imp[S.at][c.g]=(S.imp[S.at][c.g]||0)-c.n/DEPTH;S.cargo=null;S.screen='market'},
+ carry(){S.dest=Object.keys(S.g.pl).find(p=>p!==S.at);S.screen='dest'}};
+el.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||b.disabled)return;const a=b.dataset.act;ACT[a](b.dataset);draw();if(a==='arrive')countUp()});
+const holdStart=b=>{if(holdTimer)return;b.classList.add('holding');holdTimer=setTimeout(()=>{holdTimer=0;launch()},1000)};
+const holdStop=()=>{clearTimeout(holdTimer);holdTimer=0;el.querySelector('.holding')?.classList.remove('holding')};
+el.addEventListener('pointerdown',e=>{const b=e.target.closest('[data-hold]');if(b)holdStart(b)});
+el.addEventListener('contextmenu',e=>{if(e.target.closest('[data-hold]'))e.preventDefault()});
+for(const n of['pointerup','pointercancel','blur'])window.addEventListener(n,holdStop);
+el.addEventListener('keydown',e=>{const b=e.target.closest('[data-hold]');if(b&&(e.key===' '||e.key==='Enter')){e.preventDefault();holdStart(b)}});
+el.addEventListener('keyup',holdStop);
+document.getElementById('reset').onclick=()=>{cancelAnimationFrame(raf);holdStop();S=newWeek();draw()};
+S=tutorial();draw();
+
+// 静态画面：和试玩共用同一套渲染，改一处两边都变
+const shot=(title,text,change)=>{let s=fresh();s=change(s)||s;return `<figure><div class="phone" inert>${render(s)}</div><figcaption><b>${title}</b><br>${text}</figcaption></figure>`};
+const load=s=>{s.cargo={g:'water',n:20,cost:cost(s,'bay','water',20)};s.cash-=s.cargo.cost;s.cargo.est=revenue(s,'ring','water',20)-s.cargo.cost};
+document.getElementById('shots').innerHTML=
+ shot('0. 第一趟','刚进游戏就是这一屏：老乔给货，10 秒送到，拿到第一桶金 500。顺便学会长按跳跃和收货。',()=>tutorial())+
+ shot('1. 星图','只画自己和老乔的航线，不然几十条线会糊成一片。打开就看到船在哪、还有多久、这趟现在赚多少。黄色是你，绿色是固定 NPC 老乔，白色是其他玩家和 bot。',s=>{load(s);s.trip={from:'bay',to:'ring',h:2,done:.4}})+
+ shot('2. 市场','一行一种货。上面左右滑动、点一下切换星球比价，但只有船停靠的地方能买。',s=>{s.screen='market'})+
+ shot('3. 选目的地','下注的一屏。按远近或利润排序，时间、海盗、正飞往那里的船数和现价估算放在一起比。',s=>{s.screen='dest';s.pick='water';s.qty=20})+
+ shot('4. 到港揭晓','先看盈亏，再看原因。不想卖可以带去下一站。',s=>{load(s);s.at='ring';s.screen='reveal';s.imp.ring.water=-.15;s.reason='固定 NPC 老乔比你先到，卖了 150 箱水。'})+
+ shot('5. 遇到海盗','一眼能选的两个按钮。没看手机就自动交过路费，不会因为离线吃亏。',s=>{load(s);s.trip={from:'bay',to:'ring',h:2,done:.45,pirate:true}})+
+ shot('6. 榜单','两个榜：谁赚得最多，谁交税最多。旁边写清楚第 1 名能给什么命名。',s=>{s.screen='rank';s.profit=3420;s.tax=206})+
+ shot('7. 我的','飞船、本周成绩、跳跃门进度。花钱的地方都在这里。',s=>{s.screen='me';s.profit=3420;s.trips=5;s.cash=1420;s.lv=1})+
+ shot('8. 新一周的星系','位置、航程、产地全部重新生成。刷新本页会换一张。',()=>newWeek());
+
+// 方案正文分 tab，当前 tab 记在网址 # 后面，刷新不丢
+const docNav=document.querySelector('nav');
+function openDoc(k,move){if(!docNav.querySelector(`[data-doc="${k}"]`))k='overview';
+ docNav.querySelectorAll('button').forEach(b=>b.dataset.doc===k?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
+ document.querySelectorAll('[data-in]').forEach(x=>x.hidden=x.dataset.in!==k);
+ if(move){history.replaceState(null,'','#'+k);const y=docNav.previousElementSibling.getBoundingClientRect().bottom+scrollY+36;if(scrollY>y)scrollTo({top:y,behavior:'instant'})}}
+docNav.addEventListener('click',e=>{const b=e.target.closest('[data-doc]');if(b)openDoc(b.dataset.doc,true)});
+// 自己滚动：样稿一直在动，浏览器自带的跳转会被打断
+document.querySelectorAll('.toc').forEach(toc=>toc.addEventListener('click',e=>{const a=e.target.closest('a');if(!a)return;e.preventDefault();document.querySelector(a.getAttribute('href')).scrollIntoView({behavior:'instant'})}));
+openDoc(location.hash.slice(1));
+</script>
+</body></html>

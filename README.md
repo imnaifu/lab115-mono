@@ -17,7 +17,7 @@ repo/
 │   ├── madlibs/              # madlibs.lab115.com — 疯狂填词 fill-in-the-blank stories
 │   ├── simulation-lab/       # video.lab115.com — simulation videos: preview online, rendering local
 │   ├── language-learn-web/   # lingo.lab115.com — learn a language by walking a 3D scene (three.js + Vite, nginx)
-│   ├── space-trader/         # warp-trader.lab115.com — 曲速商人 (Warp Trader), async multiplayer trading game (Vite + an API in server/)
+│   ├── shardbay/             # shardbay.lab115.com — 碎星湾 (Shardbay), async multiplayer trading game (Vite + an API in server/)
 │   ├── xhs-watcher/          # local worker — not deployed either
 │   └── xhs-watch-ext/        # Chrome extension — not deployed at all
 ├── docker-compose.yml        # one service per app + Traefik host routing

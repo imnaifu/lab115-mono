@@ -1,0 +1,25 @@
+{
+  "name": "shardbay",
+  "version": "0.1.0",
+  "description": "Buy low, jump, and find out hours later: an asynchronous multiplayer trading game (Vite + React)",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "19.2.8",
+    "react-dom": "19.2.8"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/react": "19.2.18",
+    "@types/react-dom": "~19.2.0",
+    "@vitejs/plugin-react": "^6.0.0",
+    "typescript": "^7.0.2",
+    "vite": "^8.0.0"
+  }
+}
