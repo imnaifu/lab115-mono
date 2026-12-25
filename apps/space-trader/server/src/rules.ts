@@ -75,7 +75,7 @@ export const reliefGood = (goods: GoodId[]): GoodId => (isOlder(goods) ? 'ice' :
  */
 export const STOCK_HALF_LIFE_H = 3;
 /** How far a planet's output strays from its usual, as a power of e, and how fast it comes back. */
-export const YIELD_SIGMA = 0.8;
+export const YIELD_SIGMA = 0.9;
 /** Luxuries are made of nothing anyone can watch, so they are the gamble: they stray further. */
 export const LUXURY_SIGMA = 1;
 export const sigmaOf = (goods: GoodId[], good: GoodId) => (isOlder(goods) ? 0.55 : GOODS[good].kind === 'luxury' ? LUXURY_SIGMA : YIELD_SIGMA);
@@ -470,18 +470,18 @@ export const PLANET_SIZES = { least: 0.25, most: 2.5, small: 0.7, big: 1.4 };
 export const sizeName = (size: number) => (size >= PLANET_SIZES.big ? 'big' : size < PLANET_SIZES.small ? 'small' : 'medium');
 /** Hours before any engine upgrade: no route is shorter or longer than this. */
 export const ROUTES = { shortest: 20 / 60, longest: 4 };
-/** What each kind of planet is good at making, and what it's short of. */
+/** What each kind of planet is good at making, and what it's short of. Every good has two homes, so that one planet closed for a season leaves the other. */
 export const PLANET_TRADE: Record<PlanetId, { makes: GoodId[]; lacks: GoodId[] }> = {
-  bay: { makes: ['algae', 'water'], lacks: ['steel', 'blaster', 'rime'] },
+  bay: { makes: ['algae', 'water', 'droid'], lacks: ['steel', 'blaster', 'rime'] },
   forge: { makes: ['steel', 'gem'], lacks: ['water', 'ration', 'droid'] },
   ring: { makes: ['droid', 'blaster', 'gel'], lacks: ['scrap', 'spice', 'relic'] },
   frost: { makes: ['rime', 'gem'], lacks: ['ration', 'gel', 'armour'] },
-  vine: { makes: ['algae', 'spice'], lacks: ['droid', 'armour', 'blaster'] },
-  dune: { makes: ['spice', 'scrap'], lacks: ['water', 'rime', 'gel'] },
-  rose: { makes: ['ration', 'water'], lacks: ['algae', 'spice', 'sword'] },
+  vine: { makes: ['algae', 'spice', 'relic'], lacks: ['droid', 'armour', 'blaster'] },
+  dune: { makes: ['spice', 'scrap', 'armour'], lacks: ['water', 'rime', 'gel'] },
+  rose: { makes: ['ration', 'water', 'gel'], lacks: ['algae', 'spice', 'sword'] },
   moon: { makes: ['sword', 'armour', 'blaster'], lacks: ['gem', 'steel', 'relic'] },
-  rust: { makes: ['scrap', 'steel'], lacks: ['ration', 'water', 'sword'] },
-  dusk: { makes: ['relic', 'gel', 'sword'], lacks: ['algae', 'gem', 'droid'] },
+  rust: { makes: ['scrap', 'steel', 'rime'], lacks: ['ration', 'water', 'sword'] },
+  dusk: { makes: ['relic', 'sword', 'ration'], lacks: ['algae', 'gem', 'droid'] },
 };
 const tasteFor = (planet: PlanetId, good: GoodId) => (PLANET_TRADE[planet].makes.includes(good) ? 1 : PLANET_TRADE[planet].lacks.includes(good) ? -1 : 0);
 /** On the map, 294 by 350: planets this close are the shortest hop apart. */
@@ -536,12 +536,15 @@ export function neighbourly(planets: Planet[], sigma: number, random: Random): n
     return sum / Math.sqrt(squares);
   });
 }
-export const openingLuck = (planets: Planet[], random: Random, sigma = YIELD_SIGMA) => neighbourly(planets, sigma, random);
+/** Swings stop at this many sigmas: without it a price could end up 20 or 30 times off its usual. */
+export const MOST_LUCK = 2.5;
+const withinLuck = (luck: number[], sigma: number) => luck.map((value) => Math.max(-MOST_LUCK * sigma, Math.min(MOST_LUCK * sigma, value)));
+export const openingLuck = (planets: Planet[], random: Random, sigma = YIELD_SIGMA) => withinLuck(neighbourly(planets, sigma, random), sigma);
 /** One 10-minute step: drift back towards zero, plus a new nudge, so the spread stays the same forever. */
 export function stepLuck(luck: number[], planets: Planet[], random: Random, sigma = YIELD_SIGMA): number[] {
   const keep = 0.5 ** (STEP_MS / HOUR_MS / YIELD_HALF_LIFE_H);
   const nudge = neighbourly(planets, sigma * Math.sqrt(1 - keep * keep), random);
-  return luck.map((value, i) => value * keep + nudge[i]);
+  return withinLuck(luck.map((value, i) => value * keep + nudge[i]), sigma);
 }
 
 function shuffled<T>(items: T[], random: Random): T[] {

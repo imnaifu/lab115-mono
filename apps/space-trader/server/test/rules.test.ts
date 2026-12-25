@@ -122,7 +122,7 @@ test('with nobody trading, prices keep moving but never run away, inputs include
   assert.ok(sigma > 0.5 && sigma < 0.7, `sigma ${sigma}`);
   // A price four times off its usual, or a quarter of it, is a rare sight.
   const wild = strays.filter((value) => Math.abs(value) > Math.log(4)).length / strays.length;
-  assert.ok(wild < 0.04, `${wild} of the time`);
+  assert.ok(wild < 0.055, `${wild} of the time`);
   assert.ok(strays.every((value) => Math.abs(value) < Math.log(30)));
 });
 
@@ -147,7 +147,7 @@ test('made goods take one input or two, the scarcer one decides, and making them
 test('a week drawn before these goods keeps its own rules', () => {
   const older: GoodId[] = ['ice', 'grain', 'med', 'spice'];
   assert.deepEqual([sigmaOf(older, 'spice'), usedFor('ice', older), reliefGood(older)], [0.55, [], 'ice']);
-  assert.deepEqual([sigmaOf(GOOD_IDS, 'spice'), sigmaOf(GOOD_IDS, 'water'), reliefGood(GOOD_IDS)], [1, 0.8, 'water']);
+  assert.deepEqual([sigmaOf(GOOD_IDS, 'spice'), sigmaOf(GOOD_IDS, 'water'), reliefGood(GOOD_IDS)], [1, 0.9, 'water']);
 });
 
 test('whoever makes a good is usually short of what goes into it', () => {
@@ -342,4 +342,13 @@ test('planets thrive on deliveries and fade without them, within limits', () => 
   planet.wealth = 1.5;
   assert.ok(Math.abs(depthAt(1000, galaxy, planet.id) - before * 1.5) < 1e-9);
   assert.equal(galaxy.planets.find(({ id }) => isStation(id))!.wealth, undefined);
+});
+
+test('every good has two homes, and is wanted somewhere', () => {
+  const trades = Object.values(PLANET_TRADE);
+  for (const good of GOOD_IDS) {
+    assert.equal(trades.filter(({ makes }) => makes.includes(good)).length, 2, good);
+    assert.ok(trades.some(({ lacks }) => lacks.includes(good)), good);
+  }
+  assert.ok(trades.every(({ makes, lacks }) => !makes.some((good) => lacks.includes(good))));
 });

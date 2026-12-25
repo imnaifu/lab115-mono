@@ -257,7 +257,7 @@ test('a mixed hold: sizes count, goods sell one by one, and what a planet does n
     .find(([one, , there]) => planets.some(({ id }) => id !== there && !wants(id, one) && lasting(there).some((good) => wants(id, good))))!;
   // From there on with the small ones and something new, to a planet that buys only the new one.
   const [next, added] = planets.filter(({ id }) => id !== to && !wants(id, small)).flatMap(({ id }) => lasting(to).filter((good) => wants(id, good)).map((good) => [id, good] as const))[0];
-  const player = await newPlayer('混装', 9000);
+  const player = await newPlayer('混装', 90_000);
   const ship = (await stateFor(pool, at(6), player)).ships[0].id;
   await refuses('hold_full', depart(pool, at(6), player, { ship, to, buy: [{ good: small, qty: 5 }, { good: big, qty: 8 }] }));
   await refuses('bad_cargo', depart(pool, at(6), player, { ship, to, buy: [{ good: small, qty: 1 }, { good: small, qty: 1 }] }));
@@ -292,17 +292,18 @@ test('a mixed hold: sizes count, goods sell one by one, and what a planet does n
 test('money only changes hands: what a player pays or gets, the planet gets or pays', async () => {
   const { start: here } = season.galaxy;
   const { good, to: there } = route((each) => GOODS[each].size <= 2 && !GOODS[each].rot);
-  const player = await newPlayer('对账', 30000);
+  const player = await newPlayer('对账', 300_000);
   const purse = async (hour: number, planet: string) => (await stateFor(pool, at(hour), player)).funds[planet] * purseOf(depthIn(season, planet));
-  const near = (a: number, b: number) => assert.ok(Math.abs(a - b) <= 45, `${a} ${b}`); // the page gets the purse to a thousandth
+  // The page gets the purse to a thousandth, so two looks at it can be that far out.
+  const near = (a: number, b: number, planet: string) => assert.ok(Math.abs(a - b) <= purseOf(depthIn(season, planet)) / 1000 + 2, `${a} ${b}`);
   const ship = (await stateFor(pool, at(16), player)).ships[0].id;
-  let [cash, funds] = [30000, await purse(16, here)];
+  let [cash, funds] = [300_000, await purse(16, here)];
   const step = async (hour: number, planet: string, move: () => Promise<void>) => {
     [cash, funds] = [(await stateFor(pool, at(hour), player)).me.cash, await purse(hour, planet)];
     await move();
     const after = (await stateFor(pool, at(hour), player)).me.cash;
     assert.notEqual(after, cash);
-    near((await purse(hour, planet)) - funds, cash - after);
+    near((await purse(hour, planet)) - funds, cash - after, planet);
   };
   const before = await stateFor(pool, at(16), player);
   await step(16, here, () => upgrade(pool, at(16), player, ship, 'hold'));
