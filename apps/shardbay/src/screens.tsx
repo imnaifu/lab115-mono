@@ -247,7 +247,7 @@ export function Tips({ tab, state, ship, now }: { tab: keyof typeof TIPS; state:
     const timer = setInterval(() => setTurn((last) => last + 1), 5000);
     return () => clearInterval(timer);
   }, []);
-  const lines = [...(flying ? [<b>{flying}</b>] : []), ...order.map((i) => tips[i])];
+  const lines = [...(flying ? [flying] : []), ...order.map((i) => tips[i])];
   return (
     <div className="tips">
       <span className="lamp"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 1.5A7.6 7.6 0 0 0 7.6 15.3V18H16.4V15.3A7.6 7.6 0 0 0 12 1.5ZM8.2 19.6H15.8V21L14 22.8H10L8.2 21Z" fill="#2a1033" /></svg></span>
@@ -310,7 +310,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
           <span>{cargo.pay !== null ? say('送到得', 'Pays') : say('按现价能赚', 'At prices now')}</span><span>{say(`到${here}还有`, `${here} in`)}</span>
           <Gain value={value} /><b className="number">{left ? duration(left) : say('进港中', 'Docking')}</b>
         </div>
-        <div className="bar" role="progressbar" aria-label={say('航程', 'Trip')} aria-valuenow={Math.round(((now - flight.departAt) / (flight.arriveAt - flight.departAt)) * 100)}><i style={{ width: `${Math.min(100, ((now - flight.departAt) / (flight.arriveAt - flight.departAt)) * 100)}%` }} /></div>
+        <div className="bar" role="progressbar" aria-label={say('航程', 'Trip')} aria-valuenow={Math.round(((now - flight.departAt) / (flight.arriveAt - flight.departAt)) * 100)}><i className="flow" style={{ width: `${Math.min(100, ((now - flight.departAt) / (flight.arriveAt - flight.departAt)) * 100)}%` }} /></div>
         <p className="soft">{say(`${load(cargo.items)}，${clock(flight.arriveAt)} 到`, `${load(cargo.items)}. Lands ${clock(flight.arriveAt)}`)}</p>
         {ship.notes.map((note, i) => <p key={i}><b>{noteText(note)}</b></p>)}
         {cargo.pay === null && (
@@ -342,10 +342,10 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
   return (
     <>
       <header className="sky">
-        <small className="place">{say(`碎星湾 · 第 ${state.season.id} 赛季`, `Shardbay · Season ${state.season.id}`)}</small>
+        <small className="place">{say(`碎星湾 · 第 ${state.season.id} 赛季 · 还剩 ${duration(Math.max(0, state.season.endsAt - now))}`, `Shardbay · Season ${state.season.id} · ${duration(Math.max(0, state.season.endsAt - now))} left`)}</small>
         <Headlines {...{ state, now, onPlanet }} />
       </header>
-      {state.season.endsAt - now < 24 * HOUR && <p className="ending">{say(`本赛季还剩 ${duration(Math.max(0, state.season.endsAt - now))}（${clock(state.season.endsAt)} 截止），到时没卖掉的货不算`, `${duration(Math.max(0, state.season.endsAt - now))} left this season (ends ${clock(state.season.endsAt)}). Unsold cargo won't count`)}</p>}
+      {state.season.endsAt - now < 24 * HOUR && <p className="ending">{say(`本赛季 ${clock(state.season.endsAt)} 截止，到时没卖掉的货不算`, `The season ends at ${clock(state.season.endsAt)}. Unsold cargo won't count`)}</p>}
       <Rushes {...{ state, now, onPlanet }} />
       <div className="map">
         <StarMap {...{ state, now }} onPlanet={onPlanet} />
@@ -896,8 +896,8 @@ function Battery({ ship, now }: { ship: ShipView; now: number }) {
   return (
     <div className="battery">
       <b className="title">{say('电量', 'Battery')}</b>
-      <span><i className="gauge" aria-hidden="true"><i style={{ width: percent(charge / BATTERY.hours) }} /></i>
-        <small>{ship.flight ? say(`到港时还能飞 ${left}，停港自动充电`, `${left} of flight left on landing; charges in port`) : full ? say(`充满了，能飞 ${left}`, `Full: ${left} of flight`) : say(`还能飞 ${left}，再停 ${duration(chargeWait(charge, BATTERY.hours) * HOUR)}充满`, `${left} of flight; full in ${duration(chargeWait(charge, BATTERY.hours) * HOUR)}`)}</small></span>
+      <span><i className="gauge" aria-hidden="true"><i className={ship.flight ? 'flow drains' : full ? '' : 'flow'} style={{ width: percent(charge / BATTERY.hours) }} /></i>
+        <small>{ship.flight ? say(`边飞边用，到港时还能飞 ${duration(ship.battery.charge * HOUR)}`, `Running down: ${duration(ship.battery.charge * HOUR)} left on landing`) : full ? say(`充满了，能飞 ${left}`, `Full: ${left} of flight`) : say(`还能飞 ${left}，再停 ${duration(chargeWait(charge, BATTERY.hours) * HOUR)}充满`, `${left} of flight; full in ${duration(chargeWait(charge, BATTERY.hours) * HOUR)}`)}</small></span>
       <b className="number">{percent(charge / BATTERY.hours)}</b>
     </div>
   );
@@ -915,7 +915,7 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
   return (
     <>
       <div className="stats">
-        <span>{say('现金', 'Cash')}<b className="number">{money(me.cash)}</b></span><span>{say('本赛季利润', 'Season profit')}<b className={`number ${tone(me.profit)}`}>{signed(me.profit)}</b></span><span>{say('航行次数', 'Trips')}<b className="number">{me.trips}</b></span>
+        <span>{say('当前现金', 'Cash now')}<b className="number">{money(me.cash)}</b></span><span>{say('本赛季利润', 'Season profit')}<b className={`number ${tone(me.profit)}`}>{signed(me.profit)}</b></span><span>{say('航行次数', 'Trips')}<b className="number">{me.trips}</b></span>
       </div>
       <header className="hangar">
         <svg viewBox="0 0 390 262" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="195" cy="128" r="190" fill="#371842" /><circle cx="195" cy="128" r="116" fill="#4a2656" /><g fill="#efe5f3"><circle cx="52" cy="66" r="1.8" /><circle cx="340" cy="88" r="1.8" /><circle cx="312" cy="196" r="1.5" /><circle cx="70" cy="180" r="1.5" /></g></svg>

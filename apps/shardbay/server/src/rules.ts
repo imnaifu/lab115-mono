@@ -515,8 +515,8 @@ export const piratesAt = (news: News[], at: number) => news.find((item) => item.
  * `perHour` hours of flight in each. So at most 16 hours in 24, which only somebody who never sleeps notices.
  */
 export const BATTERY = { hours: 16, perHour: 2 };
-/** Hours of flight in it now. `at`: when it held `charge`, the last landing; before that moment it doesn't charge. */
-export const chargeNow = (charge: number, at: number | null, now: number) => Math.min(BATTERY.hours, charge + (at === null ? 0 : (Math.max(0, now - at) / 3_600_000) * BATTERY.perHour));
+/** Hours of flight in it now. `at`: when it holds `charge`, the last landing or the next. It runs down until then, an hour an hour, and charges after. */
+export const chargeNow = (charge: number, at: number | null, now: number) => Math.min(BATTERY.hours, charge + (at === null ? 0 : now < at ? (at - now) / 3_600_000 : ((now - at) / 3_600_000) * BATTERY.perHour));
 /** Hours in port until it is good for a flight of `hours`. */
 export const chargeWait = (charge: number, hours: number) => Math.max(0, hours - charge) / BATTERY.perHour;
 export const flightHours = (a: Planet, b: Planet, engine: number) => travelHours(a, b) * ENGINE_TIME[engine];

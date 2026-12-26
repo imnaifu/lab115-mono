@@ -354,10 +354,11 @@ test('every good has two homes, and is wanted somewhere', () => {
   assert.ok(trades.every(({ makes, lacks }) => !makes.some((good) => lacks.includes(good))));
 });
 
-test('a battery charges only from landing on, never past full', () => {
+test('a battery runs down in flight and charges from landing on, never past full', () => {
   const HOUR = 3_600_000;
   assert.equal(chargeNow(BATTERY.hours, null, 5 * HOUR), BATTERY.hours);
-  assert.equal(chargeNow(3, 10 * HOUR, 8 * HOUR), 3, 'still flying');
+  assert.equal(chargeNow(3, 10 * HOUR, 8 * HOUR), 5, 'two hours of flight to go');
+  assert.equal(chargeNow(3, 10 * HOUR, 10 * HOUR), 3, 'landing');
   assert.equal(chargeNow(3, 10 * HOUR, 12 * HOUR), 3 + 2 * BATTERY.perHour);
   assert.equal(chargeNow(3, 0, 100 * HOUR), BATTERY.hours);
   assert.equal(chargeWait(4, 3), 0);

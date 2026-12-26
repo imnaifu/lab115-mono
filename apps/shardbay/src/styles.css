@@ -200,7 +200,7 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 .battery { flex: none; display: flex; align-items: center; gap: 14px; margin: 0 8px; padding: 10px 12px; border-radius: 0 0 4px 4px; background: var(--tile); } .battery .title { font-size: var(--head-s); line-height: 25px; } .battery > span { flex: 1; min-width: 0; } .battery small { display: block; margin-top: 5px; color: var(--dim); } .battery > .number { font-size: var(--head-m); line-height: 1; } .battery .gauge { display: block; width: 100%; height: 12px; margin: 0; }
 .body.parts { flex: 0 1 auto; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-content: start; gap: 8px; }
 .part { padding: 12px 6px 6px; border-radius: 4px; background: var(--tile); display: flex; flex-direction: column; align-items: center; text-align: center; } .part .title { margin-top: 6px; font-size: var(--head-s); line-height: 26px; } .part p { margin-top: 10px; display: flex; align-items: baseline; justify-content: center; gap: 4px; white-space: nowrap; } .part p .number { font-size: min(var(--head-s), 5.6cqw); line-height: 26px; } .part p i { color: var(--dim); } .part .next { color: var(--signal); } .part > small { margin-bottom: 10px; color: var(--dim); }
-.pips { display: flex; gap: 3px; } .pips i { width: 18px; height: 6px; background: #6a4a76; } .pips .on { background: var(--signal); }
+.pips { margin-top: 7px; display: flex; gap: 3px; } .pips i { width: 18px; height: 6px; background: #6a4a76; } .pips .on { background: var(--signal); }
 .buy, .most { width: 100%; min-height: 52px; margin-top: auto; padding: 4px; border-radius: 4px; text-align: center; } .most { display: grid; place-items: center; color: var(--signal); background: var(--space); } .buy { background: var(--paper); color: var(--space); } .buy b { display: block; font-size: var(--head-m); line-height: 25px; } .buy small { display: block; font-size: var(--text-s); line-height: 16px; font-weight: 700; } .buy:disabled { background: #54335f; color: var(--dim); }
 
 /* Guide, tabs and what lies over everything */
@@ -235,4 +235,9 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 .bill small { display: inline !important; margin-left: 8px; font-size: var(--text-s) !important; font-weight: 400; } .bill b.number { flex: none; font-size: var(--text-l); line-height: 20px; } .bill .sum { padding-top: 5px; border-top: 1.5px solid #2a103326; font-weight: 700; } .bill .sum b { font-size: var(--head-s); } .bill .maybe, .bill .maybe b { color: var(--danger); font-size: var(--text-s); } .bill .maybe b { font-size: var(--text-l); }
 .dest.far .line { opacity: .55; }
 .gauge { flex: 0 1 110px; height: 12px; padding: 2px; border: 1.5px solid var(--dim); border-radius: 3px; } .gauge i { display: block; height: 100%; min-width: 2px; background: #5fe0c4; border-radius: 1px; }
-.tips b { color: var(--signal); }
+
+/* Stripes drifting along a bar that is on the move: onwards as it fills, back as it runs down. */
+.flow { position: relative; overflow: hidden; }
+.flow::after { content: ''; position: absolute; inset: 0 0 0 -16px; background: repeating-linear-gradient(90deg, #fff0 0 8px, #ffffff59 8px 16px); transform: skewX(-30deg); animation: flow .9s linear infinite; }
+.flow.drains::after { animation-direction: reverse; }
+@keyframes flow { from { transform: translateX(0) skewX(-30deg); } to { transform: translateX(16px) skewX(-30deg); } }
