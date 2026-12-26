@@ -460,7 +460,9 @@ export default function usePopup(lang) {
       if (!resp?.ok) throw new Error("xlsx download did not start");
       const missing = covers.filter((cover) => !cover).length;
       setCoversMissing(missing);
-      track("export", { ...page, notes: data.length, format: "xlsx" });
+      // covers_failed: would show the image CDN refusing us, which users only
+      // see as empty cells.
+      track("export", { ...page, notes: data.length, format: "xlsx", covers_failed: missing });
       recordSuccess("export");
     } catch (error) {
       reportError("export_xlsx", error);

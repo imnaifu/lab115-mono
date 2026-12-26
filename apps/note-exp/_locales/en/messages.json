@@ -1,6 +1,6 @@
 {
   "appName": {
-    "message": "RedNote Exporter - Xiaohongshu Image & Video Downloader, Export to CSV",
+    "message": "RedNote Exporter - Xiaohongshu Image & Video Downloader, Excel & CSV Export",
     "description": "Extension name shown in the browser and the Chrome Web Store."
   },
   "appShortName": {
@@ -8,7 +8,7 @@
     "description": "Short extension name, shown where space is tight such as the side panel header."
   },
   "appDesc": {
-    "message": "Save images, Live Photos, video and text from RedNote (Xiaohongshu) posts; export feed, search, profile and collection lists to CSV",
+    "message": "Save images, Live Photos, video & text from RedNote/Xiaohongshu posts; export feed, search, profile & collection lists to Excel/CSV",
     "description": "Short description shown in the browser and the Chrome Web Store."
   }
 }
