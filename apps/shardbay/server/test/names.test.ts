@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { NAMES_EN } from '../../src/names.ts';
-import { PLANET_NAMES, SHIP_NAMES } from '../src/rules.ts';
+import { PLANET_NAMES, SHIP_NAME_LENGTH, SHIP_NAMES } from '../src/rules.ts';
 
 test('every planet and ship has an English name, and no two planets share one', () => {
   const planets = Object.values(PLANET_NAMES);
@@ -15,4 +15,8 @@ test('the title font has every character the game writes; design/source/fonts.py
   const cut = new Set(read('public/fonts/title.txt'));
   const text = [...readdirSync(new URL('../../src', import.meta.url)).map((file) => `src/${file}`).filter((file) => /\.tsx?$/.test(file)), 'server/src/rules.ts'].map(read).join('');
   assert.deepEqual([...new Set(text.match(/[㐀-鿿]/g))].filter((letter) => !cut.has(letter)), []);
+});
+
+test('a name given at the start fits the limit for names', () => {
+  for (const name of SHIP_NAMES) assert.ok([...`${name}-999`].length <= SHIP_NAME_LENGTH, name);
 });

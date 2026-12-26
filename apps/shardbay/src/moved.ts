@@ -22,5 +22,3 @@ if (leaving) {
   } catch { /* A broken link: start as anyone new does. */ }
   history.replaceState(null, '', location.pathname);
 }
-// Which summary was read is the server's to remember now.
-localStorage.removeItem(`${NEW_PREFIX}season-read`);

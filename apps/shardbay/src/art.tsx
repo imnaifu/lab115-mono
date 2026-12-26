@@ -36,15 +36,6 @@ export const PlanetArt = ({ id }: { id: string }) => <>{PLANETS[id]}</>;
 export const PlanetIcon = ({ id, size }: { id: string; size: number }) => (
   <svg viewBox="-54 -54 108 108" width={size} height={size} className="planet-icon" aria-hidden="true"><PlanetArt id={id} /></svg>
 );
-/** The burst behind the planet the pirates are at. */
-/** A skull on a red badge, 22 across around the middle: the pirates are here. */
-export const PirateBadge = () => (
-  <g>
-    <circle r="9.7" fill="#ff4d6a" stroke="#34163f" strokeWidth="2.5" />
-    <path d="M0-5.9A5.3 5.3 0 0 1 3.3 3.3V5.9H-3.3V3.3A5.3 5.3 0 0 1 0-5.9z" fill="#efe5f3" />
-    <path d="M-3.6-2H-.8V.8H-3.6z M.8-2H3.6V.8H.8z M-.7 2H.7V3.3H-.7z M-1.6 4.4H-.9V5.9H-1.6z M.9 4.4H1.6V5.9H.9z" fill="#1b0822" />
-  </g>
-);
 
 /** A shape in the good's own colour, and what is cut into it. */
 const GOODS_ART: Record<GoodId, [shape: string, cut: string]> = {
@@ -91,15 +82,6 @@ const TABS = {
 };
 export type Tab = keyof typeof TABS;
 export const TabIcon = ({ tab }: { tab: Tab }) => <svg viewBox="0 0 26 26" width="24" height="24" aria-hidden="true">{TABS[tab]}</svg>;
-
-/** The three parts a ship can improve, in the same flat shapes as the ships. */
-export const PartIcon = ({ part }: { part: 'hold' | 'engine' | 'weapon' }) => (
-  <svg className="part-icon" viewBox="0 0 64 48" width="64" height="48" aria-hidden="true">
-    {part === 'hold' && <><path d="M10 14h44v28H10z" fill="#e98a5b" /><path d="M10 14l8-8h28l8 8z" fill="#f2e05a" /><path d="M10 30h44v12H10z" fill="#b7603f" /><path d="M27 14h10v12H27z" fill="#efe5f3" /></>}
-    {part === 'engine' && <><path d="M20 16L2 24l18 8z" fill="#f2e05a" /><path d="M20 20l-9 4 9 4z" fill="#efe5f3" /><path d="M20 10h8v28h-8z" fill="#efe5f3" /><path d="M28 14h24l8 10-8 10H28z" fill="#3fb8a6" /><path d="M28 24h32l-8 10H28z" fill="#27806f" /></>}
-    {part === 'weapon' && <><path d="M8 18h30v14H8z" fill="#e0688a" /><path d="M8 25h30v7H8z" fill="#a3466a" /><path d="M38 21h16v8H38z" fill="#efe5f3" /><path d="M54 18h5v14h-5z" fill="#f2e05a" /><path d="M16 32h12v10H16z" fill="#8a6a9a" /><path d="M14 10h14v8H14z" fill="#8a6a9a" /></>}
-  </svg>
-);
 
 /** Gold, silver and bronze, each as its face, its rim and its number. */
 const MEDALS = [['#f7b733', '#a85a12', '#4a2205'], ['#cfd6e4', '#76809a', '#2a1033'], ['#dc8a52', '#8a4420', '#3d1905']];

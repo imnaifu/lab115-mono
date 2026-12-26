@@ -2,8 +2,8 @@
 //   npm run numbers      (test/numbers.test.ts fails when they are out of date)
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  EVENTS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, HOLDS, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK,
-  BATTERY, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, pirateRisk, PIRATES, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, MARKET,
+  EVENTS, REGIONS, costOf, DEPTH, CRAFTS, CRAFT_IDS, CUSTOMS, GOOD_IDS, GOODS, LEAST_HOLD, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK,
+  BATTERY, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, ROBBED, robberyChance, searchChance, TRADE_IN, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, LOAN, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, usualMake, usualNeed, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Craft, MARKET,
 } from '../src/rules.ts';
 import { BOT_FLOOR, CREW, PLANS, TRADERS } from '../src/world.ts';
 
@@ -17,9 +17,8 @@ const KINDS: Record<Kind, string> = { raw: '原料', need: '生存必需品', ar
 const percent = (share: number) => `${Math.round(share * 1000) / 10}%`;
 const round = (value: number) => Math.round(value * 100) / 100;
 const money = (value: number) => Math.round(value).toLocaleString('en-US');
-const range = ([low, high]: readonly number[], unit: string) => `${Math.round(low * 100) / 100} 到 ${Math.round(high * 100) / 100} ${unit}`;
 const names = (goods: GoodId[]) => goods.map((good) => GOODS[good].name).join('、');
-const part = (what: Part, level: number) => (level ? money(UPGRADE_COST[what][level - 1]) : '—');
+const CRAFT_NAMES: Record<Craft, string> = { freighter: '货船', smuggler: '走私船', pirate: '海盗船' };
 type Section = { title: string; head: string[]; rows: (string | number)[][]; note?: string };
 const sections: Section[] = [
   {
@@ -27,9 +26,9 @@ const sections: Section[] = [
       ['赛季', '1 周，UTC 周日 14:00（北京周日 22:00）全球同时换新星系，没卖掉的货不算'],
       ['开局资金', money(START_CASH)],
       ['飞行成本', `每次 ${flightCost(ROUTES.shortest)} 到 ${flightCost(ROUTES.longest)}，只看远近，算进货物成本，付给当地国库`],
-      ['开局飞船', `1 条，${HOLDS[0]} 格`],
+      ['开局飞船', `1 条，${LEAST_HOLD} 格，没有种类`],
       ['新人第一趟', `就在本赛季星系里，引导推荐预计至少赚 ${money(FIRST_TRIP_LEAST)} 的航线里最短的一条，航程和行情都是真的`],
-      ['没钱时的运单', `现金低于 ${RELIEF.below} 且船上没货时可接，得 ${RELIEF.pay}，不算进榜单`],
+      ['没钱时借钱', `现金低于 ${LOAN.below}、停在港口且船上没货时，每次借 ${LOAN.amount}，不收利息；每次卖货拿出 ${LOAN.share * 100}% 还债，不算进榜单`],
       ['自动卖出', '「自动出货」开关，每趟默认关闭'],
     ],
   },
@@ -78,18 +77,21 @@ const sections: Section[] = [
     title: '星系和航程', head: ['项目', '数值'], rows: [
       ['星球', `每赛季 ${PLANET_COUNT.least} 到 ${PLANET_COUNT.most} 个，从 ${Object.keys(PLANET_NAMES).length} 个里随机开放，位置固定；正中另有 1 个空间站，每赛季都在`],
       ['最长航程', `不超过 ${ROUTES.longest} 小时`],
-    ], note: '这是没升级引擎时的时间。',
+    ], note: '这是货船和开局船的时间，走私船和海盗船更快。',
   },
   {
-    title: '飞船升级', head: ['等级', '货舱', '价格', '引擎', '价格', '爆能炮', '价格'],
-    rows: HOLDS.map((hold, level) => [level, `${hold} 格`, part('hold', level), level ? `航程 −${percent(1 - ENGINE_TIME[level])}` : '标准', part('engine', level),
-      level ? `被抢时少丢 ${percent(1 - WEAPON_LOSS[level])}` : '无', part('weapon', level)]),
-    note: `只花钱，在哪个星球升级都一个价。每人只有 1 条船。升级只在本赛季有效，花掉的钱不影响利润榜。`,
+    title: '三种船', head: ['', ...CRAFT_IDS.map((craft) => CRAFT_NAMES[craft])], rows: [
+      ['飞行时间', ...CRAFT_IDS.map((craft) => percent(CRAFTS[craft].time))],
+      ...UPGRADE_COST.map((cost, i) => [`${i + 1} 级货舱，${money(cost)}`, ...CRAFT_IDS.map((craft) => `${CRAFTS[craft].holds[i + 1]} 格`)]),
+      ['税和手续费', '照交', '全免', '照交'],
+      ['碰到一艘海盗船时被抢的概率', ...CRAFT_IDS.map((craft) => (CRAFTS[craft].robbed ? `平均约 ${percent(CRAFTS[craft].robbed)}` : '不会'))],
+    ],
+    note: `开局的船没有种类，${LEAST_HOLD} 格，其他和货船一样；第一次升级时选。想换方向先退回普通船，退花费的 ${percent(TRADE_IN)}，再重新选。升级只在本赛季有效，花掉的钱不影响利润榜。`,
   },
   {
-    title: '每次飞行的成本', head: ['航程（没升引擎时）', '飞行成本'],
+    title: '每次飞行的成本', head: ['航程', '飞行成本'],
     rows: [0.5, 1, 2, 3, ROUTES.longest].map((way) => [`${way} 小时`, `${flightCost(way)}`]),
-    note: `每次 ${FLIGHT.base}，再加每小时 ${FLIGHT.perHour}。只看远近，货舱、引擎、爆能炮都不影响。电量充满能飞 ${BATTERY.hours} 小时，停港 1 小时充回 ${BATTERY.perHour} 小时。`,
+    note: `每次 ${FLIGHT.base}，再加每小时 ${FLIGHT.perHour}。只看远近，和船的种类、大小没关系。电量也按航程算，船快不省电。电量充满能飞 ${BATTERY.hours} 小时，停港 1 小时充回 ${BATTERY.perHour} 小时。`,
   },
   {
     title: '星球国库', head: ['项目', '数值', '说明'], rows: [
@@ -101,26 +103,19 @@ const sections: Section[] = [
     ],
   },
   {
-    title: '路上遭遇：一趟最多一件', head: ['遭遇', '概率', '结果'], rows: [
-      ['海盗', `每条航线固定，见下表；海盗所在的星球治安少 40 分，进出都多 ${percent(TROUBLE.near)}`, `自动结算：抢走 ${percent(TROUBLE.robbed)} 的货，有爆能炮丢得更少`],
-    ], note: '和飞多久、引擎、爆能炮都没关系；爆能炮只减少被抢走的货。',
+    title: '抢劫和海关', head: ['遭遇', '概率', '结果'], rows: [
+      ['海盗船', '同一条航线上每碰到一艘算一次，见下表；一趟最多被抢一次', `被抢走 ${percent(ROBBED)} 的货，直到海盗船装满；先拿每格最贵的`],
+      ['海关', `只查走私船，到港时查一次：${percent(CUSTOMS.least)} 到 ${percent(CUSTOMS.most)}，治安越高越严`, `没收 ${percent(CUSTOMS.share)} 的货`],
+    ], note: '按箱数四舍五入，每种货至少留 1 箱。',
   },
   {
-    title: '每两颗星球之间被抢劫的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],
-    rows: LANE_ENDS.map((from) => [laneName(from), ...LANE_ENDS.map((to) => (from === to ? '—' : percent(pirateRisk(from, to, null))))]),
-    note: '两头的危险度相加，来回一样；海盗在其中一头时，再加 4%。列名是星球名的后两个字。',
+    title: '货船碰到一艘海盗船时，被抢的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],
+    rows: LANE_ENDS.map((from) => [laneName(from), ...LANE_ENDS.map((to) => (from === to ? '—' : percent(robberyChance(from, to, 'freighter'))))]),
+    note: `按两头的治安算，来回一样。走私船是它的 ${percent(CRAFTS.smuggler.robbed / CRAFTS.freighter.robbed)}。列名是星球名的后两个字。`,
   },
   {
-    title: '被抢时丢多少货', head: ['爆能炮', '被抢走'],
-    rows: WEAPON_LOSS.map((_, level) => [level ? `${level} 级` : '没有爆能炮', percent(robbedShare(level))]),
-    note: '按箱数四舍五入，每种货至少留 1 箱。',
-  },
-  {
-    title: '海盗的买卖', head: ['项目', '数值'], rows: [
-      ['流窜', `全星系一伙，每个星球待 ${range(PIRATES.stays, '小时')}，再随机去下一个`],
-      ['销赃', '抢到的货一分钟内卖给它所在的星球，不交税'],
-      ['买补给', `卖的钱平均买${PIRATES.buys.map((good) => GOODS[good].name).join('、')}`],
-    ],
+    title: '走私船到港被查的概率', head: ['星球', '概率'],
+    rows: LANE_ENDS.map((id) => [laneName(id), percent(searchChance(id, 'smuggler'))]),
   },
   {
     title: '碎星湾情报', head: ['项目', '数值'], rows: [

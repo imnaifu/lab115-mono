@@ -1,20 +1,20 @@
 // The game's screens, after the cut-paper chart design: a dark sky or list on top, one light sheet below
 // with the one thing to press.
-import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import type { Board, ShipView, State } from '../server/src/api-types.ts';
+import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
+import type { Board, Haul, Note, ShipView, State } from '../server/src/api-types.ts';
 import {
-  isEvent, BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, HOLDS, LEVELS, maxQty, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, safetyOf, STATION_NAME_LENGTH, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed,
-  type GoodId, type Item, type Part, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, isStation, sizeName, wealthName, knownFor, usedFor,
+  BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, CUSTOMS, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, repaymentOf, ROBBED, robberyChance, searchChance, slotsIn, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, taxOf, usualMake, usualNeed,
+  type GoodId, type Item, type Craft, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, feeFor, isStation, sizeName, wealthName, knownFor, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
-import { Arrow, EventIcon, GoodIcon, HoldGrid, Medal, Pencil, PirateBadge, PlanetArt, PlanetIcon, type Tab, PartIcon } from './art.tsx';
+import { Arrow, EventIcon, GoodIcon, HoldGrid, Medal, Pencil, PlanetArt, PlanetIcon, type Tab } from './art.tsx';
 import { openBox } from './box.ts';
 import { Handbook } from './handbook.tsx';
-import { count, goodName, load, nameOf, say, setLang, shipName } from './lang.ts';
-import { randomLook, ShipArt, ShipFace } from './ship.tsx';
+import { goodName, load, nameOf, say, setLang, shipName } from './lang.ts';
+import { EmblemIcon, randomLook, ShipArt, ShipFace } from './ship.tsx';
 import { play, setChannel, useChannel } from './sound.ts';
 import { StarMap } from './StarMap.tsx';
-import { amount, clock, duration, KIND_TEXT, money, eventTag, newsEffect, newsTime, newsTitle, noteText, rushShort, rushTerms, rushTitle, signed, tone } from './text.ts';
+import { amount, clock, CRAFT_TEXT, duration, KIND_TEXT, money, eventTag, newsEffect, newsTime, newsTitle, noteText, rushShort, rushTerms, rushTitle, signed, tone } from './text.ts';
 import { TrendChart, useHistory, type Point } from './trend.tsx';
 
 const HOUR = 3_600_000;
@@ -131,8 +131,9 @@ const depthIn = (state: State, planet: PlanetId) => depthAt(state.season.depth, 
 export const wantedAt = <T extends { good: GoodId }>(state: State, planet: PlanetId, items: T[]) => items.filter(({ good }) => goodsAt(state.season, planet).includes(good));
 const openRushes = (state: State, at: number) => state.rushes.filter((rush) => rush.endAt > at);
 /** These goods sold at a planet's prices now; to its rush orders first, if `rushes` are given. */
+const craftOf = (state: State) => state.ships[0].craft;
 const saleAt = (state: State, planet: PlanetId, items: Item[], rushes: Rush[] = []) =>
-  sellAll(wantedAt(state, planet, items), (good) => state.prices[planet][good], depthIn(state, planet), state.funds[planet], rushes.filter((rush) => rush.planet === planet), feeAt(planet));
+  sellAll(wantedAt(state, planet, items), (good) => state.prices[planet][good], depthIn(state, planet), state.funds[planet], rushes.filter((rush) => rush.planet === planet), feeFor(planet, craftOf(state)));
 const gainAt = (state: State, planet: PlanetId, items: Item[], rushes?: Rush[]) => saleAt(state, planet, items, rushes).revenue - costOfAll(wantedAt(state, planet, items));
 /** What a good costs right now, averaged over the planets that trade it: what cheap and dear are measured against. */
 const averageOf = (state: State, good: GoodId) => {
@@ -143,12 +144,26 @@ const averageOf = (state: State, good: GoodId) => {
 const Foot = ({ lines }: { lines: string[] }) => <ul className="foot">{lines.map((line) => <li key={line}>{line}</li>)}</ul>;
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 /** What is on or announced, the first to start first. */
-const eventsOf = (state: State, now: number) => state.news.filter(isEvent).filter((item) => item.endAt > now).sort((one, other) => one.startAt - other.startAt);
+const eventsOf = (state: State, now: number) => state.news.filter((item) => item.endAt > now).sort((one, other) => one.startAt - other.startAt);
 /** "7.5 折" when a planet's purse is so low that it pays less than the price. */
 const discount = (state: State, planet: PlanetId) => {
   const pays = paysAt(state.funds[planet]);
   return pays < 0.995 ? say(`国库紧张，收购价打 ${(pays * 10).toFixed(1)} 折`, `Low treasury: pays ${percent(pays)} of the price`) : '';
 };
+
+const worthAt = (state: State, planet: PlanetId, goods: Haul) => goods.reduce((sum, { good, qty }) => sum + state.prices[planet][good] * qty, 0);
+type Happening = { craft: Craft; text: string; value?: number };
+/** What happened on the way, or came of it, each under the emblem of whoever did it. */
+const Log = ({ events }: { events: Happening[] }) => (
+  <ul className="log">{events.map(({ craft, text, value }, i) => <li key={i}><EmblemIcon craft={craft} size={26} /><b>{text}</b>{value !== undefined && <b className="number">{signed(value)}</b>}</li>)}</ul>
+);
+type Taken = Extract<Note, { goods: Haul }>;
+const isTaken = (note: Note): note is Taken => 'goods' in note;
+/** Robberies and searches with what the goods are worth at a planet now. */
+const takenEvents = (state: State, planet: PlanetId, notes: Note[]): Happening[] => notes.filter(isTaken).map((note) => {
+  const worth = worthAt(state, planet, note.goods);
+  return { craft: note.kind === 'raided' ? 'freighter' : note.kind === 'seized' ? 'smuggler' : 'pirate', text: noteText(note), value: note.kind === 'raided' ? worth : -worth };
+});
 
 /** One line at a time out of several; it rolls on to the next by itself, or under a thumb. */
 function Rolling({ kind, label, every, children }: { kind: string; label: string; every: number; children: ReactNode[] }) {
@@ -172,9 +187,12 @@ function Rolling({ kind, label, every, children }: { kind: string; label: string
 function Rushes({ state, now, onPlanet }: { state: State; now: number; onPlanet: (id: PlanetId) => void }) {
   const rushes = openRushes(state, now);
   if (!rushes.length) return null;
+  const [ship] = state.ships;
+  // How long it is from here, while that can still be acted on.
+  const flightTo = (to: PlanetId) => (ship.flight || to === ship.planet ? '' : say('，飞去 ', ', a flight of ') + duration(flightHours(planetOf(state.season, ship.planet), planetOf(state.season, to), ship.craft) * HOUR));
   return (
     <Rolling kind="rushes" label={say('悬赏，先到先得', 'Bounties, first come, first served')} every={3500}>
-      {rushes.map((rush, i) => { const [what, terms] = rushShort(rush, state.season, now); return <button key={rush.id} onClick={() => onPlanet(rush.planet)}><em className="flash">{say('悬赏', 'Bounty')}{rushes.length > 1 && ` ${i + 1}/${rushes.length}`}</em><b>{what}</b><small>{terms}</small></button>; })}
+      {rushes.map((rush, i) => { const [what, terms] = rushShort(rush, state.season, now); return <button key={rush.id} onClick={() => onPlanet(rush.planet)}><em className="flash">{say('悬赏', 'Bounty')}{rushes.length > 1 && ` ${i + 1}/${rushes.length}`}</em><span><b>{what}</b><small>{terms}{flightTo(rush.planet)}</small></span><b className="number">{money(rush.price)}</b></button>; })}
     </Rolling>
   );
 }
@@ -182,14 +200,14 @@ function Rushes({ state, now, onPlanet }: { state: State; now: number; onPlanet:
 const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipView, now: number) => string[]> = {
   map: () => [
     say('远处的差价通常更大，寂寞也是', 'Fly farther: wider gaps, more solitude'),
-    say('海盗在哪，哪里的治安就少 40 分', 'Where the pirates are, safety drops by 40'),
+    say('骷髅画在哪条航线，海盗船就在哪条飞', 'A skull on a lane: pirate ships are flying it'),
     say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
     say('备战会预告，风暴可不会打招呼', 'War prep is announced. Storms are not that polite'),
     say('哪里备战，哪里就缺武器，生意人都懂', 'War prep means they need arms. Just saying'),
     say('船在飞，你可以去睡觉，它不会想你', "Go to sleep. Your ship flies itself"),
     say('帝国要塞有驻军，附近最太平', 'The Imperial fleet keeps its own space safe'),
     say('飞船坟场最乱，坏人也爱捡破烂', 'The ship graveyard is the roughest corner'),
-    say('海盗不预告行程，毕竟没有客服', "Pirates post no schedules. Ask them why"),
+    say('海盗船也是人开的，抢你的可能就是榜上那位', 'Pirates are players too, maybe that one on the ranks'),
     say('空间站什么都收，就是不收感情', 'The station buys everything except excuses'),
   ],
   market: () => [
@@ -212,8 +230,8 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('按赛季利润排名，卖出去才算数', 'Ranked by profit: only sold cargo counts'),
     say('升级花的钱不影响排名，放心花', "Upgrades don't lower your rank. Go on"),
     say('赛季结束还没卖的货，只剩纪念意义', 'Cargo unsold at the season end is a souvenir'),
-    say('冠军能给下赛季的空间站命名', 'The champion names the next station'),
-    say('前三名下赛季的船自带特效，走哪都闪', 'The top three glow all next season'),
+    say('下赛季的空间站会用冠军的船名', "Next season's station takes the champion's ship name"),
+    say('前三名下赛季带着金银铜背景飞', 'The top three get gold, silver and bronze next'),
     say('第一名也是从 $500 开始的', 'First place started with $500 too'),
     say('每个赛季都从头来，输赢都不过夜', 'Every season starts over, for everyone'),
     say('盯着榜单看，名次不会自己涨', "Staring at the ranks doesn't move them"),
@@ -221,12 +239,13 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
   ],
   me: (state, ship, now) => [
     say('飞得越远，飞行成本越高，不过差价通常也越大', 'Farther costs a bit more, but often pays more'),
-    say('飞行成本只看远近，大船小船一个价', 'Flight cost: distance only, any ship'),
-    say('爆能炮劝不退海盗，但能让他们少拿点', "Blasters don't stop pirates, they save cargo"),
+    say('飞行成本和电量只看远近，什么船都一样', 'Flight cost and battery: distance only'),
+    say('走私船不交税，海关对此很有意见', 'Smugglers pay no tax. Customs has opinions'),
+    say('想换方向，先退回普通船，再重新选', 'To change kinds, reset the ship and choose again'),
     say('升级花的钱不影响利润榜', "Upgrades don't lower your profit rank"),
     say('飞船也要充电，别问为什么不用太阳能', 'Ships need charging too. Do not ask why'),
     say(`充满电能飞 ${BATTERY.hours} 小时，停港自动充`, `A full battery flies ${BATTERY.hours} hours. Port recharges it`),
-    say('引擎快了，你等的时间就少了', 'A faster engine means less waiting'),
+    say('海盗船可以空着出门，满载回来', 'Pirates may leave empty and come back full'),
     say('换外形不会飞得更快，但心情会', "A new look isn't faster. It only feels so"),
     say('给船起个好名字，上榜时才好看', 'Name your ship well: the ranks will show it'),
     say(`${duration(state.season.endsAt - now)}后新赛季，钱、船和货重新开始`, `New season in ${duration(state.season.endsAt - now)}: all starts over`),
@@ -256,11 +275,10 @@ export function Tips({ tab, state, ship, now }: { tab: keyof typeof TIPS; state:
   );
 }
 
-/** How much news there is, in the corner of the star map; a tap opens all of it, what is on first, then what is to come, the pirates last. */
+/** How much news there is, in the corner of the star map; a tap opens all of it, what is on first, then what is to come. */
 function Headlines({ state, now, onPlanet }: { state: State; now: number; onPlanet: (id: PlanetId) => void }) {
   const box = useRef<HTMLDialogElement>(null);
   const events = eventsOf(state, now);
-  const all = [...events, ...state.news.filter((item) => !isEvent(item))];
   return (
     <>
       <button className="headlines" onClick={() => openBox(box.current)}>{say('情报', 'Intel')}{events.length > 0 && <em className="number">{events.length}</em>}</button>
@@ -268,9 +286,9 @@ function Headlines({ state, now, onPlanet }: { state: State; now: number; onPlan
       <dialog tabIndex={-1} ref={box} className="settings news" aria-label={say('情报', 'Intel')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
         <div>
           <h2>{say('碎星湾情报', 'Shardbay intel')}</h2>
-          <ul>{all.map((item) => (
+          <ul>{events.map((item) => (
             <li key={`${item.planet} ${item.kind}`}><button onClick={() => { box.current?.close(); onPlanet(item.planet); }}>
-              {isEvent(item) ? <EventIcon kind={item.kind} on={item.startAt <= now} size={32} /> : <PlanetIcon id={item.planet} size={32} />}
+              <EventIcon kind={item.kind} on={item.startAt <= now} size={32} />
               <span><b>{newsTitle(item, state.season)}</b><small>{newsEffect(item)}{say('，', ', ')}{newsTime(item, now)}</small></span>
             </button></li>
           ))}</ul>
@@ -301,41 +319,50 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
   }, [robbed]);
 
   let sheet: ReactNode;
-  if (flight && cargo) {
+  if (flight) {
     const left = Math.max(0, flight.arriveAt - now);
-    const value = cargo.pay ?? gainAt(state, flight.to, cargo.items);
+    const done = Math.min(100, ((now - flight.departAt) / (flight.arriveAt - flight.departAt)) * 100);
+    const items = cargo?.items ?? [];
+    const value = gainAt(state, flight.to, items);
+    const prowling = items.every(({ cost }) => !cost);
+    const events = takenEvents(state, flight.to, ship.notes);
+    const raids = events.length;
     sheet = (
       <>
         <div className="flying" style={{ '--letters': signed(value).length } as CSSProperties}>
-          <span>{cargo.pay !== null ? say('送到得', 'Pays') : say('按现价能赚', 'At prices now')}</span><span>{say(`到${here}还有`, `${here} in`)}</span>
-          <Gain value={value} /><b className="number">{left ? duration(left) : say('进港中', 'Docking')}</b>
+          <span>{!prowling ? say('按现价能赚', 'At prices now') : items.length ? say('空船巡航中，已经抢到', 'On the prowl, taken so far') : say('空船巡航中，还没抢到', 'On the prowl, nothing yet')}</span><span>{say(`到${here}还有`, `${here} in`)}</span>
+          <b className={`number gain ${items.length ? tone(value) : ''}`}>{items.length ? signed(value) : '$0'}</b><b className="number">{left ? duration(left) : say('进港中', 'Docking')}</b>
         </div>
-        <div className="bar" role="progressbar" aria-label={say('航程', 'Trip')} aria-valuenow={Math.round(((now - flight.departAt) / (flight.arriveAt - flight.departAt)) * 100)}><i className="flow" style={{ width: `${Math.min(100, ((now - flight.departAt) / (flight.arriveAt - flight.departAt)) * 100)}%` }} /></div>
-        <p className="soft">{say(`${load(cargo.items)}，${clock(flight.arriveAt)} 到`, `${load(cargo.items)}. Lands ${clock(flight.arriveAt)}`)}</p>
-        {ship.notes.map((note, i) => <p key={i}><b>{noteText(note)}</b></p>)}
-        {cargo.pay === null && (
-          <div>
-            <button className="switch" role="switch" aria-checked={ship.autoSell === 'now'} disabled={busy} onClick={() => void run('auto', { ship: ship.id, mode: ship.autoSell === 'now' ? 'ask' : 'now' })}>{say('自动出货', 'Sell on arrival')}<i /></button>
-            <p className="soft">{ship.autoSell === 'now' ? say('一到港就全卖掉，亏了也卖', 'Sells everything on landing, even at a loss') : say('到港后货留着，等你回来卖', 'The cargo waits until you are back')}</p>
-          </div>
-        )}
+        <div className="bar" role="progressbar" aria-label={say('航程', 'Trip')} aria-valuenow={Math.round(done)}><i className="flow" style={{ width: `${done}%` }} /></div>
+        {/* A pirate ship can rob one after another: a long list would push the map away. */}
+        {raids > (window.innerHeight > 700 ? 2 : 1) ? <Log events={[{ craft: 'freighter', text: say(`一共抢到 ${raids} 艘船`, `Robbed ${raids} ships`), value: events.reduce((sum, event) => sum + event.value!, 0) }]} /> : raids > 0 && <Log events={events} />}
+        <p className="soft">{items.length ? say(`${load(items)}，${clock(flight.arriveAt)} 到`, `${load(items)}. Lands ${clock(flight.arriveAt)}`) : say(`${clock(flight.arriveAt)} 到。路上遇到谁就抢谁`, `Lands ${clock(flight.arriveAt)}. Robs whoever comes along`)}</p>
+        <div className="then">
+          <b>{say('到港后', 'On landing')}</b>
+          <Choice options={[['ask', say('我自己卖', 'I sell')], ['now', say('自动卖', 'Sell for me')]] as const} chosen={ship.autoSell} label={say('到港后', 'On landing')} disabled={busy} onPick={(mode) => { if (mode !== ship.autoSell) void run('auto', { ship: ship.id, mode }); }} />
+          <p className="soft">{ship.autoSell === 'now' ? say('一到港就全卖掉，亏了也卖', 'Sells everything on landing, even at a loss') : say('到港后货留着，等你回来卖', 'The cargo waits until you are back')}</p>
+        </div>
       </>
     );
-  } else if (cargo && cargo.pay === null && !wantedAt(state, ship.planet, cargo.items).length) {
+  } else if (cargo && !wantedAt(state, ship.planet, cargo.items).length) {
     sheet = <><div><h2>{say(`停在${here}`, `Docked at ${here}`)}</h2><p>{say(`船上还有${load(cargo.items)}，这里不收。加点货，再运去收的星球`, `${load(cargo.items)} aboard, which nobody buys here. Add cargo and fly to a planet that does`)}</p></div><button className="main" onClick={() => onPlanet(null)}>{say('看市场', 'Open the market')}</button></>;
   } else if (cargo) {
     sheet = <><div><h2>{say(`到${here}了`, `Landed on ${here}`)}</h2><p>{say(`${load(cargo.items)}等你卸，看看赚了没有`, `${load(cargo.items)} to unload. See how you did`)}</p></div><button className="main" onClick={onReveal}>{say('卸货', 'Unload')}</button></>;
   } else {
     const sale = ship.lastSale;
+    const broke = state.me.canBorrow;
     sheet = (
       <>
         <div>
           <h2>{say(`停在${here}`, `Docked at ${here}`)}</h2>
-          <p>{sale ? <>{sale.auto ? say('自动卖出', 'Auto-sold') : say('上一趟卖出', 'Last sale:')} {load(sale.items)}{say('，', ', ')}<b className={tone(sale.profit)}>{signed(sale.profit)}</b></> : say(`货舱空着，${HOLDS[ship.hold]} 格都能装`, `Hold is empty, ${HOLDS[ship.hold]} slots free`)}</p>
-          {sale?.auto && sale.notes.map((note, i) => <p key={i} className="soft">{noteText(note)}</p>)}
+          <p><b>{broke ? say(`只剩 ${money(state.me.cash)}，不够进货`, `Only ${money(state.me.cash)} left, not enough for cargo`) : sale ? say('上一趟的结果', 'Your last trip') : say(`货舱空着，${slotsIn(ship)} 格都能装`, `Hold is empty, ${slotsIn(ship)} slots free`)}</b></p>
         </div>
-        <button className="main" onClick={() => onPlanet(null)}>{say('看市场', 'Open the market')}</button>
-        {state.me.canTakeRelief && <button className="quiet" disabled={busy} onClick={() => void run('relief')}>{say(`没本钱了：帮话痨机器人送趟水，得 ${money(RELIEF.pay)}`, `Broke? Deliver water for a chatty robot, get ${money(RELIEF.pay)}`)}</button>}
+        {sale && <Log events={[...(sale.auto ? takenEvents(state, ship.planet, sale.notes).slice(-2) : []), { craft: 'freighter', text: say(`${sale.auto ? '自动卖出' : '卖出'} ${load(sale.items)}`, `${sale.auto ? 'Auto-sold' : 'Sold'} ${load(sale.items)}`), value: sale.profit }]} />}
+        {sale?.auto && sale.notes.filter((note) => !isTaken(note)).map((note, i) => <p key={i} className="soft">{noteText(note)}</p>)}
+        {broke ? <>
+          <div className="pair"><button className="main second" onClick={() => onPlanet(null)}>{say('看市场', 'Market')}</button><button className="main" disabled={busy} onClick={() => void run('loan')}>{say(`借 ${money(LOAN.amount)}`, `Borrow ${money(LOAN.amount)}`)}</button></div>
+          <p className="soft center">{say('不收利息，以后每次卖货自动还一点', 'No interest: part of each sale repays it')}</p>
+        </> : <button className="main" onClick={() => onPlanet(null)}>{say('看市场', 'Open the market')}</button>}
       </>
     );
   }
@@ -350,7 +377,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
       <div className="map">
         <StarMap {...{ state, now }} onPlanet={onPlanet} />
       </div>
-      <p className="lanes">{state.pirates && <span className="raiders"><svg viewBox="-11 -11 22 22" aria-hidden="true"><PirateBadge /></svg>{say('海盗', 'Pirates')}</span>}<span className="busyness">{say('船少', 'Few ships')}<i /><i /><i />{say('船多', 'Many')}</span></p>
+      <p className="lanes"><span><EmblemIcon craft="pirate" size={18} />{say('航线上的海盗船', 'Pirates on a lane')}</span><span className="busyness">{say('船少', 'Few ships')}<i /><i /><i />{say('船多', 'Many')}</span></p>
       <section className="sheet">{sheet}</section>
     </>
   );
@@ -399,7 +426,7 @@ const toSpend = (state: State, ship: ShipView) => {
   return Math.max(0, state.me.cash - flightCost(Math.max(...state.season.planets.map((planet) => travelHours(from, planet)))));
 };
 function fit(state: State, ship: ShipView, order: Order): Item[] {
-  let room = HOLDS[ship.hold] - slotsOf(ship.cargo?.items ?? []);
+  let room = slotsIn(ship) - slotsOf(ship.cargo?.items ?? []);
   let cash = toSpend(state, ship);
   return order.filter(({ good }) => goodsAt(state.season, ship.planet).includes(good)).flatMap(({ good, qty }) => {
     const price = state.prices[ship.planet][good];
@@ -422,7 +449,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
 }) {
   const planet = look ?? ship.planet;
   const docked = !ship.flight && planet === ship.planet;
-  const canBuy = docked && (ship.cargo?.pay ?? null) === null;
+  const canBuy = docked;
   // The station leads the row: it trades everything and is there every season.
   const planets = [...state.season.planets].sort((a, b) => Number(isStation(b.id)) - Number(isStation(a.id)));
   const depth = depthIn(state, planet);
@@ -468,7 +495,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
     show(next.id);
     if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches) page.current?.animate([{ transform: `translateX(${across < 0 ? 40 : -40}px)`, opacity: 0.4 }, { transform: 'none', opacity: 1 }], { duration: 180, easing: 'ease-out' });
   };
-  const pirates = state.pirates?.planet === planet ? state.pirates : null;
+  const pirates = state.pirates[planet];
   const low = discount(state, planet);
   const rushes = openRushes(state, now);
   const events = eventsOf(state, now).filter((event) => event.planet === planet);
@@ -476,7 +503,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
   const aboard = ship.cargo?.items ?? [];
   const buying = canBuy ? fit(state, ship, order) : [];
   const used = slotsOf(aboard) + slotsOf(buying);
-  const slots = HOLDS[ship.hold];
+  const slots = slotsIn(ship);
   const cash = toSpend(state, ship) - costOfAll(buying);
   const change = (good: GoodId, qty: number) => {
     const next = buying.map(({ good: each, qty: had }) => ({ good: each, qty: each === good ? qty : had })).filter((each) => each.qty > 0);
@@ -486,7 +513,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
   const params: [string, ReactNode][] = [
     [say('体量', 'Size'), `× ${size.toFixed(2)}`],
     [say('繁荣度', 'Wealth'), wealth === undefined ? '—' : `${Math.round(wealth * 100)} ${WEALTH_TEXT[wealthName(wealth)]()}`],
-    [say('治安', 'Safety'), <span className={pirates ? 'danger' : undefined}>{pirates ? say(`${safetyOf(planet, pirates)}，平时 ${safetyOf(planet, null)}`, `${safetyOf(planet, pirates)}, not ${safetyOf(planet, null)}`) : `${safetyOf(planet, null)} / 100`}</span>],
+    [say('治安', 'Safety'), `${safetyOf(planet)} / 100`],
     [say('国库', 'Treasury'), money(state.funds[planet] * purseOf(depth))],
     [say('平时国库', 'Usually'), money(purseOf(depth))],
     [say('收购价', 'Pays'), percent(paysAt(state.funds[planet]))],
@@ -507,7 +534,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
           <svg viewBox="-54 -54 108 108" className="big-planet" aria-hidden="true"><PlanetArt id={planet} /></svg>
           <Corner cash={state.me.cash} />
           <h1>{nameOf(name)}</h1>
-          <p><span>{isStation(planet) ? namedBy ? say(`空间站，由上赛季冠军${namedBy}命名`, `The station, named by champion ${shipName(namedBy)}`) : say('什么都能买卖，价格居中，海盗不来', 'Trades everything at middling prices; no pirates') : sizeName(size) === 'big' ? say('大星球，价格稳', 'Big planet, steady prices') : sizeName(size) === 'small' ? say('小星球，价格一碰就动', 'Small planet, prices move easily') : say('中等星球', 'Medium planet')}</span>{pirates && <em className="pirate">{say('海盗在附近', 'Pirates nearby')}</em>}</p>
+          <p><span>{isStation(planet) ? namedBy ? say(`空间站，用的是上赛季冠军的船名`, `The station, named after champion ${shipName(namedBy)}`) : say('什么都能买卖，价格居中', 'Trades everything at middling prices') : sizeName(size) === 'big' ? say('大星球，价格稳', 'Big planet, steady prices') : sizeName(size) === 'small' ? say('小星球，价格一碰就动', 'Small planet, prices move easily') : say('中等星球', 'Medium planet')}</span>{pirates > 0 && <em className="pirate">{say(`${pirates} 艘海盗船在附近`, `${pirates} pirate ${pirates === 1 ? 'ship' : 'ships'} nearby`)}</em>}</p>
           <dl>
             {known.makes.length > 0 && <><dt>{say('产出', 'Makes')}</dt><dd>{list(known.makes)}</dd></>}
             {known.lacks.length > 0 && <><dt>{say('需求', 'Needs')}</dt><dd>{list(known.lacks)}</dd></>}
@@ -515,7 +542,6 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
           </dl>
           <button className="unfold" aria-expanded={unfolded} aria-label={say(`${name}的参数`, `Figures for ${nameOf(name)}`)} onClick={() => setUnfolded(!unfolded)} />
         </header>
-        {isStation(planet) && state.me.mayNameStation && <StationName run={run} />}
         {unfolded && (
           <dl className="params">
             {params.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
@@ -533,9 +559,8 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
             <span><b>{say(`悬赏：${rushTitle(rush)}`, `Bounty: ${rushTitle(rush)}`)}</b><small>{rushTerms(rush, now)}{say('，先到先得', '. First come, first served')}</small></span>
           </button>
         ))}
-        {!canBuy && !ship.flight && <p className="notice"><b>{docked ? say('先把机器人的货交了', "Hand over the robot's delivery first") : say(`船停在${planetOf(state.season, ship.planet).name}，这里只能看价`, `Prices only: your ship is at ${nameOf(planetOf(state.season, ship.planet).name)}`)}</b>{!docked && <button className="quiet" onClick={() => { setOpen(null); onLook(ship.planet); }}>{say('回去', 'Go there')}</button>}</p>}
+        {!canBuy && !ship.flight && <p className="notice"><b>{say(`船停在${planetOf(state.season, ship.planet).name}，这里只能看价`, `Prices only: your ship is at ${nameOf(planetOf(state.season, ship.planet).name)}`)}</b><button className="quiet" onClick={() => { setOpen(null); onLook(ship.planet); }}>{say('回去', 'Go there')}</button></p>}
         {low && <p className="notice"><b>{low}</b></p>}
-        {pirates && <p className="notice">{say(`海盗来了 ${duration(now - pirates.since)}`, `Pirates here for ${duration(now - pirates.since)}`)}{pirates.sold > 0 ? say(`，已卖掉 ${pirates.sold} 箱赃货`, `, ${count(pirates.sold)} of loot sold`) : ''}</p>}
         {ship.lastSale && docked && !order.length && <p className="notice">{say('上一趟卖出', 'Last sale:')} {load(ship.lastSale.items)}{say('，', ', ')}<b className={tone(ship.lastSale.profit)}>{signed(ship.lastSale.profit)}</b></p>}
         <div className="goods">
           {listed.map((good, i) => {
@@ -586,7 +611,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
           <HoldGrid size={slots} items={[...aboard, ...buying]} />
           <div className="total">
             <dl><dt>{say('成本', 'Cost')}</dt><dd className="number">{money(costOfAll(buying))}</dd><dt>{say('货舱', 'Hold')}</dt><dd className="number">{used}<small>/{slots}</small></dd></dl>
-            <button className="main" disabled={!used} onClick={onGo}>{used ? say('选目的地', 'Destination') : say('先买点货', 'Buy cargo first')}</button>
+            <button className="main" disabled={!used && ship.craft !== 'pirate'} onClick={onGo}>{used ? say('选目的地', 'Destination') : ship.craft === 'pirate' ? say('空船出巡', 'Prowl empty') : say('先买点货', 'Buy cargo first')}</button>
           </div>
         </section>
       )}
@@ -594,9 +619,10 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
   );
 }
 
-type Option = { planet: Planet; hours: number; arriveAt: number; gain: number; /** With the average loss on the way taken off. */ likely: number; /** Goods it doesn't buy, which stay aboard. */ kept: GoodId[]; robbery: number; /** What rush orders would add, if nobody gets there first. */ bonus: number; /** What each good sells for before tax. */ sales: { item: Item; gross: number }[]; /** Every tax on it, by name and rate. */ taxes: { name: string; rate: number; due: number }[]; /** Hours in port until the battery lasts that far. */ wait: number; /** What the flight costs. */ flying: number; /** What pirates would cost, if they come. */ loot: number };
+type Option = { planet: Planet; hours: number; arriveAt: number; gain: number; /** With the average loss on the way taken off. */ likely: number; /** Goods it doesn't buy, which stay aboard. */ kept: GoodId[]; robbery: number; /** What rush orders would add, if nobody gets there first. */ bonus: number; /** What each good sells for before tax. */ sales: { item: Item; gross: number }[]; /** Every tax on it, by name and rate. */ taxes: { name: string; rate: number; due: number }[]; /** Hours in port until the battery lasts that far. */ wait: number; /** What the flight costs. */ flying: number; /** What a robbery would cost. */ loot: number; /** Pirate ships on this lane right now, or for a pirate the ships it could rob. */ met: number; /** The chance that customs searches a smuggler there, and what that would cost. */ search: number; fine: number };
 /** A sale's tax taken apart: each kind of good's own, the one on every sale, and the station's fee. Whole credits that add up to what is paid. */
 function taxesOn(sales: { item: Item; tax: number }[], planet: PlanetId): Option['taxes'] {
+  if (sales.every(({ tax }) => !tax)) return []; // a smuggler's
   const parts = new Map<string, { name: string; rate: number; due: number }>();
   const add = (name: string, rate: number, due: number) => { const part = parts.get(name) ?? { name, rate, due: 0 }; part.due += due; parts.set(name, part); };
   for (const { item: { good }, tax } of sales) {
@@ -636,164 +662,219 @@ export function planTrip(state: State, ship: ShipView, order: Order, now: number
   const others = state.season.planets.filter((planet) => planet.id !== ship.planet);
   const takers = items.length ? others.filter((planet) => wantedAt(state, planet.id, items).length) : others;
   const options = takers.map((planet): Option => {
-    const hours = flightHours(from, planet, ship.engine);
+    const hours = flightHours(from, planet, ship.craft);
+    const onLane = state.traffic.filter((each) => each.arriveAt > now && ((each.from === from.id && each.to === planet.id) || (each.from === planet.id && each.to === from.id)));
+    const met = onLane.filter((each) => (each.craft === 'pirate') !== (ship.craft === 'pirate')).length;
     const { revenue } = saleAt(state, planet.id, items);
-    const robbery = pirateRisk(from.id, planet.id, state.pirates);
+    // By the pirate ships on the lane now; more may set out later.
+    const robbery = ship.craft === 'pirate' ? 0 : 1 - (1 - robberyChance(from.id, planet.id, ship.craft)) ** met;
+    const search = searchChance(planet.id, ship.craft);
     const flying = flightBill(travelHours(from, planet), state.me.cash, buying.length > 0);
     const wanted = wantedAt(state, planet.id, items);
     const cost = costOfAll(wanted) + flying;
     const sales = salesAt(state, planet.id, wanted);
     return {
-      sales, taxes: taxesOn(sales, planet.id), wait: chargeWait(battery, hours), flying, loot: revenue * robbedShare(ship.weapon),
+      sales, taxes: taxesOn(sales, planet.id), wait: chargeWait(battery, travelHours(from, planet)), flying, loot: revenue * ROBBED, met, search, fine: revenue * CUSTOMS.share,
       kept: items.filter((item) => !wanted.includes(item)).map(({ good }) => good),
       bonus: saleAt(state, planet.id, items, openRushes(state, now + hours * HOUR)).revenue - revenue,
       planet, hours, robbery, arriveAt: now + hours * HOUR, gain: revenue - cost,
-      likely: revenue * (1 - robbery * robbedShare(ship.weapon)) - cost,
+      likely: revenue * (1 - robbery * ROBBED - search * CUSTOMS.share) - cost,
     };
   });
   const inReach = options.filter((option) => !option.wait);
-  const best = (inReach.length ? inReach : options).reduce((most, option) => (option.gain > most.gain ? option : most));
+  // An empty pirate ship goes by what it could rob; then by profit, like everyone.
+  const better = (a: Option, b: Option) => (items.length ? 0 : b.met - a.met) || b.gain - a.gain;
+  const best = [...(inReach.length ? inReach : options)].sort(better)[0];
   // For the guide: the shortest trip worth making with this cargo, or the one it named if that is still worth it.
   const worthIt = inReach.filter((option) => option.likely >= FIRST_TRIP_LEAST).sort((a, b) => a.hours - b.hours);
   const easy = worthIt.find((option) => option.planet.id === suggested) ?? worthIt[0] ?? best;
-  return { buying, items, options, best, easy, refusing: others.length - takers.length, cost: costOfAll(buying) };
+  return { buying, items, options, better, best, easy, refusing: others.length - takers.length, cost: costOfAll(buying) };
 }
 
 /** Where a trip's profit comes from, line by line; the lines add up to it. */
-function Bill({ option: { sales, taxes, gain, robbery, loot, flying } }: { option: Option }) {
+function Bill({ option: { sales, taxes, gain, robbery, loot, search, fine, flying } }: { option: Option }) {
   const line = (label: ReactNode, value: number, className?: string) => <span className={className}><span>{label}</span><b className="number">{className === 'maybe' ? money(value) : signed(value)}</b></span>;
   return (
     <span className="bill">
       {sales.map(({ item: { good, qty, cost }, gross }) => <Fragment key={good}>{line(<>{goodName(good)} × {qty}<small>{say(`每箱 ${money(cost / qty)} 买，${money(gross / qty)} 卖`, `bought at ${money(cost / qty)}, sold at ${money(gross / qty)}`)}</small></>, gross - cost)}</Fragment>)}
       {taxes.map(({ name, rate, due }) => <Fragment key={name}>{line(<>{name}<small>{percent(rate)}</small></>, -due)}</Fragment>)}
       {line(say('飞行成本', 'Flight cost'), -flying)}
-      {line(say('预计利润', 'Expected profit'), gain, 'sum')}
-      {loot >= 1 && line(say(`万一被抢（${percent(robbery)}），大约少赚`, `If robbed (${percent(robbery)}), about this much less`), loot, 'maybe')}
+      {sales.length > 0 && line(say('预计利润', 'Expected profit'), gain, 'sum')}
+      {fine >= 1 && search > 0 && line(say(`万一被海关查到（${percent(search)}），大约少赚`, `If customs searches you (${percent(search)}), about this much less`), fine, 'maybe')}
+      {loot >= 1 && robbery > 0 && line(say(`万一被抢（${percent(robbery)}），大约少赚`, `If robbed (${percent(robbery)}), about this much less`), loot, 'maybe')}
     </span>
   );
 }
 
+/** What to know before going there: the odds, what else speaks for or against it, and the bill. */
+function Terms({ option, state, ship, now, items }: { option: Option; state: State; ship: ShipView; now: number; items: Item[] }) {
+  const { id } = option.planet;
+  // Only what concerns the cargo: the rest is on the map and in the market.
+  const news = eventsOf(state, now).filter((event) => event.planet === id && items.some((item) => event.goods.includes(item.good)));
+  const extra = [
+    option.wait ? say(`电量不够，再充 ${duration(option.wait * HOUR)}才能飞`, `Battery too low: ready in ${duration(option.wait * HOUR)}`) : '',
+    option.bonus > 0 ? say(`悬赏还没被抢走的话，多赚 ${money(option.bonus)}`, `${money(option.bonus)} more if the bounty is still open`) : '',
+    option.kept.length ? say(`不收${option.kept.map(goodName).join('、')}，会留在船上`, `Doesn't buy ${option.kept.map(goodName).join(', ')}: stays aboard`) : '',
+    ...news.map((event) => `${eventTag(event, now)}${say('：', ' ')}${newsEffect(event, items.map((item) => item.good).filter((good) => event.goods.includes(good)))}${say('，', ', ')}${newsTime(event, now)}`), discount(state, id),
+    option.arriveAt > state.season.endsAt ? say('本赛季结束前到不了，货会作废', "Won't land before the season ends: the cargo is lost") : '',
+  ].filter(Boolean);
+  const facts: [string | number, string, boolean?][] = ship.craft === 'pirate'
+    ? [[option.met, say('艘可抢', 'to rob')], [slotsIn(ship) - slotsOf(items), say('格空着能装', 'slots free')]]
+    : [[percent(option.robbery), say('被抢劫', 'Robbery'), option.robbery >= 0.1], ...(ship.craft === 'smuggler' ? [[percent(option.search), say('被海关查', 'Customs'), option.search >= 0.1] as [string, string, boolean]] : []), [state.inbound[id], say('艘也在飞去', 'also going')]];
+  return (
+    <span className="odds">
+      <span className="facts-row">{facts.map(([value, label, risky]) => <span key={label}><b className={`number ${risky ? 'danger' : ''}`}>{value}</b>{label}</span>)}</span>
+      {ship.craft !== 'pirate' && option.met > 0 && <b className="met"><EmblemIcon craft="pirate" size={22} />{say(`${option.met} 艘海盗船正在这条航线上飞`, `${option.met} pirate ${option.met === 1 ? 'ship is' : 'ships are'} flying this lane`)}</b>}
+      {extra.map((line) => <b key={line} className="extra">{line}</b>)}
+      <Bill option={option} />
+    </span>
+  );
+}
+
+const VIEW_KEY = 'shardbay-dest-view';
 export function Destinations({ state, ship, now, busy, order, guided, suggested, onBack, onLaunch }: {
   state: State; ship: ShipView; now: number; busy: boolean; order: Order; guided: boolean; suggested?: PlanetId; onBack: () => void; onLaunch: (body: object) => void;
 }) {
+  // As it was left last time; the guide points at the list.
+  const [view, setView] = useState<'list' | 'map'>(() => (!guided && localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'));
   const [sort, setSort] = useState<'gain' | 'time'>(guided ? 'time' : 'gain');
   const [picked, setPicked] = useState<PlanetId | null>(null);
-  const { buying, items, options, best, easy, refusing, cost } = planTrip(state, ship, order, now, suggested);
+  const { buying, items, options, better, best, easy, refusing, cost } = planTrip(state, ship, order, now, suggested);
   const target = options.find((option) => option.planet.id === picked) ?? (guided ? easy : best);
   const { flying } = target;
   const short = cost + flying > state.me.cash;
+  const bare = !items.length;
   const events = eventsOf(state, now);
   const row = useRef<HTMLButtonElement>(null);
-  useEffect(() => { row.current?.scrollIntoView({ block: 'nearest' }); }, [target.planet.id, sort]);
+  useEffect(() => { row.current?.scrollIntoView({ block: 'nearest' }); }, [target.planet.id, sort, view]);
+  const show = (next: typeof view) => { localStorage.setItem(VIEW_KEY, next); setView(next); };
+  const prey = say('艘可抢', 'to rob');
+  const lands = say(`${clock(target.arriveAt)} 到`, `Lands ${clock(target.arriveAt)}`);
+  const launch = <>
+    <HoldButton disabled={busy || (bare && ship.craft !== 'pirate') || short || target.wait > 0} onHeld={() => onLaunch({ ship: ship.id, to: target.planet.id, maxCost: Math.ceil((cost + flying) * 1.02), ...(buying.length ? { buy: buying.map(({ good, qty }) => ({ good, qty })) } : {}) })}>{short ? say(`还差 ${money(cost + flying - state.me.cash)}`, `${money(cost + flying - state.me.cash)} short`) : target.wait ? say(`再充 ${duration(target.wait * HOUR)}`, `Ready in ${duration(target.wait * HOUR)}`) : bare ? say('按住，空船出巡', 'Hold to go prowling') : say('按住起飞', 'Hold to launch')}</HoldButton>
+    <p className="soft center">{say(`电量够 ${duration(batteryNow(ship, now) * HOUR)}航程，这趟用 ${duration(travelHours(planetOf(state.season, ship.planet), target.planet) * HOUR)}`, `Battery ${duration(batteryNow(ship, now) * HOUR)}, this trip uses ${duration(travelHours(planetOf(state.season, ship.planet), target.planet) * HOUR)}`)}</p>
+  </>;
   return (
     <>
-      <header className="plain"><button className="back" onClick={onBack} aria-label={say('返回市场', 'Back to market')}><i className="to-left" /></button><h1>{say('选目的地', 'Pick destination')}</h1></header>
-      <div className="under"><Choice options={[['gain', say('按利润', 'By profit')], ['time', say('按距离', 'By distance')]] as const} chosen={sort} onPick={setSort} /></div>
-      <div className="body dests">
-        {options.sort((a, b) => (sort === 'time' ? a.hours - b.hours : b.gain - a.gain)).map((option) => {
-          const { id, name } = option.planet;
-          const on = option === target;
-          // Only what concerns the cargo: the rest is on the map and in the market.
-          const news = events.filter((event) => event.planet === id && items.some((item) => event.goods.includes(item.good)));
-          const extra = [
-            option.wait ? say(`电量不够，再充 ${duration(option.wait * HOUR)}才能飞`, `Battery too low: ready in ${duration(option.wait * HOUR)}`) : '',
-            option.bonus > 0 ? say(`悬赏还没被抢走的话，多赚 ${money(option.bonus)}`, `${money(option.bonus)} more if the bounty is still open`) : '',
-            option.kept.length ? say(`不收${option.kept.map(goodName).join('、')}，会留在船上`, `Doesn't buy ${option.kept.map(goodName).join(', ')}: stays aboard`) : '',
-            ...news.map((event) => `${eventTag(event, now)}${say('：', ' ')}${newsEffect(event, items.map((item) => item.good).filter((good) => event.goods.includes(good)))}${say('，', ', ')}${newsTime(event, now)}`), discount(state, id),
-            option.arriveAt > state.season.endsAt ? say('本赛季结束前到不了，货会作废', "Won't land before the season ends: the cargo is lost") : '',
-          ].filter(Boolean);
-          return (
-            <button key={id} ref={on ? row : undefined} className={`dest ${option.wait ? 'far' : ''}`} aria-pressed={on} onClick={() => setPicked(id)}>
-              <span className="line"><PlanetIcon id={id} size={52} /><span><b className="title">{nameOf(name)}</b>{state.pirates?.planet === id && <em className="pirate">{say('海盗', 'Pirates')}</em>}{option.bonus > 0 && <em className="flash">{say('悬赏', 'Bounty')}</em>}{news.length > 0 && <em className="flash">{say('情报', 'Intel')}</em>}<small>{duration(option.hours * HOUR)}</small></span><Gain value={option.gain} /></span>
-              {on && <span className="odds">
-                <span><b className={`number ${option.robbery >= 0.1 ? 'danger' : ''}`}>{percent(option.robbery)}</b>{say('被抢劫', 'Robbery')}</span><span><b className="number">{state.inbound[id]}</b>{say('艘也在飞去', 'also going there')}</span>
-                {extra.map((line) => <b key={line} className="extra">{line}</b>)}
-                <Bill option={option} />
-              </span>}
-            </button>
-          );
-        })}
-        <Foot lines={[
-          ...(refusing ? [say(`另外 ${refusing} 颗星球不收这批货`, `${refusing} other ${refusing === 1 ? "planet doesn't" : "planets don't"} buy this cargo`)] : []),
-          say('利润按现价估算，到港时价格会变', 'Profit is at prices now; they will move before you land'),
-        ]} />
-      </div>
-      <section className="sheet">
-        <div className="row"><h2 className="smaller">{say(`去${target.planet.name}`, `To ${nameOf(target.planet.name)}`)}</h2><b>{say(`${clock(target.arriveAt)} 到`, `Lands ${clock(target.arriveAt)}`)}</b></div>
-        <HoldButton disabled={busy || !items.length || short || target.wait > 0} onHeld={() => onLaunch({ ship: ship.id, to: target.planet.id, maxCost: Math.ceil((cost + flying) * 1.02), ...(buying.length ? { buy: buying.map(({ good, qty }) => ({ good, qty })) } : {}) })}>{short ? say(`还差 ${money(cost + flying - state.me.cash)}`, `${money(cost + flying - state.me.cash)} short`) : target.wait ? say(`再充 ${duration(target.wait * HOUR)}`, `Ready in ${duration(target.wait * HOUR)}`) : say('按住起飞', 'Hold to launch')}</HoldButton>
-        <p className="soft center">{say(`电量够飞 ${duration(batteryNow(ship, now) * HOUR)}，这趟用 ${duration(target.hours * HOUR)}`, `Battery ${duration(batteryNow(ship, now) * HOUR)}, this trip ${duration(target.hours * HOUR)}`)}</p>
-      </section>
+      <header className="plain picking"><button className="back" onClick={onBack} aria-label={say('返回市场', 'Back to market')}><i className="to-left" /></button><h1>{say('选目的地', 'Destination')}</h1><EmblemIcon craft={ship.craft} size={26} /><Choice options={[['list', say('列表', 'List')], ['map', say('星图', 'Map')]] as const} chosen={view} onPick={show} label={say('显示方式', 'View')} /></header>
+      {view === 'map' ? <>
+        <div className="map choosing"><StarMap {...{ state, now }} onPlanet={setPicked} picking={{ chosen: target.planet.id, offers: options.map((option) => ({ id: option.planet.id, text: bare ? say(`${option.met} 艘`, `${option.met} ${option.met === 1 ? 'ship' : 'ships'}`) : signed(option.gain), tone: bare ? '' : tone(option.gain) })) }} /></div>
+        <section className="sheet going">
+          <div className="row"><span><h2 className="smaller">{say(`去${target.planet.name}`, `To ${nameOf(target.planet.name)}`)}</h2><b>{lands}</b></span><span className="big">{bare ? <b className="number">{target.met}</b> : <Gain value={target.gain} />}<small>{bare ? prey : say('按现价', 'at prices now')}</small></span></div>
+          <div className="scroll"><Terms {...{ state, ship, now, items }} option={target} /></div>
+          {launch}
+        </section>
+      </> : <>
+        <div className="under"><Choice options={[['gain', bare ? say('船最多', 'Most ships') : say('按利润', 'By profit')], ['time', say('按距离', 'By distance')]] as const} chosen={sort} onPick={setSort} /></div>
+        <div className="body dests">
+          {options.sort((a, b) => (sort === 'time' ? a.hours - b.hours : better(a, b))).map((option) => {
+            const { id, name } = option.planet;
+            const on = option === target;
+            const news = events.some((event) => event.planet === id && items.some((item) => event.goods.includes(item.good)));
+            const risks = ship.craft === 'pirate' ? (bare ? [] : [option.met ? `${option.met} ${prey}` : say('没有船可抢', 'nobody to rob')])
+              : [say(`被抢 ${percent(option.robbery)}`, `Robbery ${percent(option.robbery)}`), ...(ship.craft === 'smuggler' ? [say(`海关 ${percent(option.search)}`, `Customs ${percent(option.search)}`)] : [])];
+            return (
+              <button key={id} ref={on ? row : undefined} className={`dest ${option.wait ? 'far' : ''}`} aria-pressed={on} onClick={() => setPicked(id)}>
+                <span className="line"><PlanetIcon id={id} size={52} /><span><b className="title">{nameOf(name)}</b>{ship.craft !== 'pirate' && option.met > 0 && <span className="skulls" role="img" aria-label={say(`${option.met} 艘海盗船`, `${option.met} pirate ships`)}><EmblemIcon craft="pirate" size={18} /><b className="number">{option.met}</b></span>}{option.bonus > 0 && <em className="flash">{say('悬赏', 'Bounty')}</em>}{news && <em className="flash">{say('情报', 'Intel')}</em>}<small>{duration(option.hours * HOUR)}{!on && risks.map((risk) => <b key={risk}>{risk}</b>)}</small></span>{bare ? <span className="prey"><b className="number">{option.met}</b><small>{prey}</small></span> : <Gain value={option.gain} />}</span>
+                {on && <Terms {...{ option, state, ship, now, items }} />}
+              </button>
+            );
+          })}
+          <Foot lines={[
+            ...(refusing ? [say(`另外 ${refusing} 颗星球不收这批货`, `${refusing} other ${refusing === 1 ? "planet doesn't" : "planets don't"} buy this cargo`)] : []),
+            ...(bare ? [say('每艘能抢到约三成货，装满为止', 'Each ship robbed gives about 30% of its cargo, until your hold is full')] : [say('利润按现价估算，到港时价格会变', 'Profit is at prices now; they will move before you land')]),
+            ...(ship.craft === 'pirate' ? [] : [say('被抢劫的概率按现在航线上的海盗船算，路上还可能遇到新的', 'Robbery counts the pirate ships on the lane now; more may set out')]),
+          ]} />
+        </div>
+        <section className="sheet">
+          <div className="row"><h2 className="smaller">{say(`去${target.planet.name}`, `To ${nameOf(target.planet.name)}`)}</h2><b>{lands}</b></div>
+          {launch}
+        </section>
+      </>}
     </>
   );
 }
 
 const RAYS = Array.from({ length: 24 }, (_, i) => {
-  const [angle, long] = [(i * Math.PI) / 12, i % 2 ? 330 : 270];
-  const corner = (radius: number, side: number) => `${(195 + Math.cos(angle + side / radius) * radius).toFixed(1)} ${(262 + Math.sin(angle + side / radius) * radius).toFixed(1)}`;
-  return `M${corner(205, -4.5)}L${corner(long, -5.5)} ${corner(long, 5.5)} ${corner(205, 4.5)}z`;
+  const [angle, long] = [(i * Math.PI) / 12 + 0.04, i % 2 ? 214 : 194];
+  const corner = (radius: number, side: number) => `${(195 + Math.cos(angle + side / radius) * radius).toFixed(1)} ${(156 + Math.sin(angle + side / radius) * radius).toFixed(1)}`;
+  return `M${corner(164, -4)}L${corner(long, -4.6)} ${corner(long, 4.6)} ${corner(164, 4)}z`;
 }).join('');
-/** A sun for a profit, a thin moon for a loss. */
-function Verdict({ value, look, cash, title }: { value: number; look: number; cash: number; title: string }) {
+/** A sun for a profit, a thin moon for a loss. All one drawing, so that on a low screen it shrinks together. */
+function Verdict({ value, look, craft, cash, title }: { value: number; look: number; craft: Craft | null; cash: number; title: string }) {
   const shown = useCountUp(value);
   const won = Math.round(value) >= 0;
+  // As large as the disc has room for, by how many figures there are.
+  const size = Math.min(won ? 122 : 108, (won ? 730 : 640) / signed(value).length);
+  const middle = won ? 195 : 206;
   return (
-    <div className={`verdict ${won ? 'won' : 'lost'}`} style={{ '--letters': signed(value).length } as CSSProperties}>
-      <svg viewBox="0 0 390 540" preserveAspectRatio="xMidYMin slice" aria-hidden="true">
-        {won ? <><path className="rays" d={RAYS} fill="#ff9a50" /><circle cx="195" cy="262" r="188" fill="#ff9a50" /><path d="M330 131A188 188 0 0 1 101 425 226 226 0 0 0 330 131z" fill="url(#hatch)" fillOpacity=".45" /></>
-          : <><g fill="none" stroke="#3d1f49" strokeWidth="2">{[214, 246, 286, 334].map((radius) => <circle key={radius} cx="195" cy="262" r={radius} />)}</g><circle cx="195" cy="262" r="188" fill="#74c4fa" /><path d="M61 130A188 188 0 0 0 195 450 200 200 0 0 1 61 130z" fill="url(#hatch)" fillOpacity=".5" /><circle cx="217" cy="248" r="178" fill="#1b0822" /><g fill="#74c4fa"><circle cx="300" cy="130" r="2" /><circle cx="126" cy="150" r="1.6" /><circle cx="318" cy="330" r="1.8" /><circle cx="256" cy="106" r="1.4" /></g></>}
-        <g transform={won ? 'translate(196 376) rotate(-8) scale(1.5) translate(-48 -32)' : 'translate(206 360) rotate(7) scale(1.15) translate(-48 -32)'}><g className="sway"><ShipArt look={look} /></g></g>
+    <div className={`verdict ${won ? 'won' : 'lost'}`}>
+      <svg viewBox="0 0 390 312" preserveAspectRatio="xMidYMid meet" role="img" aria-label={`${title} ${signed(value)}`}>
+        {won ? <><path className="rays" d={RAYS} fill="#ff9a50" /><circle cx="195" cy="156" r="152" fill="#ff9a50" /></>
+          : <><g fill="none" stroke="#41204d" strokeWidth="2">{[186, 222, 258].map((radius) => <circle key={radius} cx="195" cy="156" r={radius} />)}</g><path d="M191.5 4A152 152 0 1 0 304.9 261 142 142 0 1 1 191.5 4z" fill="#74c4fa" /></>}
+        <g fill={won ? '#2a1033' : '#92d2ff'} textAnchor="middle"><text className="title" x={middle} y="74" fontSize="32">{title}</text><text className="number" x={middle} y={128 + size * 0.36} fontSize={size}>{signed(shown)}</text></g>
+        <g transform="translate(136 194) scale(1.24)"><g className="sway"><ShipArt look={look} craft={craft} /></g></g>
       </svg>
-      <b className="cash number">{money(cash)}</b>
-      <p className="title">{title}</p>
-      <p className="hero number" aria-label={signed(value)}>{signed(shown)}</p>
+      <span className="cash"><small>{say('现金', 'Cash')}</small><b className="number">{money(cash)}</b></span>
     </div>
   );
 }
 
 export function Reveal({ state, ship, now, busy, onSell, onCarry }: { state: State; ship: ShipView; now: number; busy: boolean; onSell: (good?: GoodId) => void; onCarry: () => void }) {
   const cargo = ship.cargo!;
-  if (cargo.pay !== null) {
-    return (
-      <>
-        <Verdict value={cargo.pay} look={state.me.look} cash={state.me.cash} title={say('货送到了', 'Delivered')} />
-        <section className="sheet"><p>{say('话痨机器人：我算过，你有 97.3% 的可能会破产。所以先拿着这笔本钱！', 'Chatty robot: I calculated a 97.3% chance you would go broke. So take this stake!')}</p><button className="main" disabled={busy} onClick={() => onSell()}>{say('收下', 'Take')} {money(cargo.pay)}</button></section>
-      </>
-    );
-  }
   const { revenue } = saleAt(state, ship.planet, cargo.items, openRushes(state, now));
   const selling = wantedAt(state, ship.planet, cargo.items);
   const kept = cargo.items.filter((item) => !selling.includes(item));
   if (!selling.length) return null;
   const profit = revenue - costOfAll(selling);
+  const repaid = repaymentOf(state.me.debt, revenue);
   // Before tax and flights, which have lines of their own; all the lines add up to the profit.
   const sales = salesAt(state, ship.planet, selling, openRushes(state, now));
   const flown = selling.reduce((sum, item) => sum + (item.flown ?? 0), 0);
-  const each = sales.map(({ item, gross }) => ({ item, gross, bought: item.cost - (item.flown ?? 0), gain: gross - item.cost + (item.flown ?? 0) }));
+  // Goods taken on the way were paid for all the same: out of each good's own cost, onto lines of their own.
+  const taken = ship.notes.filter(isTaken).filter(({ kind }) => kind !== 'raided');
+  const lost = { plundered: 0, seized: 0 };
+  const each = sales.map(({ item, gross }) => {
+    const paid = item.cost - (item.flown ?? 0);
+    const gone = taken.flatMap(({ kind, goods }) => goods.filter(({ good }) => good === item.good).map(({ qty }) => ({ kind: kind as keyof typeof lost, qty })));
+    const perBox = paid / (item.qty + gone.reduce((sum, { qty }) => sum + qty, 0));
+    for (const { kind, qty } of gone) lost[kind] += perBox * qty;
+    const bought = perBox * item.qty;
+    return { item, gross, bought, gain: gross - bought };
+  });
   // The same terms the sale will get: only when the order pays more than the market.
   const rushed = openRushes(state, now).flatMap((rush) => selling.filter((item) => rush.planet === ship.planet && rush.good === item.good && rush.price > state.prices[ship.planet][rush.good]).map((item) => noteText({ kind: 'rush', good: rush.good, qty: Math.min(rush.left, item.qty), price: rush.price })));
-  const most = each.reduce((best, next) => (Math.abs(next.gain) > Math.abs(best.gain) ? next : best));
   const many = selling.length > 1;
+  const won = Math.round(profit) >= 0;
+  const line = (label: ReactNode, value: number, small?: string) => <span><span>{label}{small && <small>{small}</small>}</span><b className="number">{signed(value)}</b></span>;
+  // What the goods themselves say already isn't repeated in figures here.
+  const events = takenEvents(state, ship.planet, ship.notes).map(({ craft, text }) => ({ craft, text }));
+  const rest = [...rushed, ...ship.notes.filter((note) => !isTaken(note)).map(noteText), ...(kept.length ? [say(`这里不收${kept.map(({ good }) => goodName(good)).join('、')}，会留在船上。`, `Nobody buys ${kept.map(({ good }) => goodName(good)).join(', ')} here: it stays aboard.`)] : [])];
   return (
     <>
-      <Verdict value={profit} look={state.me.look} cash={state.me.cash} title={Math.round(profit) >= 0 ? say('赚了', 'Profit') : say('亏了', 'Loss')} />
-      <section className="sheet">
-        <div className="row"><b>{many ? (most.gain >= 0 ? say(`${goodName(most.item.good)}赚得最多`, `Most from ${goodName(most.item.good)}`) : say(`${goodName(most.item.good)}亏得最多`, `Worst: ${goodName(most.item.good)}`)) : say(`出发时估 ${signed(cargo.estimate)}`, `Expected ${signed(cargo.estimate)}`)}</b>{many && <span className="soft">{say(`出发时估 ${signed(cargo.estimate)}`, `Expected ${signed(cargo.estimate)}`)}</span>}</div>
-        <div className="sales">{each.map(({ item: { good, qty }, gross, bought, gain }) => (
-          <div className="sale" key={good}><GoodIcon good={good} plain size={30} /><span><b>{goodName(good)} × {qty}</b><small>{say(`花 ${money(bought)}，卖 ${money(gross)}`, `cost ${money(bought)}, sells for ${money(gross)}`)}</small></span><Gain value={gain} />
-            {many && <button className="quiet" aria-label={say(`只卖${goodName(good)}`, `Sell only ${goodName(good)}`)} disabled={busy} onClick={() => onSell(good)}>{say('卖', 'Sell')}</button>}</div>
-        ))}</div>
-        <span className="bill">
-          {taxesOn(sales, ship.planet).filter(({ due }) => due > 0).map(({ name, rate, due }) => <span key={name}><span>{name}<small>{percent(rate)}</small></span><b className="number">{signed(-due)}</b></span>)}
-          {flown > 0 && <span><span>{say('飞行成本', 'Flight cost')}</span><b className="number">{signed(-flown)}</b></span>}
-          <span className="sum"><span>{say('利润', 'Profit')}</span><b className="number">{signed(profit)}</b></span>
-        </span>
-        <ul className="soft list">
-          {rushed.map((line) => <li key={line}><b>{line}</b></li>)}
-          {ship.notes.length ? ship.notes.map((note, i) => <li key={i}>{noteText(note)}</li>) : <li>{say('路上很太平，变化来自行情起伏。', 'A quiet trip. Any change is the market moving.')}</li>}
-          {kept.length > 0 && <li>{say(`这里不收${kept.map(({ good }) => goodName(good)).join('、')}，会留在船上。`, `Nobody buys ${kept.map(({ good }) => goodName(good)).join(', ')} here: it stays aboard.`)}</li>}
-        </ul>
-        <button className="main" disabled={busy} onClick={() => onSell()}>{many ? say('全部卖出', 'Sell everything') : say('卖出', 'Sell')}</button>
-        <button className="link" disabled={busy} onClick={onCarry}>{say('先不卖，回市场加货或去下一站', 'Keep it: add goods or fly on')}</button>
+      <Verdict value={profit} look={state.me.look} craft={ship.craft} cash={state.me.cash} title={won ? say('能赚', 'Profit') : say('会亏', 'Loss')} />
+      <section className="sheet landed">
+        <div className="scroll">
+          {events.length > 0 && <Log events={events} />}
+          <div className="sales">{each.map(({ item: { good, qty }, gross, bought, gain }) => (
+            <div className="sale" key={good}><span className="crate"><GoodIcon good={good} size={28} /></span><span><b>{goodName(good)} × {qty}</b><small>{Math.round(bought) ? say(`花 ${money(bought)}，卖 ${money(gross)}`, `cost ${money(bought)}, sells for ${money(gross)}`) : say(`没花钱，卖 ${money(gross)}`, `cost nothing, sells for ${money(gross)}`)}</small></span><b className={`number gain ${tone(gain)}`}>{signed(gain)}</b>
+              {many && <button className="quiet" aria-label={say(`只卖${goodName(good)}`, `Sell only ${goodName(good)}`)} disabled={busy} onClick={() => onSell(good)}>{say('卖', 'Sell')}</button>}</div>
+          ))}</div>
+          <span className="bill">
+            {lost.plundered >= 0.5 && line(say('被抢的货，进价', 'Paid for what was robbed'), -lost.plundered)}
+            {lost.seized >= 0.5 && line(say('没收的货，进价', 'Paid for what customs took'), -lost.seized)}
+            {ship.craft === 'smuggler' ? <span><span>{say('税，走私船不交', 'Tax: smugglers pay none')}</span><b className="number">$0</b></span> : taxesOn(sales, ship.planet).filter(({ due }) => due > 0).map(({ name, rate, due }) => <Fragment key={name}>{line(name, -due, percent(rate))}</Fragment>)}
+            {flown > 0 && line(say('飞行成本', 'Flight cost'), -flown)}
+            <span className="sum"><span>{say('利润', 'Profit')}<small>{selling.some(({ cost }) => cost) ? say(`出发时估 ${signed(cargo.estimate)}`, `expected ${signed(cargo.estimate)}`) : say('出发时是空船', 'left empty')}</small></span><b className="number">{signed(profit)}</b></span>
+          </span>
+          {repaid > 0 && <span className="bill owed">
+            {line(say(`自动还债，${repaid < state.me.debt ? `还欠 ${money(state.me.debt - repaid)}` : '还清了'}`, `Loan repaid, ${repaid < state.me.debt ? `${money(state.me.debt - repaid)} still owed` : 'all of it'}`), -repaid)}
+            <b>{line(say('卖完现金多出', 'Added to your cash'), revenue - repaid)}</b>
+          </span>}
+          {rest.length > 0 && <ul className="soft list">{rest.map((text) => <li key={text}>{text}</li>)}</ul>}
+        </div>
+        {won ? <div className="pair"><button className="main second" disabled={busy} onClick={onCarry}>{say('先不卖', 'Keep it')}</button><button className="main" disabled={busy} onClick={() => onSell()}>{many ? say('全部卖出', 'Sell everything') : say('卖出', 'Sell')}</button></div>
+          : <div className="pair even"><button className="main second" disabled={busy} onClick={() => onSell()}>{say(`亏 ${money(-profit)} 也卖`, `Sell, lose ${money(-profit)}`)}</button><button className="main" disabled={busy} onClick={onCarry}>{say('换个地方卖', 'Sell elsewhere')}</button></div>}
       </section>
     </>
   );
@@ -826,28 +907,15 @@ export function Rank({ state, now, asked }: { state: State; now: number; asked: 
       <div className="under"><Choice options={[['now', say('本赛季', 'This season')], ['last', say('上赛季', 'Last season')]] as const} chosen={which} onPick={pick} /></div>
       <div className="body ranks">
         {top.length > 0 && <div className="podium">{[top[1], top[0], top[2]].map((row, i) => (
-          <div key={i} className={['second', 'first', 'third'][i]}><ShipFace look={row.look} medal={row.medal} width={i === 1 ? 100 : 78} /><div>{row.rank <= 3 ? <Medal place={row.rank} /> : <b className="number">{row.rank}</b>}<span><b>{shipName(row.name)}{row.me && <em>{say('你', 'you')}</em>}</b><strong className="number">{worth(row)}</strong></span></div></div>
+          <div key={i} className={['second', 'first', 'third'][i]}><ShipFace look={row.look} craft={row.craft} medal={which === 'last' ? row.rank : row.medal} width={(i === 1 ? 100 : 78) * (which === 'last' || row.medal ? 1.16 : 1)} /><div>{row.rank <= 3 ? <Medal place={row.rank} /> : <b className="number">{row.rank}</b>}<span><b>{shipName(row.name)}{row.me && <em>{say('你', 'you')}</em>}</b><strong className="number">{worth(row)}</strong></span></div></div>
         ))}</div>}
         {failed && <p className="notice">{say('榜单没加载出来，再点一次「榜单」试试', "The ranks didn't load. Tap Ranks again to retry")}</p>}
         {board?.rows.length === 0 && <p className="notice">{which === 'last' ? say('没有上赛季的成绩', 'No results from last season') : say('还没有人上榜', 'Nobody ranks yet')}</p>}
-        {rows.slice(top.length).map((row, i) => <div key={i} className={`rank ${row.me ? 'you' : ''}`}><b className="number">{row.rank}</b><ShipFace look={row.look} medal={row.medal} width={48} /><span>{shipName(row.name)}</span><strong className="number">{worth(row)}</strong></div>)}
+        {rows.slice(top.length).map((row, i) => <div key={i} className={`rank ${row.me ? 'you' : ''}`}><b className="number">{row.rank}</b><ShipFace look={row.look} craft={row.craft} medal={row.medal} width={48} /><span>{shipName(row.name)}</span><strong className="number">{worth(row)}</strong></div>)}
       </div>
-      {board && <div className="my-rank">{me ? <><b className="number">{me.rank}</b><ShipFace look={me.look} width={38} /><span><b>{shipName(me.name)}</b><small>{which === 'last' ? say(`上赛季第 ${me.rank} 名`, `Finished #${me.rank}`) : !ahead ? say('你是第一名', 'You lead') : near ? say(`再赚 ${gap} 超过前一名`, `${gap} more to move up`) : say(`再赚 ${gap} 进前 30`, `${gap} more for the top 30`)}</small></span><strong className="number">{worth(me)}</strong></>
-        : <><ShipFace look={state.me.look} width={38} /><span><b>{shipName(state.me.name)}</b><small>{which === 'last' ? say('上赛季没有上榜', 'Not ranked last season') : say('卖出第一批货就能上榜', 'Sell your first cargo to rank')}</small></span></>}</div>}
+      {board && <div className="my-rank">{me ? <><b className="number">{me.rank}</b><ShipFace look={me.look} craft={me.craft} width={38} /><span><b>{shipName(me.name)}</b><small>{which === 'last' ? say(`上赛季第 ${me.rank} 名`, `Finished #${me.rank}`) : !ahead ? say('你是第一名', 'You lead') : near ? say(`再赚 ${gap} 到第 ${ahead.rank} 名`, `${gap} more for #${ahead.rank}`) : say(`再赚 ${gap} 进前 30`, `${gap} more for the top 30`)}</small></span><strong className="number">{worth(me)}</strong></>
+        : <><ShipFace look={state.me.look} craft={craftOf(state)} width={38} /><span><b>{shipName(state.me.name)}</b><small>{which === 'last' ? say('上赛季没有上榜', 'Not ranked last season') : say('卖出第一批货就能上榜', 'Sell your first cargo to rank')}</small></span></>}</div>}
     </>
-  );
-}
-
-/** For last season's champion: what the station is called until the next season. Only once, so it asks before it is final. */
-function StationName({ run }: { run: Run }) {
-  const [name, setName] = useState('');
-  const [sending, setSending] = useState(false);
-  const send = () => { if (!name.trim() || sending) return; setSending(true); void run('station', { name }).finally(() => setSending(false)); };
-  return (
-    <form className="naming" onSubmit={(event) => { event.preventDefault(); send(); }}>
-      <label htmlFor="station-name"><b>{say('冠军特权：给空间站命名', "Champion's right: name the station")}</b><small>{say(`最多 ${STATION_NAME_LENGTH} 个字，整个碎星湾都看得到，定了就不能改`, `Up to ${STATION_NAME_LENGTH} characters. Everyone sees it, and it can't be changed`)}</small></label>
-      <span><input id="station-name" maxLength={STATION_NAME_LENGTH} value={name} onChange={(event) => setName(event.target.value)} /><button className="tile" disabled={!name.trim() || sending}>{say('命名', 'Name it')}</button></span>
-    </form>
   );
 }
 
@@ -866,16 +934,16 @@ export function SeasonOver({ state, run }: { state: State; run: Run }) {
     <dialog tabIndex={-1} className="settings season-over" ref={box} onClose={close} aria-label={say('上赛季总结', 'Last season')}>
       <div>
         <h2>{won ? say('你是上赛季冠军！', 'You won the season!') : say(`碎星湾第 ${last.season} 赛季结束`, `Shardbay season ${last.season} is over`)}</h2>
-        <ShipFace look={state.me.look} medal={state.me.medal} width={110} />
+        <ShipFace look={state.me.look} craft={craftOf(state)} medal={state.me.medal} width={110} />
         <p>{say(`${last.ranked} 艘船里排第`, `Out of ${last.ranked} ships you came`)}</p>
         <strong className="number">{last.rank}</strong>
         <dl className="facts">
           <div><dt>{say('利润', 'Profit')}</dt><dd>{signed(last.profit)}</dd></div>
           <div><dt>{say('航行', 'Trips')}</dt><dd>{say(`${last.trips} 趟`, `${last.trips}`)}</dd></div>
         </dl>
-        <ol className="top">{last.top.map((row, i) => <li key={i} className={row.me ? 'mine' : undefined}><b className="number">{row.rank}</b><ShipFace look={row.look} width={48} /><span>{shipName(row.name)}</span><b>{signed(row.profit)}</b></li>)}</ol>
-        {last.rank <= 3 && <p><b>{say('这赛季你的船带着前三名的特效飞', 'Your ship flies with a top-three glow this season')}</b></p>}
-        {state.me.mayNameStation && <StationName run={run} />}
+        <ol className="top">{last.top.map((row, i) => <li key={i} className={row.me ? 'mine' : undefined}><b className="number">{row.rank}</b><ShipFace look={row.look} craft={row.craft} width={48} /><span>{shipName(row.name)}</span><b>{signed(row.profit)}</b></li>)}</ol>
+        {last.rank <= 3 && <p><b>{say('这赛季你的船带着前三名的背景飞', 'Your ship flies with its top-three backdrop this season')}</b></p>}
+        {won && <p><b>{say(`空间站这赛季叫${planetOf(state.season, STATION.id).name}`, `The station is now ${nameOf(planetOf(state.season, STATION.id).name)}`)}</b></p>}
         <p className="soft">{say(`新赛季开始了：开放的星球换了一批，每人重新从 ${money(START_CASH)} 出发。`, `A new season has begun: other planets are open, and everyone starts again from ${money(START_CASH)}.`)}</p>
         <button className="main" onClick={() => box.current?.close()}>{say('开始新赛季', 'Start the new season')}</button>
       </div>
@@ -883,12 +951,6 @@ export function SeasonOver({ state, run }: { state: State; run: Run }) {
   );
 }
 
-/** What a part does as one number, before and after an upgrade. */
-const PART_TEXT: Record<Part, { name: () => string; does: () => string; value: (level: number) => string }> = {
-  hold: { name: () => say('货舱', 'Hold'), does: () => say('格', 'slots'), value: (level) => `${HOLDS[level]}` },
-  engine: { name: () => say('引擎', 'Engine'), does: () => say('飞行时间', 'flight time'), value: (level) => percent(ENGINE_TIME[level]) },
-  weapon: { name: () => say('爆能炮', 'Blasters'), does: () => say('被抢时丢货', 'lost if robbed'), value: (level) => percent(robbedShare(level)) },
-};
 function Battery({ ship, now }: { ship: ShipView; now: number }) {
   const charge = batteryNow(ship, now);
   const left = duration(charge * HOUR);
@@ -902,6 +964,82 @@ function Battery({ ship, now }: { ship: ShipView; now: number }) {
     </div>
   );
 }
+const levelName = (craft: Craft, level: number) => say(`${CRAFT_TEXT[craft].name()} ${level} 级`, `${CRAFT_TEXT[craft].name()} Lv ${level}`);
+/** A question over the page, answered at its bottom edge. */
+function Ask({ box, label, children }: { box: RefObject<HTMLDialogElement | null>; label: string; children: ReactNode }) {
+  return <dialog tabIndex={-1} ref={box} className="settings ask" aria-label={label} onClick={(event) => { if (event.target === box.current) box.current?.close(); }}><div>{children}</div></dialog>;
+}
+type Dock = { state: State; ship: ShipView; busy: boolean; run: Run };
+/** Before the first upgrade: the three kinds side by side, and a word of warning before the money goes. */
+function Kinds({ state: { me }, ship, busy, run }: Dock) {
+  const box = useRef<HTMLDialogElement>(null);
+  const [asked, setAsked] = useState<Craft>('freighter');
+  const start = CRAFTS.freighter.holds[0];
+  const [price] = UPGRADE_COST;
+  const left = me.cash - price;
+  const poor = left < LOAN.below;
+  const choose = () => { box.current?.close(); void run('upgrade', { ship: ship.id, craft: asked }).then((done) => { if (done) play('upgrade'); }); };
+  const yes = <button className={`main ${poor ? 'second' : ''}`} disabled={busy} onClick={choose}>{say(`花 ${money(price)} 选它`, `Pay ${money(price)}`)}</button>;
+  const no = <button className={`main ${poor ? '' : 'second'}`} onClick={() => box.current?.close()}>{poor ? say('先去跑商', 'Trade first') : say('再想想', 'Not yet')}</button>;
+  return (
+    <div className="body parts">
+      {CRAFT_IDS.map((craft) => {
+        const { name, does } = CRAFT_TEXT[craft];
+        const { holds, time } = CRAFTS[craft];
+        const why = ship.flight ? say('等到港', 'On landing') : me.debt ? say('先还债', 'Debt first') : left < 0 ? say(`还差 ${money(-left)}`, `${money(-left)} short`) : '';
+        return (
+          <div key={craft} className="part">
+            <EmblemIcon craft={craft} size={48} />
+            <b className="title">{name()}</b>
+            <p><b className="number">{start}</b><i aria-hidden="true">→</i><b className="number next">{holds[1]}</b><small>{say('格', 'slots')}</small></p>
+            <small>{say(`飞行时间 ${percent(time)}`, `flight time ${percent(time)}`)}</small>
+            <small className="does">{does()}</small>
+            <button className="buy" aria-label={say(`选${name()}，${money(price)}`, `Choose ${name()}, ${money(price)}`)} disabled={busy || !!why} onClick={() => { setAsked(craft); openBox(box.current); }}><b className="number">{money(price)}</b><small>{why || say('选它', 'Choose')}</small></button>
+          </div>
+        );
+      })}
+      <Ask box={box} label={say('选船', 'Choose a ship')}>
+        <header className="kind"><EmblemIcon craft={asked} size={54} /><span><h2>{say(`选${CRAFT_TEXT[asked].name()}？`, `Choose ${CRAFT_TEXT[asked].name()}?`)}</h2><small>{CRAFT_TEXT[asked].does()}</small></span></header>
+        <div className="figures"><span><b className="number"><i>{start}→</i>{CRAFTS[asked].holds[1]}</b>{say('货舱格数', 'Slots')}</span><span><b className="number">{percent(CRAFTS[asked].time)}</b>{say('飞行时间', 'Flight time')}</span><span><b className={`number ${poor ? 'danger' : ''}`}>{money(left)}</b>{say('选完剩下的钱', 'Cash left')}</span></div>
+        {poor && <p className="danger"><b>{say(`选完只剩 ${money(left)}，可能得借钱才能进货。先跑几趟再选更稳。`, `You would have ${money(left)} left and may need a loan to buy cargo. Trade a few trips first.`)}</b></p>}
+        <p>{say(`以后想换，要先退回普通船，只退 ${percent(TRADE_IN)} 的钱。`, `To change later you must reset the ship, for ${percent(TRADE_IN)} of the cost.`)}</p>
+        <div className="pair even">{poor ? <>{yes}{no}</> : <>{no}{yes}</>}</div>
+      </Ask>
+    </div>
+  );
+}
+/** One of the three kinds: its levels, the next one, and the way back to the first ship. */
+function Owned({ state: { me }, ship, craft, busy, run }: Dock & { craft: Craft }) {
+  const box = useRef<HTMLDialogElement>(null);
+  const { holds, time } = CRAFTS[craft];
+  const next = upgradeTo(ship, craft);
+  const why = !next ? say('已满级', 'Top level') : ship.flight ? say('到港后才能升级', 'Land to upgrade') : me.debt ? say('先还债', 'Debt first') : me.cash < next.price ? say(`还差 ${money(next.price - me.cash)}`, `${money(next.price - me.cash)} short`) : '';
+  const stuck = ship.flight ? say('到港后才能退', 'Land to reset') : me.debt ? say('还清债才能退', 'Debt first') : slotsOf(ship.cargo?.items ?? []) > holds[0] ? say('卸货后才能退', 'Unload first') : '';
+  return (
+    <>
+      <div className="own">
+        <header className="kind"><EmblemIcon craft={craft} size={44} /><span><b className="title">{levelName(craft, ship.hold)}</b><small>{CRAFT_TEXT[craft].does()}</small></span><button className="tile" disabled={busy || !!stuck} onClick={() => openBox(box.current)}>{stuck || say('退回普通船', 'Reset ship')}</button></header>
+        <ol className="levels">{UPGRADE_COST.map((cost, i) => (
+          <li key={cost} className={i + 1 === ship.hold ? 'now' : i === ship.hold ? 'next' : ''}><b>{say(`${i + 1} 级`, `Lv ${i + 1}`)}</b><b>{i + 1 === ship.hold ? say('现在', 'Now') : i < ship.hold ? say('已升过', 'Done') : money(cost)}</b><span><b className="number">{holds[i + 1]}</b>{say('格', 'slots')}</span></li>
+        ))}</ol>
+      </div>
+      <section className="sheet upgrade">
+        <div className="row"><span><b className="number">{next && <i>{holds[ship.hold]}→</i>}{holds[next?.hold ?? ship.hold]}</b>{say('格', 'slots')}</span><span>{say('飞行时间', 'Flight time')}<b className="number">{percent(time)}</b></span></div>
+        <button className="main" disabled={busy || !!why} onClick={() => void run('upgrade', { ship: ship.id, craft }).then((done) => { if (done) play('upgrade'); })}>{why || <><span>{say('升级', 'Upgrade')}</span><b className="number">{money(next!.price)}</b></>}</button>
+      </section>
+      <Ask box={box} label={say('退回普通船', 'Reset ship')}>
+        <h2>{say('退回普通船？', 'Reset your ship?')}</h2>
+        <div className="swap">
+          {([[craft, levelName(craft, ship.hold), holds[ship.hold]], [null, say('普通船', 'Starter ship'), holds[0]]] as const).map(([kind, name, slots]) => <span key={name}><i><ShipFace look={me.look} craft={kind} width={108} /></i><b>{name}</b><small><b className="number">{slots}</b>{say('格', 'slots')}</small></span>)}
+        </div>
+        <div className="row refund"><b>{say(`花的钱退 ${percent(TRADE_IN)}`, `${percent(TRADE_IN)} of the cost back`)}</b><b className="number high">{signed(refundOf(ship.hold))}</b></div>
+        <p>{say(`${CRAFT_TEXT[craft].name()}的等级会清掉。退回后可以重新三选一，每种 ${money(UPGRADE_COST[0])}。`, `Its levels are lost. After that you can choose again, ${money(UPGRADE_COST[0])} for any kind.`)}</p>
+        <div className="pair"><button className="main second" onClick={() => box.current?.close()}>{say('不退', 'Keep it')}</button><button className="main" disabled={busy} onClick={() => { box.current?.close(); void run('reset', { ship: ship.id }); }}>{say('退回普通船', 'Reset ship')}</button></div>
+      </Ask>
+    </>
+  );
+}
+
 export function Me({ state, busy, run, now }: { state: State; busy: boolean; run: Run; now: number }) {
   const [name, setName] = useState<string | null>(null);
   // A look being tried on, until it is kept.
@@ -915,7 +1053,7 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
   return (
     <>
       <div className="stats">
-        <span>{say('当前现金', 'Cash now')}<b className="number">{money(me.cash)}</b></span><span>{say('本赛季利润', 'Season profit')}<b className={`number ${tone(me.profit)}`}>{signed(me.profit)}</b></span><span>{say('航行次数', 'Trips')}<b className="number">{me.trips}</b></span>
+        <span>{say('当前现金', 'Cash now')}<b className="number">{money(me.cash)}</b>{me.debt > 0 && <em>{say(`还欠 ${money(me.debt)}`, `owes ${money(me.debt)}`)}</em>}</span><span>{say('本赛季利润', 'Season profit')}<b className={`number ${tone(me.profit)}`}>{signed(me.profit)}</b></span><span>{say('航行次数', 'Trips')}<b className="number">{me.trips}</b></span>
       </div>
       <header className="hangar">
         <svg viewBox="0 0 390 262" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="195" cy="128" r="190" fill="#371842" /><circle cx="195" cy="128" r="116" fill="#4a2656" /><g fill="#efe5f3"><circle cx="52" cy="66" r="1.8" /><circle cx="340" cy="88" r="1.8" /><circle cx="312" cy="196" r="1.5" /><circle cx="70" cy="180" r="1.5" /></g></svg>
@@ -923,33 +1061,13 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
           <button className="named" aria-label={say('改名', 'Rename')} onClick={() => setName(shipName(me.name))}><span>{shipName(me.name)}</span><Pencil /></button>
           <Corner><Handbook /><Settings /></Corner>
         </> : (
-          <form onSubmit={(event) => { event.preventDefault(); rename(); }}><input autoFocus aria-label={say('飞船名字', "Your ship's name")} maxLength={12} value={name} onChange={(event) => setName(event.target.value)} /><button className="tile light" disabled={busy}>{say('保存', 'Save')}</button></form>
+          <form onSubmit={(event) => { event.preventDefault(); rename(); }}><input autoFocus aria-label={say('飞船名字', "Your ship's name")} maxLength={SHIP_NAME_LENGTH} value={name} onChange={(event) => setName(event.target.value)} /><button className="tile light" disabled={busy}>{say('保存', 'Save')}</button></form>
         )}
-        <ShipFace look={look ?? me.look} medal={me.medal} width={232} />
+        <ShipFace look={look ?? me.look} craft={ship.craft} medal={me.medal} width={me.medal ? 330 : 214} />
         <span className="looks"><button className="tile" onClick={() => setLook(randomLook())}>{say('换个外形', 'New look')}</button>{look !== null && <button className="tile light" disabled={busy} onClick={() => void run('look', { look }).then((done) => { if (done) setLook(null); })}>{say('就用这个', 'Keep it')}</button>}</span>
       </header>
       <Battery ship={ship} now={now} />
-      <div className="body parts">
-        {PARTS.map((part) => {
-          const level = ship[part];
-          const { name: label, does, value } = PART_TEXT[part];
-          const price = level < LEVELS ? UPGRADE_COST[part][level] : null;
-          return (
-            <div key={part} className="part">
-              <PartIcon part={part} />
-              <b className="title">{label()}</b>
-              <i className="pips" role="img" aria-label={say(`${level} 级，最高 ${LEVELS} 级`, `Level ${level} of ${LEVELS}`)}>{Array.from({ length: LEVELS }, (_, i) => <i key={i} className={i < level ? 'on' : ''} />)}</i>
-              <p><b className="number">{value(level)}</b>{price !== null && <><i aria-hidden="true">→</i><b className="number next">{value(level + 1)}</b></>}</p>
-              <small>{does()}</small>
-              {price === null ? <b className="most">{say('满级', 'Max')}</b> : (
-                <button className="buy" aria-label={say(`升级${label()}，${money(price)}`, `Upgrade ${label()}, ${money(price)}`)} disabled={busy || !!ship.flight || me.cash < price} onClick={() => void run('upgrade', { ship: ship.id, part }).then((done) => { if (done) play('upgrade'); })}>
-                  <b className="number">{money(price)}</b><small>{ship.flight ? say('等到港', 'On landing') : me.cash < price ? say('钱不够', 'Too dear') : say('升级', 'Upgrade')}</small>
-                </button>
-              )}
-            </div>
-          );
-        })}
-      </div>
+      {ship.craft ? <Owned {...{ state, ship, craft: ship.craft, busy, run }} /> : <Kinds {...{ state, ship, busy, run }} />}
     </>
   );
 }

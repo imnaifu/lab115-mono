@@ -1,7 +1,7 @@
 // Numbers, times and events in words.
 import type { Note, State } from '../server/src/api-types.ts';
-import { isEvent, planetOf, raises, THEMES, type EventKind, type Kind, type News, type Rush } from '../server/src/rules.ts';
-import { boxes, count, goodName, nameOf, say, shipName } from './lang.ts';
+import { planetOf, raises, THEMES, type Craft, type EventKind, type Kind, type News, type Rush } from '../server/src/rules.ts';
+import { boxes, count, goodName, load, nameOf, say, shipName } from './lang.ts';
 import { BUYERS } from './names.ts';
 
 export const amount = (value: number) => Math.round(value).toLocaleString('en-US');
@@ -23,11 +23,12 @@ export const clock = (time: number) => new Date(time).toLocaleTimeString(say('zh
 
 export function noteText(note: Note): string {
   switch (note.kind) {
-    case 'plundered': return say(`遇到海盗，被抢走 ${note.qty} 箱。`, `Pirates took ${count(note.qty)}.`);
+    case 'plundered': return say(`${shipName(note.who)}抢走 ${load(note.goods)}`, `${shipName(note.who)} took ${load(note.goods)}`);
+    case 'raided': return say(`抢到${shipName(note.who)}的 ${load(note.goods)}`, `Took ${load(note.goods)} from ${shipName(note.who)}`);
+    case 'seized': return say(`海关没收 ${load(note.goods)}`, `Customs took ${load(note.goods)}`);
     case 'rush': return say(`悬赏收了 ${boxes(note.qty, note.good)}，每箱 ${money(note.price)}。`, `A bounty took ${boxes(note.qty, note.good)} at ${money(note.price)} each.`);
     case 'missed': return say(`${shipName(note.who)}先到，抢走了${goodName(note.good)}悬赏。`, `${shipName(note.who)} got to the ${goodName(note.good)} bounty first.`);
     case 'rival': {
-      if (note.as === 'pirate') return say(`海盗在你路上时来卖了 ${boxes(note.qty, note.good)}赃货。`, `Pirates sold ${boxes(note.qty, note.good)} of loot here while you were flying.`);
       const who = shipName(note.who);
       return say(`${who}在你路上时先卖了 ${boxes(note.qty, note.good)}。`, `${who} sold ${boxes(note.qty, note.good)} here while you were flying.`);
     }
@@ -39,7 +40,7 @@ export const rushTitle = (rush: Rush) => { const [zh, en] = BUYERS[rush.planet];
 export const rushShort = (rush: Rush, season: State['season'], now: number): [string, string] => {
   const place = nameOf(planetOf(season, rush.planet).name);
   const hours = Math.max(1, Math.round((rush.endAt - now) / 3_600_000));
-  return [say(`${place}收 ${boxes(rush.left, rush.good)}`, `${place}: ${rush.left} ${goodName(rush.good)}`), say(`${money(rush.price)}/箱，剩 ${hours} 小时`, `${money(rush.price)}, ${hours}h`)];
+  return [say(`${place}收 ${boxes(rush.left, rush.good)}`, `${place}: ${rush.left} ${goodName(rush.good)}`), say(`每箱价格，剩 ${hours} 小时`, `per box, ${hours}h left`)];
 };
 export const rushTerms = (rush: Rush, now: number) => say(`${rush.left} 箱，每箱 ${money(rush.price)}，还剩 ${duration(rush.endAt - now)}`, `${count(rush.left)} at ${money(rush.price)}, ${duration(rush.endAt - now)} left`);
 const EVENT_TEXT: Record<EventKind, () => string> = {
@@ -48,13 +49,12 @@ const EVENT_TEXT: Record<EventKind, () => string> = {
 };
 export function newsTitle(item: News, season: State['season']): string {
   const place = nameOf(planetOf(season, item.planet).name);
-  return isEvent(item) ? `${place}${say('：', ': ')}${EVENT_TEXT[item.kind]()}` : say(`海盗在${place}附近`, `Pirates near ${place}`);
+  return `${place}${say('：', ': ')}${EVENT_TEXT[item.kind]()}`;
 }
 /** For a tag: the event and which way it sends the price. */
-export const eventTag = (item: News & { kind: EventKind }, now: number): string => `${now < item.startAt ? say('即将', 'Soon: ') : ''}${EVENT_TEXT[item.kind]()} ${raises(item) ? '↑' : '↓'}`;
+export const eventTag = (item: News, now: number): string => `${now < item.startAt ? say('即将', 'Soon: ') : ''}${EVENT_TEXT[item.kind]()} ${raises(item) ? '↑' : '↓'}`;
 /** What it does to these goods, or to all it moves. */
 export function newsEffect(item: News, goods = item.goods): string {
-  if (!isEvent(item)) return say('治安少 40 分，进出都容易被抢，赃货在这里低价出手', 'safety is down 40: flights in and out get robbed more, and the loot is sold here');
   // A storm can hit nearly everything: three names and a count are enough to read.
   const names = goods.slice(0, 3).map(goodName).join(say('、', ', ')) + (goods.length > 3 ? say(`等 ${goods.length} 种`, ` and ${goods.length - 3} more`) : '');
   const more = item.shift > 0;
@@ -62,11 +62,15 @@ export function newsEffect(item: News, goods = item.goods): string {
   return more ? say(`${names}产得多，会跌价`, `${names}: plenty made, prices fall`) : say(`${names}产得少，会涨价`, `${names}: little made, prices rise`);
 }
 export function newsTime(item: News, now: number): string {
-  if (!isEvent(item)) return say(`${duration(now - item.startAt)}前到的`, `arrived ${duration(now - item.startAt)} ago`);
   if (now < item.startAt) return say(`${duration(item.startAt - now)}后开始，持续 ${duration(item.endAt - item.startAt)}`, `starts in ${duration(item.startAt - now)}, lasts ${duration(item.endAt - item.startAt)}`);
   return say(`还剩 ${duration(item.endAt - now)}`, `${duration(item.endAt - now)} left`);
 }
 
+export const CRAFT_TEXT: Record<Craft, { name: () => string; does: () => string }> = {
+  freighter: { name: () => say('货船', 'Freighter'), does: () => say('装得最多，易被抢', 'Biggest hold, robbed most') },
+  smuggler: { name: () => say('走私船', 'Smuggler'), does: () => say('不交税，怕海关', 'Pays no tax, fears customs') },
+  pirate: { name: () => say('海盗船', 'Pirate'), does: () => say('抢别人，不会被抢', 'Robs others, never robbed') },
+};
 export const KIND_TEXT: Record<Kind, () => string> = {
   raw: () => say('原料', 'Raw'), need: () => say('必需品', 'Essential'), arms: () => say('武器', 'Arms'), luxury: () => say('奢侈品', 'Luxury'),
 };

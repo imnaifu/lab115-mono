@@ -1,6 +1,6 @@
 // Chinese or English. Every sentence is written in both, side by side: say('卖出', 'Sell').
 import { useSyncExternalStore } from 'react';
-import { GOODS, type GoodId } from '../server/src/rules.ts';
+import { GOODS, STATION_SUFFIX, type GoodId } from '../server/src/rules.ts';
 import { GOODS_EN, NAMES_EN } from './names.ts';
 
 export type Lang = 'zh' | 'en';
@@ -26,10 +26,11 @@ export const useLang = () => useSyncExternalStore((listener) => { listeners.add(
 export const goodName = (good: GoodId) => say(GOODS[good].name, GOODS_EN[good]);
 /** A planet. */
 export const nameOf = (name: string) => say(name, NAMES_EN[name] ?? stationEn(name) ?? name);
-/** A station that goes by the ship of the computer trader who won. */
-const stationEn = (name: string) => { const ship = name.endsWith('站') && NAMES_EN[name.slice(0, -1)]; return ship ? `${ship} Station` : undefined; };
+/** A station with a champion's name on it, or the name of a ship. */
+const stationEn = (name: string) => { const given = name.endsWith(STATION_SUFFIX) && name.slice(0, -STATION_SUFFIX.length); return given ? `${shipEn(given)} Station` : undefined; };
+const shipEn = (name: string) => name.replace(/^[^-]+(?=$|-\d+$)/, (given) => NAMES_EN[given] ?? given);
 /** A ship: a name it was given is translated, one somebody chose stays as it is. */
-export const shipName = (name: string) => say(name, name.replace(/^[^-]+(?=$|-\d+$)/, (given) => NAMES_EN[given] ?? given));
+export const shipName = (name: string) => say(name, shipEn(name));
 export const boxes = (qty: number, good: GoodId) => say(`${qty} 箱${goodName(good)}`, `${qty} ${qty === 1 ? 'box' : 'boxes'} of ${goodName(good)}`);
 export const load = (items: { qty: number; good: GoodId }[]) => items.map(({ qty, good }) => boxes(qty, good)).join(say('、', ', '));
 export const count = (qty: number) => say(`${qty} 箱`, `${qty} ${qty === 1 ? 'box' : 'boxes'}`);

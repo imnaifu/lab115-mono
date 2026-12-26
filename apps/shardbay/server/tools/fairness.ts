@@ -6,7 +6,7 @@
 import pg from 'pg';
 import { connect, migrate, transaction } from '../src/db.ts';
 import { currentSeason, depthIn, enterSeason, marketsOf, Refused, type Player } from '../src/game.ts';
-import { GOODS, purseOf, seeded, stockOf, type GoodId } from '../src/rules.ts';
+import { GOODS, isCraft, purseOf, seeded, stockOf, type GoodId } from '../src/rules.ts';
 import { ensureSeason, PLANS, tick, visit, type Style } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay';
@@ -30,20 +30,22 @@ const PERSONAS: Persona[] = [
 ];
 const print = console.log;
 console.log = () => undefined; // the migrations' notices
+/** CRAFT=smuggler or pirate: what the pretend people fly. */
+const CRAFT = isCraft(process.env.CRAFT) ? process.env.CRAFT : 'freighter';
 /** FEW=1: only two people, the rest bots, as in a week when hardly anyone plays. */
 if (process.env.FEW) PERSONAS.splice(2);
 const PER_WEEK = process.env.FEW ? 1 : 2; // of each persona
 
-/** All the money there is: in players' pockets, planets' purses and pirates' dens; and the goods in stock at base prices. */
+/** All the money there is: in players' pockets and planets' purses; and the goods in stock at base prices. */
 const ledger: string[] = [];
-async function count(pool: pg.Pool, now: Date): Promise<{ players: number; planets: number; pirates: number; goods: number }> {
+async function count(pool: pg.Pool, now: Date): Promise<{ players: number; planets: number; goods: number }> {
   const season = (await currentSeason(pool, now))!;
   const { funds, prices } = await marketsOf(pool, { season, now, random: Math.random });
   const sum = async (table: string) => Number((await pool.query<{ sum: string }>(`SELECT coalesce(sum(cash), 0) AS sum FROM ${table} WHERE season_id = $1`, [season.id])).rows[0].sum);
   const goods = Object.entries(prices).reduce((total, [id, planet]) => total + Object.entries(planet).reduce((worth, [good, price]) => worth + stockOf(good as GoodId, price, depthIn(season, id)) * GOODS[good as GoodId].base, 0), 0);
-  return { players: await sum('entries'), planets: Object.entries(funds).reduce((total, [id, each]) => total + each * purseOf(depthIn(season, id)), 0), pirates: await sum('pirates'), goods };
+  return { players: await sum('entries'), planets: Object.entries(funds).reduce((total, [id, each]) => total + each * purseOf(depthIn(season, id)), 0), goods };
 }
-async function playWeek(week: number): Promise<{ label: string; profit: number; tax: number; trips: number; style: Style }[]> {
+async function playWeek(week: number): Promise<{ label: string; profit: number; trips: number; style: Style }[]> {
   const admin = new pg.Client(ADMIN_URL);
   await admin.connect();
   const database = `shardbay_fairness_${process.pid}_${week}`;
@@ -74,12 +76,12 @@ async function playWeek(week: number): Promise<{ label: string; profit: number; 
         const localHour = (new Date(now).getUTCHours() + (persona.zone ?? 8) + 24) % 24;
         if (hours < person.next || (persona.sleeps !== false && localHour < 8)) continue;
         await transaction(pool, (client) => enterSeason(client, person.player, { season: current, now: new Date(now), random }));
-        await visit(pool, { season: current, now: new Date(now), random }, person.player, persona.style, persona.every).catch((error: unknown) => { if (!(error instanceof Refused)) throw error; });
+        await visit(pool, { season: current, now: new Date(now), random }, person.player, persona.style, persona.every, undefined, CRAFT).catch((error: unknown) => { if (!(error instanceof Refused)) throw error; });
         person.next = hours + persona.every * (0.8 + 0.4 * random());
       }
     }
     const closing = await count(pool, new Date(season.ends_at.getTime() - 60_000));
-    const show = (each: typeof closing) => `玩家和 bot ${Math.round(each.players)}，国库 ${Math.round(each.planets)}，海盗 ${Math.round(each.pirates)}；库存按基准价 ${Math.round(each.goods)}`;
+    const show = (each: typeof closing) => `玩家和 bot ${Math.round(each.players)}，国库 ${Math.round(each.planets)}；库存按基准价 ${Math.round(each.goods)}`;
     ledger[week] = `第 ${week + 1} 局\n  开局后一小时 ${show(opening!)}\n  结束时 ${show(closing)}`;
     // How the pretend people do among the bots, and who gets the rush orders.
     const { rows: ranks } = await pool.query<{ name: string; kind: string; plan: keyof typeof PLANS; profit: number; trips: number; place: number }>(
@@ -88,7 +90,7 @@ async function playWeek(week: number): Promise<{ label: string; profit: number; 
     const { rows: [rushes] } = await pool.query<{ posted: number; filled: number }>('SELECT count(*)::integer AS posted, count(filled_at)::integer AS filled FROM rushes');
     const { rows: takers } = await pool.query<{ who: string; count: number }>("SELECT CASE WHEN kind = 'bot' THEN 'bot' ELSE filled_name END AS who, count(*)::integer AS count FROM rushes JOIN players ON players.id = filled_by GROUP BY 1 ORDER BY 2 DESC");
     ledger[week] += `\n  bot ${bots.length} 个：${(Object.keys(PLANS) as (keyof typeof PLANS)[]).map((plan) => { const rows = bots.filter((row) => row.plan === plan); return rows.length ? `${PLANS[plan].label} ${rows.map((row) => `${row.profit}/${row.trips}趟`).join('、')}` : ''; }).filter(Boolean).join('；')}\n  名次（共 ${ranks.length}）${PERSONAS.slice(0, 3).map(({ label }) => `${label} ${ranks.filter((row) => row.name === label).map((row) => row.place).join('、')}`).join('；')}\n  悬赏 ${rushes.posted} 张，交满 ${rushes.filled}：${takers.map((row) => `${row.who} ${row.count}`).join('；')}`;
-    const { rows } = await pool.query<{ name: string; profit: number; tax: number; trips: number }>("SELECT name, profit, tax, trips FROM entries JOIN players ON players.id = player_id WHERE kind = 'human'");
+    const { rows } = await pool.query<{ name: string; profit: number; trips: number }>("SELECT name, profit, trips FROM entries JOIN players ON players.id = player_id WHERE kind = 'human'");
     return rows.map((row) => ({ ...row, label: row.name, style: PERSONAS.find((persona) => persona.label === row.name)!.style }));
   } finally {
     await pool.end();
@@ -104,9 +106,8 @@ const base = median(all.filter((row) => row.label === PERSONAS[0].label).map((ro
 for (const { label } of PERSONAS) {
   const rows = all.filter((row) => row.label === label);
   const profits = rows.map((row) => row.profit);
-  print(`${label}\t利润中位 ${median(profits)}（${(median(profits) / base).toFixed(2)} 倍）\t最低 ${Math.min(...profits)} 最高 ${Math.max(...profits)}\t亏损 ${profits.filter((profit) => profit < 0).length}/${rows.length}\t交税 ${median(rows.map((row) => row.tax))}\t航行 ${median(rows.map((row) => row.trips))}`);
+  print(`${label}\t利润中位 ${median(profits)}（${(median(profits) / base).toFixed(2)} 倍）\t最低 ${Math.min(...profits)} 最高 ${Math.max(...profits)}\t亏损 ${profits.filter((profit) => profit < 0).length}/${rows.length}\t航行 ${median(rows.map((row) => row.trips))}`);
 }
-const winners = (by: 'profit') => weeks.map((rows) => rows.reduce((best, row) => (row[by] > best[by] ? row : best)).label).join('；');
-print('每周利润榜第一：', winners('profit'));
+print('每周利润榜第一：', weeks.map((rows) => rows.reduce((best, row) => (row.profit > best.profit ? row : best)).label).join('；'));
 print('总账：');
 for (const line of ledger) print(line);

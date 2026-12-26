@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, createEvents, eventAt, EVENTS, isEvent, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
   BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest,
 } from '../src/rules.ts';
 
@@ -64,12 +64,12 @@ test('the guide always finds a newcomer a trip that pays, wherever they start', 
   for (let seed = 1; seed <= 60; seed++) {
     const galaxy = createGalaxy(seeded(seed));
     const prices = Object.fromEntries(galaxy.planets.map(({ id }) => [id, Object.fromEntries(galaxy.goods.map((good) => [good, GOODS[good].base * galaxy.coef[id][good]]))])) as Record<string, Record<GoodId, number>>;
-    const world = { season: { ...galaxy, depth: 1000 }, prices, funds: Object.fromEntries(galaxy.planets.map(({ id }) => [id, 1])), pirates: null };
+    const world = { season: { ...galaxy, depth: 1000 }, prices, funds: Object.fromEntries(galaxy.planets.map(({ id }) => [id, 1])) };
     for (const { id } of galaxy.planets) {
-      const trip = firstTrip(world, { planet: id, hold: 0, engine: 0, weapon: 0 }, START_CASH)!;
+      const trip = firstTrip(world, { planet: id, craft: null, hold: 0 }, START_CASH)!;
       assert.ok(trip.gain >= FIRST_TRIP_LEAST && trip.to !== id, `${seed} ${id}`);
       const cost = costOf(trip.good, prices[id][trip.good], trip.qty, 1000 * planetOf(galaxy, id).size);
-      assert.ok(cost + flightCost(trip.hours) <= START_CASH && trip.qty * GOODS[trip.good].size <= HOLDS[0]);
+      assert.ok(cost + flightCost(trip.hours) <= START_CASH && trip.qty * GOODS[trip.good].size <= LEAST_HOLD);
     }
   }
 });
@@ -169,7 +169,7 @@ test('two or three events are on at a time, each on its own planet and of its ow
   let [on, looks] = [0, 0];
   for (let seed = 1; seed <= 100; seed++) {
     const galaxy = createGalaxy(seeded(seed));
-    const events = createEvents(galaxy, 0, end, seeded(seed)).filter(isEvent);
+    const events = createEvents(galaxy, 0, end, seeded(seed));
     for (const item of events) {
       const { side, up } = THEMES[item.kind];
       seen.add(item.kind);
@@ -195,28 +195,37 @@ test('two or three events are on at a time, each on its own planet and of its ow
 test('losses are spread over a mixed hold and never take the last box of a kind', () => {
   assert.deepEqual(lossOf([{ qty: 20 }], 0.2), [4]);
   assert.deepEqual(lossOf([{ qty: 10 }, { qty: 2 }, { qty: 1 }], 0.5), [6, 1, 0]);
-  assert.equal(boxesLost([{ qty: 1 }, { qty: 1 }], 0.5), 0);
+  assert.deepEqual(lossOf([{ qty: 1 }, { qty: 1 }], 0.5), [0, 0]);
 });
 
-test('one band of pirates roams, and flying to its planet is three times the risk', () => {
-  const hour = 3_600_000;
-  for (let seed = 1; seed <= 100; seed++) {
-    const galaxy = createGalaxy(seeded(seed));
-    const news = createNews(galaxy, 0, 168 * hour, seeded(seed));
-    const stops = news.filter((item) => item.kind === 'pirates');
-    assert.ok(stops.length >= 12 && stops.length <= 17, `${stops.length}`);
-    stops.forEach((stop, i) => assert.ok(stop.startAt === (stops[i - 1]?.endAt ?? 0) && stop.planet !== stops[i - 1]?.planet));
-    assert.equal(stops.at(-1)!.endAt, 168 * hour);
-    // Every pair has its own risk, the same both ways; where the pirates are, safety falls and every flight there or away is riskier.
-    const { planet } = piratesAt(news, 20 * hour)!;
-    for (const { id: from } of galaxy.planets) for (const { id: to } of galaxy.planets.filter((each) => each.id !== from)) {
-      const usual = pirateRisk(from, to, null);
-      assert.ok(usual >= 0.02 - 1e-9 && usual <= 0.11 + 1e-9 && usual === pirateRisk(to, from, null), `${from} ${to} ${usual}`);
-      const now = pirateRisk(from, to, { planet, since: 0, sold: 0 });
-      assert.ok(from === planet || to === planet ? Math.abs(now - usual - 0.04) < 1e-9 : now === usual, `${from} ${to} ${now}`);
-    }
-    for (const { id } of galaxy.planets) assert.ok(safetyOf(id, null) >= 45 && safetyOf(id, { planet, since: 0, sold: 0 }) === safetyOf(id, null) - (id === planet ? 40 : 0));
+test('three kinds of ship: the first upgrade picks one, the rest make it bigger, and going back to the first ship pays half', () => {
+  for (const { holds } of Object.values(CRAFTS)) assert.ok(holds.length === LEVELS + 1 && holds[0] === LEAST_HOLD && holds.every((hold, i) => !i || hold > holds[i - 1]));
+  assert.equal(slotsIn({ craft: null, hold: 0 }), LEAST_HOLD);
+  for (const craft of CRAFT_IDS) {
+    assert.deepEqual(upgradeTo({ craft: null, hold: 0 }, craft), { hold: 1, price: 500 });
+    assert.deepEqual(upgradeTo({ craft, hold: 1 }, craft), { hold: 2, price: 2000 });
+    assert.equal(upgradeTo({ craft, hold: LEVELS }, craft), null);
   }
+  assert.equal(upgradeTo({ craft: 'freighter', hold: 1 }, 'pirate'), null);
+  assert.deepEqual([1, 2, 3].map(refundOf), [250, 1250, 5750]);
+  assert.ok(CRAFTS.pirate.time < CRAFTS.smuggler.time && CRAFTS.smuggler.time < CRAFTS.freighter.time);
+});
+
+test('wild space has more robberies, calm space stricter customs, and only smugglers are searched or untaxed', () => {
+  const planets = Object.keys(LAWLESS);
+  for (const from of planets) {
+    for (const to of planets.filter((each) => each !== from)) {
+      const [freighter, smuggler, pirate] = CRAFT_IDS.map((craft) => robberyChance(from, to, craft));
+      assert.ok(freighter > smuggler && smuggler > 0 && pirate === 0 && freighter <= 0.75 && freighter === robberyChance(to, from, 'freighter') && freighter === robberyChance(from, to, null));
+    }
+    assert.ok(searchChance(from, 'smuggler') >= CUSTOMS.least - 1e-9 && searchChance(from, 'smuggler') <= CUSTOMS.most + 1e-9);
+    assert.deepEqual([searchChance(from, 'freighter'), searchChance(from, 'pirate'), searchChance(from, null)], [0, 0, 0]);
+  }
+  assert.ok(robberyChance('rust', 'dune', null) > robberyChance('moon', 'ring', null) && searchChance('rust', 'smuggler') < searchChance('moon', 'smuggler'));
+  assert.ok(planets.every((planet) => safetyOf(planet) >= 45 && safetyOf(planet) <= 95));
+  const sale = (craft: 'smuggler' | 'freighter') => saleWithRush('relic', 800, 3, 1000, 1, undefined, feeFor(STATION.id, craft));
+  assert.equal(sale('smuggler').tax, 0);
+  assert.ok(Math.abs(sale('smuggler').revenue - sale('freighter').revenue - sale('freighter').tax) <= 1);
 });
 
 test('a poor planet pays less, never nothing, and splitting a sale changes nothing', () => {
@@ -241,7 +250,7 @@ test('every upgrade costs more than the last, and the flight is part of what car
   // Known apart from what was paid for the goods, and adding up over several flights.
   assert.deepEqual([loaded, withFlight(loaded, 41)].map((items) => items.reduce((sum, { flown }) => sum + flown!, 0)), [41, 82]);
   assert.equal(loaded.reduce((sum, { cost }) => sum + cost, 0), 941);
-  for (const costs of Object.values(UPGRADE_COST)) assert.ok(costs.length === HOLDS.length - 1 && costs.every((cost, i) => !i || cost > costs[i - 1]));
+  assert.ok(UPGRADE_COST.every((cost, i) => !i || cost > UPGRADE_COST[i - 1]));
 });
 
 test('a home of a good makes far more of it, and a full load moves an ordinary market a little', () => {
@@ -314,7 +323,7 @@ test('the station trades everything, takes a fee, and is left alone', () => {
   assert.deepEqual(knownFor(galaxy, STATION.id), { makes: [], lacks: [] });
   const [there, elsewhere] = [saleWithRush('water', 60, 20, 1000, 1, undefined, feeAt(STATION.id)), saleWithRush('water', 60, 20, 1000, 1)];
   assert.ok(Math.abs(there.tax / elsewhere.tax - (taxOf('water') + STATION.fee) / taxOf('water')) < 0.02);
-  const news = createNews(galaxy, 0, 7 * 24 * 3_600_000, seeded(5));
+  const news = createEvents(galaxy, 0, 7 * 24 * 3_600_000, seeded(5));
   assert.ok(news.length > 10 && news.every((item) => !isStation(item.planet)));
 });
 
@@ -388,7 +397,7 @@ test('the scarcest good against its standard stock gets the rush order, however 
 test('any rush order fits the smallest ship, and none costs a planet more than a tenth of its purse', () => {
   for (const good of GOOD_IDS) for (const roll of [0, 0.5, 1]) {
     const boxes = rushBoxes(good, GOODS[good].base, 1e6, roll);
-    assert.ok(boxes >= 1 && boxes * GOODS[good].size <= HOLDS[0], `${good} ${boxes}`);
+    assert.ok(boxes >= 1 && boxes * GOODS[good].size <= LEAST_HOLD, `${good} ${boxes}`);
     const [depth, price] = [1000, GOODS[good].base * 3];
     assert.ok(rushBoxes(good, price, depth, roll) * price <= purseOf(depth) / 10);
   }

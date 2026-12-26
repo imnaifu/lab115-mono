@@ -5,11 +5,11 @@ import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { connect, migrate, transaction } from '../src/db.ts';
 import { announced, currentSeason, marketsOf,
-  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, nameStation, readSummary, Refused, sell, setAutoSell, settle, stateFor, takeRelief, trafficOf, upgrade, type Player, type Season, type Turn,
+  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { createEvents, eventAt, isEvent, THEMES, costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, slotsOf, HOLDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
+import { saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, CRAFTS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
-import { ensureSeason, runPlanets, seasonEnd, tick, PLANS } from '../src/world.ts';
+import { ensureSeason, runPlanets, seasonEnd, tick, PLANS, type Plan } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay';
 const DATABASE = `shardbay_test_${process.pid}`;
@@ -75,7 +75,7 @@ test('skipping the guide changes nothing else, however often it is tapped', asyn
   assert.deepEqual([me.cash, me.profit, me.trips, me.tutorial], [500, 0, 0, 'done']);
 });
 
-test('buy, fly, and sell: money, tax and market add up', async () => {
+test('buy, fly, and sell: money and market add up', async () => {
   const player = await newPlayer('阿明', 3000);
   const here = season.galaxy.start;
   const { good, to: there } = route((each) => GOODS[each].size === 1);
@@ -113,7 +113,6 @@ test('buy, fly, and sell: money, tax and market add up', async () => {
   const { me, ships } = await stateFor(pool, at(1 + hours), player);
   assert.equal(me.cash, 3000 + me.profit);
   assert.equal(ships[0].lastSale!.profit, me.profit);
-  assert.ok(me.tax > 0);
   await refuses('empty', sell(pool, at(1 + hours), player, ship));
 });
 
@@ -141,34 +140,69 @@ test('two taps at once buy only once', async () => {
 test("nobody can touch another player's ship", async () => {
   const [mine, theirs] = [await newPlayer('甲', 1000), await newPlayer('乙', 1000)];
   const ship = (await stateFor(pool, at(2), theirs)).ships[0].id;
-  await refuses('no_ship', upgrade(pool, at(2), mine, ship, 'hold'));
+  await refuses('no_ship', upgrade(pool, at(2), mine, ship, 'freighter'));
   await refuses('no_ship', sell(pool, at(2), mine, ship));
 });
 
-test('pirates take their share by themselves, once, the moment they meet the ship', async () => {
+test('a pirate ship robs whoever is on its lane, either way, once a trip, until its hold is full', async () => {
   const { good } = route((each) => GOODS[each].size === 1);
-  const far = season.galaxy.planets.filter(({ id }) => id !== season.galaxy.start && goodsAt(season.galaxy, id).includes(good))
-    .sort((a, b) => travelHours(planetOf(season.galaxy, season.galaxy.start), b) - travelHours(planetOf(season.galaxy, season.galaxy.start), a))[0];
-  const hours = travelHours(planetOf(season.galaxy, season.galaxy.start), far);
-  // Looked at on the way, or only after landing: the same loss.
-  for (const watching of [true, false]) {
-    const player = await newPlayer('遇劫', 5000);
-    const ship = (await stateFor(pool, at(3), player)).ships[0].id;
-    await depart(pool, at(3, () => 0), player, { ship, to: far.id, buy: [{ good, qty: 20 }] });
-    const seen = async (share: number) => (await stateFor(pool, at(3 + hours * share), player)).ships[0];
-    if (watching) {
-      assert.equal((await seen(0.1)).cargo!.items[0].qty, 20);
-      for (const share of [0.5, 0.6]) {
-        const { cargo, notes } = await seen(share);
-        assert.equal(cargo!.items[0].qty, 16);
-        assert.deepEqual(notes, [{ kind: 'plundered', qty: 4 }]);
-      }
+  const home = planetOf(season.galaxy, season.galaxy.start);
+  const far = season.galaxy.planets.filter(({ id }) => id !== home.id && goodsAt(season.galaxy, id).includes(good)).sort((a, b) => travelHours(home, b) - travelHours(home, a))[0];
+  const fly = async (name: string, hour: number, craft: string | null, qty: number, dice = 0, back = false) => {
+    const player = await newPlayer(name, 20_000);
+    const ship = (await stateFor(pool, at(hour), player)).ships[0].id;
+    if (craft) await upgrade(pool, at(hour), player, ship, craft);
+    if (back) await pool.query('UPDATE ships SET planet = $2 WHERE id = $1', [ship, far.id]);
+    await depart(pool, at(hour, () => dice), player, { ship, to: back ? home.id : far.id, ...(qty ? { buy: [{ good, qty }] } : {}) });
+    return async (later: number) => (await stateFor(pool, at(later), player)).ships[0];
+  };
+  // Nobody but a pirate may leave with nothing.
+  await refuses('bad_cargo', fly('空船', 40, 'smuggler', 0));
+  const plain = await fly('遇劫', 40, null, 20);
+  const hunter = await fly('黑帆', 40.1, 'pirate', 0);
+  assert.deepEqual([(await plain(40.1)).cargo!.items[0].qty, (await plain(40.1)).notes], [14, [{ kind: 'plundered', goods: [{ good, qty: 6 }], who: '黑帆' }]]);
+  assert.deepEqual([(await hunter(40.1)).cargo!.items.map(({ qty, cost }) => [qty, cost]), (await hunter(40.1)).notes], [[[6, 0]], [{ kind: 'raided', goods: [{ good, qty: 6 }], who: '遇劫' }]]);
+  // Another pirate ship, the other way: the first victim isn't robbed again, nor is a pirate.
+  const second = await fly('红帆', 40.2, 'pirate', 0, 0, true);
+  assert.deepEqual([(await second(40.2)).cargo, (await plain(40.2)).cargo!.items[0].qty], [null, 14]);
+  // Whoever takes off later meets both; the one that left first robs, once. Good luck gets a ship through.
+  const late = await fly('后来', 40.3, 'freighter', 35);
+  assert.equal((await late(40.3)).cargo!.items[0].qty, 24);
+  const lucky = await fly('走运', 40.4, 'freighter', 35, 0.99);
+  assert.equal((await lucky(40.4)).cargo!.items[0].qty, 35);
+  // 6 + 11 aboard, 28 slots: the next one gives what fits.
+  const full = await fly('装满', 40.5, 'freighter', 35);
+  assert.deepEqual([(await hunter(40.5)).cargo!.items[0].qty, (await full(40.5)).cargo!.items[0].qty], [CRAFTS.pirate.holds[1], 24]);
+  // Nothing appears or vanishes on the way.
+  assert.equal((await plain(40.5)).cargo!.items[0].qty, 14);
+  // With room for 14: the freighter that left last gives 11, the plain ship the 3 left over, the smuggler that left first nothing.
+  const sly = await fly('面罩', 50, 'smuggler', 26);
+  const novice = await fly('开局', 50.1, null, 20);
+  const heavy = await fly('大船', 50.2, 'freighter', 35);
+  await fly('半满', 50.3, 'pirate', 14);
+  assert.deepEqual(await Promise.all([sly, novice, heavy].map(async (ship) => (await ship(50.3)).cargo!.items[0].qty)), [26, 17, 24]);
+});
+
+test('customs takes part of a caught smuggler\'s cargo, once, and nobody else\'s', async () => {
+  const { good, to } = route((each) => GOODS[each].size === 1);
+  for (const [craft, dice, expected] of [['smuggler', 0, 14], ['smuggler', 0.99, 20], ['freighter', 0, 20]] as const) {
+    const player = await newPlayer('过关', 20_000);
+    const ship = (await stateFor(pool, at(60), player)).ships[0].id;
+    await upgrade(pool, at(60), player, ship, craft);
+    await depart(pool, at(60), player, { ship, to, buy: [{ good, qty: 20 }] });
+    for (const hour of [65, 66]) {
+      const { cargo, notes } = (await stateFor(pool, at(hour, () => dice), player)).ships[0];
+      assert.equal(cargo!.items[0].qty, expected);
+      assert.equal(notes.filter((note) => note.kind === 'seized').length, expected < 20 ? 1 : 0);
     }
-    const { cargo, notes } = await seen(1);
-    assert.equal(cargo!.items[0].qty, 16);
-    assert.equal(notes.filter((note) => note.kind === 'plundered').length, 1);
+    const before = await stateFor(pool, at(66), player);
+    await sell(pool, at(66), player, ship);
+    const { me } = await stateFor(pool, at(66), player);
+    // Only a smuggler sells untaxed.
+    const gain = me.cash - before.me.cash;
+    const off = (rate: number) => Math.abs(gain - saleOf(good, before.prices[to][good], expected, depthIn(season, to), before.funds[to], rate).revenue);
+    assert.ok(craft === 'smuggler' ? off(0) < off(taxOf(good, to)) : off(taxOf(good, to)) < off(0), `${craft} ${gain}`);
   }
-  assert.equal((await pool.query<{ qty: number }>('SELECT sum(qty)::integer AS qty FROM loot WHERE good = $1', [good])).rows[0].qty, 4 + 4);
 });
 
 test('selling by itself on arrival, or waiting for the player', async () => {
@@ -186,11 +220,11 @@ test('selling by itself on arrival, or waiting for the player', async () => {
   }
 });
 
-test('everyone begins somewhere else, away from the pirates', async () => {
+test('everyone begins somewhere else', async () => {
   // A week of its own, so that no other test's ships are counted.
   const { rows: [week] } = await pool.query<Season>("INSERT INTO seasons (starts_at, ends_at, galaxy, news, depth, luck_at) SELECT starts_at + interval '70 days', ends_at + interval '70 days', galaxy, news, depth, luck_at FROM seasons WHERE id = $1 RETURNING *", [season.id]);
   const turn: Turn = { ...at(1), season: week, random: seeded(8) };
-  const planets = week.galaxy.planets.filter(({ id }) => !isStation(id) && id !== piratesAt(week.news, turn.now.getTime())!.planet);
+  const planets = week.galaxy.planets.filter(({ id }) => !isStation(id));
   for (let i = 0; i < planets.length * 2; i++) {
     const { rows } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', '散开', 'done') RETURNING id, kind, name, look, tutorial");
     await transaction(pool, (client) => enterSeason(client, rows[0], turn));
@@ -205,18 +239,35 @@ test('everyone begins somewhere else, away from the pirates', async () => {
 test('upgrades, one ship each, and the way back from broke', async () => {
   const player = await newPlayer('大户', 20000);
   const ship = (await stateFor(pool, at(5), player)).ships[0].id;
-  await upgrade(pool, at(5), player, ship, 'hold');
-  await refuses('bad_part', upgrade(pool, at(5), player, ship, 'cash = 9, hold'));
-  await refuses('not_broke', takeRelief(pool, at(5), player));
+  await upgrade(pool, at(5), player, ship, 'freighter');
+  await refuses('bad_craft', upgrade(pool, at(5), player, ship, 'cash = 9, hold'));
+  await refuses('not_broke', borrow(pool, at(5), player));
   await assert.rejects(pool.query('INSERT INTO ships (player_id, season_id, planet) SELECT player_id, season_id, planet FROM ships WHERE id = $1', [ship]), /ships_by_owner/);
   await pool.query('UPDATE entries SET cash = 100 WHERE player_id = $1', [player.id]);
-  await refuses('no_money', upgrade(pool, at(5), player, ship, 'engine'));
+  await refuses('no_money', upgrade(pool, at(5), player, ship, 'freighter'));
   const state = await stateFor(pool, at(5), player);
-  assert.deepEqual([state.me.cash, state.me.profit, state.ships.length, state.ships[0].hold, state.me.canTakeRelief], [100, 0, 1, 1, true]);
-  await takeRelief(pool, at(5), player);
-  await refuses('not_broke', takeRelief(pool, at(5), player));
-  await sell(pool, at(14), player, ship);
-  assert.equal((await stateFor(pool, at(14), player)).me.cash, 250);
+  assert.deepEqual([state.me.cash, state.me.profit, state.ships.length, state.ships[0].hold, state.me.canBorrow], [100, 0, 1, 1, true]);
+  await borrow(pool, at(5), player);
+  await refuses('not_broke', borrow(pool, at(5), player));
+  const owing = (await stateFor(pool, at(5), player)).me;
+  assert.deepEqual([owing.cash, owing.debt, owing.profit, owing.canBorrow], [400, 300, 0, false]);
+  // Borrowed money buys no ship, however much there is of it, but a second loan is there for whoever loses the first.
+  await pool.query('UPDATE entries SET cash = 9000 WHERE player_id = $1', [player.id]);
+  await refuses('in_debt', upgrade(pool, at(5), player, ship, 'freighter'));
+  await pool.query('UPDATE entries SET cash = 0 WHERE player_id = $1', [player.id]);
+  await borrow(pool, at(5), player);
+  // Half of each sale goes to the debt until it is paid, and the profit is what it would have been without.
+  const { good, to } = route();
+  await pool.query('UPDATE entries SET debt = 500 WHERE player_id = $1', [player.id]);
+  for (const [qty, hour] of [[2, 6], [GOODS[good].base * 20 > 4000 ? 5 : 20, 7]]) {
+    await pool.query('UPDATE ships SET planet = $2, items = $3, estimate = 0 WHERE id = $1', [ship, to, JSON.stringify([{ good, qty, cost: 10 }])]);
+    const before = (await stateFor(pool, at(hour), player)).me;
+    await sell(pool, at(hour), player, ship);
+    const after = (await stateFor(pool, at(hour), player)).me;
+    const income = after.profit - before.profit + 10;
+    assert.equal(before.debt - after.debt, Math.min(before.debt, Math.floor(income / 2)));
+    assert.equal(after.cash - before.cash, income - (before.debt - after.debt));
+  }
 });
 
 test('an event moves its planet from its hour on, and nobody hears of it before it is announced', async () => {
@@ -233,7 +284,7 @@ test('an event moves its planet from its hour on, and nobody hears of it before 
     const known = announced(turn);
     assert.deepEqual(known.filter((item) => item.announceAt > turn.now.getTime() || item.endAt <= turn.now.getTime()), []);
     const { flows } = await marketsOf(pool, turn);
-    for (const item of known.filter(isEvent)) {
+    for (const item of known) {
       const { side } = THEMES[item.kind];
       const on = item.startAt <= turn.now.getTime();
       const { make, inputs, wants } = flows[item.planet][item.goods[0]];
@@ -273,33 +324,33 @@ test('planets change their output one after another, each once an hour', async (
   await pool.query('DELETE FROM seasons WHERE id = $1', [week.id]);
 });
 
-test('an engine shortens the flight; weapons save cargo from pirates', async () => {
-  const { start: from, planets } = season.galaxy;
-  const home = planetOf(season.galaxy, from);
-  const { good } = route((each) => GOODS[each].size === 1);
-  const far = planets.filter(({ id }) => id !== from && goodsAt(season.galaxy, id).includes(good)).sort((a, b) => travelHours(home, b) - travelHours(home, a))[0];
-  const hours = travelHours(home, far);
-  const hour = 5;
-  const { pirates } = await stateFor(pool, at(hour), await newPlayer('探路', 0));
-  const risk = pirateRisk(from, far.id, pirates);
-  // Armed or not, the same throw of the dice meets pirates.
-  for (const [weapon, dice, expected] of [
-    [0, risk - 0.001, 16], [3, risk - 0.001, 19],
-    [0, risk + 0.001, 20], [3, risk + 0.001, 20],
-  ] as const) {
-    const player = await newPlayer('改装', 9000);
-    const ship = (await stateFor(pool, at(hour), player)).ships[0].id;
-    for (let level = 0; level < weapon; level++) await upgrade(pool, at(hour), player, ship, 'weapon');
-    if (weapon) await refuses('max_level', upgrade(pool, at(hour), player, ship, 'weapon'));
-    await depart(pool, at(hour, () => dice), player, { ship, to: far.id, buy: [{ good, qty: 20 }] });
-    assert.equal((await stateFor(pool, at(hour + hours), player)).ships[0].cargo!.items[0].qty, expected);
+test('each kind of ship has its own speed, and the battery goes by the distance', async () => {
+  const { good, to } = route((each) => GOODS[each].size === 1);
+  const way = travelHours(planetOf(season.galaxy, season.galaxy.start), planetOf(season.galaxy, to));
+  for (const craft of ['freighter', 'smuggler', 'pirate'] as const) {
+    const player = await newPlayer('换船', 30_000);
+    const ship = (await stateFor(pool, at(5), player)).ships[0].id;
+    for (let level = 0; level < 3; level++) await upgrade(pool, at(5), player, ship, craft);
+    await refuses('max_level', upgrade(pool, at(5), player, ship, craft));
+    await depart(pool, at(5), player, { ship, to, buy: [{ good, qty: 5 }] });
+    const { flight, battery, hold } = (await stateFor(pool, at(5), player)).ships[0];
+    assert.equal(hold, 3);
+    assert.ok(Math.abs((flight!.arriveAt - flight!.departAt) / HOUR - way * CRAFTS[craft].time) < 0.001);
+    assert.ok(Math.abs(battery.charge - (16 - way)) < 0.001, `${battery.charge}`);
   }
-  const player = await newPlayer('快船', 20000);
-  const ship = (await stateFor(pool, at(hour), player)).ships[0].id;
-  for (let level = 0; level < 3; level++) await upgrade(pool, at(hour), player, ship, 'engine');
-  await depart(pool, at(hour), player, { ship, to: far.id, buy: [{ good, qty: 5 }] });
-  const { flight } = (await stateFor(pool, at(hour), player)).ships[0];
-  assert.ok(Math.abs((flight!.arriveAt - flight!.departAt) / HOUR - hours * 0.7) < 0.001);
+  // Another kind only by way of the first ship, which pays half of the old one.
+  const player = await newPlayer('反悔', 30_000);
+  const ship = (await stateFor(pool, at(5), player)).ships[0].id;
+  for (let level = 0; level < 3; level++) await upgrade(pool, at(5), player, ship, 'freighter');
+  const before = (await stateFor(pool, at(5), player)).me.cash;
+  await refuses('other_craft', upgrade(pool, at(5), player, ship, 'pirate'));
+  await resetShip(pool, at(5), player, ship);
+  const plain = await stateFor(pool, at(5), player);
+  assert.deepEqual([plain.me.cash - before, plain.ships[0].craft, plain.ships[0].hold], [5750, null, 0]);
+  await refuses('no_craft', resetShip(pool, at(5), player, ship));
+  await upgrade(pool, at(5), player, ship, 'pirate');
+  const after = await stateFor(pool, at(5), player);
+  assert.deepEqual([after.me.cash - before, after.ships[0].craft, after.ships[0].hold], [5250, 'pirate', 1]);
 });
 
 test('a mixed hold: sizes count, goods sell one by one, and what a planet does not buy stays aboard', async () => {
@@ -319,7 +370,7 @@ test('a mixed hold: sizes count, goods sell one by one, and what a planet does n
   await refuses('bad_cargo', depart(pool, at(6), player, { ship, to, buy: 'everything' }));
   await depart(pool, at(6), player, { ship, to, buy: [{ good: small, qty: 6 }, { good: big, qty: 7 }] });
   let state = await stateFor(pool, at(15), player);
-  assert.equal(slotsOf(state.ships[0].cargo!.items), HOLDS[0]);
+  assert.equal(slotsOf(state.ships[0].cargo!.items), LEAST_HOLD);
   await refuses('empty', sell(pool, at(15), player, ship, added));
   await sell(pool, at(15), player, ship, big);
   state = await stateFor(pool, at(15), player);
@@ -369,16 +420,16 @@ test('money only changes hands: what a player pays or gets, the planet gets or p
     near((await purse(hour, planet)) - funds, cash - after, planet);
   };
   const before = await stateFor(pool, at(16), player);
-  await step(16, here, () => upgrade(pool, at(16), player, ship, 'hold'));
+  await step(16, here, () => upgrade(pool, at(16), player, ship, 'freighter'));
   const upgraded = await stateFor(pool, at(16), player);
-  assert.equal(before.me.cash - upgraded.me.cash, UPGRADE_COST.hold[0]);
+  assert.equal(before.me.cash - upgraded.me.cash, UPGRADE_COST[0]);
   assert.deepEqual(upgraded.prices[here], before.prices[here], 'an upgrade takes money, not goods');
   await step(16, here, () => depart(pool, at(16), player, { ship, to: there, buy: [{ good, qty: 20 }] }));
   await step(25, there, () => sell(pool, at(25), player, ship));
   await pool.query('UPDATE entries SET cash = 0 WHERE player_id = $1', [player.id]);
-  await takeRelief(pool, at(25), player);
-  const { planet } = (await stateFor(pool, at(25), player)).ships[0];
-  await step(34, planet, () => sell(pool, at(34), player, ship));
+  const untouched = await purse(25, there);
+  await borrow(pool, at(25), player);
+  assert.equal(await purse(25, there), untouched, 'no planet pays for a loan');
 });
 
 test('a rush order pays its price to whoever comes first, out of money set aside, and the rest goes to the market', async () => {
@@ -437,30 +488,29 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   const trades = Object.fromEntries(rows.map((row) => [row.actor, row.count]));
   // Each kind of bot keeps its own hours and its own size of ship.
   assert.ok(trades.bot > 60, JSON.stringify(trades));
-  const { rows: crew } = await pool.query<{ plan: keyof typeof PLANS; trips: number; hold: number }>("SELECT bot->>'plan' AS plan, max(trips) AS trips, max(hold) AS hold FROM entries JOIN players ON players.id = entries.player_id JOIN ships ON ships.player_id = players.id WHERE kind = 'bot' GROUP BY 1");
+  const { rows: crew } = await pool.query<{ plan: keyof typeof PLANS; trips: number; hold: number; craft: string | null }>("SELECT bot->>'plan' AS plan, max(trips) AS trips, max(hold) AS hold, max(craft) AS craft FROM entries JOIN players ON players.id = entries.player_id JOIN ships ON ships.player_id = players.id WHERE kind = 'bot' GROUP BY 1");
   assert.deepEqual(crew.map(({ plan }) => plan).sort(), Object.keys(PLANS).sort());
   const tripsOf = (plan: keyof typeof PLANS) => crew.find((each) => each.plan === plan)!.trips;
   assert.ok(tripsOf('worker') > 2 * tripsOf('novice') && tripsOf('worker') <= 45 && tripsOf('novice') <= 7, JSON.stringify(crew));
   assert.ok(crew.every(({ plan, hold }) => hold <= PLANS[plan].hold), JSON.stringify(crew));
+  // The busiest never upgrade anything; the others do.
+  assert.equal(crew.find(({ plan }) => plan === 'worker')!.craft, null);
+  assert.ok(crew.filter(({ craft }) => craft).length >= 2 && crew.every(({ plan, craft }) => !craft || craft === (PLANS[plan] as Plan).craft), JSON.stringify(crew));
   // Rush orders come every four hours, one at a time, and never the same twice in a row.
   const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number; from: Date; till: Date }>('SELECT planet, good, boxes, posted_at AS "from", coalesce(filled_at, ends_at) AS till FROM rushes WHERE posted_at >= $1 ORDER BY posted_at', [new Date(start.getTime() + 20 * HOUR)]);
   assert.ok(rushes.every((rush, i) => !i || rush.planet !== rushes[i - 1].planet || rush.good !== rushes[i - 1].good));
-  assert.ok(rushes.length >= 5 && rushes.length <= 6 && rushes.every((rush) => rush.boxes >= 1 && rush.boxes * GOODS[rush.good].size <= HOLDS[0] && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
+  assert.ok(rushes.length >= 5 && rushes.length <= 6 && rushes.every((rush) => rush.boxes >= 1 && rush.boxes * GOODS[rush.good].size <= LEAST_HOLD && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
+  // One may be filled the very minute it is posted, by a ship that had the goods aboard.
   for (const { from } of rushes) {
-    const open = rushes.filter((rush) => rush.from <= from && rush.till > from).map((rush) => rush.planet);
+    const open = rushes.filter((rush) => rush.from === from || (rush.from < from && rush.till > from)).map((rush) => rush.planet);
     assert.equal(open.length, 1, open.join());
   }
   const { rows: [old] } = await pool.query<{ count: number }>('SELECT count(*)::integer AS count FROM rushes WHERE ends_at <= $1 AND boxes_left > 0 AND NOT refunded', [new Date(start.getTime() + 43 * HOUR)]);
   assert.equal(old.count, 0, 'planets get back what nobody earned');
   const state = await stateFor(pool, at(44), player);
-  assert.ok(aloft.some((flight) => flight.as === 'bot'));
+  const botNames = new Set((await pool.query<{ name: string }>("SELECT name FROM players WHERE kind = 'bot'")).rows.map(({ name }) => name));
+  assert.ok(aloft.some((flight) => botNames.has(flight.name)));
   assert.ok(aloft.every((flight) => !('good' in flight)), 'cargo stays private');
-  // The pirates sell what they took and buy supplies, only ever where they are, and keep nothing back.
-  assert.ok(trades.pirate > 2, JSON.stringify(trades));
-  const { rows: raids } = await pool.query<{ planet: string; at: Date }>("SELECT planet, at FROM trades WHERE actor = 'pirate'");
-  assert.ok(raids.every((raid) => piratesAt(season.news, raid.at.getTime())!.planet === raid.planet));
-  assert.ok((await pool.query('SELECT FROM loot')).rowCount! < 5, 'at most what was robbed in the last tick');
-  assert.ok(state.news.some((item) => item.kind === 'pirates' && item.planet === state.pirates!.planet && item.endAt === season.ends_at.getTime()), 'in the news, but not for how long');
   assert.ok(Object.values(state.funds).every((funds) => funds > -1 && funds < 6), JSON.stringify(state.funds));
   assert.ok(Object.values(state.flows).every((goods) => Object.values(goods).every((flow) => flow.make > 0.03 && flow.make < 20)));
   for (const planet of Object.values(state.prices)) for (const price of Object.values(planet)) assert.ok(price > 1 && price < 5000);
@@ -472,7 +522,7 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.deepEqual((await boardFor(pool, season, player, 'last')).rows, []);
   {
     const { rows } = await boardFor(pool, season, player, 'now');
-    assert.ok(rows.some((row) => row.as === 'bot') && rows.some((row) => row.as === 'human' && row.me), 'bots and people share the board');
+    assert.ok(rows.some((row) => botNames.has(row.name)) && rows.some((row) => row.me), 'bots and people share the board');
     assert.ok(rows.every((row, i) => !i || row.value <= rows[i - 1].value));
   }
 
@@ -502,24 +552,14 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.equal((await stateFor(pool, nextTurn, player)).lastSeason, null);
   assert.equal((await pool.query('SELECT summary_read FROM players WHERE id = $1', [player.id])).rows[0].summary_read, season.id);
   assert.deepEqual((await boardFor(pool, next, player, 'now')).rows, [], 'nobody has flown yet');
-  // The first three shine, and only the first names the station: a person by choice, once; a computer trader by its ship.
+  // The first three shine, and the station goes by the first one's ship.
   const { rows: podium } = await pool.query<Player & { rank: number }>(
     "SELECT * FROM (SELECT players.id, kind, name, look, tutorial, rank() OVER (ORDER BY profit DESC)::integer AS rank FROM entries JOIN players ON players.id = player_id WHERE season_id = $1 AND tutorial = 'done' AND trips > 0) placed WHERE rank <= 4 ORDER BY rank", [season.id]);
   for (const each of podium) assert.equal(await medalOf(pool, next, each), each.rank <= 3 ? each.rank : null);
   assert.equal(await medalOf(pool, season, podium[0]), null, 'nobody came before the first season');
   const winner = podium[0];
   const stationNow = async () => planetOf((await currentSeason(pool, later))!.galaxy, 'station');
-  assert.deepEqual([(await stationNow()).name, (await stationNow()).namedBy], winner.kind === 'bot' ? [`${winner.name}站`, winner.name] : [STATION.name, undefined]);
-  await pool.query('UPDATE seasons SET station_name = NULL, station_by = NULL WHERE id = $1', [next.id]);
-  await refuses('not_champion', nameStation(pool, nextTurn, podium[1], '老二站'));
-  await refuses('bad_name', nameStation(pool, nextTurn, winner, '九个字九个字九个字'));
-  await refuses('bad_name', nameStation(pool, nextTurn, winner, ' '));
-  await refuses('name_taken', nameStation(pool, nextTurn, winner, '帝国要塞'));
-  assert.ok((await stateFor(pool, { ...nextTurn, season: (await currentSeason(pool, later))! }, winner)).me.mayNameStation);
-  await nameStation(pool, nextTurn, winner, ' 月光码头 ');
-  assert.deepEqual([(await stationNow()).name, (await stationNow()).namedBy], ['月光码头', winner.name]);
-  await refuses('named_already', nameStation(pool, nextTurn, winner, '再改一次'));
-  assert.equal((await stateFor(pool, { ...nextTurn, season: (await currentSeason(pool, later))! }, winner)).me.mayNameStation, false);
+  assert.deepEqual([(await stationNow()).name, (await stationNow()).namedBy], [`${winner.name}空间站`, winner.name]);
   const { rows: [late] } = await pool.query<Player>("INSERT INTO players (kind, name, tutorial) VALUES ('human', '新来', 'new') RETURNING id, kind, name, look, tutorial");
   assert.equal((await stateFor(pool, { season: next, now: later, random }, late)).lastSeason, null, 'nothing to tell somebody who was not there');
 });

@@ -1,12 +1,13 @@
 // The handbook: how the game works, for whoever wants to look it up. Its numbers come from the rules.
 import { useRef, type ReactNode } from 'react';
 import {
-  BATTERY, feeAt, flightCost, GOOD_IDS, GOODS, HOLDS, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, safetyOf, START_CASH, STATION, TRADE_TAX, WEAPON_LOSS, type GoodId, type Kind,
+  BATTERY, feeAt, flightCost, GOOD_IDS, GOODS, CRAFT_IDS, CRAFTS, CUSTOMS, LEVELS, RECIPES, LOAN, ROBBED, ROUTES, RUSH, START_CASH, STATION, TRADE_TAX, TRADE_IN, UPGRADE_COST, type GoodId, type Kind,
 } from '../server/src/rules.ts';
 import { GoodIcon } from './art.tsx';
+import { EmblemIcon } from './ship.tsx';
 import { openBox } from './box.ts';
 import { goodName, say } from './lang.ts';
-import { KIND_TEXT, money } from './text.ts';
+import { CRAFT_TEXT, KIND_TEXT, money } from './text.ts';
 
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const KINDS: Kind[] = ['raw', 'need', 'arms', 'luxury'];
@@ -39,12 +40,13 @@ function chapters(): { title: string; body: ReactNode }[] {
         say('只在卖出时收，按卖价算；买货不收税。', 'Taken from the sale price when you sell. Buying is free of tax.'),
         say(`另外每笔卖出都收 ${percent(TRADE_TAX)} 交易税。`, `Every sale also pays a ${percent(TRADE_TAX)} trade tax.`),
         say(`在空间站卖，再加 ${percent(feeAt(STATION.id))} 手续费。`, `Selling at the station adds a ${percent(feeAt(STATION.id))} fee.`),
+        say('走私船什么税都不交，手续费也免。', 'Smugglers pay none of these, the fee included.'),
         say('起飞前和卸货时，都能看到每一项扣了多少。', 'Each one is listed before takeoff and when you unload.'),
       ]} />
     </> },
     { title: say('电量和飞行成本', 'Battery and flight cost'), body: <Lines lines={[
       say(`充满电能飞 ${BATTERY.hours} 小时，停港 ${BATTERY.hours / BATTERY.perHour} 小时充满。在飞的时候不充电。`, `A full battery flies ${BATTERY.hours} hours and takes ${BATTERY.hours / BATTERY.perHour} hours in port to fill. It doesn't charge in flight.`),
-      say('飞多久就用多少电，引擎越快越省电。', 'A flight uses as much as it lasts, so a faster engine saves battery.'),
+      say('用多少电只看航程，船快一点也不省电。', 'What a flight uses goes by the distance; a faster ship saves none.'),
       say(`每趟飞行成本 ${money(cheapest)} 到 ${money(dearest)}，越远越贵，和船多大没关系。`, `A flight costs ${money(cheapest)} to ${money(dearest)}: more for a longer way, the same for any ship.`),
     ]} /> },
     { title: say('价格为什么会变', 'Why prices move'), body: <Lines lines={[
@@ -62,25 +64,30 @@ function chapters(): { title: string; body: ReactNode }[] {
       say(`悬赏：比贴出时的市价高 ${percent(RUSH.premium)}，先到先得，可以只交一部分，照常收税。`, `A bounty pays ${percent(RUSH.premium)} over the price when it was posted. First come, first served; part of it is fine; taxed as usual.`),
       say(`同时只有一张，每 ${RUSH.every} 小时换一次，专挑最缺的货。`, `There is one at a time, a new one every ${RUSH.every} hours, for whatever is scarcest.`),
     ]} /> },
-    { title: say('海盗和治安', 'Pirates and safety'), body: <>
+    { title: say('三种船', 'Three kinds of ship'), body: <>
+      <table><tbody>{CRAFT_IDS.map((craft) => <tr key={craft}><th><span className="with-icon"><EmblemIcon craft={craft} size={24} />{CRAFT_TEXT[craft].name()}</span><small>{CRAFT_TEXT[craft].does()}</small></th><td className="number">{CRAFTS[craft].holds.slice(1).join(' / ')}<small>{say(`格，飞行时间 ${percent(CRAFTS[craft].time)}`, `slots, flight time ${percent(CRAFTS[craft].time)}`)}</small></td></tr>)}</tbody></table>
       <Lines lines={[
-        say('海盗在哪，看星图上的骷髅。', 'The skull on the map shows where the pirates are.'),
-        say(`治安越低越容易被抢。海盗在的星球，治安会少 ${safetyOf('moon', null) - safetyOf('moon', { planet: 'moon', since: 0, sold: 0 })} 分。`, `The lower the safety, the likelier a robbery. Pirates take ${safetyOf('moon', null) - safetyOf('moon', { planet: 'moon', since: 0, sold: 0 })} points off the planet they are at.`),
-        say('起点和终点的治安都算，和飞多久没关系。', 'Both ends of the trip count, however long it is.'),
-        say('爆能炮不能避开海盗，只让你少丢货：', "Blasters don't keep pirates away, they save cargo:"),
+        say(`开局都是一样的船，${CRAFTS.freighter.holds[0]} 格。第一次升级时选一种，船身上的圆标就会画上它的图案。`, `All start with the same ship of ${CRAFTS.freighter.holds[0]} slots. The first upgrade picks a kind, and its emblem appears on the hull.`),
+        say(`升 ${LEVELS} 级，分别要 ${UPGRADE_COST.map(money).join('、')}。升级只加大货舱。`, `${LEVELS} levels cost ${UPGRADE_COST.map(money).join(', ')}. They only make the hold bigger.`),
+        say(`想换方向，先退回普通船，花的钱退 ${percent(TRADE_IN)}，再重新三选一。`, `To change kinds, go back to the starter ship for ${percent(TRADE_IN)} of the cost, then choose again.`),
+        say('升级花的钱不影响榜单，只在本赛季有效。', "What upgrades cost doesn't count in the ranks. They last for the season."),
       ]} />
-      <table><tbody>{WEAPON_LOSS.map((_, level) => <tr key={level}><th>{level ? say(`爆能炮 ${level} 级`, `Blasters, level ${level}`) : say('没有爆能炮', 'No blasters')}</th><td>{say('丢 ', 'lose ')}<b className="number">{percent(robbedShare(level))}</b></td></tr>)}</tbody></table>
     </> },
-    { title: say('空间站和升级', 'The station and upgrades'), body: <Lines lines={[
+    { title: say('抢劫、海关和治安', 'Robbery, customs and safety'), body: <Lines lines={[
+      say('海盗船会抢同一条航线上的船，迎面来的也抢。星图上骷髅旁的数字，是这条航线上正在飞的海盗船。', 'Pirate ships rob others on the same lane, either way. The number by a skull on the map is how many are flying that lane.'),
+      say(`被抢一次大约丢 ${percent(ROBBED)} 的货，一趟最多被抢一次。货船比走私船容易被抢，海盗船之间不互抢。`, `A robbery takes about ${percent(ROBBED)} of the cargo, once a trip at most. Freighters are robbed more easily than smugglers; pirates leave each other alone.`),
+      say('海盗船一趟可以抢好几艘，装满为止，先抢货船，最后才抢走私船。也可以空船出门。', 'A pirate can rob several ships on one trip until its hold is full: freighters first, smugglers last. It may also leave empty.'),
+      say(`走私船到港时可能被海关查到，没收大约 ${percent(CUSTOMS.share)} 的货。`, `Customs may search a smuggler on landing and take about ${percent(CUSTOMS.share)} of the cargo.`),
+      say(`治安越低越容易被抢；治安越高海关越严，被查的概率在 ${percent(CUSTOMS.least)} 到 ${percent(CUSTOMS.most)} 之间。`, `Low safety means more robberies. High safety means stricter customs: a search is ${percent(CUSTOMS.least)} to ${percent(CUSTOMS.most)} likely.`),
+    ]} /> },
+    { title: say('空间站', 'The station'), body: <Lines lines={[
       say(`空间站什么货都收，离哪都近，但差价小，还多收 ${percent(feeAt(STATION.id))}。`, `The station trades everything and is close to all, but the gaps are small and it takes ${percent(feeAt(STATION.id))} more.`),
-      say(`货舱：${HOLDS.join(' → ')} 格，一趟带得更多。`, `Hold: ${HOLDS.join(' → ')} slots, for more on each trip.`),
-      say('引擎：飞得更快，也更省电。', 'Engine: faster flights on less battery.'),
-      say('升级花的钱不影响榜单，只在本赛季有效。', "What upgrades cost doesn't count in the ranks. They last for the season."),
     ]} /> },
     { title: say('没钱了、换赛季', 'Going broke, new seasons'), body: <Lines lines={[
-      say(`现金不到 ${money(RELIEF.below)}、船也空着时，可以帮话痨机器人送水，得 ${money(RELIEF.pay)}。`, `With under ${money(RELIEF.below)} and an empty ship, deliver water for the chatty robot and get ${money(RELIEF.pay)}.`),
+      say(`现金不到 ${money(LOAN.below)}、空船停在港口时，可以借 ${money(LOAN.amount)}，不收利息。`, `With under ${money(LOAN.below)} and an empty ship in port, you can borrow ${money(LOAN.amount)}, interest-free.`),
+      say(`之后每次卖货，到手的钱拿 ${percent(LOAN.share)} 还债，还清为止；没还清不能升级或退船。借钱还钱都不算利润。`, `After that ${percent(LOAN.share)} of each sale repays it. No upgrades or new ships until it is paid. Loans never count as profit.`),
       say(`每赛季大家都从 ${money(START_CASH)} 重新开始，星球也会换。`, `Every season all start again with ${money(START_CASH)}, among other planets.`),
-      say('赛季结束时没卖掉的货不算。前三名下赛季的船有特效，第一名能给空间站起名。', "Cargo unsold at the end doesn't count. The top three get special ships next season, and the winner names the station."),
+      say('赛季结束时没卖掉的货不算。前三名下赛季的船带金银铜背景，空间站用第一名的船名。', "Cargo unsold at the end doesn't count. The top three fly with a gold, silver or bronze backdrop next season, and the station takes the winner's ship name."),
     ]} /> },
   ];
 }

@@ -81,7 +81,7 @@ function useGame() {
 
 
 /** Something aboard that can be handed over where the ship is. */
-const unloadable = (state: State, { cargo, planet }: ShipView) => !!cargo && (cargo.pay !== null || wantedAt(state, planet, cargo.items).length > 0);
+const unloadable = (state: State, { cargo, planet }: ShipView) => !!cargo && wantedAt(state, planet, cargo.items).length > 0;
 
 export function App() {
   useLang();
@@ -97,7 +97,7 @@ export function App() {
   const [graduated, setGraduated] = useState(false);
   const trip = useFirstTrip(state, order);
 
-  const newest = Math.max(0, ...(state?.news ?? []).filter((item) => item.kind !== 'pirates').map((item) => item.announceAt));
+  const newest = Math.max(0, ...(state?.news ?? []).map((item) => item.announceAt));
 
   useEffect(() => { if (error) play('error'); }, [error]);
   const heard = useRef(0);
@@ -110,7 +110,7 @@ export function App() {
   const ship = state?.ships[0];
   useEffect(() => {
     if (!ship) return;
-    if (screen === 'dest' && (ship.flight || (!ship.cargo && !order.length))) setScreen('map');
+    if (screen === 'dest' && (ship.flight || (!ship.cargo && !order.length && ship.craft !== 'pirate'))) setScreen('map');
     if (screen === 'reveal' && (ship.flight || !unloadable(state, ship))) setScreen('map');
   }, [screen, ship, order]);
 
@@ -135,7 +135,7 @@ export function App() {
     if (sold && guided) setGraduated(true);
     if (sold && last) {
       setLook(null);
-      setScreen(ship.cargo?.pay === null ? 'market' : 'map');
+      setScreen('market');
     }
   };
   // Tapping the tab that is already open brings its data up to date and leaves everything else as it was.
@@ -159,7 +159,7 @@ export function App() {
       {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
       {screen === 'market' && <Market {...{ state, ship, now, asked, run }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
-      {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onLaunch={(body) => void launch('depart', body)} />}
+      {screen === 'dest' && (ship.cargo || order.length > 0 || ship.craft === 'pirate') && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onLaunch={(body) => void launch('depart', body)} />}
       {screen === 'reveal' && ship.cargo && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
       {screen === 'rank' && <Rank {...{ state, now, asked }} />}
       {screen === 'me' && <Me {...{ state, busy, run, now }} />}
