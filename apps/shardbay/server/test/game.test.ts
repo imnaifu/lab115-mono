@@ -336,24 +336,13 @@ test('a mixed hold: sizes count, goods sell one by one, and what a planet does n
   assert.ok(state.ships[0].cargo === null && state.me.cash > 0);
 });
 
-test('an empty ship may fly anywhere: it pays for the flight at once, and nobody robs it', async () => {
+test('a ship with nothing aboard stays in port', async () => {
   const { start: from, planets } = season.galaxy;
-  const to = planets.find(({ id }) => id !== from)!;
-  const bill = flightCost(travelHours(planetOf(season.galaxy, from), to));
   const player = await newPlayer('空船', 1000);
   const ship = (await stateFor(pool, at(6), player)).ships[0].id;
-  await depart(pool, at(6, () => 0), player, { ship, to: to.id }); // these dice would meet any pirates
-  let state = await stateFor(pool, at(6.1), player);
-  assert.deepEqual([state.me.cash, state.me.profit, state.me.trips, state.ships[0].cargo], [1000 - bill, -bill, 1, null]);
-  await settle(pool, at(12), player);
-  state = await stateFor(pool, at(12), player);
-  assert.deepEqual([state.ships[0].planet, state.ships[0].flight, state.ships[0].notes, state.me.cash], [to.id, null, [], 1000 - bill]);
-  assert.equal((await pool.query('SELECT items IS NULL AS bare FROM ships WHERE id = $1', [ship])).rows[0].bare, true);
-  // Broke, it flies for what it has; and no delivery job turns it round on the way.
-  await pool.query('UPDATE entries SET cash = 5 WHERE player_id = $1', [player.id]);
-  await depart(pool, at(13), player, { ship, to: from });
-  assert.deepEqual([(await stateFor(pool, at(13.1), player)).me.cash, (await stateFor(pool, at(13.1), player)).me.canTakeRelief], [0, false]);
-  await refuses('not_broke', takeRelief(pool, at(13.1), player));
+  await refuses('bad_cargo', depart(pool, at(6), player, { ship, to: planets.find(({ id }) => id !== from)!.id }));
+  const state = await stateFor(pool, at(6), player);
+  assert.deepEqual([state.me.cash, state.me.trips, state.ships[0].flight], [1000, 0, null]);
 });
 
 test('money only changes hands: what a player pays or gets, the planet gets or pays', async () => {

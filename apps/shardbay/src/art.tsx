@@ -92,17 +92,6 @@ const TABS = {
 export type Tab = keyof typeof TABS;
 export const TabIcon = ({ tab }: { tab: Tab }) => <svg viewBox="0 0 26 26" width="24" height="24" aria-hidden="true">{TABS[tab]}</svg>;
 
-/** The chatty robot's head. Its mouth moves as each new tip comes up (styles.css). */
-export const ChattyRobot = () => (
-  <svg className="chatty" viewBox="0 0 34 32" width="23" height="22" aria-hidden="true">
-    <path d="M16 5H18V10H16z" fill="#a991b5" /><circle className="bulb" cx="17" cy="4" r="3" fill="#f2e05a" />
-    <path d="M1 16H4V24H1z M30 16H33V24H30z" fill="#e0688a" />
-    <rect x="4" y="9" width="26" height="21" rx="4" fill="#efe5f3" /><path d="M17 9H26A4 4 0 0 1 30 13V26A4 4 0 0 1 26 30H17z" fill="#d6c7dd" />
-    <rect x="7" y="13" width="20" height="8" rx="3" fill="#2a1033" /><g className="eyes" fill="#5fe0c5"><circle cx="12.5" cy="17" r="2" /><circle cx="21.5" cy="17" r="2" /></g>
-    <rect className="mouth" x="12" y="24" width="10" height="2.6" rx="1" fill="#2a1033" />
-  </svg>
-);
-
 /** The three parts a ship can improve, in the same flat shapes as the ships. */
 export const PartIcon = ({ part }: { part: 'hold' | 'engine' | 'weapon' }) => (
   <svg className="part-icon" viewBox="0 0 64 48" width="64" height="48" aria-hidden="true">
@@ -111,3 +100,17 @@ export const PartIcon = ({ part }: { part: 'hold' | 'engine' | 'weapon' }) => (
     {part === 'weapon' && <><path d="M8 18h30v14H8z" fill="#e0688a" /><path d="M8 25h30v7H8z" fill="#a3466a" /><path d="M38 21h16v8H38z" fill="#efe5f3" /><path d="M54 18h5v14h-5z" fill="#f2e05a" /><path d="M16 32h12v10H16z" fill="#8a6a9a" /><path d="M14 10h14v8H14z" fill="#8a6a9a" /></>}
   </svg>
 );
+
+/** Gold, silver and bronze, each as its face, its rim and its number. */
+const MEDALS = [['#f7b733', '#a85a12', '#4a2205'], ['#cfd6e4', '#76809a', '#2a1033'], ['#dc8a52', '#8a4420', '#3d1905']];
+/** A medal on its ribbon, for a place in the first three. */
+export function Medal({ place }: { place: number }) {
+  const [face, rim, ink] = MEDALS[place - 1];
+  return (
+    <svg className="medal" width="34" height="42" viewBox="0 0 34 42" role="img" aria-label={String(place)}>
+      <path d="M5 0h10l6 14h-10z" fill="#e0688a" /><path d="M29 0h-10l-6 14h10z" fill="#3fb8a6" />
+      <circle cx="17" cy="26" r="15" fill={rim} /><circle cx="17" cy="26" r="12" fill={face} />
+      <text x="17" y="33" textAnchor="middle" fill={ink}>{place}</text>
+    </svg>
+  );
+}

@@ -237,7 +237,7 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
 }
 
 export const batteryOf = (ship: Ship, now: Date) => chargeNow(ship.charge, ship.charge_at && ship.charge_at.getTime(), now.getTime());
-async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId, cargo: { items: Item[]; estimate: number | null; pay: number | null }): Promise<void> {
+async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId, cargo: { items: Item[]; estimate: number; pay: number | null }): Promise<void> {
   const { galaxy } = turn.season;
   const hours = flightHours(planetOf(galaxy, ship.planet), planetOf(galaxy, to), ship.engine);
   const duration = hours * HOUR_MS;
@@ -251,7 +251,7 @@ async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId,
   await client.query(
     `UPDATE ships SET planet = $2, from_planet = $3, depart_at = $4, arrive_at = $5, flying = true, items = $6, estimate = $7, pay = $8,
        auto_sell = 'ask', encounter = $9, notes = '[]', last_sale = NULL, charge = $10, charge_at = $5 WHERE id = $1`,
-    [ship.id, to, ship.planet, turn.now, new Date(turn.now.getTime() + duration), cargo.items.length ? JSON.stringify(cargo.items) : null, cargo.estimate, cargo.pay, encounter && JSON.stringify(encounter), charge - hours]);
+    [ship.id, to, ship.planet, turn.now, new Date(turn.now.getTime() + duration), JSON.stringify(cargo.items), cargo.estimate, cargo.pay, encounter && JSON.stringify(encounter), charge - hours]);
   await client.query('UPDATE entries SET trips = trips + 1 WHERE player_id = $1 AND season_id = $2', [ship.player_id, turn.season.id]);
 }
 
@@ -274,9 +274,8 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
     const wanted = readOrder(move.buy, goodsAt(galaxy, ship.planet));
     const takes = goodsAt(galaxy, to);
     if (slotsOf(items) + slotsOf(wanted) > HOLDS[ship.hold]) throw new Refused('hold_full');
-    // An empty ship may go anywhere; a loaded one only where some of it sells.
-    const empty = !items.length && !wanted.length;
-    if (!empty && ![...items, ...wanted].some(({ good }) => takes.includes(good))) throw new Refused('not_wanted');
+    if (!items.length && !wanted.length) throw new Refused('bad_cargo');
+    if (![...items, ...wanted].some(({ good }) => takes.includes(good))) throw new Refused('not_wanted');
     const markets = await marketsAt(client, turn, ship.planet, wanted.map((order) => order.good), true);
     const bill = wanted.map(({ good, qty }) => {
       const { price, level } = markets.get(good)!;
@@ -295,12 +294,9 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
       else items[aboard] = { ...items[aboard], qty: items[aboard].qty + qty, cost: items[aboard].cost + bill[i] };
     }
     await payPlanet(client, turn, ship.planet, total);
-    await client.query('UPDATE entries SET cash = cash - $3, profit = profit - $4 WHERE player_id = $1 AND season_id = $2',
-      // Cargo carries the flight's cost to its sale; with none, it is a loss right away.
-      [player.id, turn.season.id, total, empty ? flying : 0]);
+    await client.query('UPDATE entries SET cash = cash - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, total]);
     const loaded = withFlight(items, flying);
     // What isn't bought there stays aboard, and out of the estimate.
-    if (empty) return takeOff(client, turn, ship, to, { items: [], estimate: null, pay: null });
     const forSale = loaded.filter(({ good }) => takes.includes(good));
     const there = await marketsAt(client, turn, to, forSale.map((item) => item.good), false);
     const { revenue } = sellAll(forSale, (good) => there.get(good)!.price, depthIn(turn.season, to), await fundsAt(client, turn, to, false), [], feeAt(to));
@@ -366,7 +362,7 @@ function nearest(galaxy: Galaxy, from: PlanetId): PlanetId {
 export async function finishTutorial(pool: Pool, player: Player): Promise<void> {
   await pool.query("UPDATE players SET tutorial = 'done' WHERE id = $1 AND tutorial = 'new'", [player.id]);
 }
-const canTakeRelief = (entry: Entry, ships: Ship[]) => entry.cash < RELIEF.below && ships.every((ship) => !ship.items && !ship.flying);
+const canTakeRelief = (entry: Entry, ships: Ship[]) => entry.cash < RELIEF.below && ships.every((ship) => !ship.items);
 export async function takeRelief(pool: Pool, turn: Turn, player: Player): Promise<void> {
   await transaction(pool, async (client) => {
     const { entry, ships } = await open(client, turn, player);

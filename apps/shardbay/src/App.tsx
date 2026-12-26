@@ -110,7 +110,7 @@ export function App() {
   const ship = state?.ships[0];
   useEffect(() => {
     if (!ship) return;
-    if (screen === 'dest' && (ship.flight || (state.me.tutorial === 'new' && !ship.cargo && !order.length))) setScreen('map');
+    if (screen === 'dest' && (ship.flight || (!ship.cargo && !order.length))) setScreen('map');
     if (screen === 'reveal' && (ship.flight || !unloadable(state, ship))) setScreen('map');
   }, [screen, ship, order]);
 
@@ -159,7 +159,7 @@ export function App() {
       {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
       {screen === 'market' && <Market {...{ state, ship, now, asked, run }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
-      {screen === 'dest' && (!guided || ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onLaunch={(body) => void launch('depart', body)} />}
+      {screen === 'dest' && (ship.cargo || order.length > 0) && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onLaunch={(body) => void launch('depart', body)} />}
       {screen === 'reveal' && ship.cargo && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
       {screen === 'rank' && <Rank {...{ state, now, asked }} />}
       {screen === 'me' && <Me {...{ state, busy, run, now }} />}

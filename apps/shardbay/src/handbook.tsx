@@ -46,7 +46,6 @@ function chapters(): { title: string; body: ReactNode }[] {
       say(`充满电能飞 ${BATTERY.hours} 小时，停港 ${BATTERY.hours / BATTERY.perHour} 小时充满。在飞的时候不充电。`, `A full battery flies ${BATTERY.hours} hours and takes ${BATTERY.hours / BATTERY.perHour} hours in port to fill. It doesn't charge in flight.`),
       say('飞多久就用多少电，引擎越快越省电。', 'A flight uses as much as it lasts, so a faster engine saves battery.'),
       say(`每趟飞行成本 ${money(cheapest)} 到 ${money(dearest)}，越远越贵，和船多大没关系。`, `A flight costs ${money(cheapest)} to ${money(dearest)}: more for a longer way, the same for any ship.`),
-      say('可以空船飞，成本照付。', 'You can fly empty, and still pay for the flight.'),
     ]} /> },
     { title: say('价格为什么会变', 'Why prices move'), body: <Lines lines={[
       say('库存少就贵，库存多就便宜。你买走一批，那里会涨；卖出一批，那里会跌。', 'Low stock is dear, full stock is cheap. Buying pushes the price up, selling pushes it down.'),
