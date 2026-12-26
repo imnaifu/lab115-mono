@@ -315,9 +315,10 @@ export type News = { kind: 'boom' | 'slump' | 'pirates'; planet: string; good: G
 
 /**
  * An output this many sigmas (sigmaOf) from the usual is news, until it is back within `end` of them. The
- * same good on the same planet isn't news `again` within so many hours.
+ * same good on the same planet isn't news `again` within so many hours. Neighbours swing together, so
+ * only one planet at a time is news for a good going the same way: one wave would fill the list otherwise.
  */
-export const NEWS = { start: 2, end: 1, again: 12 };
+export const NEWS = { start: 2.2, end: 1.2, again: 12 };
 export type Output = { planet: PlanetId; good: GoodId; /** e^shift is the output against the usual. */ shift: number; sigma: number };
 const isSwing = ({ kind }: News) => kind === 'boom' || kind === 'slump';
 /** The news once the outputs are these: what is over ends, what has just swung far enough is added. `end` is the season's. */
@@ -329,9 +330,14 @@ export function outputNews(news: News[], outputs: Output[], at: number, end: num
     return still ? { ...item, shift } : { ...item, endAt: at };
   });
   const swings = now.filter(isSwing);
+  const open = new Set(swings.filter((item) => item.endAt > at).map(({ kind, good }) => `${kind} ${good}`));
   const fresh = outputs
-    .filter(({ planet, good, shift, sigma }) => Math.abs(shift) >= NEWS.start * sigma && !swings.some((item) => item.planet === planet && item.good === good && at < item.endAt + NEWS.again * HOUR_MS));
-  return [...now, ...fresh.map(({ planet, good, shift }): News => ({ kind: shift > 0 ? 'boom' : 'slump', planet, good, shift, announceAt: at, startAt: at, endAt: end }))];
+    .filter(({ planet, good, shift, sigma }) => Math.abs(shift) >= NEWS.start * sigma && !swings.some((item) => item.planet === planet && item.good === good && at < item.endAt + NEWS.again * HOUR_MS))
+    .map(({ planet, good, shift }): News => ({ kind: shift > 0 ? 'boom' : 'slump', planet, good, shift, announceAt: at, startAt: at, endAt: end }))
+    // The furthest swing speaks for the others.
+    .sort((one, other) => Math.abs(other.shift) - Math.abs(one.shift))
+    .filter(({ kind, good }) => !open.has(`${kind} ${good}`) && open.add(`${kind} ${good}`));
+  return [...now, ...fresh];
 }
 /** The pirates' stops for the whole season, written in advance. All other news is made as it happens. */
 export function createNews(galaxy: { planets: { id: PlanetId }[] }, start: number, end: number, random: Random): News[] {

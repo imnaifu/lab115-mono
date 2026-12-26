@@ -163,15 +163,15 @@ test('news reports outputs that have swung far', () => {
   const end = 168 * hour;
   const of = (planet: string, good: GoodId, shift: number) => ({ planet, good, shift, sigma: 1 });
   const read = (news: ReturnType<typeof outputNews>, at: number) => news.filter((item) => item.endAt > at).map(({ kind, planet, good }) => `${kind} ${planet} ${good}`);
-  let news = outputNews([], [of('bay', 'water', 2.2), of('dune', 'water', -2.4), of('moon', 'sword', 1.9)], hour, end);
-  assert.deepEqual(read(news, hour), ['boom bay water', 'slump dune water']);
+  let news = outputNews([], [of('bay', 'water', 2.3), of('dune', 'water', -2.4), of('moon', 'sword', 1.9)], hour, end);
+  assert.deepEqual(read(news, hour), ['slump dune water', 'boom bay water']);
   // It stays until the output is nearly usual again, and says how it stands by then.
-  news = outputNews(news, [of('bay', 'water', 1.2), of('dune', 'water', -0.9), of('moon', 'sword', 0)], 2 * hour, end);
+  news = outputNews(news, [of('bay', 'water', 1.3), of('dune', 'water', -0.9), of('moon', 'sword', 0)], 2 * hour, end);
   assert.deepEqual(read(news, 2 * hour), ['boom bay water']);
-  assert.equal(news.find((item) => item.kind === 'boom')!.shift, 1.2);
-  // Not the same again so soon; however many others at once.
-  const many = [of('bay', 'water', 1.5), of('dune', 'water', -2.5), of('moon', 'sword', 2.1), of('moon', 'gel', 2.3), of('rust', 'steel', -2.4)];
-  assert.deepEqual(read(outputNews(news, many, 3 * hour, end), 3 * hour), ['boom bay water', 'boom moon sword', 'boom moon gel', 'slump rust steel']);
+  assert.equal(news.find((item) => item.kind === 'boom')!.shift, 1.3);
+  // Not the same again so soon; of one good going one way, only the furthest.
+  const many = [of('bay', 'water', 1.5), of('dune', 'water', -2.5), of('moon', 'sword', 2.3), of('bay', 'sword', 2.4), of('dune', 'sword', -2.3), of('rose', 'water', 2.5), of('rust', 'steel', -2.4)];
+  assert.deepEqual(read(outputNews(news, many, 3 * hour, end), 3 * hour), ['boom bay water', 'boom bay sword', 'slump rust steel', 'slump dune sword']);
   assert.ok(read(outputNews(news, many, (3 + NEWS.again) * hour, end), (3 + NEWS.again) * hour).includes('slump dune water'));
 });
 

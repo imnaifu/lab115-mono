@@ -57,6 +57,7 @@ function chapters(): { title: string; body: ReactNode }[] {
     ]} /> },
     { title: say('情报和悬赏', 'Intel and bounties'), body: <Lines lines={[
       say('情报：哪里的产量突然大涨或大跌。价格会慢慢跟上，早到有便宜。', 'Intel tells where output has jumped or crashed. Prices follow slowly, so be early.'),
+      say('附近的星球常常一起涨跌，同一种货只播一处，旁边几颗也值得看看。', 'Neighbours often swing together. Only one planet is named for each good, so look next door too.'),
       say(`悬赏：比贴出时的市价高 ${percent(RUSH.premium)}，先到先得，可以只交一部分，照常收税。`, `A bounty pays ${percent(RUSH.premium)} over the price when it was posted. First come, first served; part of it is fine; taxed as usual.`),
       say(`同时只有一张，每 ${RUSH.every} 小时换一次，专挑最缺的货。`, `There is one at a time, a new one every ${RUSH.every} hours, for whatever is scarcest.`),
     ]} /> },
@@ -87,7 +88,7 @@ export function Handbook() {
   const box = useRef<HTMLDialogElement>(null);
   return (
     <>
-      <button className="headlines" onClick={() => openBox(box.current)}>{say('手册', 'Handbook')}</button>
+      <button className="headlines" onClick={() => openBox(box.current)}>{say('手册', 'Guide')}</button>
       {/* A tap on the dimmed page around it closes it. */}
       <dialog tabIndex={-1} ref={box} className="settings news handbook" aria-label={say('手册', 'Handbook')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
         <div>

@@ -102,3 +102,12 @@ export const ChattyRobot = () => (
     <rect className="mouth" x="12" y="24" width="10" height="2.6" rx="1" fill="#2a1033" />
   </svg>
 );
+
+/** The three parts a ship can improve, in the same flat shapes as the ships. */
+export const PartIcon = ({ part }: { part: 'hold' | 'engine' | 'weapon' }) => (
+  <svg className="part-icon" viewBox="0 0 64 48" width="64" height="48" aria-hidden="true">
+    {part === 'hold' && <><path d="M10 14h44v28H10z" fill="#e98a5b" /><path d="M10 14l8-8h28l8 8z" fill="#f2e05a" /><path d="M10 30h44v12H10z" fill="#b7603f" /><path d="M27 14h10v12H27z" fill="#efe5f3" /></>}
+    {part === 'engine' && <><path d="M20 16L2 24l18 8z" fill="#f2e05a" /><path d="M20 20l-9 4 9 4z" fill="#efe5f3" /><path d="M20 10h8v28h-8z" fill="#efe5f3" /><path d="M28 14h24l8 10-8 10H28z" fill="#3fb8a6" /><path d="M28 24h32l-8 10H28z" fill="#27806f" /></>}
+    {part === 'weapon' && <><path d="M8 18h30v14H8z" fill="#e0688a" /><path d="M8 25h30v7H8z" fill="#a3466a" /><path d="M38 21h16v8H38z" fill="#efe5f3" /><path d="M54 18h5v14h-5z" fill="#f2e05a" /><path d="M16 32h12v10H16z" fill="#8a6a9a" /><path d="M14 10h14v8H14z" fill="#8a6a9a" /></>}
+  </svg>
+);

@@ -127,7 +127,7 @@ const sections: Section[] = [
     title: '碎星湾情报', head: ['项目', '数值'], rows: [
       ['什么时候播', `产量偏离平时 ${NEWS.start} 个标准差：${([['原料和必需品', YIELD_SIGMA.raw], ['武器', YIELD_SIGMA.arms], ['奢侈品', YIELD_SIGMA.luxury]] as const).map(([kind, sigma]) => `${kind}高到约 ${Math.exp(NEWS.start * sigma).toFixed(1)} 倍或低到 ${percent(Math.exp(-NEWS.start * sigma))}`).join('，')}`],
       ['什么时候撤', `回到 ${NEWS.end} 个标准差以内`],
-      ['同时几条', `不限；同一星球的同一种货，撤下后 ${NEWS.again} 小时内不再播`],
+      ['同时几条', `同一种货同时只播一处大丰收、一处减产，选偏得最远的星球；同一星球的同一种货，撤下后 ${NEWS.again} 小时内不再播`],
       ['影响', '没有。情报只报告产量，不改变产量和需求'],
     ],
   },
