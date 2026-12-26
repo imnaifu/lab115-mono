@@ -4,10 +4,10 @@ import assert from 'node:assert/strict';
 import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { connect, migrate, transaction } from '../src/db.ts';
-import { currentSeason, marketsOf,
+import { announced, currentSeason, marketsOf,
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, nameStation, readSummary, Refused, sell, setAutoSell, settle, stateFor, takeRelief, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, slotsOf, HOLDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
+import { createEvents, eventAt, isEvent, THEMES, costOf, firstTrip, flightCost, purseOf, pirateRisk, seeded, slotsOf, HOLDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, piratesAt, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
 import { ensureSeason, runPlanets, seasonEnd, tick, PLANS } from '../src/world.ts';
 
@@ -219,23 +219,31 @@ test('upgrades, one ship each, and the way back from broke', async () => {
   assert.equal((await stateFor(pool, at(14), player)).me.cash, 250);
 });
 
-test('news is made as outputs swing, tells what they really are, and is not there beforehand', async () => {
+test('an event moves its planet from its hour on, and nobody hears of it before it is announced', async () => {
   // A season of its own, far off, so that nothing else here sees it move on.
-  const { rows: [week] } = await pool.query<Season>("INSERT INTO seasons (starts_at, ends_at, galaxy, news, depth, luck_at) SELECT starts_at + interval '140 days', ends_at + interval '140 days', galaxy, '[]', depth, starts_at + interval '140 days' FROM seasons WHERE id = $1 RETURNING *", [season.id]);
-  await pool.query('INSERT INTO markets (season_id, planet, good, luck, level, level_at) SELECT $1, planet, good, 0, 1, $2 FROM markets WHERE season_id = $3', [week.id, week.starts_at, season.id]);
-  await pool.query('INSERT INTO planets (season_id, planet, funds_at) SELECT $1, planet, $2 FROM planets WHERE season_id = $3', [week.id, week.starts_at, season.id]);
-  // An hour at a time, until some good somewhere is far off.
-  const dice = seeded(4);
-  let [now, news, open]: [Date, Season['news'], Season['news']] = [week.starts_at, [], []];
-  for (let hour = 1; hour <= 100 && (hour < 24 || !open.length); hour++) {
-    now = new Date(week.starts_at.getTime() + hour * HOUR);
-    await transaction(pool, (client) => runPlanets(client, { season: { ...week, news }, now, random: dice }));
-    news = (await pool.query<Season>('SELECT news FROM seasons WHERE id = $1', [week.id])).rows[0].news;
-    open = news.filter((item) => item.endAt > now.getTime());
+  const { rows: [bare] } = await pool.query<Season>("INSERT INTO seasons (starts_at, ends_at, galaxy, news, depth, luck_at) SELECT starts_at + interval '140 days', ends_at + interval '140 days', galaxy, '[]', depth, starts_at + interval '140 days' FROM seasons WHERE id = $1 RETURNING *", [season.id]);
+  await pool.query('INSERT INTO markets (season_id, planet, good, luck, level, level_at) SELECT $1, planet, good, 0, 1, $2 FROM markets WHERE season_id = $3', [bare.id, bare.starts_at, season.id]);
+  await pool.query('INSERT INTO planets (season_id, planet, funds_at) SELECT $1, planet, $2 FROM planets WHERE season_id = $3', [bare.id, bare.starts_at, season.id]);
+  const start = bare.starts_at.getTime();
+  const week: Season = { ...bare, news: createEvents(bare.galaxy, start, bare.ends_at.getTime(), seeded(4)) };
+  const seen = { make: 0, need: 0 };
+  for (let hour = 1; hour <= 60; hour++) {
+    const turn = { season: week, now: new Date(start + hour * HOUR), random };
+    await transaction(pool, (client) => runPlanets(client, turn));
+    const known = announced(turn);
+    assert.deepEqual(known.filter((item) => item.announceAt > turn.now.getTime() || item.endAt <= turn.now.getTime()), []);
+    const { flows } = await marketsOf(pool, turn);
+    for (const item of known.filter(isEvent)) {
+      const { side } = THEMES[item.kind];
+      const on = item.startAt <= turn.now.getTime();
+      const { make, inputs, wants } = flows[item.planet][item.goods[0]];
+      const moved = Math.log(side === 'need' ? wants : make / inputs);
+      // Ordinary wandering and wealth are small beside it.
+      assert.ok(Math.abs(moved - eventAt(known, item.planet, item.goods[0], side, turn.now.getTime())) < (side === 'need' ? 1e-9 : 0.65), `${item.kind} ${on} ${moved} ${item.shift}`);
+      if (on) seen[side]++;
+    }
   }
-  assert.ok(open.length > 0 && news.every((item) => ['boom', 'slump'].includes(item.kind) && item.announceAt <= now.getTime() && !isStation(item.planet) && goodsAt(week.galaxy, item.planet).includes(item.good!)), `${news.length}`);
-  const { flows } = await marketsOf(pool, { season: { ...week, news }, now, random });
-  for (const item of open) assert.ok(Math.abs(flows[item.planet][item.good!].make / Math.exp(item.shift) - 1) < 0.02);
+  assert.ok(seen.make > 0 && seen.need > 0, JSON.stringify(seen));
   await pool.query('DELETE FROM markets WHERE season_id = $1', [week.id]);
   await pool.query('DELETE FROM planets WHERE season_id = $1', [week.id]);
   await pool.query('DELETE FROM seasons WHERE id = $1', [week.id]);
@@ -257,10 +265,9 @@ test('planets change their output one after another, each once an hour', async (
     for (const { id } of planets) if (after[id] !== before[id]) changes[id].push(minute);
     before = after;
   }
-  // The first hour has no draw of its own: everyone starts on the opening luck.
   for (const { id } of planets) {
     const minute = turnOffset(planets, id) / 60_000;
-    assert.deepEqual(changes[id], minute ? [60 + minute, 120 + minute] : [60, 120, 180], id);
+    assert.deepEqual(changes[id], minute ? [minute, 60 + minute, 120 + minute] : [60, 120, 180], id);
   }
   for (const table of ['markets', 'planets']) await pool.query(`DELETE FROM ${table} WHERE season_id = $1`, [week.id]);
   await pool.query('DELETE FROM seasons WHERE id = $1', [week.id]);

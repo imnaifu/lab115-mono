@@ -54,9 +54,8 @@ export const RELIEF = { good: 'water' as GoodId, qty: 20, pay: 150, below: 150 }
  * stock is used faster and a thin one is eked out, so half of any surplus or gap is gone in 3 hours.
  */
 export const STOCK_HALF_LIFE_H = 3;
-/** How far each kind's output swings, as a power of e. What everybody lives on stays steady; arms and luxuries are where the gambles are. */
-export const YIELD_SIGMA: Record<Kind, number> = { raw: 0.5, need: 0.5, arms: 0.9, luxury: 1 };
-export const sigmaOf = (good: GoodId) => YIELD_SIGMA[GOODS[good].kind];
+/** How far outputs wander on an ordinary day, as a power of e, each planet's on its own. What really moves a market is an event (THEMES). */
+export const YIELD_SIGMA = 0.15;
 /** How fast an output comes back to its usual. */
 export const YIELD_HALF_LIFE_H = 4;
 /** Each planet's outputs change once in this long and hold still in between, so there is time to act on what they are. */
@@ -91,8 +90,6 @@ export const MOST_OF_STOCK = 0.5;
  * nature adds on top, and `noise` keeps weeks from being all alike.
  */
 export const REGIONS = { spread: 1.43, full: 3, twoMakers: 0.35, taste: 0.066, noise: 0.044, /** On top for a planet whose factories eat the good. */ factory: 0.264 };
-/** Markets this many hours apart still move largely together, so a real gap in price takes a real distance. */
-export const ALIKE_HOURS = 4;
 const HOUR_MS = 3_600_000;
 
 export type Random = () => number;
@@ -307,53 +304,82 @@ export const boxesLost = (items: { qty: number }[], share: number) => lossOf(ite
 // ---- Galaxy news ----
 
 /**
- * What there is to read about one planet. `boom` and `slump` report that its output of a good has swung
- * far from the usual; they change nothing themselves (outputNews). Of `pirates` there is always one:
- * where they are, known only once they get there. Times are epoch milliseconds.
+ * What there is to read about one planet: an event, which moves its output or use of `goods` for as long
+ * as it lasts, or `pirates`, of which there is always one: where they are, known only once they get there.
+ * e^shift is the output or use against the usual. Times are epoch milliseconds.
  */
-export type News = { kind: 'boom' | 'slump' | 'pirates'; planet: string; good: GoodId | null; /** e^shift is the output against the usual. */ shift: number; announceAt: number; startAt: number; endAt: number };
+export type EventKind = 'war' | 'truce' | 'festival' | 'plague' | 'storm' | 'strike' | 'lode' | 'harvest';
+export type News = { kind: EventKind | 'pirates'; planet: string; goods: GoodId[]; shift: number; announceAt: number; startAt: number; endAt: number };
 
 /**
- * An output this many sigmas (sigmaOf) from the usual is news, until it is back within `end` of them. The
- * same good on the same planet isn't news `again` within so many hours. Neighbours swing together, so
- * only one planet at a time is news for a good going the same way: one wave would fill the list otherwise.
+ * The same few events every season, each moving several goods at once: that is as much news as anyone
+ * keeps in mind. `side` is what changes, the output or the use; stocks and prices follow by themselves.
  */
-export const NEWS = { start: 2.2, end: 1.2, again: 12 };
-export type Output = { planet: PlanetId; good: GoodId; /** e^shift is the output against the usual. */ shift: number; sigma: number };
-const isSwing = ({ kind }: News) => kind === 'boom' || kind === 'slump';
-/** The news once the outputs are these: what is over ends, what has just swung far enough is added. `end` is the season's. */
-export function outputNews(news: News[], outputs: Output[], at: number, end: number): News[] {
-  const now = news.map((item) => {
-    if (!isSwing(item) || item.endAt <= at) return item;
-    const { shift, sigma } = outputs.find(({ planet, good }) => planet === item.planet && good === item.good)!;
-    const still = (item.kind === 'boom' ? shift : -shift) >= NEWS.end * sigma;
-    return still ? { ...item, shift } : { ...item, endAt: at };
-  });
-  const swings = now.filter(isSwing);
-  const open = new Set(swings.filter((item) => item.endAt > at).map(({ kind, good }) => `${kind} ${good}`));
-  const fresh = outputs
-    .filter(({ planet, good, shift, sigma }) => Math.abs(shift) >= NEWS.start * sigma && !swings.some((item) => item.planet === planet && item.good === good && at < item.endAt + NEWS.again * HOUR_MS))
-    .map(({ planet, good, shift }): News => ({ kind: shift > 0 ? 'boom' : 'slump', planet, good, shift, announceAt: at, startAt: at, endAt: end }))
-    // The furthest swing speaks for the others.
-    .sort((one, other) => Math.abs(other.shift) - Math.abs(one.shift))
-    .filter(({ kind, good }) => !open.has(`${kind} ${good}`) && open.add(`${kind} ${good}`));
-  return [...now, ...fresh];
+export const THEMES: Record<EventKind, { side: 'make' | 'need'; up: boolean; hits: (good: GoodId, coef: number) => boolean }> = {
+  war: { side: 'need', up: true, hits: (good) => GOODS[good].kind === 'arms' },
+  truce: { side: 'need', up: false, hits: (good) => GOODS[good].kind === 'arms' },
+  festival: { side: 'need', up: true, hits: (good) => GOODS[good].kind === 'luxury' || good === 'ration' },
+  plague: { side: 'need', up: true, hits: (good) => good === 'water' || good === 'gel' },
+  storm: { side: 'make', up: false, hits: (_, coef) => coef < 0.9 }, // whatever the planet lives off
+  strike: { side: 'make', up: false, hits: (good) => !!RECIPES[good] },
+  lode: { side: 'make', up: true, hits: (good) => ['rime', 'scrap', 'steel', 'gem'].includes(good) },
+  harvest: { side: 'make', up: true, hits: (good) => ['algae', 'rime', 'ration', 'water'].includes(good) },
+};
+/** About `atOnce` events at any time, of `factor` times the usual or one part in that, give or take. Hours: how long, how far ahead it's known, how long until the next. */
+export const EVENTS = { atOnce: 3, factor: 2.5, spread: 0.2, lasts: [8, 16] as [number, number], ahead: [2, 4] as [number, number], pause: [0, 2] as [number, number], opening: [1, 6] as [number, number], leastGoods: 2 };
+export const isEvent = (item: News): item is News & { kind: EventKind } => item.kind !== 'pirates';
+/** Whether an event makes its goods dearer. */
+export const raises = ({ kind, shift }: News & { kind: EventKind }) => (THEMES[kind].side === 'need') === shift > 0;
+/** What events do to a planet's output or use of a good, as a power of e. */
+export const eventAt = (news: News[], planet: PlanetId, good: GoodId, side: 'make' | 'need', at: number): number =>
+  news.reduce((sum, item) => (isEvent(item) && THEMES[item.kind].side === side && item.planet === planet && item.goods.includes(good) && item.startAt <= at && at < item.endAt ? sum + item.shift : sum), 0);
+
+type NewsGalaxy = { planets: Planet[]; markets: Markets; coef: Galaxy['coef'] };
+const between = (random: Random, [low, high]: [number, number]) => low + random() * (high - low);
+/** The season's events, written in advance: never two on one planet, nor two of a kind, at a time. Bigger planets, which can pay for more, see more of them. */
+export function createEvents(galaxy: NewsGalaxy, start: number, end: number, random: Random): News[] {
+  const events: News[] = [];
+  const planets = galaxy.planets.filter(({ id }) => !isStation(id));
+  // Each of these is one string of events, one after another. The season opens quietly, with the first of them announced.
+  const free = Array.from({ length: EVENTS.atOnce }, () => start + between(random, EVENTS.opening) * HOUR_MS);
+  for (;;) {
+    const string = free.indexOf(Math.min(...free));
+    const at = free[string];
+    if (at >= end) return events;
+    const open = events.filter((item) => item.endAt > at);
+    const options = planets.filter(({ id }) => !open.some((item) => item.planet === id)).flatMap((planet) => (Object.keys(THEMES) as EventKind[])
+      .filter((kind) => !open.some((item) => item.kind === kind))
+      .map((kind) => ({ planet, kind, goods: goodsAt(galaxy, planet.id).filter((good) => THEMES[kind].hits(good, galaxy.coef[planet.id][good])) })))
+      .filter(({ goods }) => goods.length >= EVENTS.leastGoods);
+    if (!options.length) {
+      free[string] = at + HOUR_MS;
+      continue;
+    }
+    let roll = random() * options.reduce((sum, { planet }) => sum + planet.size, 0);
+    const { planet, kind, goods } = options.find((option) => (roll -= option.planet.size) < 0) ?? options[options.length - 1];
+    // It starts and ends when the planet's outputs change anyway.
+    const startAt = nextTurn(galaxy.planets, planet.id, at);
+    if (startAt >= end) return events;
+    const endAt = nextTurn(galaxy.planets, planet.id, startAt + between(random, EVENTS.lasts) * HOUR_MS);
+    const size = Math.log(EVENTS.factor) * (1 + (2 * random() - 1) * EVENTS.spread);
+    events.push({ kind, planet: planet.id, goods, shift: THEMES[kind].up ? size : -size, announceAt: Math.max(start, Math.round(startAt - between(random, EVENTS.ahead) * HOUR_MS)), startAt, endAt: Math.min(end, endAt) });
+    free[string] = endAt + between(random, EVENTS.pause) * HOUR_MS;
+  }
 }
-/** The pirates' stops for the whole season, written in advance. All other news is made as it happens. */
-export function createNews(galaxy: { planets: { id: PlanetId }[] }, start: number, end: number, random: Random): News[] {
+/** All the news of a season, written in advance: the pirates' stops, and the events. */
+export function createNews(galaxy: NewsGalaxy, start: number, end: number, random: Random): News[] {
   const news: News[] = [];
   // They keep away from the station.
   const planets = galaxy.planets.map(({ id }) => id).filter((id) => !isStation(id));
-  const between = (low: number, high: number) => low + random() * (high - low);
-  const pick = <T>(items: T[]) => items[Math.floor(random() * items.length)];
   let last = '';
   for (let at = start; at < end;) {
-    const planet: string = pick(planets.filter((candidate) => candidate !== last));
-    const endAt = Math.min(end, Math.round(at + between(...PIRATES.stays) * HOUR_MS));
-    news.push({ kind: 'pirates', planet, good: null, shift: 0, announceAt: at, startAt: at, endAt });
+    const candidates = planets.filter((candidate) => candidate !== last);
+    const planet = candidates[Math.floor(random() * candidates.length)];
+    const endAt = Math.min(end, Math.round(at + between(random, PIRATES.stays) * HOUR_MS));
+    news.push({ kind: 'pirates', planet, goods: [], shift: 0, announceAt: at, startAt: at, endAt });
     [at, last] = [endAt, planet];
   }
-  return news;
+  return [...news, ...createEvents(galaxy, start, end, random)];
 }
 
 // ---- The week's galaxy ----
@@ -500,32 +526,14 @@ export function planetOf(galaxy: { planets: Planet[] }, id: PlanetId): Planet {
   return planet;
 }
 
-/**
- * One random number per planet, alike for planets close to each other. This is what keeps short hops
- * small money: at a quarter of ALIKE_HOURS, whoever came by every half hour earned 15 times a casual player.
- */
-export function neighbourly(planets: Planet[], sigma: number, random: Random): number[] {
-  const raw = planets.map(() => gauss(random) * sigma);
-  return planets.map((planet, i) => {
-    let sum = 0;
-    let squares = 0;
-    planets.forEach((other, j) => {
-      const weight = i === j ? 1 : Math.exp(-travelHours(planet, other) / ALIKE_HOURS);
-      sum += weight * raw[j];
-      squares += weight * weight;
-    });
-    return sum / Math.sqrt(squares);
-  });
-}
-/** Swings stop at this many sigmas: without it a price could end up 20 or 30 times off its usual. */
+/** Outputs stop wandering at this many sigmas. */
 export const MOST_LUCK = 2.5;
-const withinLuck = (luck: number[], sigma: number) => luck.map((value) => Math.max(-MOST_LUCK * sigma, Math.min(MOST_LUCK * sigma, value)));
-export const openingLuck = (planets: Planet[], random: Random, sigma = YIELD_SIGMA.arms) => withinLuck(neighbourly(planets, sigma, random), sigma);
+const withinLuck = (value: number) => Math.max(-MOST_LUCK, Math.min(MOST_LUCK, value));
+export const openingLuck = (random: Random): number => withinLuck(gauss(random)) * YIELD_SIGMA;
 /** One step, an hour: drift back towards zero, plus a new nudge, so the spread stays the same forever. */
-export function stepLuck(luck: number[], planets: Planet[], random: Random, sigma = YIELD_SIGMA.arms): number[] {
+export function stepLuck(luck: number, random: Random): number {
   const keep = 0.5 ** (STEP_MS / HOUR_MS / YIELD_HALF_LIFE_H);
-  const nudge = neighbourly(planets, sigma * Math.sqrt(1 - keep * keep), random);
-  return withinLuck(luck.map((value, i) => value * keep + nudge[i]), sigma);
+  return withinLuck((luck / YIELD_SIGMA) * keep + gauss(random) * Math.sqrt(1 - keep * keep)) * YIELD_SIGMA;
 }
 
 function shuffled<T>(items: T[], random: Random): T[] {
@@ -619,7 +627,7 @@ export function firstTrip(
   return worthIt[0] ?? trips.filter((trip) => trip.gain > 0).sort(byGain)[0] ?? null;
 }
 
-export type Flow = { /** Against the planet's usual. */ make: number; /** The part of that owed to the inputs. */ inputs: number; /** What it uses, against its usual, given how busy the factories that take it are. */ work: number };
+export type Flow = { /** Against the planet's usual. */ make: number; /** The part of that owed to the inputs. */ inputs: number; /** What it uses, against its usual, given how busy the factories that take it are. */ work: number; /** The part of that owed to an event. */ wants: number };
 /** The two goods a planet has the most to spare of, and the two it wants most. */
 export function knownFor(season: { markets: Markets; coef: Galaxy['coef'] }, planet: PlanetId): { makes: GoodId[]; lacks: GoodId[] } {
   const coef = season.coef[planet];

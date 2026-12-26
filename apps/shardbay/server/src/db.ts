@@ -207,6 +207,8 @@ const MIGRATIONS: string[] = [
   `
   ALTER TABLE markets ADD COLUMN luck_next double precision;
   `,
+  // News is events and pirates now: reports of single goods go, and every item lists its goods.
+  `UPDATE seasons SET news = coalesce((SELECT jsonb_agg((item - 'good') || '{"goods": []}' ORDER BY n) FROM jsonb_array_elements(news) WITH ORDINALITY AS each (item, n) WHERE item->>'kind' = 'pirates'), '[]')`,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

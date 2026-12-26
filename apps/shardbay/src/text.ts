@@ -1,6 +1,6 @@
 // Numbers, times and events in words.
 import type { Note, State } from '../server/src/api-types.ts';
-import { planetOf, type Kind, type News, type Rush } from '../server/src/rules.ts';
+import { isEvent, planetOf, raises, THEMES, type EventKind, type Kind, type News, type Rush } from '../server/src/rules.ts';
 import { boxes, count, goodName, nameOf, say, shipName } from './lang.ts';
 import { BUYERS } from './names.ts';
 
@@ -42,23 +42,28 @@ export const rushShort = (rush: Rush, season: State['season'], now: number): [st
   return [say(`${place}收 ${boxes(rush.left, rush.good)}`, `${place}: ${rush.left} ${goodName(rush.good)}`), say(`${money(rush.price)}/箱，剩 ${hours} 小时`, `${money(rush.price)}, ${hours}h`)];
 };
 export const rushTerms = (rush: Rush, now: number) => say(`${rush.left} 箱，每箱 ${money(rush.price)}，还剩 ${duration(rush.endAt - now)}`, `${count(rush.left)} at ${money(rush.price)}, ${duration(rush.endAt - now)} left`);
+const EVENT_TEXT: Record<EventKind, () => string> = {
+  war: () => say('备战', 'War prep'), truce: () => say('停战', 'Truce'), festival: () => say('庆典', 'Festival'), plague: () => say('疫病', 'Outbreak'),
+  storm: () => say('风暴', 'Storm'), strike: () => say('罢工', 'Strike'), lode: () => say('富矿', 'Rich vein'), harvest: () => say('丰收', 'Harvest'),
+};
 export function newsTitle(item: News, season: State['season']): string {
   const place = nameOf(planetOf(season, item.planet).name);
-  if (item.kind === 'pirates') return say(`海盗在${place}附近`, `Pirates near ${place}`);
-  const good = goodName(item.good!);
-  if (item.kind === 'boom') return say(`${place}${good}大丰收`, `${place}: ${good} boom`);
-  return say(`${place}${good}减产`, `${place}: ${good} slump`);
+  return isEvent(item) ? `${place}${say('：', ': ')}${EVENT_TEXT[item.kind]()}` : say(`海盗在${place}附近`, `Pirates near ${place}`);
 }
-export function newsEffect(item: News): string {
-  if (item.kind === 'pirates') return say('治安少 40 分，进出都容易被抢，赃货在这里低价出手', 'safety is down 40: flights in and out get robbed more, and the loot is sold here');
-  const times = Math.exp(item.shift);
-  if (item.kind === 'boom') return say(`产量是平时的 ${times.toFixed(1)} 倍`, `output ${times.toFixed(1)}× the usual`);
-  return say(`产量只有平时的 ${Math.round(times * 100)}%`, `output ${Math.round(times * 100)}% of the usual`);
+/** For a tag: the event and which way it sends the price. */
+export const eventTag = (item: News & { kind: EventKind }, now: number): string => `${now < item.startAt ? say('即将', 'Soon: ') : ''}${EVENT_TEXT[item.kind]()} ${raises(item) ? '↑' : '↓'}`;
+/** What it does to these goods, or to all it moves. */
+export function newsEffect(item: News, goods = item.goods): string {
+  if (!isEvent(item)) return say('治安少 40 分，进出都容易被抢，赃货在这里低价出手', 'safety is down 40: flights in and out get robbed more, and the loot is sold here');
+  // A storm can hit nearly everything: three names and a count are enough to read.
+  const names = goods.slice(0, 3).map(goodName).join(say('、', ', ')) + (goods.length > 3 ? say(`等 ${goods.length} 种`, ` and ${goods.length - 3} more`) : '');
+  const more = item.shift > 0;
+  if (THEMES[item.kind].side === 'need') return more ? say(`${names}用得快，会涨价`, `${names}: used up fast, prices rise`) : say(`${names}用得少，会跌价`, `${names}: hardly used, prices fall`);
+  return more ? say(`${names}产得多，会跌价`, `${names}: plenty made, prices fall`) : say(`${names}产得少，会涨价`, `${names}: little made, prices rise`);
 }
 export function newsTime(item: News, now: number): string {
-  if (item.kind === 'pirates') return say(`${duration(now - item.startAt)}前到的`, `arrived ${duration(now - item.startAt)} ago`);
-  // Nobody knows when a swing will be over.
-  if (item.kind === 'boom' || item.kind === 'slump') return say(`${duration(now - item.startAt)}前开始`, `began ${duration(now - item.startAt)} ago`);
+  if (!isEvent(item)) return say(`${duration(now - item.startAt)}前到的`, `arrived ${duration(now - item.startAt)} ago`);
+  if (now < item.startAt) return say(`${duration(item.startAt - now)}后开始，持续 ${duration(item.endAt - item.startAt)}`, `starts in ${duration(item.startAt - now)}, lasts ${duration(item.endAt - item.startAt)}`);
   return say(`还剩 ${duration(item.endAt - now)}`, `${duration(item.endAt - now)} left`);
 }
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, NEWS, outputNews, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, sigmaOf, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, createNews, GOODS, GOOD_IDS, HOLDS, maxQty, levelAfter, createEvents, eventAt, EVENTS, isEvent, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, boxesLost, lossOf, pirateRisk, piratesAt, planetOf, travelHours, UPGRADE_COST, type GoodId,
   BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest,
 } from '../src/rules.ts';
 
@@ -90,30 +90,34 @@ test('a stock goes back to where output and need meet, half the way in 3 hours',
   assert.ok(Math.abs(levelAfter(2, 1.2, 1, 0, 8 * hour) - levelAfter(half, 1.2, 1, 3 * hour, 8 * hour)) < 1e-9);
 });
 
-test('with nobody trading, prices keep moving but never run away, inputs included', () => {
-  const random = seeded(7);
-  const { planets, goods, coef } = createGalaxy(random);
-  const luck = Object.fromEntries(goods.map((good) => [good, openingLuck(planets, random, sigmaOf(good))]));
-  const level = Object.fromEntries(goods.map((good) => [good, planets.map((planet) => 1 / coef[planet.id][good])]));
-  const strays: number[] = [];
-  for (let step = 0; step < 60 * 144; step++) {
-    const before = structuredClone(level);
-    for (const good of goods) luck[good] = stepLuck(luck[good], planets, random, sigmaOf(good));
-    for (const good of goods) {
-      planets.forEach((planet, i) => {
-        const inputs = (made: GoodId) => inputsFor(made, goods, (input) => before[input][i], coef[planet.id]);
-        const work = workOf(good, goods, (made) => Math.exp(luck[made][i]) * inputs(made));
-        level[good][i] = levelAfter(level[good][i], coef[planet.id][good], Math.exp(luck[good][i]) * inputs(good), 0, STEP_MS, work);
-        strays.push(-Math.log(level[good][i] * coef[planet.id][good]));
-      });
+test('with nobody trading, events move prices and nothing runs away, inputs included', () => {
+  const hour = 3_600_000;
+  const strays: { off: number; on: boolean }[] = [];
+  for (let seed = 1; seed <= 20; seed++) {
+    const random = seeded(seed);
+    const galaxy = createGalaxy(random);
+    const { planets, goods, coef } = galaxy;
+    const events = createEvents(galaxy, 0, 168 * hour, random);
+    for (const { id } of planets) {
+      const all = <T>(value: (good: GoodId) => T) => Object.fromEntries(goods.map((good) => [good, value(good)])) as Record<GoodId, T>;
+      let luck = all(() => openingLuck(random));
+      let level = all((good) => 1 / coef[id][good]);
+      for (let at = 0; at < 168 * hour; at += STEP_MS) {
+        luck = all((good) => stepLuck(luck[good], random));
+        const make = all((good) => Math.exp(luck[good] + eventAt(events, id, good, 'make', at)) * inputsFor(good, goods, (input) => level[input], coef[id]));
+        const work = all((good) => workOf(good, goods, (made) => make[made]) * Math.exp(eventAt(events, id, good, 'need', at)));
+        level = all((good) => levelAfter(level[good], coef[id][good], make[good], 0, STEP_MS, work[good]));
+        for (const good of goods) strays.push({ off: Math.abs(Math.log(level[good] * coef[id][good])), on: events.some((item) => item.planet === id && item.goods.includes(good) && item.startAt <= at - 5 * hour && at < item.endAt) });
+      }
     }
   }
-  const sigma = Math.sqrt(strays.reduce((sum, value) => sum + value * value, 0) / strays.length);
-  assert.ok(sigma > 0.5 && sigma < 0.7, `sigma ${sigma}`);
-  // A price four times off its usual, or a quarter of it, is a rare sight.
-  const wild = strays.filter((value) => Math.abs(value) > Math.log(4)).length / strays.length;
-  assert.ok(wild < 0.055, `${wild} of the time`);
-  assert.ok(strays.every((value) => Math.abs(value) < Math.log(30)));
+  const middle = (offs: number[]) => offs.sort((a, b) => a - b)[offs.length >> 1];
+  const [quiet, stirred] = [false, true].map((on) => middle(strays.filter((each) => each.on === on).map((each) => each.off)));
+  // Within a tenth or so on an ordinary day; about double or half some hours into an event.
+  assert.ok(quiet < 0.15, `quiet ${quiet}`);
+  assert.ok(stirred > 0.5 && stirred < 0.95, `stirred ${stirred}`);
+  const furthest = strays.reduce((most, { off }) => Math.max(most, off), 0);
+  assert.ok(furthest < Math.log(5), `furthest ${Math.exp(furthest)}`);
 });
 
 test('made goods take one input or two, the scarcer one decides, and making them uses the inputs up', () => {
@@ -158,21 +162,34 @@ test('a planet usually makes what its kind makes', () => {
   assert.ok(wrong / (right + wrong) < 0.25, `${wrong} of ${right + wrong}`);
 });
 
-test('news reports outputs that have swung far', () => {
+test('two or three events are on at a time, each on its own planet and of its own kind', () => {
   const hour = 3_600_000;
   const end = 168 * hour;
-  const of = (planet: string, good: GoodId, shift: number) => ({ planet, good, shift, sigma: 1 });
-  const read = (news: ReturnType<typeof outputNews>, at: number) => news.filter((item) => item.endAt > at).map(({ kind, planet, good }) => `${kind} ${planet} ${good}`);
-  let news = outputNews([], [of('bay', 'water', 2.3), of('dune', 'water', -2.4), of('moon', 'sword', 1.9)], hour, end);
-  assert.deepEqual(read(news, hour), ['slump dune water', 'boom bay water']);
-  // It stays until the output is nearly usual again, and says how it stands by then.
-  news = outputNews(news, [of('bay', 'water', 1.3), of('dune', 'water', -0.9), of('moon', 'sword', 0)], 2 * hour, end);
-  assert.deepEqual(read(news, 2 * hour), ['boom bay water']);
-  assert.equal(news.find((item) => item.kind === 'boom')!.shift, 1.3);
-  // Not the same again so soon; of one good going one way, only the furthest.
-  const many = [of('bay', 'water', 1.5), of('dune', 'water', -2.5), of('moon', 'sword', 2.3), of('bay', 'sword', 2.4), of('dune', 'sword', -2.3), of('rose', 'water', 2.5), of('rust', 'steel', -2.4)];
-  assert.deepEqual(read(outputNews(news, many, 3 * hour, end), 3 * hour), ['boom bay water', 'boom bay sword', 'slump rust steel', 'slump dune sword']);
-  assert.ok(read(outputNews(news, many, (3 + NEWS.again) * hour, end), (3 + NEWS.again) * hour).includes('slump dune water'));
+  const seen = new Set<string>();
+  let [on, looks] = [0, 0];
+  for (let seed = 1; seed <= 100; seed++) {
+    const galaxy = createGalaxy(seeded(seed));
+    const events = createEvents(galaxy, 0, end, seeded(seed)).filter(isEvent);
+    for (const item of events) {
+      const { side, up } = THEMES[item.kind];
+      seen.add(item.kind);
+      assert.ok(!isStation(item.planet) && item.goods.length >= EVENTS.leastGoods && item.goods.every((good) => goodsAt(galaxy, item.planet).includes(good)));
+      assert.ok(item.shift > 0 === up && Math.abs(Math.abs(item.shift) / Math.log(EVENTS.factor) - 1) <= EVENTS.spread + 1e-9);
+      assert.equal(raises(item), (side === 'need') === up);
+      assert.ok(item.announceAt >= 0 && item.announceAt < item.startAt && item.startAt - item.announceAt <= EVENTS.ahead[1] * hour);
+      assert.ok(item.endAt === end || (item.endAt - item.startAt >= EVENTS.lasts[0] * hour && item.endAt - item.startAt <= (EVENTS.lasts[1] + 1) * hour));
+      assert.equal(eventAt(events, item.planet, item.goods[0], side, item.startAt), item.shift);
+      assert.equal(eventAt(events, item.planet, item.goods[0], side, item.startAt - 1), 0);
+    }
+    for (let at = 12 * hour; at < end - 12 * hour; at += hour) {
+      const open = events.filter((item) => item.startAt <= at && at < item.endAt);
+      assert.ok(open.length <= EVENTS.atOnce && new Set(open.map(({ planet }) => planet)).size === open.length && new Set(open.map(({ kind }) => kind)).size === open.length);
+      on += open.length;
+      looks++;
+    }
+  }
+  assert.equal(seen.size, Object.keys(THEMES).length);
+  assert.ok(on / looks > 2.2, `${on / looks}`);
 });
 
 test('losses are spread over a mixed hold and never take the last box of a kind', () => {

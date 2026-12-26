@@ -3,18 +3,18 @@
 import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import type { Board, ShipView, State } from '../server/src/api-types.ts';
 import {
-  BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, HOLDS, LEVELS, maxQty, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, safetyOf, STATION_NAME_LENGTH, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed,
+  isEvent, BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, HOLDS, LEVELS, maxQty, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, safetyOf, STATION_NAME_LENGTH, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed,
   type GoodId, type Item, type Part, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, isStation, sizeName, wealthName, knownFor, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
-import { Arrow, GoodIcon, HoldGrid, Medal, Pencil, PirateBadge, PlanetArt, PlanetIcon, type Tab, PartIcon } from './art.tsx';
+import { Arrow, EventIcon, GoodIcon, HoldGrid, Medal, Pencil, PirateBadge, PlanetArt, PlanetIcon, type Tab, PartIcon } from './art.tsx';
 import { openBox } from './box.ts';
 import { Handbook } from './handbook.tsx';
 import { count, goodName, load, nameOf, say, setLang, shipName } from './lang.ts';
 import { randomLook, ShipArt, ShipFace } from './ship.tsx';
 import { play, setChannel, useChannel } from './sound.ts';
 import { StarMap } from './StarMap.tsx';
-import { amount, clock, duration, KIND_TEXT, money, newsEffect, newsTime, newsTitle, noteText, rushShort, rushTerms, rushTitle, signed, tone } from './text.ts';
+import { amount, clock, duration, KIND_TEXT, money, eventTag, newsEffect, newsTime, newsTitle, noteText, rushShort, rushTerms, rushTitle, signed, tone } from './text.ts';
 import { TrendChart, useHistory, type Point } from './trend.tsx';
 
 const HOUR = 3_600_000;
@@ -142,7 +142,8 @@ const averageOf = (state: State, good: GoodId) => {
 /** Things to know, one to a line. */
 const Foot = ({ lines }: { lines: string[] }) => <ul className="foot">{lines.map((line) => <li key={line}>{line}</li>)}</ul>;
 const percent = (share: number) => `${Math.round(share * 100)}%`;
-const eventsOf = (state: State) => state.news.filter((item) => item.kind !== 'pirates');
+/** What is on or announced, the first to start first. */
+const eventsOf = (state: State, now: number) => state.news.filter(isEvent).filter((item) => item.endAt > now).sort((one, other) => one.startAt - other.startAt);
 /** "7.5 折" when a planet's purse is so low that it pays less than the price. */
 const discount = (state: State, planet: PlanetId) => {
   const pays = paysAt(state.funds[planet]);
@@ -183,7 +184,8 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('远处的差价通常更大，寂寞也是', 'Fly farther: wider gaps, more solitude'),
     say('海盗在哪，哪里的治安就少 40 分', 'Where the pirates are, safety drops by 40'),
     say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
-    say('减产的货往往还会涨，仓库见底需要时间', 'Slumps keep pushing prices up for hours'),
+    say('情报会提前预告，先去进货的人笑到最后', 'Intel comes early. So should your cargo'),
+    say('哪里备战，哪里就缺武器，生意人都懂', 'War prep means they need arms. Just saying'),
     say('船在飞，你可以去睡觉，它不会想你', "Go to sleep. Your ship flies itself"),
     say('帝国要塞有驻军，附近最太平', 'The Imperial fleet keeps its own space safe'),
     say('飞船坟场最乱，坏人也爱捡破烂', 'The ship graveyard is the roughest corner'),
@@ -254,25 +256,25 @@ export function Tips({ tab, state, ship, now }: { tab: keyof typeof TIPS; state:
   );
 }
 
-/** How much news there is, in the corner of the star map; a tap opens all of it, newest first, the pirates last. */
+/** How much news there is, in the corner of the star map; a tap opens all of it, what is on first, then what is to come, the pirates last. */
 function Headlines({ state, now, onPlanet }: { state: State; now: number; onPlanet: (id: PlanetId) => void }) {
   const box = useRef<HTMLDialogElement>(null);
-  const swings = [...eventsOf(state)].sort((a, b) => b.startAt - a.startAt);
-  const all = [...swings, ...state.news.filter((item) => item.kind === 'pirates')];
+  const events = eventsOf(state, now);
+  const all = [...events, ...state.news.filter((item) => !isEvent(item))];
   return (
     <>
-      <button className="headlines" onClick={() => openBox(box.current)}>{say('情报', 'Intel')}{swings.length > 0 && <em className="number">{swings.length}</em>}</button>
+      <button className="headlines" onClick={() => openBox(box.current)}>{say('情报', 'Intel')}{events.length > 0 && <em className="number">{events.length}</em>}</button>
       {/* A tap on the dimmed page around it closes it. */}
       <dialog tabIndex={-1} ref={box} className="settings news" aria-label={say('情报', 'Intel')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
         <div>
           <h2>{say('碎星湾情报', 'Shardbay intel')}</h2>
           <ul>{all.map((item) => (
-            <li key={`${item.planet} ${item.good}`}><button onClick={() => { box.current?.close(); onPlanet(item.planet); }}>
-              {item.good ? <GoodIcon good={item.good} plain size={32} /> : <PlanetIcon id={item.planet} size={32} />}
+            <li key={`${item.planet} ${item.kind}`}><button onClick={() => { box.current?.close(); onPlanet(item.planet); }}>
+              {isEvent(item) ? <EventIcon kind={item.kind} on={item.startAt <= now} size={32} /> : <PlanetIcon id={item.planet} size={32} />}
               <span><b>{newsTitle(item, state.season)}</b><small>{newsEffect(item)}{say('，', ', ')}{newsTime(item, now)}</small></span>
             </button></li>
           ))}</ul>
-          {!swings.length && <p className="soft">{say('现在各地产量都正常', 'Output is normal everywhere')}</p>}
+          {!events.length && <p className="soft">{say('现在各地都很太平', 'All quiet everywhere')}</p>}
           <button className="main" onClick={() => box.current?.close()}>{say('关闭', 'Close')}</button>
         </div>
       </dialog>
@@ -359,7 +361,8 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
   const { coef, goods } = state.season;
   const depth = depthIn(state, planet);
   const usual = coef[planet][good];
-  const { make, inputs, work } = state.flows[planet][good];
+  const { make, inputs, work, wants } = state.flows[planet][good];
+  const factories = work / wants;
   const stock = stockOf(good, state.prices[planet][good], depth);
   const makes = perMinute(good, depth) * usualMake(usual) * make;
   // What is really used goes with the stock: plenty is used freely, a little is stretched.
@@ -382,9 +385,9 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
       {recipe.length > 0 && <p className="soft">{say(`原料：${listed(recipe)}`, `Made from ${listed(recipe)}`)}{inputs <= 0.92
         ? say(`。这里缺${goodName(scarcest)}，产量 −${percent(1 - inputs)}`, `. Short of ${goodName(scarcest)} here: output −${percent(1 - inputs)}`)
         : inputs >= 1.08 && say(`。这里原料充足，产量 +${percent(inputs - 1)}`, `. Plenty here: output +${percent(inputs - 1)}`)}</p>}
-      {madeInto.length > 0 && <p className="soft">{say(`用来造：${listed(madeInto)}`, `Goes into ${madeInto.map(goodName).join(', ')}`)}{Math.abs(work - 1) >= 0.08 && (work > 1
-        ? say(`。这里的工厂正忙，消耗 +${percent(work - 1)}`, `. Factories here are busy: use +${percent(work - 1)}`)
-        : say(`。这里的工厂开工少，消耗 −${percent(1 - work)}`, `. Factories here are slow: use −${percent(1 - work)}`))}</p>}
+      {madeInto.length > 0 && <p className="soft">{say(`用来造：${listed(madeInto)}`, `Goes into ${madeInto.map(goodName).join(', ')}`)}{Math.abs(factories - 1) >= 0.08 && (factories > 1
+        ? say(`。这里的工厂正忙，消耗 +${percent(factories - 1)}`, `. Factories here are busy: use +${percent(factories - 1)}`)
+        : say(`。这里的工厂开工少，消耗 −${percent(1 - factories)}`, `. Factories here are slow: use −${percent(1 - factories)}`))}</p>}
     </>
   );
 }
@@ -468,6 +471,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
   const pirates = state.pirates?.planet === planet ? state.pirates : null;
   const low = discount(state, planet);
   const rushes = openRushes(state, now);
+  const events = eventsOf(state, now).filter((event) => event.planet === planet);
 
   const aboard = ship.cargo?.items ?? [];
   const buying = canBuy ? fit(state, ship, order) : [];
@@ -517,9 +521,9 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
             {params.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}
           </dl>
         )}
-        {eventsOf(state).filter((event) => event.planet === planet).map((event) => (
-          <button key={event.good} className="happening" onClick={() => setOpen(event.good)}>
-            <GoodIcon good={event.good!} plain size={32} />
+        {events.map((event) => (
+          <button key={event.kind} className="happening" onClick={() => setOpen(event.goods[0])}>
+            <EventIcon kind={event.kind} on={event.startAt <= now} size={32} />
             <span><b>{newsTitle(event, state.season)}</b><small>{newsEffect(event)}{say('，', ', ')}{newsTime(event, now)}</small></span>
           </button>
         ))}
@@ -543,9 +547,9 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
             // What could be had of this good if everything else in the order stays.
             const most = canBuy ? Math.max(chosen, maxQty(good, price, cash + (buying.find((each) => each.good === good)?.cost ?? 0), slots - used + chosen * GOODS[good].size, depth)) : 0;
             const step = Math.max(1, Math.round(slots / GOODS[good].size / 10));
-            const item = state.news.find((each) => each.planet === planet && each.good === good);
+            const item = events.find((each) => each.goods.includes(good));
             const rush = rushes.find((each) => each.good === good);
-            const tag = chosen ? say(`买 ${chosen} 箱`, `Buying ${chosen}`) : have && docked ? say(`船上 ${have} 箱`, `${have} aboard`) : rush ? (rush.planet === planet ? say('悬赏', 'Bounty') : say('别处悬赏', 'Bounty elsewhere')) : item ? (item.kind === 'slump' ? say('减产', 'Slump') : say('大丰收', 'Boom')) : known.makes.includes(good) ? say('产出', 'Made here') : known.lacks.includes(good) ? say('需求', 'Needed') : '';
+            const tag = chosen ? say(`买 ${chosen} 箱`, `Buying ${chosen}`) : have && docked ? say(`船上 ${have} 箱`, `${have} aboard`) : rush ? (rush.planet === planet ? say('悬赏', 'Bounty') : say('别处悬赏', 'Bounty elsewhere')) : item ? eventTag(item, now) : known.makes.includes(good) ? say('产出', 'Made here') : known.lacks.includes(good) ? say('需求', 'Needed') : '';
             const row = Math.floor(i / 2) * 2;
             return [
               <button key={good} className={`good ${chosen ? 'chosen' : ''} ${hint === good && !chosen ? 'hinted' : ''}`} style={{ order: row }} aria-expanded={open === good} onClick={() => setOpen(open === good ? null : good)}>
@@ -565,7 +569,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
                     </> : <h3>{goodName(good)}</h3>}
                   </div>
                   {canBuy && most < 1 && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
-                  {item && <p><b>{newsEffect(item)}{say('，', ', ')}{newsTime(item, now)}</b></p>}
+                  {item && <p><b>{newsEffect(item, [good])}{say('，', ', ')}{newsTime(item, now)}</b></p>}
                   {rush && <p><b>{say('悬赏：', 'Bounty: ')}{rushTitle(rush)}{say('，', ', ')}{rushTerms(rush, now)}</b></p>}
                   <TrendChart name={say('价格', 'Price')} points={trend(good)} show={money} mark={average} markText={say(`虚线：现在的均价 ${money(average)}`, `Dashed: average now, ${money(average)}`)} />
                   {/* The price is the base price over the stock, so past prices tell the past stocks. */}
@@ -678,7 +682,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
   const target = options.find((option) => option.planet.id === picked) ?? (guided ? easy : best);
   const { flying } = target;
   const short = cost + flying > state.me.cash;
-  const events = eventsOf(state);
+  const events = eventsOf(state, now);
   const row = useRef<HTMLButtonElement>(null);
   useEffect(() => { row.current?.scrollIntoView({ block: 'nearest' }); }, [target.planet.id, sort]);
   return (
@@ -690,12 +694,12 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
           const { id, name } = option.planet;
           const on = option === target;
           // Only what concerns the cargo: the rest is on the map and in the market.
-          const news = events.filter((event) => event.planet === id && items.some((item) => item.good === event.good));
+          const news = events.filter((event) => event.planet === id && items.some((item) => event.goods.includes(item.good)));
           const extra = [
             option.wait ? say(`电量不够，再充 ${duration(option.wait * HOUR)}才能飞`, `Battery too low: ready in ${duration(option.wait * HOUR)}`) : '',
             option.bonus > 0 ? say(`悬赏还没被抢走的话，多赚 ${money(option.bonus)}`, `${money(option.bonus)} more if the bounty is still open`) : '',
             option.kept.length ? say(`不收${option.kept.map(goodName).join('、')}，会留在船上`, `Doesn't buy ${option.kept.map(goodName).join(', ')}: stays aboard`) : '',
-            ...news.map((event) => `${goodName(event.good!)}${say('', ': ')}${newsEffect(event)}`), discount(state, id),
+            ...news.map((event) => `${eventTag(event, now)}${say('：', ' ')}${newsEffect(event, items.map((item) => item.good).filter((good) => event.goods.includes(good)))}${say('，', ', ')}${newsTime(event, now)}`), discount(state, id),
             option.arriveAt > state.season.endsAt ? say('本赛季结束前到不了，货会作废', "Won't land before the season ends: the cargo is lost") : '',
           ].filter(Boolean);
           return (

@@ -1,6 +1,6 @@
 import type { State } from '../server/src/api-types.ts';
-import { isStation, planetOf, routePoint, type Planet } from '../server/src/rules.ts';
-import { PirateBadge, PlanetArt } from './art.tsx';
+import { isEvent, isStation, planetOf, routePoint, type Planet } from '../server/src/rules.ts';
+import { EventBadge, PirateBadge, PlanetArt } from './art.tsx';
 import { nameOf, say } from './lang.ts';
 import { honourOf, ShipArt, ShipGlory } from './ship.tsx';
 
@@ -25,7 +25,8 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
   const doneOf = (flight: { departAt: number; arriveAt: number }) => Math.min(1, Math.max(0, (now - flight.departAt) / (flight.arriveAt - flight.departAt)));
   const mine = state.ships[0];
   const { medal } = state.me;
-  const talkedOf = new Set(state.news.filter((item) => item.kind !== 'pirates').map((item) => item.planet));
+  // What is on there now, or else what is about to be.
+  const eventOf = (id: string) => state.news.filter(isEvent).filter((item) => item.planet === id && item.endAt > now).sort((one, other) => one.startAt - other.startAt)[0];
   // One lane for every pair of planets with ships between them, whichever way its ships are going. Mine counts, and runs the way I fly.
   const aloft = [...state.traffic.filter((flight) => flight.arriveAt > now), ...(mine.flight ? [mine.flight] : [])];
   const lanes = planets.flatMap((a, i) => planets.slice(i + 1).map((b) => ({ a, b, ships: aloft.filter(({ from, to }) => (from === a.id && to === b.id) || (from === b.id && to === a.id)).length })));
@@ -48,6 +49,7 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
         const reach = 40 * scale;
         const rush = state.rushes.some((each) => each.planet === planet.id && each.endAt > now);
         // My ship beside the planet sends the marks to its other side; a label above it sends the pirates to the side.
+        const event = eventOf(planet.id);
         const docked = !mine.flight && mine.planet === planet.id;
         const free = docked ? -berth : -1;
         return (
@@ -58,7 +60,7 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
             <text className="name" y={reach + 13} textAnchor="middle">{nameOf(planet.name)}</text>
             {pirates && <g transform={docked ? `translate(${free * (reach + 6)} -1)` : rush ? `translate(${reach + 5} -1)` : `translate(${reach * 0.85} ${-reach * 0.85})`}><PirateBadge /></g>}
             {rush && <Strip x={0} y={-reach - 4} text={say('悬赏', 'Bounty')} rush />}
-            {talkedOf.has(planet.id) && <path d="M-3.5-15H3.5L2-3H-2zM-2-1H2V3H-2z" transform={`translate(${free * (reach + (docked && pirates ? 19 : 5))} ${-reach * 0.5 + 6})`} fill="#f2e05a" />}
+            {event && <g transform={`translate(${free * (reach + (docked && pirates ? 22 : 8))} ${docked && pirates ? 0 : -reach * 0.5}) scale(.85)`}><EventBadge kind={event.kind} on={event.startAt <= now} /></g>}
           </g>
         );
       })}

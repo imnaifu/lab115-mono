@@ -14,7 +14,7 @@ import { transaction } from './db.ts';
 import {
   boxesLost, chargeNow, chargeWait, costOf, depthAt, flightHours, fundsAfter, HOLDS, LEVELS, levelAfter, lossOf, MOST_OF_STOCK, PARTS, pirateRisk, piratesAt, PLANET_NAMES, planetOf, STATION_NAME_LENGTH,
   priceOf, purseOf, RELIEF, robbedShare, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, travelHours, UPGRADE_COST, withFlight,
-  type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeAt, isStation, wealthMake,
+  eventAt, type Galaxy, type GoodId, type Flow, type Item, type News, type Part, type Pirates, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeAt, isStation, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -404,7 +404,7 @@ export async function marketsOf(db: Db, turn: Turn): Promise<{ prices: State['pr
   const flows: Record<PlanetId, Record<GoodId, Flow>> = {};
   for (const row of rows) {
     (prices[row.planet] ??= {} as Record<GoodId, number>)[row.good] = Math.round(priceOf(row.good, levelNow(turn, row)) * 100) / 100;
-    (flows[row.planet] ??= {} as Record<GoodId, Flow>)[row.good] = { make: Math.round(Math.exp(row.luck) * row.inputs * wealthMake(planetOf(turn.season.galaxy, row.planet)) * 1000) / 1000, inputs: Math.round(row.inputs * 1000) / 1000, work: Math.round(row.work * 1000) / 1000 };
+    (flows[row.planet] ??= {} as Record<GoodId, Flow>)[row.good] = { make: Math.round(Math.exp(row.luck) * row.inputs * wealthMake(planetOf(turn.season.galaxy, row.planet)) * 1000) / 1000, inputs: Math.round(row.inputs * 1000) / 1000, work: Math.round(row.work * 1000) / 1000, wants: Math.exp(eventAt(turn.season.news, row.planet, row.good, 'need', turn.now.getTime())) };
   }
   return { prices, flows, funds };
 }

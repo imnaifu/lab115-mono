@@ -4,12 +4,12 @@
 import type { Pool, PoolClient } from 'pg';
 import { transaction } from './db.ts';
 import {
-  batteryOf, currentSeason, depart, depthIn, enterSeason, fundsAt, inboundOf, marketsAt, payPlanet, rushesAt, marketsOf, moveMarket, nameForBot, piratesOf, Refused, setFunds, sell, settle, shipsOf, takeRelief, trafficOf, upgrade,
+  announced, batteryOf, currentSeason, depart, depthIn, enterSeason, fundsAt, inboundOf, marketsAt, payPlanet, rushesAt, marketsOf, moveMarket, nameForBot, piratesOf, Refused, setFunds, sell, settle, shipsOf, takeRelief, trafficOf, upgrade,
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  costOf, createGalaxy, createNews, chargeWait, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, rushBoxes, scarcest, RUSH, BATTERY, GOODS, saleWithRush, SHIP_NAMES,
-  saleOf, sigmaOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, UPGRADE_COST, workOf, type GoodId, type Kind, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, outputNews, wealthMake,
+  costOf, createGalaxy, createNews, chargeWait, flightHours, flightCost, HOLDS, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, eventAt, openingLuck, PARTS, PIRATES, piratesAt, pirateRisk, planetOf, priceOf, purseOf, RELIEF, robbedShare, rushBoxes, scarcest, RUSH, BATTERY, GOODS, saleWithRush, SHIP_NAMES,
+  saleOf, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, UPGRADE_COST, workOf, type GoodId, type Kind, type Part, type PlanetId, type Random, goodsAt, feeAt, isStation, WEALTH, wealthAfter, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -39,7 +39,7 @@ export const PLANS = {
   novice: { label: '新手', style: 'reckless', every: [7, 11], hold: 3 },
 } satisfies Record<string, Plan>;
 /** Who is hired in which order. People take the last ones' places first, so the first few are a mix. */
-export const CREW: (keyof typeof PLANS)[] = ['worker', 'picky', 'novice', 'hauler', 'hunter', 'dealer', 'novice', 'worker', 'hauler', 'picky'];
+export const CREW: (keyof typeof PLANS)[] = ['worker', 'picky', 'novice', 'hauler', 'hunter', 'dealer', 'novice', 'worker', 'hauler', 'picky', 'dealer', 'hunter'];
 const planAt = (place: number) => CREW[place % CREW.length];
 
 /**
@@ -67,11 +67,11 @@ export async function ensureSeason(pool: Pool, now: Date, random: Random): Promi
       [now, seasonEnd(now), JSON.stringify(galaxy),
         JSON.stringify(createNews(galaxy, now.getTime(), seasonEnd(now).getTime(), random)), marketDepth(0)]);
     for (const good of galaxy.goods) {
-      const luck = openingLuck(galaxy.planets, random, sigmaOf(good));
-      for (const [i, planet] of galaxy.planets.entries()) {
+      for (const planet of galaxy.planets) {
+        const luck = openingLuck(random);
         // As if the week's first luck had already been at work on the stock for a while.
         await client.query('INSERT INTO markets (season_id, planet, good, luck, level, level_at) VALUES ($1, $2, $3, $4, $5, $6)',
-          [rows[0].id, planet.id, good, luck[i], Math.exp(0.75 * luck[i]) / galaxy.coef[planet.id][good], now]);
+          [rows[0].id, planet.id, good, luck, Math.exp(0.75 * luck) / galaxy.coef[planet.id][good], now]);
       }
     }
     for (const planet of galaxy.planets) await client.query('INSERT INTO planets (season_id, planet, funds_at) VALUES ($1, $2, $3)', [rows[0].id, planet.id, now]);
@@ -142,8 +142,8 @@ async function runWealth(client: PoolClient, { season, now }: Turn, hours: numbe
 }
 
 /**
- * Plays the planets' output on. Luck is drawn for all of them on the full hour, so that neighbours stay alike;
- * each planet takes its own on at its own minute (turnOffset), along with what the stock of each input allows.
+ * Plays the planets' output and use on. Each planet's change at its own minute (turnOffset): to new luck, to
+ * what the stock of each input allows, and to whatever event is on there.
  */
 export async function runPlanets(client: PoolClient, { season, now, random }: Turn): Promise<void> {
   // NO KEY: a plain FOR UPDATE would block every trade's foreign key check, and could deadlock with one.
@@ -184,29 +184,24 @@ export async function runPlanets(client: PoolClient, { season, now, random }: Tu
         richly = Object.fromEntries(planets.map((each) => [each.id, wealthMake(each)]));
         wealthDue = false;
       }
-      for (const good of goods) {
-        const luck = stepLuck(planets.map(({ id }) => row(id, good).luck_next), planets, random, sigmaOf(good));
-        planets.forEach(({ id }, i) => { row(id, good).luck_next = luck[i]; });
-      }
     }
     const here = rows.filter((each) => each.planet === planet);
     bringTo(at, here);
     for (const each of here) {
-      each.luck = each.luck_next;
+      // `luck` is what the output does now, an event included; `luck_next` is the wandering alone.
+      each.luck_next = stepLuck(each.luck_next, random);
+      each.luck = each.luck_next + eventAt(season.news, planet, each.good, 'make', at);
       each.inputs = inputsFor(each.good, goods, (input) => row(planet, input).level, coef[planet]);
     }
     // Only now is it known how busy every factory is, and so how much it takes.
-    for (const each of here) each.work = workOf(each.good, goods, (good) => makes(row(planet, good)));
-    const outputs = rows.filter((each) => !isStation(each.planet) && goodsAt(season.galaxy, each.planet).includes(each.good))
-      .map((each) => ({ planet: each.planet, good: each.good, shift: Math.log(makes(each)), sigma: sigmaOf(each.good) }));
-    season.news = outputNews(season.news, outputs, at, season.ends_at.getTime());
+    for (const each of here) each.work = workOf(each.good, goods, (good) => makes(row(planet, good))) * Math.exp(eventAt(season.news, planet, each.good, 'need', at));
   }
   await client.query(
     `UPDATE markets SET level = made.level, level_at = made.level_at, luck = made.luck, inputs = made.inputs, work = made.work, luck_next = made.luck_next
      FROM unnest($2::text[], $3::text[], $4::float8[], $5::timestamptz[], $6::float8[], $7::float8[], $8::float8[], $9::float8[]) AS made (planet, good, level, level_at, luck, inputs, work, luck_next)
      WHERE season_id = $1 AND markets.planet = made.planet AND markets.good = made.good`,
     [season.id, rows.map((each) => each.planet), rows.map((each) => each.good), rows.map((each) => each.level), rows.map((each) => each.level_at), rows.map((each) => each.luck), rows.map((each) => each.inputs), rows.map((each) => each.work), rows.map((each) => each.luck_next)]);
-  await client.query('UPDATE seasons SET luck_at = $2, news = $3 WHERE id = $1', [season.id, new Date(due[due.length - 1].at), JSON.stringify(season.news)]);
+  await client.query('UPDATE seasons SET luck_at = $2 WHERE id = $1', [season.id, new Date(due[due.length - 1].at)]);
 }
 
 /** How eagerly a computer trader buys each part: a price counts as this many times cheaper. */
@@ -262,6 +257,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
     const here = planetOf(season.galaxy, ship.planet);
     const battery = batteryOf(ship, turn.now);
     const inbound = inboundOf(planets, traffic);
+    const known = announced(turn);
     // Its own habits, unless it has been waiting for as long as it takes to fill the battery.
     const habits = battery < BATTERY.hours ? plan : undefined;
     // The rush order it is after, and whether it has to fetch the goods first.
@@ -278,9 +274,13 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
       const priceThere = (good: GoodId) => {
         const there = prices[planet.id][good];
         if (style !== 'careful') return there;
-        // Reads the planet's stock, output and need on to the hour it would arrive.
-        // Luck fades meanwhile, so it counts on part of it; and crowds push prices down.
-        const level = levelAfter(stockOf(good, there, 1) / standardStock(good, 1), season.galaxy.coef[planet.id][good], flows[planet.id][good].make ** 0.6, now, now + hours * HOUR_MS, flows[planet.id][good].work ** 0.6);
+        // Plays the planet's stock on to the hour it would arrive, through the events it knows of by now.
+        // And crowds push prices down.
+        const { make, work } = flows[planet.id][good];
+        const arrival = now + hours * HOUR_MS;
+        const shiftAt = (side: 'make' | 'need', at: number) => Math.exp(eventAt(known, planet.id, good, side, at) - eventAt(known, planet.id, good, side, now));
+        let level = stockOf(good, there, 1) / standardStock(good, 1);
+        for (let at = now; at < arrival; at += HOUR_MS / 2) level = levelAfter(level, season.galaxy.coef[planet.id][good], make * shiftAt('make', at), at, Math.min(at + HOUR_MS / 2, arrival), work * shiftAt('need', at));
         return priceOf(good, level) * (1 - 0.01 * Math.min(10, inbound[planet.id]));
       };
       const load = (good: GoodId, room: number, money: number) => {

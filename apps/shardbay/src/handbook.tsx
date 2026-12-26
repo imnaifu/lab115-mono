@@ -30,7 +30,7 @@ function chapters(): { title: string; body: ReactNode }[] {
       <Lines lines={[
         say('左边是成品，右边是它的原料。', 'Goods on the left are made from those on the right.'),
         say('原料缺了，成品产得少，过一阵就会涨价。', 'Short of inputs, a planet makes less, and the price rises after a while.'),
-        say(`${ofKind('luxury').map(goodName).join('、')}没有原料，价格起伏最大。`, `Luxuries (${ofKind('luxury').map(goodName).join(' and ')}) need no inputs, and swing the most.`),
+        say(`${ofKind('luxury').map(goodName).join('、')}没有原料，税也最高。`, `Luxuries (${ofKind('luxury').map(goodName).join(' and ')}) need no inputs, and are taxed the most.`),
       ]} />
     </> },
     { title: say('税怎么收', 'Taxes'), body: <>
@@ -51,12 +51,14 @@ function chapters(): { title: string; body: ReactNode }[] {
       say('库存少就贵，库存多就便宜。你买走一批，那里会涨；卖出一批，那里会跌。', 'Low stock is dear, full stock is cheap. Buying pushes the price up, selling pushes it down.'),
       say('一次买卖越多，价格动得越厉害。小星球动得更快。', 'The more you trade at once, the further it moves, and small planets move faster.'),
       say('每颗星球每小时换一次产量，时间各不相同，点开星球参数能看到下次几点。', "Each planet's output changes once an hour, each at its own minute. Open its figures to see when."),
-      say('原料和必需品比较稳，武器和奢侈品起伏大。', 'Raw goods and essentials are steady. Arms and luxuries swing.'),
+      say('平时起伏很小。真正的大涨大跌，都是因为哪里出了大事。', 'On an ordinary day little moves. The big swings come from events.'),
       say('星球的国库空了，会压低收购价。', 'A planet with a low treasury pays less.'),
     ]} /> },
     { title: say('情报和悬赏', 'Intel and bounties'), body: <Lines lines={[
-      say('情报：哪里的产量突然大涨或大跌。价格会慢慢跟上，早到有便宜。', 'Intel tells where output has jumped or crashed. Prices follow slowly, so be early.'),
-      say('附近的星球常常一起涨跌，同一种货只播一处，旁边几颗也值得看看。', 'Neighbours often swing together. Only one planet is named for each good, so look next door too.'),
+      say('碎星湾通常有两三颗星球正在出大事，每件持续 8 到 16 小时，提前 2 到 4 小时预告。', 'Two or three planets usually have an event on. Each lasts 8 to 16 hours and is announced 2 to 4 hours ahead.'),
+      say('涨价：备战抢武器，庆典抢奢侈品和口粮，疫病抢净水和再生凝胶；风暴和罢工让当地减产。', 'Dearer: war prep (arms), a festival (luxuries, rations), an outbreak (water, gel); storms and strikes cut output.'),
+      say('跌价：停战没人要武器，富矿和丰收让货多得卖不掉。', 'Cheaper: a truce (arms), a rich vein or a harvest (raw goods, food).'),
+      say('价格几小时里慢慢到位，有人送货就会回落。星图上实心图标是正在发生，虚线是预告。', 'Prices take hours to get there, and deliveries bring them back. On the map a full badge is on now, a dashed one is announced.'),
       say(`悬赏：比贴出时的市价高 ${percent(RUSH.premium)}，先到先得，可以只交一部分，照常收税。`, `A bounty pays ${percent(RUSH.premium)} over the price when it was posted. First come, first served; part of it is fine; taxed as usual.`),
       say(`同时只有一张，每 ${RUSH.every} 小时换一次，专挑最缺的货。`, `There is one at a time, a new one every ${RUSH.every} hours, for whatever is scarcest.`),
     ]} /> },

@@ -1,7 +1,7 @@
 // Flat cut-paper pictures in a few inks: planets, goods, the hold and icons. Shadows are hatching in the
 // colour of space, never gradients. `Inks` holds the hatches and has to be on the page once.
 import type { ReactNode } from 'react';
-import { GOODS, type GoodId } from '../server/src/rules.ts';
+import { GOODS, type EventKind, type GoodId } from '../server/src/rules.ts';
 
 const hatch = (id: string, size: number, width: number) => (
   <pattern id={id} width={size} height={size} patternUnits="userSpaceOnUse" patternTransform="rotate(-38)"><path d={`M0 0H${size}V${width}H0z`} fill="#2a1033" /></pattern>
@@ -114,3 +114,21 @@ export function Medal({ place }: { place: number }) {
     </svg>
   );
 }
+
+const EVENT_ICONS: Record<EventKind, ReactNode> = {
+  war: <path d="M-5-5 4 4M5-5-4 4M-6 2-2 6M6 2 2 6" fill="none" stroke="currentColor" strokeWidth="2" />,
+  truce: <path d="M-5 7V-7H6L3-3.5 6 0H-3V7z" fill="currentColor" />,
+  festival: <path d="M-7-5H7V-3.5H-7zM-6.5-3.5h4l-2 5zM-2-3.5h4L0 3zM2.5-3.5h4l-2 5z" fill="currentColor" />,
+  plague: <path d="M-2-6H2V-2H6V2H2V6H-2V2H-6V-2H-2z" fill="currentColor" />,
+  storm: <path d="M2-7-5 1H-1L-3 7 5-2H1z" fill="currentColor" />,
+  strike: <path d="M-5-5h3.5V5H-5zM1.5-5H5V5H1.5z" fill="currentColor" />,
+  lode: <path d="M-6-2-3-6H3L6-2 0 6z" fill="currentColor" />,
+  harvest: <path d="M-1 7V2C-5 2-6-1-6-4-3-4-1-3 0-1 1-3 3-4 6-4 6-1 5 2 1 2V7z" fill="currentColor" />,
+};
+/** An event's badge, around 0 0: full once it is on, an outline while it is only announced. */
+export const EventBadge = ({ kind, on }: { kind: EventKind; on: boolean }) => (
+  <g color={on ? '#2a1033' : '#f2e05a'}>
+    <circle r="10" fill={on ? '#f2e05a' : '#2a1033'} stroke={on ? '#2a1033' : '#f2e05a'} strokeWidth="1.5" strokeDasharray={on ? undefined : '3 2'} />{EVENT_ICONS[kind]}
+  </g>
+);
+export const EventIcon = ({ kind, on, size }: { kind: EventKind; on: boolean; size: number }) => <svg viewBox="-11 -11 22 22" width={size} height={size} aria-hidden="true"><EventBadge kind={kind} on={on} /></svg>;
