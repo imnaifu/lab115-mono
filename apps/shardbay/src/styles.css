@@ -71,8 +71,10 @@ em.flash { background: var(--signal); }
 .sky { position: relative; z-index: 1; flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px 0; }
 .cash { font-size: 42px; line-height: 44px; }
 .place { display: block; font-size: 12px; line-height: 16px; color: var(--dim); }
-.headlines { flex: none; min-height: 44px; padding: 0 12px; display: flex; align-items: center; gap: 8px; background: var(--tile); font-size: 15px; font-weight: 700; }
-.headlines em { min-width: 22px; padding: 0 5px; background: var(--signal); color: var(--space); font-size: 18px; line-height: 22px; text-align: center; }
+/* Smaller than a fingertip, so it takes taps from a little around it too. */
+.headlines { position: relative; flex: none; min-height: 30px; padding: 0 9px; display: flex; align-items: center; gap: 6px; background: var(--tile); font-size: 13px; font-weight: 700; }
+.headlines::after { content: ''; position: absolute; inset: -7px -8px; }
+.headlines em { min-width: 18px; padding: 0 4px; background: var(--signal); color: var(--space); font-size: 14px; line-height: 18px; text-align: center; }
 .news > div { max-height: min(76dvh, 620px); }
 .news ul { list-style: none; margin: 0; padding: 0; min-height: 0; overflow-y: auto; } .news li + li { border-top: 1px solid #34163f2e; }
 .news li button { width: 100%; min-height: 54px; padding: 8px 0; display: flex; align-items: center; gap: 10px; text-align: left; } .news li .good-icon, .news li svg { flex: none; } .news li b, .news li small { display: block; line-height: 18px; } .news li small { color: var(--soft); font-size: 12px; }

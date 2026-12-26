@@ -31,7 +31,7 @@ export const GOODS: Record<GoodId, Good> = {
 export const GOOD_IDS: GoodId[] = ['rime', 'algae', 'scrap', 'steel', 'gem', 'water', 'ration', 'gel', 'armour', 'blaster', 'sword', 'droid', 'spice', 'relic'];
 
 export const START_CASH = 500;
-export const HOLDS = [20, 40, 70, 120];
+export const HOLDS = [20, 30, 45, 70];
 /** Hours in flight, and what is left of what pirates take, at each level. */
 export const ENGINE_TIME = [1, 0.9, 0.8, 0.7];
 export const WEAPON_LOSS = [1, 0.65, 0.4, 0.2];
@@ -39,7 +39,7 @@ export type Part = 'hold' | 'engine' | 'weapon';
 export const PARTS: Part[] = ['hold', 'engine', 'weapon'];
 /** What each level costs: the same on every planet, all week. */
 export const UPGRADE_COST: Record<Part, number[]> = {
-  hold: [600, 2400, 14000],
+  hold: [500, 2000, 9000],
   engine: [800, 3000, 9000],
   weapon: [400, 1000, 1800],
 };
@@ -54,11 +54,10 @@ export const RELIEF = { good: 'water' as GoodId, qty: 20, pay: 150, below: 150 }
  * stock is used faster and a thin one is eked out, so half of any surplus or gap is gone in 3 hours.
  */
 export const STOCK_HALF_LIFE_H = 3;
-/** How far a planet's output strays from its usual, as a power of e, and how fast it comes back. */
-export const YIELD_SIGMA = 0.9;
-/** Luxuries are made of nothing anyone can watch, so they are the gamble: they stray further. */
-export const LUXURY_SIGMA = 1;
-export const sigmaOf = (good: GoodId) => (GOODS[good].kind === 'luxury' ? LUXURY_SIGMA : YIELD_SIGMA);
+/** How far each kind's output swings, as a power of e. What everybody lives on stays steady; arms and luxuries are where the gambles are. */
+export const YIELD_SIGMA: Record<Kind, number> = { raw: 0.5, need: 0.5, arms: 0.9, luxury: 1 };
+export const sigmaOf = (good: GoodId) => YIELD_SIGMA[GOODS[good].kind];
+/** How fast an output comes back to its usual. */
 export const YIELD_HALF_LIFE_H = 4;
 /** Each planet's outputs change once in this long and hold still in between, so there is time to act on what they are. */
 export const STEP_MS = 60 * 60_000;
@@ -425,7 +424,7 @@ export const PLANET_SPOTS: Record<PlanetId, { x: number; y: number }> = {
   bay: { x: 260, y: 107 }, forge: { x: 98, y: 301 }, ring: { x: 223, y: 298 }, frost: { x: 34, y: 128 }, vine: { x: 34, y: 227 },
   dune: { x: 160, y: 253 }, rose: { x: 260, y: 206 }, moon: { x: 91, y: 47 }, rust: { x: 195, y: 34 }, dusk: { x: 151, y: 98 },
 };
-export const PLANET_COUNT = { least: 5, most: 6 };
+export const PLANET_COUNT = { least: 6, most: 7 };
 /**
  * The station in the middle, there every season. It makes and lacks nothing, so its usual prices are the
  * galaxy's middle ones, and it trades every good: a safe place to sell anything and change plans, at half
@@ -515,9 +514,9 @@ export function neighbourly(planets: Planet[], sigma: number, random: Random): n
 /** Swings stop at this many sigmas: without it a price could end up 20 or 30 times off its usual. */
 export const MOST_LUCK = 2.5;
 const withinLuck = (luck: number[], sigma: number) => luck.map((value) => Math.max(-MOST_LUCK * sigma, Math.min(MOST_LUCK * sigma, value)));
-export const openingLuck = (planets: Planet[], random: Random, sigma = YIELD_SIGMA) => withinLuck(neighbourly(planets, sigma, random), sigma);
+export const openingLuck = (planets: Planet[], random: Random, sigma = YIELD_SIGMA.arms) => withinLuck(neighbourly(planets, sigma, random), sigma);
 /** One step, an hour: drift back towards zero, plus a new nudge, so the spread stays the same forever. */
-export function stepLuck(luck: number[], planets: Planet[], random: Random, sigma = YIELD_SIGMA): number[] {
+export function stepLuck(luck: number[], planets: Planet[], random: Random, sigma = YIELD_SIGMA.arms): number[] {
   const keep = 0.5 ** (STEP_MS / HOUR_MS / YIELD_HALF_LIFE_H);
   const nudge = neighbourly(planets, sigma * Math.sqrt(1 - keep * keep), random);
   return withinLuck(luck.map((value, i) => value * keep + nudge[i]), sigma);

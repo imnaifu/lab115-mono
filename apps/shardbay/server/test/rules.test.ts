@@ -8,7 +8,7 @@ import {
 test('every galaxy fits the rules', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const galaxy = createGalaxy(seeded(seed));
-    assert.ok(galaxy.planets.length >= 6 && galaxy.planets.length <= 7, 'five or six planets and the station');
+    assert.ok(galaxy.planets.length >= 7 && galaxy.planets.length <= 8, 'six or seven planets and the station');
     assert.equal(galaxy.planets.filter(({ id }) => isStation(id)).length, 1);
     for (const { id, x, y } of galaxy.planets) assert.deepEqual({ x, y }, isStation(id) ? { x: STATION.x, y: STATION.y } : PLANET_SPOTS[id], 'always in the same place');
     assert.deepEqual(galaxy.goods, GOOD_IDS);

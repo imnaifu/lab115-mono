@@ -7,7 +7,7 @@ import pg from 'pg';
 import { connect, migrate, transaction } from '../src/db.ts';
 import { currentSeason, depthIn, enterSeason, marketsOf, Refused, type Player } from '../src/game.ts';
 import { GOODS, purseOf, seeded, stockOf, type GoodId } from '../src/rules.ts';
-import { ensureSeason, tick, visit, type Style } from '../src/world.ts';
+import { ensureSeason, PLANS, tick, visit, type Style } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay';
 const HOUR = 3_600_000;
@@ -82,12 +82,12 @@ async function playWeek(week: number): Promise<{ label: string; profit: number; 
     const show = (each: typeof closing) => `玩家和 bot ${Math.round(each.players)}，国库 ${Math.round(each.planets)}，海盗 ${Math.round(each.pirates)}；库存按基准价 ${Math.round(each.goods)}`;
     ledger[week] = `第 ${week + 1} 局\n  开局后一小时 ${show(opening!)}\n  结束时 ${show(closing)}`;
     // How the pretend people do among the bots, and who gets the rush orders.
-    const { rows: ranks } = await pool.query<{ name: string; kind: string; style: string; profit: number; trips: number; place: number }>(
-      "SELECT name, kind, bot->>'style' AS style, profit, trips, rank() OVER (ORDER BY profit DESC)::integer AS place FROM entries JOIN players ON players.id = player_id");
+    const { rows: ranks } = await pool.query<{ name: string; kind: string; plan: keyof typeof PLANS; profit: number; trips: number; place: number }>(
+      "SELECT name, kind, bot->>'plan' AS plan, profit, trips, rank() OVER (ORDER BY profit DESC)::integer AS place FROM entries JOIN players ON players.id = player_id");
     const bots = ranks.filter((row) => row.kind === 'bot');
     const { rows: [rushes] } = await pool.query<{ posted: number; filled: number }>('SELECT count(*)::integer AS posted, count(filled_at)::integer AS filled FROM rushes');
     const { rows: takers } = await pool.query<{ who: string; count: number }>("SELECT CASE WHEN kind = 'bot' THEN 'bot' ELSE filled_name END AS who, count(*)::integer AS count FROM rushes JOIN players ON players.id = filled_by GROUP BY 1 ORDER BY 2 DESC");
-    ledger[week] += `\n  bot ${bots.length} 个：高手 ${bots.filter((row) => row.style === 'careful').map((row) => row.profit).join('、')}；其余最高 ${Math.max(...bots.filter((row) => row.style !== 'careful').map((row) => row.profit))}，每天飞 ${(bots.reduce((sum, row) => sum + row.trips, 0) / bots.length / 7).toFixed(1)} 趟\n  名次（共 ${ranks.length}）${PERSONAS.slice(0, 3).map(({ label }) => `${label} ${ranks.filter((row) => row.name === label).map((row) => row.place).join('、')}`).join('；')}\n  急单 ${rushes.posted} 张，交满 ${rushes.filled}：${takers.map((row) => `${row.who} ${row.count}`).join('；')}`;
+    ledger[week] += `\n  bot ${bots.length} 个：${(Object.keys(PLANS) as (keyof typeof PLANS)[]).map((plan) => { const rows = bots.filter((row) => row.plan === plan); return rows.length ? `${PLANS[plan].label} ${rows.map((row) => `${row.profit}/${row.trips}趟`).join('、')}` : ''; }).filter(Boolean).join('；')}\n  名次（共 ${ranks.length}）${PERSONAS.slice(0, 3).map(({ label }) => `${label} ${ranks.filter((row) => row.name === label).map((row) => row.place).join('、')}`).join('；')}\n  悬赏 ${rushes.posted} 张，交满 ${rushes.filled}：${takers.map((row) => `${row.who} ${row.count}`).join('；')}`;
     const { rows } = await pool.query<{ name: string; profit: number; tax: number; trips: number }>("SELECT name, profit, tax, trips FROM entries JOIN players ON players.id = player_id WHERE kind = 'human'");
     return rows.map((row) => ({ ...row, label: row.name, style: PERSONAS.find((persona) => persona.label === row.name)!.style }));
   } finally {

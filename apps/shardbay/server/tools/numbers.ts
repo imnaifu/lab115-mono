@@ -2,10 +2,10 @@
 //   npm run numbers      (test/numbers.test.ts fails when they are out of date)
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, HOLDS, INPUT_EFFECT, INPUT_WORTH, LUXURY_SIGMA, MOST_LUCK, MOST_OF_STOCK, MOST_WORK, NEWS,
+  ALIKE_HOURS, REGIONS, costOf, DEPTH, ENGINE_TIME, GOOD_IDS, GOODS, HOLDS, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK, NEWS,
   BATTERY, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, pirateRisk, PIRATES, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, RELIEF, robbedShare, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, TROUBLE, usualMake, usualNeed, WEAPON_LOSS, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Part, MARKET,
 } from '../src/rules.ts';
-import { BOT_FLOOR, BOT_VISITS, TRADERS } from '../src/world.ts';
+import { BOT_FLOOR, CREW, PLANS, TRADERS } from '../src/world.ts';
 
 /** From the safest to the roughest. */
 const LANE_ENDS = Object.keys(LAWLESS).sort((a, b) => LAWLESS[a] - LAWLESS[b]);
@@ -68,7 +68,7 @@ const sections: Section[] = [
 ['产区', `每种货 1 个产区，有时 2 个`, '挑适合产它的星球'],
       ['平时价', `离产区越远越贵，按航程均匀上涨，${REGIONS.full} 小时外约是产区的 ${round(Math.exp(REGIONS.spread))} 倍`, '远途的利润来自这里；整个赛季不变'],
       ['库存恢复', `半衰期约 ${STOCK_HALF_LIFE_H} 小时`, '买卖造成的涨跌，约 3 小时消退一半'],
-      ['产量起伏', `标准差 ${YIELD_SIGMA}，奢侈品 ${LUXURY_SIGMA}，最多偏离 ${MOST_LUCK} 倍标准差，半衰期 ${YIELD_HALF_LIFE_H} 小时，每 ${STEP_MS / 3_600_000} 小时变一次，每颗星球的时间点错开`, '价格随之波动，几小时的航程有悬念'],
+      ['产量起伏', `标准差：原料和必需品 ${YIELD_SIGMA.raw}，武器 ${YIELD_SIGMA.arms}，奢侈品 ${YIELD_SIGMA.luxury}；最多偏离 ${MOST_LUCK} 倍标准差，半衰期 ${YIELD_HALF_LIFE_H} 小时，每 ${STEP_MS / 3_600_000} 小时变一次，每颗星球的时间点错开`, '价格随之波动，几小时的航程有悬念'],
       ['一次最多买', `当时库存的 ${percent(MOST_OF_STOCK)}`, '不会被一个人买光'],
       ['邻近相似', `星球越近行情越像，相距 ${ALIKE_HOURS} 小时仍有不少关联`, '临时的涨跌附近一起动，差价要飞得远才大'],
       ['交易税', `每笔卖出收成交额的 ${percent(TRADE_TAX)}，另加货物税`, '跑一趟收一次，差价小的短途最不划算'],
@@ -125,8 +125,8 @@ const sections: Section[] = [
   },
   {
     title: '碎星湾情报', head: ['项目', '数值'], rows: [
-      ['什么时候播', `产量偏离平时 ${NEWS.start} 个标准差：普通货高到约 ${Math.exp(NEWS.start * YIELD_SIGMA).toFixed(1)} 倍或低到 ${percent(Math.exp(-NEWS.start * YIELD_SIGMA))}，奢侈品约 ${Math.exp(NEWS.start * LUXURY_SIGMA).toFixed(1)} 倍或 ${percent(Math.exp(-NEWS.start * LUXURY_SIGMA))}`],
-      ['什么时候撤', `回到 ${NEWS.end} 个标准差以内：普通货约 ${Math.exp(NEWS.end * YIELD_SIGMA).toFixed(1)} 倍以下或 ${percent(Math.exp(-NEWS.end * YIELD_SIGMA))} 以上`],
+      ['什么时候播', `产量偏离平时 ${NEWS.start} 个标准差：${([['原料和必需品', YIELD_SIGMA.raw], ['武器', YIELD_SIGMA.arms], ['奢侈品', YIELD_SIGMA.luxury]] as const).map(([kind, sigma]) => `${kind}高到约 ${Math.exp(NEWS.start * sigma).toFixed(1)} 倍或低到 ${percent(Math.exp(-NEWS.start * sigma))}`).join('，')}`],
+      ['什么时候撤', `回到 ${NEWS.end} 个标准差以内`],
       ['同时几条', `不限；同一星球的同一种货，撤下后 ${NEWS.again} 小时内不再播`],
       ['影响', '没有。情报只报告产量，不改变产量和需求'],
     ],
@@ -142,7 +142,7 @@ const sections: Section[] = [
   },
   {
     title: '玩家 bot', head: ['项目', '数值'], rows: [
-      ['来的次数', `每 ${range(BOT_VISITS, '小时')}一次`],
+      ...Object.entries(PLANS).map(([id, { label, every }]) => [label, `每 ${every.join(' 到 ')} 小时来一次，每 ${CREW.length} 个里 ${CREW.filter((each) => each === id).length} 个`]),
       ['数量', `${TRADERS} − 24 小时内的真人数，最少 0`],
       ['规则', '和真人一样：花自己的本金，看同样的价格，付同样的税，会亏钱'],
       ['破产', `没货又没钱时补到 ${BOT_FLOOR}`],
