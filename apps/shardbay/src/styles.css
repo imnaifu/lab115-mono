@@ -75,6 +75,13 @@ em.flash { background: var(--signal); }
 .headlines { position: relative; flex: none; min-height: 30px; padding: 0 9px; display: flex; align-items: center; gap: 6px; background: var(--tile); font-size: 13px; font-weight: 700; }
 .headlines::after { content: ''; position: absolute; inset: -7px -8px; }
 .headlines em { min-width: 18px; padding: 0 4px; background: var(--signal); color: var(--space); font-size: 14px; line-height: 18px; text-align: center; }
+.sky > span { flex: none; display: flex; gap: 8px; } .sky .headlines::after { inset: -7px -4px; }
+.handbook .chapters { min-height: 0; margin-right: -10px; padding-right: 10px; overflow-y: auto; }
+.handbook details + details { border-top: 1px solid #34163f2e; } .handbook summary { min-height: 44px; display: flex; align-items: center; justify-content: space-between; font-weight: 700; cursor: pointer; list-style: none; } .handbook summary::-webkit-details-marker { display: none; }
+.handbook summary::after { content: '+'; font-size: 20px; } .handbook [open] summary::after { content: '−'; }
+.handbook details ul { margin: 0 0 12px; padding: 0 0 0 16px; list-style: square; overflow: visible; } .handbook details li { border: 0 !important; margin-bottom: 5px; font-size: 14px; line-height: 20px; }
+.handbook table { width: 100%; margin-bottom: 8px; border-collapse: collapse; font-size: 14px; } .handbook th { padding: 5px 8px 5px 0; text-align: left; } .handbook th small { display: block; font-weight: 400; font-size: 12px; color: var(--soft); } .handbook td { padding: 5px 0; text-align: right; } .handbook td.number { font-size: 20px; }
+.handbook .with-icon { display: inline-flex; align-items: center; gap: 4px; } .handbook td .with-icon { margin-left: 8px; }
 .news > div { max-height: min(76dvh, 620px); }
 .news ul { list-style: none; margin: 0; padding: 0; min-height: 0; overflow-y: auto; } .news li + li { border-top: 1px solid #34163f2e; }
 .news li button { width: 100%; min-height: 54px; padding: 8px 0; display: flex; align-items: center; gap: 10px; text-align: left; } .news li .good-icon, .news li svg { flex: none; } .news li b, .news li small { display: block; line-height: 18px; } .news li small { color: var(--soft); font-size: 12px; }
@@ -145,6 +152,7 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 .happening { width: 100%; min-height: 52px; margin-bottom: 8px; padding: 6px 12px; display: flex; align-items: center; gap: 10px; text-align: left; background: var(--signal); color: var(--space); } .happening .good-icon { flex: none; } .happening b, .happening small { display: block; }
 .pick { display: flex; align-items: center; gap: 4px; } .pick h3 { flex: 1; min-width: 0; }
 .pick button { flex: none; width: 46px; height: 44px; background: var(--paper-mute); font-size: 26px; font-weight: 700; } .pick .fill { width: auto; padding: 0 14px; font-size: 16px; background: var(--space); color: var(--paper); }
+.pick .number + button { margin-right: auto; } .pick .clear { background: var(--paper-mute); color: var(--space); }
 .pick button:disabled { opacity: .4; } .pick .number { min-width: 42px; text-align: center; font-size: 34px; line-height: 40px; }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; } .facts div { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .facts dt { font-size: 12px; color: var(--soft); } .facts dd { font-size: 14px; line-height: 20px; font-weight: 700; white-space: nowrap; }

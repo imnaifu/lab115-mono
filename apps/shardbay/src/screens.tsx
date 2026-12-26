@@ -4,15 +4,17 @@ import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNo
 import type { Board, ShipView, State } from '../server/src/api-types.ts';
 import {
   BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, ENGINE_TIME, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, HOLDS, LEVELS, maxQty, PARTS, paysAt, perMinute, pirateRisk, planetOf, purseOf, RECIPES, RELIEF, robbedShare, safetyOf, STATION_NAME_LENGTH, sellAll, slotsOf, standardStock, START_CASH, stockOf, taxOf, UPGRADE_COST, usualMake, usualNeed, WEAPON_LOSS,
-  type GoodId, type Item, type Kind, type Part, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, isStation, sizeName, wealthName, knownFor, usedFor,
+  type GoodId, type Item, type Part, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, isStation, sizeName, wealthName, knownFor, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
 import { ChattyRobot, Arrow, GoodIcon, HoldGrid, Pencil, PirateBadge, PlanetArt, PlanetIcon, type Tab } from './art.tsx';
+import { openBox } from './box.ts';
+import { Handbook } from './handbook.tsx';
 import { count, goodName, load, nameOf, say, setLang, shipName } from './lang.ts';
 import { randomLook, ShipArt, ShipFace } from './ship.tsx';
 import { play, setChannel, useChannel } from './sound.ts';
 import { StarMap } from './StarMap.tsx';
-import { amount, clock, duration, money, newsEffect, newsTime, newsTitle, noteText, rushShort, rushTerms, rushTitle, signed, tone } from './text.ts';
+import { amount, clock, duration, KIND_TEXT, money, newsEffect, newsTime, newsTitle, noteText, rushShort, rushTerms, rushTitle, signed, tone } from './text.ts';
 import { TrendChart, useHistory, type Point } from './trend.tsx';
 
 const HOUR = 3_600_000;
@@ -139,8 +141,6 @@ const averageOf = (state: State, good: GoodId) => {
 };
 /** Things to know, one to a line. */
 const Foot = ({ lines }: { lines: string[] }) => <ul className="foot">{lines.map((line) => <li key={line}>{line}</li>)}</ul>;
-/** Focus goes to the box itself: the browser would pick its first button and draw a ring around it. */
-const openBox = (box: HTMLDialogElement | null) => { box?.showModal(); box?.focus(); };
 const percent = (share: number) => `${Math.round(share * 100)}%`;
 const eventsOf = (state: State) => state.news.filter((item) => item.kind !== 'pirates');
 /** "7.5 折" when a planet's purse is so low that it pays less than the price. */
@@ -335,7 +335,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
     <>
       <header className="sky">
         <small className="place">{say(`碎星湾 · 第 ${state.season.id} 赛季`, `Shardbay · Season ${state.season.id}`)}</small>
-        <Headlines {...{ state, now, onPlanet }} />
+        <span><Handbook /><Headlines {...{ state, now, onPlanet }} /></span>
       </header>
       {state.season.endsAt - now < 24 * HOUR && <p className="ending">{say(`本赛季还剩 ${duration(Math.max(0, state.season.endsAt - now))}（${clock(state.season.endsAt)} 截止），到时没卖掉的货不算`, `${duration(Math.max(0, state.season.endsAt - now))} left this season (ends ${clock(state.season.endsAt)}). Unsold cargo won't count`)}</p>}
       <Rushes {...{ state, now, onPlanet }} />
@@ -404,9 +404,6 @@ function fit(state: State, ship: ShipView, order: Order): Item[] {
 }
 const costOfAll = (items: Item[]) => items.reduce((sum, { cost }) => sum + cost, 0);
 
-const KIND_TEXT: Record<Kind, () => string> = {
-  raw: () => say('原料', 'Raw'), need: () => say('必需品', 'Essential'), arms: () => say('武器', 'Arms'), luxury: () => say('奢侈品', 'Luxury'),
-};
 const WEALTH_TEXT = { rich: () => say('兴旺', 'thriving'), steady: () => say('平稳', 'steady'), poor: () => say('萧条', 'struggling') };
 
 export function Market({ state, ship, now, run, asked, look, order, hint, onLook, onOrder, onGo }: {
@@ -531,13 +528,14 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
               open === good && (
                 <div key={`${good} detail`} ref={detail} className="detail" style={{ order: row + 1 }}>
                   <div className="pick">
-                    <h3>{goodName(good)}</h3>
-                    {canBuy && <>
+                    {/* While buying, the card above names it and the room goes to the buttons. */}
+                    {canBuy ? <>
                       <button aria-label={say(`少买${goodName(good)}`, `Less ${goodName(good)}`)} data-sound="less" disabled={!chosen} onClick={() => change(good, chosen - step)}>−</button>
                       <b className="number">{chosen}</b>
                       <button aria-label={say(`多买${goodName(good)}`, `More ${goodName(good)}`)} data-sound="add" disabled={most <= chosen} onClick={() => change(good, Math.min(most, chosen + step))}>+</button>
                       <button className="fill" aria-label={say(`装满${goodName(good)}`, `Fill up with ${goodName(good)}`)} data-sound="add" disabled={most <= chosen} onClick={() => change(good, most)}>{say('装满', 'Fill')}</button>
-                    </>}
+                      <button className="fill clear" aria-label={say(`清空${goodName(good)}`, `Clear ${goodName(good)}`)} data-sound="less" disabled={!chosen} onClick={() => change(good, 0)}>{say('清空', 'Clear')}</button>
+                    </> : <h3>{goodName(good)}</h3>}
                   </div>
                   {canBuy && most < 1 && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
                   {item && <p><b>{newsEffect(item)}{say('，', ', ')}{newsTime(item, now)}</b></p>}

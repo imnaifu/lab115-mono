@@ -1,6 +1,6 @@
 // Numbers, times and events in words.
 import type { Note, State } from '../server/src/api-types.ts';
-import { planetOf, type News, type Rush } from '../server/src/rules.ts';
+import { planetOf, type Kind, type News, type Rush } from '../server/src/rules.ts';
 import { boxes, count, goodName, nameOf, say, shipName } from './lang.ts';
 import { BUYERS } from './names.ts';
 
@@ -61,3 +61,7 @@ export function newsTime(item: News, now: number): string {
   if (item.kind === 'boom' || item.kind === 'slump') return say(`${duration(now - item.startAt)}前开始`, `began ${duration(now - item.startAt)} ago`);
   return say(`还剩 ${duration(item.endAt - now)}`, `${duration(item.endAt - now)} left`);
 }
+
+export const KIND_TEXT: Record<Kind, () => string> = {
+  raw: () => say('原料', 'Raw'), need: () => say('必需品', 'Essential'), arms: () => say('武器', 'Arms'), luxury: () => say('奢侈品', 'Luxury'),
+};
