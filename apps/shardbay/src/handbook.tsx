@@ -55,7 +55,7 @@ function chapters(): { title: string; body: ReactNode }[] {
       say('星球的国库空了，会压低收购价。', 'A planet with a low treasury pays less.'),
     ]} /> },
     { title: say('情报和悬赏', 'Intel and bounties'), body: <Lines lines={[
-      say('碎星湾通常有两三颗星球正在出大事，每件持续 8 到 16 小时，提前 2 到 4 小时预告。', 'Two or three planets usually have an event on. Each lasts 8 to 16 hours and is announced 2 to 4 hours ahead.'),
+      say('碎星湾通常有两三颗星球正在出大事，每件持续 8 到 16 小时，多半提前 1 小时预告，风暴和罢工说来就来。', 'Two or three planets usually have an event on, for 8 to 16 hours. Most are announced an hour ahead; storms and strikes just happen.'),
       say('涨价：备战抢武器，庆典抢奢侈品和口粮，疫病抢净水和再生凝胶；风暴和罢工让当地减产。', 'Dearer: war prep (arms), a festival (luxuries, rations), an outbreak (water, gel); storms and strikes cut output.'),
       say('跌价：停战没人要武器，富矿和丰收让货多得卖不掉。', 'Cheaper: a truce (arms), a rich vein or a harvest (raw goods, food).'),
       say('价格几小时里慢慢到位，有人送货就会回落。星图上实心图标是正在发生，虚线是预告。', 'Prices take hours to get there, and deliveries bring them back. On the map a full badge is on now, a dashed one is announced.'),

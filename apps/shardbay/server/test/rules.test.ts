@@ -176,7 +176,7 @@ test('two or three events are on at a time, each on its own planet and of its ow
       assert.ok(!isStation(item.planet) && item.goods.length >= EVENTS.leastGoods && item.goods.every((good) => goodsAt(galaxy, item.planet).includes(good)));
       assert.ok(item.shift > 0 === up && Math.abs(Math.abs(item.shift) / Math.log(EVENTS.factor) - 1) <= EVENTS.spread + 1e-9);
       assert.equal(raises(item), (side === 'need') === up);
-      assert.ok(item.announceAt >= 0 && item.announceAt < item.startAt && item.startAt - item.announceAt <= EVENTS.ahead[1] * hour);
+      assert.equal(item.startAt - item.announceAt, ['storm', 'strike'].includes(item.kind) ? 0 : EVENTS.ahead * hour);
       assert.ok(item.endAt === end || (item.endAt - item.startAt >= EVENTS.lasts[0] * hour && item.endAt - item.startAt <= (EVENTS.lasts[1] + 1) * hour));
       assert.equal(eventAt(events, item.planet, item.goods[0], side, item.startAt), item.shift);
       assert.equal(eventAt(events, item.planet, item.goods[0], side, item.startAt - 1), 0);

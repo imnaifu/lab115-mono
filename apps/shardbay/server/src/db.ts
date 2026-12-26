@@ -209,6 +209,13 @@ const MIGRATIONS: string[] = [
   `,
   // News is events and pirates now: reports of single goods go, and every item lists its goods.
   `UPDATE seasons SET news = coalesce((SELECT jsonb_agg((item - 'good') || '{"goods": []}' ORDER BY n) FROM jsonb_array_elements(news) WITH ORDINALITY AS each (item, n) WHERE item->>'kind' = 'pirates'), '[]')`,
+  // Storms and strikes come unannounced now, other events an hour ahead. What a player may have read already stays announced.
+  `UPDATE seasons SET news = coalesce((SELECT jsonb_agg(CASE
+      WHEN item->>'kind' = 'pirates' OR (item->>'startAt')::bigint <= extract(epoch FROM now()) * 1000 THEN item
+      WHEN item->>'kind' IN ('storm', 'strike') THEN item || jsonb_build_object('announceAt', item->'startAt')
+      WHEN (item->>'announceAt')::bigint <= extract(epoch FROM now()) * 1000 THEN item
+      ELSE item || jsonb_build_object('announceAt', (item->>'startAt')::bigint - 3600000) END ORDER BY n)
+    FROM jsonb_array_elements(news) WITH ORDINALITY AS each (item, n)), '[]') WHERE ends_at > now()`,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

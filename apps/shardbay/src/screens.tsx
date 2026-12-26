@@ -184,7 +184,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('远处的差价通常更大，寂寞也是', 'Fly farther: wider gaps, more solitude'),
     say('海盗在哪，哪里的治安就少 40 分', 'Where the pirates are, safety drops by 40'),
     say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
-    say('情报会提前预告，先去进货的人笑到最后', 'Intel comes early. So should your cargo'),
+    say('备战会预告，风暴可不会打招呼', 'War prep is announced. Storms are not that polite'),
     say('哪里备战，哪里就缺武器，生意人都懂', 'War prep means they need arms. Just saying'),
     say('船在飞，你可以去睡觉，它不会想你', "Go to sleep. Your ship flies itself"),
     say('帝国要塞有驻军，附近最太平', 'The Imperial fleet keeps its own space safe'),

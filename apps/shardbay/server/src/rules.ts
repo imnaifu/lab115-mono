@@ -315,18 +315,18 @@ export type News = { kind: EventKind | 'pirates'; planet: string; goods: GoodId[
  * The same few events every season, each moving several goods at once: that is as much news as anyone
  * keeps in mind. `side` is what changes, the output or the use; stocks and prices follow by themselves.
  */
-export const THEMES: Record<EventKind, { side: 'make' | 'need'; up: boolean; hits: (good: GoodId, coef: number) => boolean }> = {
+export const THEMES: Record<EventKind, { side: 'make' | 'need'; up: boolean; /** Nobody hears of it before it starts. */ sudden?: boolean; hits: (good: GoodId, coef: number) => boolean }> = {
   war: { side: 'need', up: true, hits: (good) => GOODS[good].kind === 'arms' },
   truce: { side: 'need', up: false, hits: (good) => GOODS[good].kind === 'arms' },
   festival: { side: 'need', up: true, hits: (good) => GOODS[good].kind === 'luxury' || good === 'ration' },
   plague: { side: 'need', up: true, hits: (good) => good === 'water' || good === 'gel' },
-  storm: { side: 'make', up: false, hits: (_, coef) => coef < 0.9 }, // whatever the planet lives off
-  strike: { side: 'make', up: false, hits: (good) => !!RECIPES[good] },
+  storm: { side: 'make', up: false, sudden: true, hits: (_, coef) => coef < 0.9 }, // whatever the planet lives off
+  strike: { side: 'make', up: false, sudden: true, hits: (good) => !!RECIPES[good] },
   lode: { side: 'make', up: true, hits: (good) => ['rime', 'scrap', 'steel', 'gem'].includes(good) },
   harvest: { side: 'make', up: true, hits: (good) => ['algae', 'rime', 'ration', 'water'].includes(good) },
 };
 /** About `atOnce` events at any time, of `factor` times the usual or one part in that, give or take. Hours: how long, how far ahead it's known, how long until the next. */
-export const EVENTS = { atOnce: 3, factor: 2.5, spread: 0.2, lasts: [8, 16] as [number, number], ahead: [2, 4] as [number, number], pause: [0, 2] as [number, number], opening: [1, 6] as [number, number], leastGoods: 2 };
+export const EVENTS = { atOnce: 3, factor: 2.5, spread: 0.2, lasts: [8, 16] as [number, number], ahead: 1, pause: [0, 2] as [number, number], opening: [1, 6] as [number, number], leastGoods: 2 };
 export const isEvent = (item: News): item is News & { kind: EventKind } => item.kind !== 'pirates';
 /** Whether an event makes its goods dearer. */
 export const raises = ({ kind, shift }: News & { kind: EventKind }) => (THEMES[kind].side === 'need') === shift > 0;
@@ -362,7 +362,7 @@ export function createEvents(galaxy: NewsGalaxy, start: number, end: number, ran
     if (startAt >= end) return events;
     const endAt = nextTurn(galaxy.planets, planet.id, startAt + between(random, EVENTS.lasts) * HOUR_MS);
     const size = Math.log(EVENTS.factor) * (1 + (2 * random() - 1) * EVENTS.spread);
-    events.push({ kind, planet: planet.id, goods, shift: THEMES[kind].up ? size : -size, announceAt: Math.max(start, Math.round(startAt - between(random, EVENTS.ahead) * HOUR_MS)), startAt, endAt: Math.min(end, endAt) });
+    events.push({ kind, planet: planet.id, goods, shift: THEMES[kind].up ? size : -size, announceAt: THEMES[kind].sudden ? startAt : Math.max(start, startAt - EVENTS.ahead * HOUR_MS), startAt, endAt: Math.min(end, endAt) });
     free[string] = endAt + between(random, EVENTS.pause) * HOUR_MS;
   }
 }

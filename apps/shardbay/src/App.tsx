@@ -97,7 +97,7 @@ export function App() {
   const [graduated, setGraduated] = useState(false);
   const trip = useFirstTrip(state, order);
 
-  const newest = state?.news.find((item) => item.kind !== 'pirates')?.announceAt ?? 0;
+  const newest = Math.max(0, ...(state?.news ?? []).filter((item) => item.kind !== 'pirates').map((item) => item.announceAt));
 
   useEffect(() => { if (error) play('error'); }, [error]);
   const heard = useRef(0);

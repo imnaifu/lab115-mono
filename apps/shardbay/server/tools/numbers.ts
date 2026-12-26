@@ -126,7 +126,7 @@ const sections: Section[] = [
     title: '碎星湾情报', head: ['项目', '数值'], rows: [
       ['同时几件', `最多 ${EVENTS.atOnce} 件；一颗星球同时一件，同一种大事同时一件`],
       ['持续', `${EVENTS.lasts.join(' 到 ')} 小时，一件结束后 ${EVENTS.pause.join(' 到 ')} 小时内出下一件`],
-      ['预告', `提前 ${EVENTS.ahead.join(' 到 ')} 小时；开季后 ${EVENTS.opening.join(' 到 ')} 小时才开始第一批`],
+      ['预告', `提前 ${EVENTS.ahead} 小时，风暴和罢工不预告；开季后 ${EVENTS.opening.join(' 到 ')} 小时才开始第一批`],
       ['力度', `产量或消耗约为平时的 ${EVENTS.factor} 倍，或 1/${EVENTS.factor}；每件随机，最猛 ${round(EVENTS.factor ** (1 + EVENTS.spread))} 倍，最轻 ${round(EVENTS.factor ** (1 - EVENTS.spread))} 倍`],
       ['在哪', `体量越大的星球越常有；至少影响当地 ${EVENTS.leastGoods} 种货；空间站没有`],
     ],

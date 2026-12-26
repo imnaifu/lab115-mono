@@ -1,5 +1,5 @@
 import type { State } from '../server/src/api-types.ts';
-import { isEvent, isStation, planetOf, routePoint, type Planet } from '../server/src/rules.ts';
+import { isEvent, isStation, planetOf, STATION, routePoint, type Planet } from '../server/src/rules.ts';
 import { EventBadge, PirateBadge, PlanetArt } from './art.tsx';
 import { nameOf, say } from './lang.ts';
 import { honourOf, ShipArt, ShipGlory } from './ship.tsx';
@@ -39,7 +39,8 @@ export function StarMap({ state, now, onPlanet }: { state: State; now: number; o
   const spot = mine.flight ? routePoint(at(mine.flight.from), home, doneOf(mine.flight)) : { x: home.x + berth * (40 * scaleOf(home) + 18), y: home.y - 4, angle: 0 };
   return (
     <svg viewBox="0 0 294 350" preserveAspectRatio="xMidYMid meet" role="group" aria-label={say('星图，航线颜色表示船多船少', 'Star map; lane colours show how many ships are on them')}>
-      {[225, 150, 75].map((radius, i) => <circle key={radius} cx={spot.x} cy={spot.y} r={radius} fill={['#30143b', '#371842', '#41204d'][i]} />)}
+      {/* Around the station, the middle of the bay, wherever the ship is. */}
+      {[225, 150, 75].map((radius, i) => <circle key={radius} cx={STATION.x} cy={STATION.y} r={radius} fill={['#30143b', '#371842', '#41204d'][i]} />)}
       {STARS.map(({ x, y, r }, i) => <circle key={i} cx={x} cy={y} r={r} fill="#efe5f3" />)}
       {lanes.filter((lane) => lane.ships > 0 && !isMine(lane)).sort((one, other) => one.ships - other.ships).map(({ a, b, ships }) => <path key={`${a.id} ${b.id}`} d={pathOf(a, b)} fill="none" stroke={LANES[laneOf(ships)]} strokeWidth={[1.3, 1.6, 2][laneOf(ships)]} />)}
       {mine.flight && <g stroke={myLane}><path className="ahead" d={pathOf(at(mine.flight.from), home)} /><path d={pathOf(at(mine.flight.from), home, doneOf(mine.flight))} fill="none" strokeWidth="4.5" /></g>}
