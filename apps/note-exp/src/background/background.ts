@@ -10,7 +10,8 @@
  * path, so we force our intended path there.
  *
  * (CSV export still happens in the side panel via a Blob + <a download>, which
- * names its file reliably and doesn't need this path.)
+ * names its file reliably and doesn't need this path. The Excel export does
+ * come through here, as a blob: URL: see runExportXlsx in usePopup.js.)
  *
  * It also sends the anonymous usage stats (see "Usage stats" below), so an
  * event the side panel reports still goes out after the panel has closed.
@@ -78,7 +79,9 @@ async function startDownload(
   pendingPaths.set(url, filename);
   let id: number;
   try {
-    id = await chrome.downloads.download({ url });
+    // A blob: URL (the Excel export) has no server to override the name, and
+    // Chrome would otherwise fall back to the blob's random id.
+    id = await chrome.downloads.download(url.startsWith("blob:") ? { url, filename } : { url });
   } catch (error) {
     pendingPaths.delete(url);
     return { result: "failed", error: rejectionCode(error) };

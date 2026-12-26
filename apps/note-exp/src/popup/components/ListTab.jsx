@@ -74,9 +74,17 @@ export default function ListTab({ L, s }) {
             {s.sPhase === 'exporting' ? (
               <>
                 <SheetIcon />
-                <div className="font-bold text-[16px] mb-3">{L.exporting(s.total)}</div>
+                <div className="font-bold text-[16px] mb-3">{L.exporting(s.exportRows)}</div>
                 <Progress pct={s.exportPct} />
                 <div className="font-display font-bold text-[13px] text-ink-muted mt-2">{Math.round(s.exportPct)}%</div>
+              </>
+            ) : s.exportFailed ? (
+              <>
+                <SheetIcon warn />
+                <div className="font-bold text-[16px] mb-3">{L.exportFail}</div>
+                <Btn kind="primary" className="w-full" onClick={() => s.setSPhase('capturing')}>
+                  {L.done}
+                </Btn>
               </>
             ) : (
               <>
@@ -85,10 +93,15 @@ export default function ListTab({ L, s }) {
                 <Notice icon="file" tone="success" className="mt-1.5">
                   <div className="flex gap-2">
                     <span className="flex-1 truncate">{s.exportedName}</span>
-                    <b className="font-bold">{L.rows(s.total)}</b>
+                    <b className="font-bold">{L.rows(s.exportRows)}</b>
                   </div>
                   <div className="text-[12px] text-ink-muted">{L.savedTo}</div>
                 </Notice>
+                {s.coversMissing > 0 && (
+                  <div className="text-[12px] leading-[18px] text-ink-muted text-left mt-2.5">
+                    {L.coversMissing(s.coversMissing)}
+                  </div>
+                )}
                 {/* Why some rows' image and count columns are thin. */}
                 {s.exportCoverOnly > 0 && (
                   <div className="text-[12px] leading-[18px] text-ink-muted text-left mt-2.5">

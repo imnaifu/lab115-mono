@@ -99,19 +99,37 @@ const FULL_IMAGE_CDN_HOSTS = [
 // the huge width only means "don't shrink". Quality 90 sits
 // between the default, which compresses harder, and 100, whose files outgrow the
 // upload itself (8, 14 and 38 MB for one 32-megapixel, 10 MB HEIC).
-const FULL_IMAGE_QUERY = "?imageView2/2/w/99999/format/jpg/q/90";
+const FULL_IMAGE_WIDTH = 99999;
+const FULL_IMAGE_QUALITY = 90;
 // A page rendition's path: /<minute stamp>/<32-hex signature>/<key>!<style>.
 // The key may hold slashes ("notes_pre_post/1040g…").
 const IMAGE_PATH = /^\/\d+\/[0-9a-f]{32}\/([^!]+)!/;
 
-/** The full-size .jpg URLs for a page image URL, or [] if its form is unknown. */
-function fullSizeImageUrls(url: string): string[] {
+/**
+ * URLs for a page image as a .jpg at most `width` pixels wide, or [] if the
+ * address has an unknown form.
+ */
+export function resizedImageUrls(url: string, width: number, quality = 85): string[] {
   try {
     const key = new URL(url, "https://sns-webpic-qc.xhscdn.com").pathname.match(IMAGE_PATH)?.[1];
-    return key ? FULL_IMAGE_CDN_HOSTS.map((host) => `${host}/${key}${FULL_IMAGE_QUERY}`) : [];
+    return key ? FULL_IMAGE_CDN_HOSTS.map((host) => `${host}/${key}?imageView2/2/w/${width}/format/jpg/q/${quality}`) : [];
   } catch {
     return [];
   }
+}
+
+/** The full-size .jpg URLs for a page image URL, or [] if its form is unknown. */
+function fullSizeImageUrls(url: string): string[] {
+  return resizedImageUrls(url, FULL_IMAGE_WIDTH, FULL_IMAGE_QUALITY);
+}
+
+/**
+ * A link to a page image that keeps working. The page's own addresses are
+ * signed and answer 403 once they expire, so links in an exported file died.
+ * An address of an unknown form is returned as it is.
+ */
+export function lastingImageUrl(url: string): string {
+  return fullSizeImageUrls(url)[0] ?? url;
 }
 
 /** Formats a byte count as a human-readable MB string, e.g. "38.2 MB". */

@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { completeRow, parseInterceptedDataLocal } from "../utils/note";
 import { convertToCSV } from "../utils/csv";
+import { fetchCovers } from "../utils/cover";
+import { buildXlsx } from "../utils/xlsx";
 import { formatNoteText, parseNoteDetail } from "../utils/video";
 import { pageKind, reportError, track } from "./stats.js";
 import { recordSuccess } from "./rate.js";
@@ -142,6 +144,11 @@ export default function usePopup(lang) {
   // Captured notes whose list gave only a cover and a like count: said in the
   // list view before exporting, so a thin CSV is not a surprise afterwards.
   const [thinCount, setThinCount] = useState(0);
+  // The last export: its row count (the live total may grow meanwhile), covers
+  // that couldn't be fetched, and whether the file failed altogether.
+  const [exportRows, setExportRows] = useState(0);
+  const [coversMissing, setCoversMissing] = useState(0);
+  const [exportFailed, setExportFailed] = useState(false);
 
   // post tab
   const [pPhase, setPPhase] = useState("error"); // ready | downloading | done | error
@@ -399,13 +406,16 @@ export default function usePopup(lang) {
 
     // Only now: up to 1.6.5 these came first, so an export that broke while
     // building the file still counted as one that worked.
-    track("export", { ...pageRef.current, notes: data.length });
+    track("export", { ...pageRef.current, notes: data.length, format: "csv" });
     // May put up the rating card (RatePrompt watches rate.js's state).
     recordSuccess("export");
 
     // The blob download is instant; animate the progress bar briefly for feedback.
     setExportedName(name);
+    setExportRows(data.length);
     setExportCoverOnly(data.filter((row) => row.coverOnly).length);
+    setExportFailed(false);
+    setCoversMissing(0);
     setSPhase("exporting");
     setExportPct(0);
     const tick = () =>
@@ -416,6 +426,47 @@ export default function usePopup(lang) {
         return n;
       });
     after(80, tick);
+  }
+
+  // --- export with covers (.xlsx) ---
+  async function runExportXlsx() {
+    // The poll replaces the array rather than changing it, so these rows stay
+    // as they are now even if more notes load while the covers download.
+    const data = parsedRef.current;
+    if (!data.length) return;
+    const page = pageRef.current;
+    const name = `${nowStamp()} rednote-notes.xlsx`;
+    setExportedName(name);
+    setExportRows(data.length);
+    setExportCoverOnly(data.filter((row) => row.coverOnly).length);
+    setExportFailed(false);
+    setCoversMissing(0);
+    setExportPct(0);
+    setSPhase("exporting");
+    try {
+      const covers = await fetchCovers(
+        data.map((row) => row.coverUrl),
+        (done) => setExportPct((done / data.length) * 100),
+      );
+      const url = URL.createObjectURL(buildXlsx(data, covers));
+      // Through the background, not <a download>: the click that started this is
+      // long over, and Chrome may block repeated downloads without one.
+      const resp = await chrome.runtime.sendMessage({
+        action: "downloadResource",
+        candidates: [{ url, filename: name }],
+      });
+      // Chrome may still be copying the file when the reply comes.
+      after(60_000, () => URL.revokeObjectURL(url));
+      if (!resp?.ok) throw new Error("xlsx download did not start");
+      const missing = covers.filter((cover) => !cover).length;
+      setCoversMissing(missing);
+      track("export", { ...page, notes: data.length, format: "xlsx" });
+      recordSuccess("export");
+    } catch (error) {
+      reportError("export_xlsx", error);
+      setExportFailed(true);
+    }
+    setSPhase("exported");
   }
 
   // --- reload the active tab, for a page open since before install/update ---
@@ -651,7 +702,11 @@ export default function usePopup(lang) {
     exportedName,
     exportCoverOnly,
     thinCount,
+    exportRows,
+    coversMissing,
+    exportFailed,
     runExport,
+    runExportXlsx,
     runClear,
     bodyRef,
     pageStale,

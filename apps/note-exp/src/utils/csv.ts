@@ -3,6 +3,8 @@
  * Converts data objects to CSV format for download
  */
 
+import { lastingImageUrl } from "./video";
+
 export interface PostData {
   title: string;
   authorName: string;
@@ -54,13 +56,13 @@ function postToCSVRow(data: PostData): string {
     escapeCSVField(data.collectCount),
     escapeCSVField(data.commentCount),
     escapeCSVField(data.sharedCount),
-    escapeCSVField(data.coverUrl),
+    escapeCSVField(lastingImageUrl(data.coverUrl)),
     escapeCSVField(data.authorUrl),
     // Keep xsec_token: XHS blocks /explore/<id> without it (error 300031).
     // The token may expire, which is why Note ID is exported too.
     escapeCSVField(data.noteUrl ?? ""),
     // All image URLs in a single cell, one per line (escapeCSVField quotes it)
-    escapeCSVField((data.imageUrls ?? []).join("\n")),
+    escapeCSVField((data.imageUrls ?? []).map(lastingImageUrl).join("\n")),
   ].join(",");
 }
 

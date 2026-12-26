@@ -32,17 +32,24 @@ function Popup() {
       {/* list footer — only while capturing and there is something to export */}
       {s.tab === 'list' && s.sPhase === 'capturing' && s.total > 0 && (
         <footer className="flex items-center gap-2 px-4 py-2.5 shrink-0 border-t border-line bg-paper">
-          <div className="flex items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-muted font-bold">
+          {/* The count is also at the top of the tab, so it gives way in a narrow
+              panel and the buttons keep their full labels. */}
+          <div className="hidden min-[440px]:flex items-center gap-1.5 whitespace-nowrap text-[13px] text-ink-muted font-bold">
             <Icon name="file" size={15} />
             <b className="font-display font-extrabold text-ink">{s.total}</b>
-            {/* Below 360px the unit gives way so Clear and Export CSV still fit one row. */}
-            <span className="hidden min-[360px]:inline">{L.unit}</span>
+            {L.unit}
           </div>
-          <Btn kind="secondary" icon="x" className="ml-auto" onClick={s.runClear}>
+          <button
+            onClick={s.runClear}
+            className="h-9 px-1.5 rounded-full whitespace-nowrap text-[13px] font-bold text-ink-muted hover:text-ink hover:bg-paper-sunk transition-colors duration-[120ms]"
+          >
             {L.clear}
-          </Btn>
-          <Btn kind="primary" icon="arrowdown" onClick={s.runExport}>
+          </button>
+          <Btn kind="secondary" className="ml-auto !px-3" onClick={s.runExport}>
             {L.exportCsv}
+          </Btn>
+          <Btn kind="primary" className="!px-3" onClick={s.runExportXlsx}>
+            {L.exportXlsx}
           </Btn>
         </footer>
       )}
