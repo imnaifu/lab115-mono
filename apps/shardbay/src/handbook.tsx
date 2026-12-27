@@ -47,8 +47,10 @@ function chapters(): { title: string; body: ReactNode }[] {
       ]} />
     </> },
     { title: say('电量和飞行成本', 'Battery and flight cost'), body: <Lines lines={[
-      say(`充满电能飞 ${BATTERY.hours} 小时，停港 ${BATTERY.hours / BATTERY.perHour} 小时充满。在飞的时候不充电。`, `A full battery flies ${BATTERY.hours} hours and takes ${BATTERY.hours / BATTERY.perHour} hours in port to fill. It doesn't charge in flight.`),
-      say('用多少电只看航程，船快一点也不省电。', 'What a flight uses goes by the distance; a faster ship saves none.'),
+      say(`充满电能飞 ${BATTERY.hours} 小时航程。`, `A full battery covers ${BATTERY.hours} hours of route.`),
+      say('耗电：1 小时航程用 1 小时的电，只看远近。走私船和海盗船飞得快，同一条航线耗电也一样。', 'Use: 1 hour of route takes 1 hour of battery, by distance only. Smugglers and pirates fly faster, but use the same on the same route.'),
+      say(`充电：停在港口自动充，1 小时充 ${BATTERY.perHour} 小时的电，从空到满要 ${BATTERY.hours / BATTERY.perHour} 小时。飞行中不充电。`, `Charging: automatic in port, ${BATTERY.perHour} hour of battery per hour, ${BATTERY.hours / BATTERY.perHour} hours from empty to full. Never in flight.`),
+      say('电不够飞这一趟就不能起飞：换个近的，或者等充够。', 'Without enough for the whole trip you cannot take off: pick somewhere nearer, or wait.'),
       say(`每趟飞行成本 ${money(cheapest)} 到 ${money(dearest)}，越远越贵，和船多大没关系。`, `A flight costs ${money(cheapest)} to ${money(dearest)}: more for a longer way, the same for any ship.`),
     ]} /> },
     { title: say('价格为什么会变', 'Why prices move'), body: <Lines lines={[
