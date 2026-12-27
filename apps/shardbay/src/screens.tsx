@@ -3,8 +3,8 @@
 import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Board, Haul, Note, ShipView, State } from '../server/src/api-types.ts';
 import {
-  BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, CUSTOMS, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, repaymentOf, ROBBED, robberyChance, searchChance, slotsIn, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, taxOf, usualMake, usualNeed,
-  type GoodId, type Item, type Craft, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, feeFor, isStation, sizeName, wealthName, knownFor, usedFor,
+  BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, CUSTOMS, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, repaymentOf, ROBBED, robberyChance, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, taxOf, usualMake, usualNeed,
+  type GoodId, type Item, type Craft, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, feeFor, isStation, sizeName, wealthName, isHome, knownFor, useAt, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
 import { Arrow, EventIcon, GoodIcon, HoldGrid, Medal, Pencil, PlanetArt, PlanetIcon, type Tab } from './art.tsx';
@@ -208,6 +208,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('帝国要塞有驻军，附近最太平', 'The Imperial fleet keeps its own space safe'),
     say('飞船坟场最乱，坏人也爱捡破烂', 'The ship graveyard is the roughest corner'),
     say('海盗船也是人开的，抢你的可能就是榜上那位', 'Pirates are players too, maybe that one on the ranks'),
+    say('抢劫的结果，落地那一刻才揭晓', 'Robberies come to light on landing'),
     say('空间站什么都收，就是不收感情', 'The station buys everything except excuses'),
   ],
   market: () => [
@@ -218,6 +219,9 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('你买得越多越贵，星球也会看人下菜', 'The more you buy, the more it costs'),
     say('一口气卖太多，价格会当场躺平', 'Sell too much and the price lies down'),
     say('有人送货就兴旺，没人理就萧条', 'Planets thrive on deliveries, sulk without'),
+    say('每颗星球只会造三样，别的全指望你', 'Each planet makes three things. The rest is on you'),
+    say('好久没人送的货，价格会一路往上爬', 'What nobody delivers keeps getting dearer'),
+    say('没好货就空船走，总比发呆强', 'Nothing good here? Fly empty. Beats staring'),
     say('国库见底会压价，它是真的没钱了', 'A broke planet pays less. It is not a trick'),
     say('左右滑一滑，就到隔壁星球', 'Swipe sideways for the next planet'),
     say('再点一次星球，偷看它的国库和治安', 'Tap the planet again: treasury and safety'),
@@ -305,18 +309,13 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
 }) {
   const { cargo, flight } = ship;
   const here = nameOf(planetOf(state.season, ship.planet).name);
-  // Landing and pirates are heard only when they happen on screen.
+  // Heard only when it happens on screen. Whether pirates came by is known from this moment.
   const flying = useRef(!!flight);
+  const robbed = ship.notes.some((note) => note.kind === 'plundered');
   useEffect(() => {
-    if (flying.current && !flight) play('land');
+    if (flying.current && !flight) play(robbed ? 'alarm' : 'land');
     flying.current = !!flight;
-  }, [flight]);
-  const robbed = !!flight && ship.notes.some((note) => note.kind === 'plundered');
-  const wasRobbed = useRef(robbed);
-  useEffect(() => {
-    if (robbed && !wasRobbed.current) play('alarm');
-    wasRobbed.current = robbed;
-  }, [robbed]);
+  }, [flight, robbed]);
 
   let sheet: ReactNode;
   if (flight) {
@@ -324,24 +323,21 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
     const done = Math.min(100, ((now - flight.departAt) / (flight.arriveAt - flight.departAt)) * 100);
     const items = cargo?.items ?? [];
     const value = gainAt(state, flight.to, items);
-    const prowling = items.every(({ cost }) => !cost);
-    const events = takenEvents(state, flight.to, ship.notes);
-    const raids = events.length;
     sheet = (
       <>
         <div className="flying" style={{ '--letters': signed(value).length } as CSSProperties}>
-          <span>{!prowling ? say('按现价能赚', 'At prices now') : items.length ? say('空船巡航中，已经抢到', 'On the prowl, taken so far') : say('空船巡航中，还没抢到', 'On the prowl, nothing yet')}</span><span>{say(`到${here}还有`, `${here} in`)}</span>
-          <b className={`number gain ${items.length ? tone(value) : ''}`}>{items.length ? signed(value) : '$0'}</b><b className="number">{left ? duration(left) : say('进港中', 'Docking')}</b>
+          <span>{items.length ? say('按现价能赚', 'At prices now') : ship.craft === 'pirate' ? say('空船巡航中，抢到', 'On the prowl, taken') : say('空船航行中', 'Flying empty')}</span><span>{say(`到${here}还有`, `${here} in`)}</span>
+          <b className={`number gain ${items.length ? tone(value) : ''}`}>{items.length ? signed(value) : ship.craft === 'pirate' ? '?' : say(`${slotsIn(ship)} 格空着`, `${slotsIn(ship)} free`)}</b><b className="number">{left ? duration(left) : say('进港中', 'Docking')}</b>
         </div>
         <div className="bar" role="progressbar" aria-label={say('航程', 'Trip')} aria-valuenow={Math.round(done)}><i className="flow" style={{ width: `${done}%` }} /></div>
-        {/* A pirate ship can rob one after another: a long list would push the map away. */}
-        {raids > (window.innerHeight > 700 ? 2 : 1) ? <Log events={[{ craft: 'freighter', text: say(`一共抢到 ${raids} 艘船`, `Robbed ${raids} ships`), value: events.reduce((sum, event) => sum + event.value!, 0) }]} /> : raids > 0 && <Log events={events} />}
-        <p className="soft">{items.length ? say(`${load(items)}，${clock(flight.arriveAt)} 到`, `${load(items)}. Lands ${clock(flight.arriveAt)}`) : say(`${clock(flight.arriveAt)} 到。路上遇到谁就抢谁`, `Lands ${clock(flight.arriveAt)}. Robs whoever comes along`)}</p>
-        <div className="then">
+        <p>{ship.craft !== 'pirate' && !items.length ? say('到了就能买货', 'You can buy once you land') : ship.craft === 'pirate' ? say('抢没抢到，到港才知道', 'You learn what you robbed on landing') : say('路上有没有被抢，到港才知道', 'You learn on landing whether you were robbed')}</p>
+        <p className="soft">{items.length > 0 && say(`${load(items)}，`, `${load(items)}. `)}{say(`${clock(flight.arriveAt)} 到`, `Lands ${clock(flight.arriveAt)}`)}</p>
+        {/* Nothing to sell, unless it is out robbing. */}
+        {(items.length > 0 || ship.craft === 'pirate') && <div className="then">
           <b>{say('到港后', 'On landing')}</b>
           <Choice options={[['ask', say('我自己卖', 'I sell')], ['now', say('自动卖', 'Sell for me')]] as const} chosen={ship.autoSell} label={say('到港后', 'On landing')} disabled={busy} onPick={(mode) => { if (mode !== ship.autoSell) void run('auto', { ship: ship.id, mode }); }} />
           <p className="soft">{ship.autoSell === 'now' ? say('一到港就全卖掉，亏了也卖', 'Sells everything on landing, even at a loss') : say('到港后货留着，等你回来卖', 'The cargo waits until you are back')}</p>
-        </div>
+        </div>}
       </>
     );
   } else if (cargo && !wantedAt(state, ship.planet, cargo.items).length) {
@@ -389,7 +385,7 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
   const depth = depthIn(state, planet);
   const usual = coef[planet][good];
   const { make, inputs, work, wants } = state.flows[planet][good];
-  const factories = work / wants;
+  const factories = work / wants / useAt(state.season, planet, good);
   const stock = stockOf(good, state.prices[planet][good], depth);
   const makes = perMinute(good, depth) * usualMake(usual) * make;
   // What is really used goes with the stock: plenty is used freely, a little is stretched.
@@ -409,7 +405,7 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
   return (
     <>
       <dl className="facts">{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value}</dd></div>)}</dl>
-      {recipe.length > 0 && <p className="soft">{say(`原料：${listed(recipe)}`, `Made from ${listed(recipe)}`)}{inputs <= 0.92
+      {recipe.length > 0 && <p className="soft">{say(`原料：${listed(recipe)}`, `Made from ${listed(recipe)}`)}{!isHome(state.season, planet, good) ? '' : inputs <= 0.92
         ? say(`。这里缺${goodName(scarcest)}，产量 −${percent(1 - inputs)}`, `. Short of ${goodName(scarcest)} here: output −${percent(1 - inputs)}`)
         : inputs >= 1.08 && say(`。这里原料充足，产量 +${percent(inputs - 1)}`, `. Plenty here: output +${percent(inputs - 1)}`)}</p>}
       {madeInto.length > 0 && <p className="soft">{say(`用来造：${listed(madeInto)}`, `Goes into ${madeInto.map(goodName).join(', ')}`)}{Math.abs(factories - 1) >= 0.08 && (factories > 1
@@ -426,7 +422,7 @@ const toSpend = (state: State, ship: ShipView) => {
   return Math.max(0, state.me.cash - flightCost(Math.max(...state.season.planets.map((planet) => travelHours(from, planet)))));
 };
 function fit(state: State, ship: ShipView, order: Order): Item[] {
-  let room = slotsIn(ship) - slotsOf(ship.cargo?.items ?? []);
+  let room = buySlots(ship) - slotsOf(ship.cargo?.items ?? []);
   let cash = toSpend(state, ship);
   return order.filter(({ good }) => goodsAt(state.season, ship.planet).includes(good)).flatMap(({ good, qty }) => {
     const price = state.prices[ship.planet][good];
@@ -504,6 +500,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
   const buying = canBuy ? fit(state, ship, order) : [];
   const used = slotsOf(aboard) + slotsOf(buying);
   const slots = slotsIn(ship);
+  const limit = buySlots(ship);
   const cash = toSpend(state, ship) - costOfAll(buying);
   const change = (good: GoodId, qty: number) => {
     const next = buying.map(({ good: each, qty: had }) => ({ good: each, qty: each === good ? qty : had })).filter((each) => each.qty > 0);
@@ -560,6 +557,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
           </button>
         ))}
         {!canBuy && !ship.flight && <p className="notice"><b>{say(`船停在${planetOf(state.season, ship.planet).name}，这里只能看价`, `Prices only: your ship is at ${nameOf(planetOf(state.season, ship.planet).name)}`)}</b><button className="quiet" onClick={() => { setOpen(null); onLook(ship.planet); }}>{say('回去', 'Go there')}</button></p>}
+        {canBuy && limit < slots && <p className="notice">{say(`海盗船买的货最多装到 ${limit} 格，剩下的只能装抢来的货`, `A pirate ship can buy up to ${limit} slots. The rest is for what it robs`)}</p>}
         {low && <p className="notice"><b>{low}</b></p>}
         {ship.lastSale && docked && !order.length && <p className="notice">{say('上一趟卖出', 'Last sale:')} {load(ship.lastSale.items)}{say('，', ', ')}<b className={tone(ship.lastSale.profit)}>{signed(ship.lastSale.profit)}</b></p>}
         <div className="goods">
@@ -570,7 +568,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
             const chosen = buying.find((each) => each.good === good)?.qty ?? 0;
             const have = aboard.find((each) => each.good === good)?.qty ?? 0;
             // What could be had of this good if everything else in the order stays.
-            const most = canBuy ? Math.max(chosen, maxQty(good, price, cash + (buying.find((each) => each.good === good)?.cost ?? 0), slots - used + chosen * GOODS[good].size, depth)) : 0;
+            const most = canBuy ? Math.max(chosen, maxQty(good, price, cash + (buying.find((each) => each.good === good)?.cost ?? 0), limit - used + chosen * GOODS[good].size, depth)) : 0;
             const step = Math.max(1, Math.round(slots / GOODS[good].size / 10));
             const item = events.find((each) => each.goods.includes(good));
             const rush = rushes.find((each) => each.good === good);
@@ -593,7 +591,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
                       <button className="fill clear" aria-label={say(`清空${goodName(good)}`, `Clear ${goodName(good)}`)} data-sound="less" disabled={!chosen} onClick={() => change(good, 0)}>{say('清空', 'Clear')}</button>
                     </> : <h3>{goodName(good)}</h3>}
                   </div>
-                  {canBuy && most < 1 && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
+                  {canBuy && most < 1 && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : used + GOODS[good].size > limit ? say(`买的货最多装到 ${limit} 格，剩下的只能装抢来的货`, `You can buy up to ${limit} slots. The rest is for what you rob`) : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
                   {item && <p><b>{newsEffect(item, [good])}{say('，', ', ')}{newsTime(item, now)}</b></p>}
                   {rush && <p><b>{say('悬赏：', 'Bounty: ')}{rushTitle(rush)}{say('，', ', ')}{rushTerms(rush, now)}</b></p>}
                   <TrendChart name={say('价格', 'Price')} points={trend(good)} show={money} mark={average} markText={say(`虚线：现在的均价 ${money(average)}`, `Dashed: average now, ${money(average)}`)} />
@@ -611,7 +609,7 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
           <HoldGrid size={slots} items={[...aboard, ...buying]} />
           <div className="total">
             <dl><dt>{say('成本', 'Cost')}</dt><dd className="number">{money(costOfAll(buying))}</dd><dt>{say('货舱', 'Hold')}</dt><dd className="number">{used}<small>/{slots}</small></dd></dl>
-            <button className="main" disabled={!used && ship.craft !== 'pirate'} onClick={onGo}>{used ? say('选目的地', 'Destination') : ship.craft === 'pirate' ? say('空船出巡', 'Prowl empty') : say('先买点货', 'Buy cargo first')}</button>
+            <button className="main" onClick={onGo}>{used ? say('选目的地', 'Destination') : ship.craft === 'pirate' ? say('空船出巡', 'Prowl empty') : say('空船出发', 'Fly empty')}</button>
           </div>
         </section>
       )}
@@ -667,8 +665,8 @@ export function planTrip(state: State, ship: ShipView, order: Order, now: number
     const met = onLane.filter((each) => (each.craft === 'pirate') !== (ship.craft === 'pirate')).length;
     const { revenue } = saleAt(state, planet.id, items);
     // By the pirate ships on the lane now; more may set out later.
-    const robbery = ship.craft === 'pirate' ? 0 : 1 - (1 - robberyChance(from.id, planet.id, ship.craft)) ** met;
-    const search = searchChance(planet.id, ship.craft);
+    const robbery = ship.craft === 'pirate' || !items.length ? 0 : 1 - (1 - robberyChance(from.id, planet.id, ship.craft)) ** met;
+    const search = items.length ? searchChance(planet.id, ship.craft) : 0;
     const flying = flightBill(travelHours(from, planet), state.me.cash, buying.length > 0);
     const wanted = wantedAt(state, planet.id, items);
     const cost = costOfAll(wanted) + flying;
@@ -683,7 +681,7 @@ export function planTrip(state: State, ship: ShipView, order: Order, now: number
   });
   const inReach = options.filter((option) => !option.wait);
   // An empty pirate ship goes by what it could rob; then by profit, like everyone.
-  const better = (a: Option, b: Option) => (items.length ? 0 : b.met - a.met) || b.gain - a.gain;
+  const better = (a: Option, b: Option) => (items.length || ship.craft !== 'pirate' ? 0 : b.met - a.met) || b.gain - a.gain;
   const best = [...(inReach.length ? inReach : options)].sort(better)[0];
   // For the guide: the shortest trip worth making with this cargo, or the one it named if that is still worth it.
   const worthIt = inReach.filter((option) => option.likely >= FIRST_TRIP_LEAST).sort((a, b) => a.hours - b.hours);
@@ -743,7 +741,8 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
   const target = options.find((option) => option.planet.id === picked) ?? (guided ? easy : best);
   const { flying } = target;
   const short = cost + flying > state.me.cash;
-  const bare = !items.length;
+  /** An empty pirate ship goes by what it could rob; any other flies empty only to buy elsewhere. */
+  const prowling = !items.length && ship.craft === 'pirate';
   const events = eventsOf(state, now);
   const row = useRef<HTMLButtonElement>(null);
   useEffect(() => { row.current?.scrollIntoView({ block: 'nearest' }); }, [target.planet.id, sort, view]);
@@ -751,38 +750,38 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
   const prey = say('艘可抢', 'to rob');
   const lands = say(`${clock(target.arriveAt)} 到`, `Lands ${clock(target.arriveAt)}`);
   const launch = <>
-    <HoldButton disabled={busy || (bare && ship.craft !== 'pirate') || short || target.wait > 0} onHeld={() => onLaunch({ ship: ship.id, to: target.planet.id, maxCost: Math.ceil((cost + flying) * 1.02), ...(buying.length ? { buy: buying.map(({ good, qty }) => ({ good, qty })) } : {}) })}>{short ? say(`还差 ${money(cost + flying - state.me.cash)}`, `${money(cost + flying - state.me.cash)} short`) : target.wait ? say(`再充 ${duration(target.wait * HOUR)}`, `Ready in ${duration(target.wait * HOUR)}`) : bare ? say('按住，空船出巡', 'Hold to go prowling') : say('按住起飞', 'Hold to launch')}</HoldButton>
+    <HoldButton disabled={busy || short || target.wait > 0} onHeld={() => onLaunch({ ship: ship.id, to: target.planet.id, maxCost: Math.ceil((cost + flying) * 1.02), ...(buying.length ? { buy: buying.map(({ good, qty }) => ({ good, qty })) } : {}) })}>{short ? say(`还差 ${money(cost + flying - state.me.cash)}`, `${money(cost + flying - state.me.cash)} short`) : target.wait ? say(`再充 ${duration(target.wait * HOUR)}`, `Ready in ${duration(target.wait * HOUR)}`) : prowling ? say('按住，空船出巡', 'Hold to go prowling') : say('按住起飞', 'Hold to launch')}</HoldButton>
     <p className="soft center">{say(`电量够 ${duration(batteryNow(ship, now) * HOUR)}航程，这趟用 ${duration(travelHours(planetOf(state.season, ship.planet), target.planet) * HOUR)}`, `Battery ${duration(batteryNow(ship, now) * HOUR)}, this trip uses ${duration(travelHours(planetOf(state.season, ship.planet), target.planet) * HOUR)}`)}</p>
   </>;
   return (
     <>
       <header className="plain picking"><button className="back" onClick={onBack} aria-label={say('返回市场', 'Back to market')}><i className="to-left" /></button><h1>{say('选目的地', 'Destination')}</h1><EmblemIcon craft={ship.craft} size={26} /><Choice options={[['list', say('列表', 'List')], ['map', say('星图', 'Map')]] as const} chosen={view} onPick={show} label={say('显示方式', 'View')} /></header>
       {view === 'map' ? <>
-        <div className="map choosing"><StarMap {...{ state, now }} onPlanet={setPicked} picking={{ chosen: target.planet.id, offers: options.map((option) => ({ id: option.planet.id, text: bare ? say(`${option.met} 艘`, `${option.met} ${option.met === 1 ? 'ship' : 'ships'}`) : signed(option.gain), tone: bare ? '' : tone(option.gain) })) }} /></div>
+        <div className="map choosing"><StarMap {...{ state, now }} onPlanet={setPicked} picking={{ chosen: target.planet.id, offers: options.map((option) => ({ id: option.planet.id, text: prowling ? say(`${option.met} 艘`, `${option.met} ${option.met === 1 ? 'ship' : 'ships'}`) : signed(option.gain), tone: prowling ? '' : tone(option.gain) })) }} /></div>
         <section className="sheet going">
-          <div className="row"><span><h2 className="smaller">{say(`去${target.planet.name}`, `To ${nameOf(target.planet.name)}`)}</h2><b>{lands}</b></span><span className="big">{bare ? <b className="number">{target.met}</b> : <Gain value={target.gain} />}<small>{bare ? prey : say('按现价', 'at prices now')}</small></span></div>
+          <div className="row"><span><h2 className="smaller">{say(`去${target.planet.name}`, `To ${nameOf(target.planet.name)}`)}</h2><b>{lands}</b></span><span className="big">{prowling ? <b className="number">{target.met}</b> : <Gain value={target.gain} />}<small>{prowling ? prey : say('按现价', 'at prices now')}</small></span></div>
           <div className="scroll"><Terms {...{ state, ship, now, items }} option={target} /></div>
           {launch}
         </section>
       </> : <>
-        <div className="under"><Choice options={[['gain', bare ? say('船最多', 'Most ships') : say('按利润', 'By profit')], ['time', say('按距离', 'By distance')]] as const} chosen={sort} onPick={setSort} /></div>
+        <div className="under"><Choice options={[['gain', prowling ? say('船最多', 'Most ships') : say('按利润', 'By profit')], ['time', say('按距离', 'By distance')]] as const} chosen={sort} onPick={setSort} /></div>
         <div className="body dests">
           {options.sort((a, b) => (sort === 'time' ? a.hours - b.hours : better(a, b))).map((option) => {
             const { id, name } = option.planet;
             const on = option === target;
             const news = events.some((event) => event.planet === id && items.some((item) => event.goods.includes(item.good)));
-            const risks = ship.craft === 'pirate' ? (bare ? [] : [option.met ? `${option.met} ${prey}` : say('没有船可抢', 'nobody to rob')])
+            const risks = ship.craft === 'pirate' ? (prowling ? [] : [option.met ? `${option.met} ${prey}` : say('没有船可抢', 'nobody to rob')])
               : [say(`被抢 ${percent(option.robbery)}`, `Robbery ${percent(option.robbery)}`), ...(ship.craft === 'smuggler' ? [say(`海关 ${percent(option.search)}`, `Customs ${percent(option.search)}`)] : [])];
             return (
               <button key={id} ref={on ? row : undefined} className={`dest ${option.wait ? 'far' : ''}`} aria-pressed={on} onClick={() => setPicked(id)}>
-                <span className="line"><PlanetIcon id={id} size={52} /><span><b className="title">{nameOf(name)}</b>{ship.craft !== 'pirate' && option.met > 0 && <span className="skulls" role="img" aria-label={say(`${option.met} 艘海盗船`, `${option.met} pirate ships`)}><EmblemIcon craft="pirate" size={18} /><b className="number">{option.met}</b></span>}{option.bonus > 0 && <em className="flash">{say('悬赏', 'Bounty')}</em>}{news && <em className="flash">{say('情报', 'Intel')}</em>}<small>{duration(option.hours * HOUR)}{!on && risks.map((risk) => <b key={risk}>{risk}</b>)}</small></span>{bare ? <span className="prey"><b className="number">{option.met}</b><small>{prey}</small></span> : <Gain value={option.gain} />}</span>
+                <span className="line"><PlanetIcon id={id} size={52} /><span><b className="title">{nameOf(name)}</b>{ship.craft !== 'pirate' && option.met > 0 && <span className="skulls" role="img" aria-label={say(`${option.met} 艘海盗船`, `${option.met} pirate ships`)}><EmblemIcon craft="pirate" size={18} /><b className="number">{option.met}</b></span>}{option.bonus > 0 && <em className="flash">{say('悬赏', 'Bounty')}</em>}{news && <em className="flash">{say('情报', 'Intel')}</em>}<small>{duration(option.hours * HOUR)}{!on && risks.map((risk) => <b key={risk}>{risk}</b>)}</small></span>{prowling ? <span className="prey"><b className="number">{option.met}</b><small>{prey}</small></span> : <Gain value={option.gain} />}</span>
                 {on && <Terms {...{ option, state, ship, now, items }} />}
               </button>
             );
           })}
           <Foot lines={[
             ...(refusing ? [say(`另外 ${refusing} 颗星球不收这批货`, `${refusing} other ${refusing === 1 ? "planet doesn't" : "planets don't"} buy this cargo`)] : []),
-            ...(bare ? [say('每艘能抢到约三成货，装满为止', 'Each ship robbed gives about 30% of its cargo, until your hold is full')] : [say('利润按现价估算，到港时价格会变', 'Profit is at prices now; they will move before you land')]),
+            ...(prowling ? [say('每艘能抢到约三成货，装满为止', 'Each ship robbed gives about 30% of its cargo, until your hold is full')] : !items.length ? [say('空船也要付飞行成本，算进利润', 'An empty flight still costs money, and counts against your profit')] : [say('利润按现价估算，到港时价格会变', 'Profit is at prices now; they will move before you land')]),
             ...(ship.craft === 'pirate' ? [] : [say('被抢劫的概率按现在航线上的海盗船算，路上还可能遇到新的', 'Robbery counts the pirate ships on the lane now; more may set out')]),
           ]} />
         </div>
@@ -1002,6 +1001,7 @@ function Kinds({ state: { me }, ship, busy, run }: Dock) {
         <header className="kind"><EmblemIcon craft={asked} size={54} /><span><h2>{say(`选${CRAFT_TEXT[asked].name()}？`, `Choose ${CRAFT_TEXT[asked].name()}?`)}</h2><small>{CRAFT_TEXT[asked].does()}</small></span></header>
         <div className="figures"><span><b className="number"><i>{start}→</i>{CRAFTS[asked].holds[1]}</b>{say('货舱格数', 'Slots')}</span><span><b className="number">{percent(CRAFTS[asked].time)}</b>{say('飞行时间', 'Flight time')}</span><span><b className={`number ${poor ? 'danger' : ''}`}>{money(left)}</b>{say('选完剩下的钱', 'Cash left')}</span></div>
         {poor && <p className="danger"><b>{say(`选完只剩 ${money(left)}，可能得借钱才能进货。先跑几趟再选更稳。`, `You would have ${money(left)} left and may need a loan to buy cargo. Trade a few trips first.`)}</b></p>}
+        {asked === 'pirate' && <p><b>{say(`买的货最多装到 ${buySlots({ craft: asked, hold: 1 })} 格，剩下的只能装抢来的货。`, `It can buy up to ${buySlots({ craft: asked, hold: 1 })} slots. The rest is for what it robs.`)}</b></p>}
         <p>{say(`以后想换，要先退回普通船，只退 ${percent(TRADE_IN)} 的钱。`, `To change later you must reset the ship, for ${percent(TRADE_IN)} of the cost.`)}</p>
         <div className="pair even">{poor ? <>{yes}{no}</> : <>{no}{yes}</>}</div>
       </Ask>
@@ -1024,7 +1024,7 @@ function Owned({ state: { me }, ship, craft, busy, run }: Dock & { craft: Craft 
         ))}</ol>
       </div>
       <section className="sheet upgrade">
-        <div className="row"><span><b className="number">{next && <i>{holds[ship.hold]}→</i>}{holds[next?.hold ?? ship.hold]}</b>{say('格', 'slots')}</span><span>{say('飞行时间', 'Flight time')}<b className="number">{percent(time)}</b></span></div>
+        <div className="row"><span><b className="number">{next && <i>{holds[ship.hold]}→</i>}{holds[next?.hold ?? ship.hold]}</b>{say('格', 'slots')}</span>{craft === 'pirate' && <span>{say('最多买', 'Can buy')}<b className="number">{next && <i>{buySlots(ship)}→</i>}{buySlots(next ? { craft, hold: next.hold } : ship)}</b></span>}<span>{say('飞行时间', 'Flight time')}<b className="number">{percent(time)}</b></span></div>
         <button className="main" disabled={busy || !!why} onClick={() => void run('upgrade', { ship: ship.id, craft }).then((done) => { if (done) play('upgrade'); })}>{why || <><span>{say('升级', 'Upgrade')}</span><b className="number">{money(next!.price)}</b></>}</button>
       </section>
       <Ask box={box} label={say('退回普通船', 'Reset ship')}>

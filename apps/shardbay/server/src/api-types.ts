@@ -1,5 +1,5 @@
 // What the server sends the page. Times are epoch milliseconds by the server's clock (`now`).
-import type { Craft, Flow, GoodId, Item, News, Planet, PlanetId, Markets, Rush } from './rules.ts';
+import type { Craft, Flow, GoodId, Homes, Item, News, Planet, PlanetId, Markets, Rush } from './rules.ts';
 
 export type AutoSell = 'ask' | 'now';
 export type Haul = { good: GoodId; qty: number }[];
@@ -34,7 +34,7 @@ export type ShipView = {
 export type Traffic = { from: PlanetId; to: PlanetId; departAt: number; arriveAt: number; name: string; look: number; craft: Craft | null };
 export type State = {
   now: number;
-  season: { id: number; endsAt: number; planets: Planet[]; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; markets: Markets; /** Boxes in a standard stock. */ depth: number };
+  season: { id: number; endsAt: number; planets: Planet[]; goods: GoodId[]; /** Each planet's usual prices against the base price: who makes what, who is short of what. */ coef: Record<PlanetId, Record<GoodId, number>>; markets: Markets; homes: Homes; /** Boxes in a standard stock. */ depth: number };
   me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; /** 1 to 3 for the first three of last season. */ medal: number | null; cash: number; /** Still owed on loans; half of every sale goes to it. */ debt: number; profit: number; trips: number; tutorial: 'new' | 'done'; canBorrow: boolean };
   /** Always one. */
   ships: ShipView[];

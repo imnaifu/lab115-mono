@@ -12,9 +12,9 @@ import type { Pool, PoolClient } from 'pg';
 import type { AutoSell, Board, Haul, History, Note, ShipView, State, Traffic } from './api-types.ts';
 import { transaction } from './db.ts';
 import {
-  chargeNow, chargeWait, costOf, depthAt, flightHours, fundsAfter, levelAfter, lossOf, MOST_OF_STOCK, planetOf, STATION_SUFFIX,
+  chargeNow, chargeWait, costOf, depthAt, flightHours, fundsAfter, isHome, levelAfter, useAt, lossOf, MOST_OF_STOCK, planetOf, STATION_SUFFIX,
   priceOf, purseOf, LOAN, repaymentOf, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, travelHours, withFlight,
-  eventAt, type Galaxy, type GoodId, type Flow, type Item, type News, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeFor, GOODS, isCraft, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, refundOf, upgradeTo, type Craft, isStation, wealthMake,
+  eventAt, type Galaxy, type GoodId, type Flow, type Item, type News, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeFor, GOODS, isCraft, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, refundOf, upgradeTo, type Craft, isStation, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -80,7 +80,7 @@ type Market = { price: number; level: number };
 export const depthIn = (season: Season, planet: PlanetId) => depthAt(season.depth, season.galaxy, planet);
 /** The stock right now: the row only says what it was after the last trade or step. */
 const levelNow = ({ season, now }: Turn, row: MarketRow) =>
-  levelAfter(row.level, season.galaxy.coef[row.planet][row.good], Math.exp(row.luck) * row.inputs * wealthMake(planetOf(season.galaxy, row.planet)), row.level_at.getTime(), now.getTime(), row.work);
+  levelAfter(row.level, season.galaxy.coef[row.planet][row.good], Number(isHome(season.galaxy, row.planet, row.good)) * Math.exp(row.luck) * row.inputs * wealthMake(planetOf(season.galaxy, row.planet)), row.level_at.getTime(), now.getTime(), row.work * useAt(season.galaxy, row.planet, row.good));
 export async function marketsAt(db: Db, turn: Turn, planet: PlanetId, goods: GoodId[], lock: boolean): Promise<Map<GoodId, Market>> {
   const { rows } = await db.query<MarketRow>(`SELECT * FROM markets WHERE season_id = $1 AND planet = $2 AND good = ANY($3) ORDER BY good ${lock ? 'FOR UPDATE' : ''}`, [turn.season.id, planet, goods]);
   return new Map(rows.map((row) => { const level = levelNow(turn, row); return [row.good, { price: priceOf(row.good, level), level }]; }));
@@ -283,11 +283,13 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
     const items = [...(ship.items ?? [])];
     const wanted = readOrder(move.buy, goodsAt(galaxy, ship.planet));
     const takes = goodsAt(galaxy, to);
-    if (slotsOf(items) + slotsOf(wanted) > slotsIn(ship)) throw new Refused('hold_full');
-    // Pirates may set out with nothing, for whatever they come across.
-    const prowling = ship.craft === 'pirate' && !items.length && !wanted.length;
-    if (!prowling && !items.length && !wanted.length) throw new Refused('bad_cargo');
-    if (!prowling && ![...items, ...wanted].some(({ good }) => takes.includes(good))) throw new Refused('not_wanted');
+    const load = slotsOf(items) + slotsOf(wanted);
+    if (load > slotsIn(ship)) throw new Refused('hold_full');
+    // Only for buying: with more than that in loot aboard it may still fly.
+    if (wanted.length && load > buySlots(ship)) throw new Refused('loot_room');
+    // Any ship may set out with nothing: to rob, or to buy where things are cheap.
+    const empty = !items.length && !wanted.length;
+    if (!empty && ![...items, ...wanted].some(({ good }) => takes.includes(good))) throw new Refused('not_wanted');
     const markets = await marketsAt(client, turn, ship.planet, wanted.map((order) => order.good), true);
     const bill = wanted.map(({ good, qty }) => {
       const { price, level } = markets.get(good)!;
@@ -308,8 +310,8 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
     await payPlanet(client, turn, ship.planet, total);
     await client.query('UPDATE entries SET cash = cash - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, total]);
     // With no cargo to put it on, the flight comes off the profit right away.
-    if (prowling) await client.query('UPDATE entries SET profit = profit - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, flying]);
-    const loaded = prowling ? [] : withFlight(items, flying);
+    if (empty) await client.query('UPDATE entries SET profit = profit - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, flying]);
+    const loaded = empty ? [] : withFlight(items, flying);
     // What isn't bought there stays aboard, and out of the estimate.
     const forSale = loaded.filter(({ good }) => takes.includes(good));
     const there = await marketsAt(client, turn, to, forSale.map((item) => item.good), false);
@@ -428,7 +430,7 @@ export async function marketsOf(db: Db, turn: Turn): Promise<{ prices: State['pr
   const flows: Record<PlanetId, Record<GoodId, Flow>> = {};
   for (const row of rows) {
     (prices[row.planet] ??= {} as Record<GoodId, number>)[row.good] = Math.round(priceOf(row.good, levelNow(turn, row)) * 100) / 100;
-    (flows[row.planet] ??= {} as Record<GoodId, Flow>)[row.good] = { make: Math.round(Math.exp(row.luck) * row.inputs * wealthMake(planetOf(turn.season.galaxy, row.planet)) * 1000) / 1000, inputs: Math.round(row.inputs * 1000) / 1000, work: Math.round(row.work * 1000) / 1000, wants: Math.exp(eventAt(turn.season.news, row.planet, row.good, 'need', turn.now.getTime())) };
+    (flows[row.planet] ??= {} as Record<GoodId, Flow>)[row.good] = { make: Math.round(Number(isHome(turn.season.galaxy, row.planet, row.good)) * Math.exp(row.luck) * row.inputs * wealthMake(planetOf(turn.season.galaxy, row.planet)) * 1000) / 1000, inputs: Math.round(row.inputs * 1000) / 1000, work: Math.round(row.work * useAt(turn.season.galaxy, row.planet, row.good) * 1000) / 1000, wants: Math.exp(eventAt(turn.season.news, row.planet, row.good, 'need', turn.now.getTime())) };
   }
   return { prices, flows, funds };
 }
@@ -446,6 +448,21 @@ export function inboundOf(planets: { id: PlanetId }[], traffic: Traffic[]): Reco
   return inbound;
 }
 
+/**
+ * What the owner may know is aboard. Robberies are settled when two ships meet, but come out on landing:
+ * until then the hold looks as it did at take-off, and the notes are kept back.
+ */
+function knownOf(ship: Ship): { items: Item[] | null; notes: Note[] } {
+  if (!ship.flying) return ship;
+  const items = (ship.items ?? []).map((item) => ({ ...item }));
+  for (const note of ship.notes) {
+    if (note.kind !== 'plundered' && note.kind !== 'raided') continue;
+    for (const { good, qty } of note.goods) items.find((item) => item.good === good)!.qty += note.kind === 'plundered' ? qty : -qty;
+  }
+  const known = items.filter(({ qty }) => qty > 0);
+  return { items: known.length ? known : null, notes: [] };
+}
+
 export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<State> {
   const { entry, ships } = await transaction(pool, async (client) => {
     await enterSeason(client, player, turn);
@@ -457,15 +474,15 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   const { galaxy, depth, id, ends_at } = turn.season;
   return {
     now: turn.now.getTime(),
-    season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: galaxy.coef, markets: galaxy.markets, depth },
+    season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: galaxy.coef, markets: galaxy.markets, homes: galaxy.homes, depth },
     me: { name: rows[0].name, look: rows[0].look, medal, ...entry, tutorial: rows[0].tutorial, canBorrow: canBorrow(entry, ships) },
     ships: ships.map((ship) => ({
       id: ship.id, craft: ship.craft, hold: ship.hold, planet: ship.planet,
       flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime() } : null,
-      cargo: ship.items ? { items: ship.items, estimate: ship.estimate! } : null,
+      cargo: knownOf(ship).items && { items: knownOf(ship).items!, estimate: ship.estimate! },
       battery: { charge: ship.charge, at: ship.charge_at && ship.charge_at.getTime() },
       autoSell: ship.auto_sell,
-      notes: ship.notes, lastSale: ship.last_sale,
+      notes: knownOf(ship).notes, lastSale: ship.last_sale,
     })),
     news: announced(turn),
     prices, flows, funds, pirates, rushes, inbound: inboundOf(galaxy.planets, traffic), traffic, lastSeason,

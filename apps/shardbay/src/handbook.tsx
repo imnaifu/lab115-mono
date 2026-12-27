@@ -1,7 +1,7 @@
 // The handbook: how the game works, for whoever wants to look it up. Its numbers come from the rules.
 import { useRef, type ReactNode } from 'react';
 import {
-  BATTERY, feeAt, flightCost, GOOD_IDS, GOODS, CRAFT_IDS, CRAFTS, CUSTOMS, LEVELS, RECIPES, LOAN, ROBBED, ROUTES, RUSH, START_CASH, STATION, TRADE_TAX, TRADE_IN, UPGRADE_COST, type GoodId, type Kind,
+  BATTERY, HOMES, feeAt, flightCost, GOOD_IDS, GOODS, CRAFT_IDS, CRAFTS, CUSTOMS, LEVELS, RECIPES, LOAN, PIRATE_BUYS, ROBBED, ROUTES, RUSH, START_CASH, STATION, TRADE_TAX, TRADE_IN, UPGRADE_COST, type GoodId, type Kind,
 } from '../server/src/rules.ts';
 import { GoodIcon } from './art.tsx';
 import { EmblemIcon } from './ship.tsx';
@@ -22,7 +22,9 @@ function chapters(): { title: string; body: ReactNode }[] {
   return [
     { title: say('怎么赚钱', 'Making money'), body: <Lines lines={[
       say('在便宜的地方买，运到贵的地方卖，差价就是你的。', 'Buy where it is cheap, sell where it is dear, keep the difference.'),
-      say('市场里标「产出」的货，这里通常便宜；标「需求」的，这里通常贵。', "In the market, 'Made here' is usually cheap and 'Needed' is usually dear."),
+      say(`每颗星球只产 ${HOMES.each} 种货，市场里标「产出」，在那里买最便宜。别的货它一概不产，全靠船送。`, `Each planet makes only ${HOMES.each} goods, marked 'Made here' in the market: buy them there. Everything else has to be shipped in.`),
+      say(`没人送的货会越来越少，价格慢慢涨，最高到基准价的 ${HOMES.dearest} 倍。标「需求」的，这里通常最贵。`, `What nobody brings runs low and gets dearer, up to ${HOMES.dearest} times the base price. 'Needed' goods are usually the dearest.`),
+      say('手上没有值得带的货，可以空船飞去别处买，飞行成本照付。', 'Nothing worth carrying? Fly empty and buy elsewhere. The flight still costs money.'),
       say('百分比是和现在各地均价比：蓝色便宜，橙色贵。', 'The percentage compares with the average price everywhere now: blue is cheap, orange is dear.'),
       say('一条船可以混装几种货。榜单只看利润，卖出去才算数。', 'One ship can carry several goods. Ranks go by profit, and only sold cargo counts.'),
     ]} /> },
@@ -75,8 +77,9 @@ function chapters(): { title: string; body: ReactNode }[] {
     </> },
     { title: say('抢劫、海关和治安', 'Robbery, customs and safety'), body: <Lines lines={[
       say('海盗船会抢同一条航线上的船，迎面来的也抢。星图上骷髅旁的数字，是这条航线上正在飞的海盗船。', 'Pirate ships rob others on the same lane, either way. The number by a skull on the map is how many are flying that lane.'),
-      say(`被抢一次大约丢 ${percent(ROBBED)} 的货，一趟最多被抢一次。货船比走私船容易被抢，海盗船之间不互抢。`, `A robbery takes about ${percent(ROBBED)} of the cargo, once a trip at most. Freighters are robbed more easily than smugglers; pirates leave each other alone.`),
-      say('海盗船一趟可以抢好几艘，装满为止，先抢货船，最后才抢走私船。也可以空船出门。', 'A pirate can rob several ships on one trip until its hold is full: freighters first, smugglers last. It may also leave empty.'),
+      say(`被抢一次大约丢 ${percent(ROBBED)} 的货，一趟最多被抢一次，到港才知道结果。货船比走私船容易被抢，海盗船之间不互抢。`, `A robbery takes about ${percent(ROBBED)} of the cargo, once a trip at most; you learn of it on landing. Freighters are robbed more easily than smugglers; pirates leave each other alone.`),
+      say(`海盗船买的货最多装到货舱的 ${percent(PIRATE_BUYS)}，剩下的只能装抢来的货。`, `A pirate ship can fill only ${percent(PIRATE_BUYS)} of its hold by buying. The rest is for what it robs.`),
+      say('海盗船一趟可以抢好几艘，装满为止，先抢货船，最后才抢走私船。空船出门就是去抢货。', 'A pirate can rob several ships on one trip until its hold is full: freighters first, smugglers last. Leaving empty, it goes robbing.'),
       say(`走私船到港时可能被海关查到，没收大约 ${percent(CUSTOMS.share)} 的货。`, `Customs may search a smuggler on landing and take about ${percent(CUSTOMS.share)} of the cargo.`),
       say(`治安越低越容易被抢；治安越高海关越严，被查的概率在 ${percent(CUSTOMS.least)} 到 ${percent(CUSTOMS.most)} 之间。`, `Low safety means more robberies. High safety means stricter customs: a search is ${percent(CUSTOMS.least)} to ${percent(CUSTOMS.most)} likely.`),
     ]} /> },

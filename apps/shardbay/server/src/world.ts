@@ -8,22 +8,23 @@ import {
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  costOf, createGalaxy, createEvents, chargeWait, flightHours, flightCost, inputsFor, LEVELS, levelAfter, marketDepth, maxQty, eventAt, openingLuck, planetOf, priceOf, LOAN, rushBoxes, scarcest, RUSH, BATTERY, GOODS, saleWithRush, SHIP_NAMES,
-  slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, feeFor, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
+  costOf, createGalaxy, createEvents, chargeWait, flightHours, flightCost, inputsFor, isHome, LEVELS, levelAfter, useAt, marketDepth, maxQty, eventAt, openingLuck, planetOf, priceOf, LOAN, rushBoxes, scarcest, RUSH, BATTERY, GOODS, saleWithRush, SHIP_NAMES,
+  slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, feeFor, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 export const BOT_FLOOR = 200;
 /** Ships in all when few people are about: every person who came today takes a bot's place. */
-export const TRADERS = 24;
+export const TRADERS = 36;
+/** Hours a bot stays in port after landing, where it sells at once; and until it looks again, when nothing was worth flying or the battery is low. The battery alone makes it rest, like everyone. */
+export const BOT_PACE = { stop: 1 / 2, retry: [0.5, 1] } as const;
 /**
- * How each kind of bot plays: how it reads prices (Style), how many hours pass between its visits, and what
- * it sticks to. With the battery full it has waited long enough, and takes whatever pays. The keenest
+ * How each kind of bot plays: how it reads prices (Style) and what it sticks to. With the battery full it has waited long enough, and takes whatever pays. The keenest
  * keep to small ships, so that people can beat them.
  */
 export type Plan = {
-  label: string; style: Style; every: [number, number];
+  label: string; style: Style;
   /** The kind of ship it goes for; without one it never upgrades: it flies so often that a better ship would put it out of people's reach. */ craft?: Craft;
   /** Never gets a bigger hold than this level. */ hold: number;
   /** Deals in nothing else. */ kinds?: Kind[];
@@ -32,12 +33,12 @@ export type Plan = {
   /** Goes for the rush orders, first to where the goods are if need be. */ bounties?: boolean;
 };
 export const PLANS = {
-  worker: { label: '劳模', style: 'greedy', every: [0.5, 1], hold: 0, kinds: ['raw'] },
-  picky: { label: '精明商人', style: 'careful', every: [5, 8], craft: 'smuggler', hold: 1, margin: 0.5 },
-  hauler: { label: '长途船', style: 'careful', every: [6, 9], craft: 'freighter', hold: 3, far: 2 },
-  dealer: { label: '军火贩子', style: 'careful', every: [5, 8], craft: 'smuggler', hold: 2, kinds: ['arms', 'luxury'] },
-  hunter: { label: '赏金猎手', style: 'greedy', every: [3, 5], craft: 'pirate', hold: 1, bounties: true },
-  novice: { label: '新手', style: 'reckless', every: [7, 11], craft: 'freighter', hold: 3 },
+  worker: { label: '劳模', style: 'greedy', hold: 0, kinds: ['raw'] },
+  picky: { label: '精明商人', style: 'careful', craft: 'smuggler', hold: 1, margin: 0.5 },
+  hauler: { label: '长途船', style: 'careful', craft: 'freighter', hold: 3, far: 2 },
+  dealer: { label: '军火贩子', style: 'careful', craft: 'smuggler', hold: 2, kinds: ['arms', 'luxury'] },
+  hunter: { label: '赏金猎手', style: 'greedy', craft: 'pirate', hold: 1, bounties: true },
+  novice: { label: '新手', style: 'reckless', craft: 'freighter', hold: 3 },
 } satisfies Record<string, Plan>;
 /** Who is hired in which order. People take the last ones' places first, so the first few are a mix. */
 export const CREW: (keyof typeof PLANS)[] = ['worker', 'picky', 'novice', 'hauler', 'hunter', 'dealer', 'novice', 'worker', 'hauler', 'picky', 'dealer', 'hunter'];
@@ -121,11 +122,11 @@ export async function runPlanets(client: PoolClient, { season, now, random }: Tu
     'SELECT planet, good, level, level_at, luck, coalesce(luck_next, luck) AS luck_next, inputs, work FROM markets WHERE season_id = $1 ORDER BY planet, good FOR UPDATE', [season.id]);
   const find = new Map(rows.map((row) => [`${row.planet} ${row.good}`, row]));
   const row = (planet: PlanetId, good: GoodId) => find.get(`${planet} ${good}`)!;
-  const makes = (each: (typeof rows)[number]) => Math.exp(each.luck) * each.inputs * richly[each.planet];
+  const makes = (each: (typeof rows)[number]) => Number(isHome(season.galaxy, each.planet, each.good)) * Math.exp(each.luck) * each.inputs * richly[each.planet];
   const bringTo = (at: number, some: typeof rows) => {
     for (const each of some) {
       if (each.level_at.getTime() >= at) continue;
-      each.level = levelAfter(each.level, coef[each.planet][each.good], makes(each), each.level_at.getTime(), at, each.work);
+      each.level = levelAfter(each.level, coef[each.planet][each.good], makes(each), each.level_at.getTime(), at, each.work * useAt(season.galaxy, each.planet, each.good));
       each.level_at = new Date(at);
     }
   };
@@ -179,15 +180,20 @@ async function recruitBots(pool: Pool, turn: Turn, wanted: number): Promise<Bot[
      WHERE place < $2 AND bot_next_at <= $1 ORDER BY place`, [turn.now, wanted])).rows;
 }
 
+/** Sells whatever has landed. */
+async function unload(pool: Pool, turn: Turn, bot: Player): Promise<void> {
+  await transaction(pool, (client) => enterSeason(client, bot, turn));
+  await settle(pool, turn, bot);
+  for (const ship of await shipsOf(pool, bot.id, turn.season)) if (!ship.flying && ship.items) await sell(pool, turn, bot, ship.id);
+}
+
 /**
  * One visit by a computer trader, through the same moves and the same knowledge a player has.
  * tools/fairness.ts plays pretend people with it too.
  */
 export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, hoursBetweenVisits: number, plan?: Plan, craft: Craft | undefined = plan?.craft): Promise<void> {
   const { season, random } = turn;
-  await transaction(pool, (client) => enterSeason(client, bot, turn));
-  await settle(pool, turn, bot);
-  for (const ship of await shipsOf(pool, bot.id, season)) if (!ship.flying && ship.items) await sell(pool, turn, bot, ship.id);
+  await unload(pool, turn, bot);
 
   const purseNow = async () => (await pool.query<{ cash: number; debt: number }>('SELECT cash, debt FROM entries WHERE player_id = $1 AND season_id = $2', [bot.id, season.id])).rows[0];
   const cashNow = async () => (await purseNow()).cash;
@@ -228,7 +234,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
       // Ships on this lane: prey for a pirate ship, which then keeps some room for what it takes; or pirates to beware of.
       const met = traffic.filter((each) => each.arriveAt > now && ((each.from === ship.planet && each.to === planet.id) || (each.to === ship.planet && each.from === planet.id)));
       const loot = ship.craft === 'pirate' ? met.reduce((sum, { craft: victim }) => sum + robberyChance(ship.planet, planet.id, victim) * RAID.worth, 0) : 0;
-      const slots = Math.floor(slotsIn(ship) * (loot ? 1 - RAID.room : 1));
+      const slots = Math.min(buySlots(ship), Math.floor(slotsIn(ship) * (loot ? 1 - RAID.room : 1)));
       const flying = flightCost(travelHours(here, planet));
       const cash = purse - flying;
       const priceThere = (good: GoodId) => {
@@ -276,9 +282,27 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
     }
     const errand = options.filter(({ to, score }) => score > 0 && (sellsHere ? to === wanted!.planet : fetchAt.includes(to)));
     const fitting = errand.length ? errand : options.filter(({ gain, cost, hours }) => hours >= (habits?.far ?? 0) && gain >= (habits?.margin ?? -Infinity) * cost);
-    if (!fitting.length) continue;
+    if (!fitting.length || (style !== 'reckless' && fitting.every(({ score }) => score <= 0))) {
+      // Something here pays, only not the way it likes to fly: it waits and charges, or it would run its battery down on empty trips.
+      if (options.some(({ score }) => score > 0)) continue;
+      // Nothing worth carrying from here: off with an empty hold to where one good would pay best.
+      const moves = planets.filter((from) => from !== here && !chargeWait(battery, travelHours(here, from))).map((from) => {
+        const bill = flightCost(travelHours(here, from));
+        const rates = planets.filter((to) => to !== from).flatMap((to) => goodsAt(season.galaxy, from.id).filter((good) => goodsAt(season.galaxy, to.id).includes(good)).map((good) => {
+          const [price, depth] = [prices[from.id][good], depthIn(season, from.id)];
+          const qty = maxQty(good, price, purse - bill, buySlots(ship), depth);
+          if (qty < 1) return 0;
+          const { revenue } = saleWithRush(good, prices[to.id][good], qty, depthIn(season, to.id), funds[to.id], undefined, feeFor(to.id, ship.craft));
+          return (revenue - costOf(good, price, qty, depth) - flightCost(travelHours(from, to)) - bill) / (flightHours(here, from, ship.craft) + flightHours(from, to, ship.craft));
+        }));
+        // Not all to the same place.
+        return { to: from.id, bill, rate: Math.max(0, ...rates) / (1 + inbound[from.id]) };
+      });
+      const move = !ship.items && moves.length ? moves.reduce((best, each) => (each.rate > best.rate ? each : best)) : null;
+      if (move && move.rate > 0) await depart(pool, turn, bot, { ship: ship.id, to: move.to, maxCost: Math.ceil(move.bill * 1.02) });
+      continue;
+    }
     const choice = style === 'reckless' ? fitting[Math.floor(random() * fitting.length)] : fitting.reduce((best, option) => (option.score > best.score ? option : best));
-    if (choice.score <= 0 && style !== 'reckless') continue;
     await depart(pool, turn, bot, { ship: ship.id, to: choice.to, buy: choice.buy, maxCost: Math.ceil(choice.cost * 1.02) });
   }
 }
@@ -340,9 +364,19 @@ export async function tick(pool: Pool, now: Date, random: Random = Math.random):
   for (const player of due) await settle(pool, turn, player).catch((error: unknown) => console.error(`settle ${player.id}:`, error));
   for (const bot of await recruitBots(pool, turn, bots)) {
     const plan: Plan = PLANS[planAt(bot.place)];
-    const [from, to] = plan.every;
-    await visit(pool, turn, bot, plan.style, from, plan).catch((error: unknown) => { if (!(error instanceof Refused)) console.error(`bot ${bot.name}:`, error); });
-    await pool.query('UPDATE players SET bot_next_at = $2 WHERE id = $1', [bot.id, new Date(now.getTime() + (from + random() * (to - from)) * HOUR_MS)]);
+    const oops = (error: unknown) => { if (!(error instanceof Refused)) console.error(`bot ${bot.name}:`, error); };
+    const [ship] = await shipsOf(pool, bot.id, season);
+    // Just landed: it sells at once, and sets off again when its stop is over.
+    const leavesAt = ship?.arrive_at ? ship.arrive_at.getTime() + BOT_PACE.stop * HOUR_MS : 0;
+    let next = leavesAt;
+    if (leavesAt > now.getTime()) await unload(pool, turn, bot).catch(oops);
+    else {
+      await visit(pool, turn, bot, plan.style, BOT_PACE.retry[0], plan).catch(oops);
+      const flight = (await shipsOf(pool, bot.id, season)).find((each) => each.flying);
+      const [from, to] = BOT_PACE.retry;
+      next = flight ? flight.arrive_at!.getTime() : now.getTime() + (from + random() * (to - from)) * HOUR_MS;
+    }
+    await pool.query('UPDATE players SET bot_next_at = $2 WHERE id = $1', [bot.id, new Date(next)]);
   }
   await notePrices(pool, turn);
 }

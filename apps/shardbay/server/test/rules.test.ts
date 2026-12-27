@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, usualMake, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  HOMES, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
   BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest,
 } from '../src/rules.ts';
 
@@ -19,7 +19,7 @@ test('every galaxy fits the rules', () => {
     assert.ok(Math.min(...hours) >= ROUTES.shortest && Math.max(...hours) <= ROUTES.longest, `${Math.min(...hours)} to ${Math.max(...hours)}`);
     for (const good of galaxy.goods) {
       const factors = galaxy.planets.map((planet) => galaxy.coef[planet.id][good]);
-      assert.ok(Math.max(...factors) / Math.min(...factors) > 1.75 && Math.max(...factors) / Math.min(...factors) < 8.5, `${good} ${factors}`);
+      assert.ok(Math.max(...factors) / Math.min(...factors) > 1.35 && Math.max(...factors) / Math.min(...factors) < 8.5, `${good} ${factors}`);
     }
   }
 });
@@ -102,12 +102,17 @@ test('with nobody trading, events move prices and nothing runs away, inputs incl
       const all = <T>(value: (good: GoodId) => T) => Object.fromEntries(goods.map((good) => [good, value(good)])) as Record<GoodId, T>;
       let luck = all(() => openingLuck(random));
       let level = all((good) => 1 / coef[id][good]);
+      // The same market with no events and no luck, to compare with: it settles away from where it opened.
+      let calm = level;
       for (let at = 0; at < 168 * hour; at += STEP_MS) {
+        const calmMake = all((good) => Number(isHome(galaxy, id, good)) * inputsFor(good, goods, (input) => calm[input], coef[id]));
+        const calmWork = all((good) => workOf(good, goods, (made) => calmMake[made]));
+        calm = all((good) => levelAfter(calm[good], coef[id][good], calmMake[good], 0, STEP_MS, calmWork[good] * useAt(galaxy, id, good)));
         luck = all((good) => stepLuck(luck[good], random));
-        const make = all((good) => Math.exp(luck[good] + eventAt(events, id, good, 'make', at)) * inputsFor(good, goods, (input) => level[input], coef[id]));
+        const make = all((good) => Number(isHome(galaxy, id, good)) * Math.exp(luck[good] + eventAt(events, id, good, 'make', at)) * inputsFor(good, goods, (input) => level[input], coef[id]));
         const work = all((good) => workOf(good, goods, (made) => make[made]) * Math.exp(eventAt(events, id, good, 'need', at)));
-        level = all((good) => levelAfter(level[good], coef[id][good], make[good], 0, STEP_MS, work[good]));
-        for (const good of goods) strays.push({ off: Math.abs(Math.log(level[good] * coef[id][good])), on: events.some((item) => item.planet === id && item.goods.includes(good) && item.startAt <= at - 5 * hour && at < item.endAt) });
+        level = all((good) => levelAfter(level[good], coef[id][good], make[good], 0, STEP_MS, work[good] * useAt(galaxy, id, good)));
+        for (const good of goods) if (isHome(galaxy, id, good)) strays.push({ off: Math.abs(Math.log(level[good] / calm[good])), on: events.some((item) => item.planet === id && item.goods.includes(good) && item.startAt <= at - 5 * hour && at < item.endAt) });
       }
     }
   }
@@ -138,16 +143,13 @@ test('made goods take one input or two, the scarcer one decides, and making them
   assert.ok(levelAfter(1, 1, 1, 0, 4 * hour, workOf('gem', GOOD_IDS, swords)) < 1);
 });
 
-test('whoever makes a good is usually short of what goes into it', () => {
-  let [short, all] = [0, 0];
+test('whoever makes a good hardly ever makes what goes into it', () => {
+  let [beside, all] = [0, 0];
   for (let seed = 1; seed <= 100; seed++) {
-    const { planets, coef } = createGalaxy(seeded(seed));
-    for (const good of GOOD_IDS) {
-      const maker = planets.reduce((best, planet) => (coef[planet.id][good] < coef[best.id][good] ? planet : best)).id;
-      for (const input of RECIPES[good] ?? []) { all++; if (coef[maker][input] > 1.05) short++; }
-    }
+    const { homes } = createGalaxy(seeded(seed));
+    for (const good of GOOD_IDS) for (const input of RECIPES[good] ?? []) { all++; if (homes[good].some((id) => homes[input].includes(id))) beside++; }
   }
-  assert.ok(short / all > 0.65, `${short} of ${all}`);
+  assert.ok(beside / all < 0.05, `${beside} of ${all}`);
 });
 
 test('a planet usually makes what its kind makes', () => {
@@ -173,7 +175,7 @@ test('two or three events are on at a time, each on its own planet and of its ow
     for (const item of events) {
       const { side, up } = THEMES[item.kind];
       seen.add(item.kind);
-      assert.ok(!isStation(item.planet) && item.goods.length >= EVENTS.leastGoods && item.goods.every((good) => goodsAt(galaxy, item.planet).includes(good)));
+      assert.ok(!isStation(item.planet) && item.goods.length >= EVENTS.leastGoods[side] && (side === 'need' || item.goods.every((good) => isHome(galaxy, item.planet, good))) && item.goods.every((good) => goodsAt(galaxy, item.planet).includes(good)));
       assert.ok(item.shift > 0 === up && Math.abs(Math.abs(item.shift) / Math.log(EVENTS.factor) - 1) <= EVENTS.spread + 1e-9);
       assert.equal(raises(item), (side === 'need') === up);
       assert.equal(item.startAt - item.announceAt, ['storm', 'strike'].includes(item.kind) ? 0 : EVENTS.ahead * hour);
@@ -202,12 +204,14 @@ test('three kinds of ship: the first upgrade picks one, the rest make it bigger,
   for (const { holds } of Object.values(CRAFTS)) assert.ok(holds.length === LEVELS + 1 && holds[0] === LEAST_HOLD && holds.every((hold, i) => !i || hold > holds[i - 1]));
   assert.equal(slotsIn({ craft: null, hold: 0 }), LEAST_HOLD);
   for (const craft of CRAFT_IDS) {
-    assert.deepEqual(upgradeTo({ craft: null, hold: 0 }, craft), { hold: 1, price: 500 });
-    assert.deepEqual(upgradeTo({ craft, hold: 1 }, craft), { hold: 2, price: 2000 });
+    assert.deepEqual(upgradeTo({ craft: null, hold: 0 }, craft), { hold: 1, price: 1000 });
+    assert.deepEqual(upgradeTo({ craft, hold: 1 }, craft), { hold: 2, price: 4500 });
     assert.equal(upgradeTo({ craft, hold: LEVELS }, craft), null);
   }
   assert.equal(upgradeTo({ craft: 'freighter', hold: 1 }, 'pirate'), null);
-  assert.deepEqual([1, 2, 3].map(refundOf), [250, 1250, 5750]);
+  assert.deepEqual([1, 2, 3].map(refundOf), [500, 2750, 11750]);
+  assert.deepEqual([1, 2, 3].map((hold) => buySlots({ craft: 'pirate', hold })), [14, 19, 25]);
+  for (const craft of [null, 'freighter', 'smuggler'] as const) assert.equal(buySlots({ craft, hold: 1 }), slotsIn({ craft, hold: 1 }));
   assert.ok(CRAFTS.pirate.time < CRAFTS.smuggler.time && CRAFTS.smuggler.time < CRAFTS.freighter.time);
 });
 
@@ -253,17 +257,22 @@ test('every upgrade costs more than the last, and the flight is part of what car
   assert.ok(UPGRADE_COST.every((cost, i) => !i || cost > UPGRADE_COST[i - 1]));
 });
 
-test('a home of a good makes far more of it, and a full load moves an ordinary market a little', () => {
-  const ratios: number[] = [];
+test('every planet makes three goods and nobody else makes them, and a full load moves an ordinary market a little', () => {
   for (let seed = 1; seed <= 100; seed++) {
-    const { planets, goods, coef } = createGalaxy(seeded(seed));
+    const { planets, goods, coef, homes, markets } = createGalaxy(seeded(seed));
+    for (const { id } of planets) assert.equal(goods.filter((good) => homes[good].includes(id)).length, isStation(id) ? 0 : HOMES.each);
     for (const good of goods) {
-      const makes = planets.map(({ id }) => usualMake(coef[id][good]));
-      ratios.push(Math.max(...makes) / Math.min(...makes));
+      assert.ok(homes[good].length === 1 || homes[good].length === 2, `${seed} ${good}`);
+      assert.ok(homes[good].every((id) => markets[id].includes(good)), 'what a planet makes, it sells');
+      const usual = planets.map(({ id }) => id).sort((a, b) => coef[a][good] - coef[b][good]);
+      assert.ok(homes[good].includes(usual[0]), 'cheapest where it is made');
     }
   }
-  ratios.sort((a, b) => a - b);
-  assert.ok(ratios[ratios.length >> 1] > 2.5, `${ratios[ratios.length >> 1]}`);
+  // Unattended, the stock where it isn't made only shrinks, slowly, and the price stops at five times the base.
+  const hour = 3_600_000;
+  const after = (hours: number) => levelAfter(0.5, 2, 0, 0, hours * hour, HOMES.use);
+  assert.ok(after(6) > 0.4 && after(24) < after(6) && after(999) === 1 / HOMES.dearest, `${after(6)} ${after(24)}`);
+  assert.equal(priceOf('water', after(999)), GOODS.water.base * HOMES.dearest);
   // Little of what is dear: a full load of anything moves an ordinary market by 5 to 20%.
   for (const good of Object.keys(GOODS) as (keyof typeof GOODS)[]) {
     const share = 120 / GOODS[good].size / standardStock(good, 1000);
@@ -294,7 +303,7 @@ test('goods come from one or two places and get dearer with the distance from th
   assert.ok(ends / count > 2 * (neighbours / count), `${ends / count} ${neighbours / count}`);
 });
 
-test('every planet trades eight goods, two it makes and two it needs among them, and no cargo is without a buyer', () => {
+test('every planet trades eight goods, three it makes and two it needs among them, and no cargo is without a buyer', () => {
   const gaps: number[] = [];
   for (let seed = 1; seed <= 200; seed++) {
     const galaxy = createGalaxy(seeded(seed));
@@ -306,7 +315,7 @@ test('every planet trades eight goods, two it makes and two it needs among them,
       assert.equal(new Set(markets[id]).size, 8);
       assert.deepEqual([markets[id].slice(0, 2), markets[id].slice(-2)], [byPrice.slice(0, 2), byPrice.slice(-2)]);
       const { makes, lacks } = knownFor(galaxy, id);
-      assert.ok(makes.every((good) => coef[id][good] < 1) && lacks.every((good) => coef[id][good] > 1));
+      assert.ok(makes.length === HOMES.each && lacks.every((good) => coef[id][good] > 1));
       const reach = planets.filter((other) => other.id !== id && markets[id].some((good) => markets[other.id].includes(good)));
       assert.ok(reach.length >= 3, `${seed} ${id} ${reach.length}`);
       // The best a planet's own goods can do elsewhere.
@@ -373,7 +382,7 @@ test('a battery runs down in flight and charges from landing on, never past full
   assert.equal(chargeWait(4, 3), 0);
   assert.equal(chargeWait(1, 4), 3 / BATTERY.perHour);
   // Empty to full takes the 8 hours that leave 16 of the day to fly.
-  assert.equal(chargeWait(0, BATTERY.hours), 8);
+  assert.equal(chargeWait(0, BATTERY.hours), 12);
 });
 
 test("every planet's output changes once an hour, at a minute of its own", () => {

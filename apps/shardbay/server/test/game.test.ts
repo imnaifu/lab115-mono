@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import { announced, currentSeason, marketsOf,
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, CRAFTS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId } from '../src/rules.ts';
+import { BATTERY, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, CRAFTS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
 import { ensureSeason, runPlanets, seasonEnd, tick, PLANS, type Plan } from '../src/world.ts';
 
@@ -97,7 +97,7 @@ test('buy, fly, and sell: money and market add up', async () => {
   await pool.query('UPDATE ships SET charge = $2, charge_at = $3 WHERE id = $1', [ship, distance - 0.2, at(0.95).now]);
   await refuses('no_charge', depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 10 }] }));
   assert.equal((await stateFor(pool, at(1), player)).me.cash, 3000);
-  await pool.query('UPDATE ships SET charge_at = $2 WHERE id = $1', [ship, at(0.8).now]);
+  await pool.query('UPDATE ships SET charge_at = $2 WHERE id = $1', [ship, at(0.6).now]);
   await depart(pool, at(1), player, { ship, to: there, buy: [{ good, qty: 10 }], maxCost: cost + 1 });
   const { battery } = (await stateFor(pool, at(1), player)).ships[0];
   assert.ok(Math.abs(battery.charge - 0.2) < 1e-6, `${battery.charge}`);
@@ -154,14 +154,16 @@ test('a pirate ship robs whoever is on its lane, either way, once a trip, until 
     if (craft) await upgrade(pool, at(hour), player, ship, craft);
     if (back) await pool.query('UPDATE ships SET planet = $2 WHERE id = $1', [ship, far.id]);
     await depart(pool, at(hour, () => dice), player, { ship, to: back ? home.id : far.id, ...(qty ? { buy: [{ good, qty }] } : {}) });
-    return async (later: number) => (await stateFor(pool, at(later), player)).ships[0];
+    // What is really aboard, which its owner only learns on landing; and what the owner is told.
+    const real = async (_later: number) => { const { items, notes } = (await pool.query('SELECT items, notes FROM ships WHERE id = $1', [ship])).rows[0]; return { cargo: items && { items: items as Item[] }, notes }; };
+    return Object.assign(real, { told: async (later: number) => { const { cargo, notes } = (await stateFor(pool, at(later), player)).ships[0]; return [cargo?.items[0].qty, notes.map(({ kind }) => kind)]; } });
   };
-  // Nobody but a pirate may leave with nothing.
-  await refuses('bad_cargo', fly('空船', 40, 'smuggler', 0));
   const plain = await fly('遇劫', 40, null, 20);
   const hunter = await fly('黑帆', 40.1, 'pirate', 0);
   assert.deepEqual([(await plain(40.1)).cargo!.items[0].qty, (await plain(40.1)).notes], [14, [{ kind: 'plundered', goods: [{ good, qty: 6 }], who: '黑帆' }]]);
-  assert.deepEqual([(await hunter(40.1)).cargo!.items.map(({ qty, cost }) => [qty, cost]), (await hunter(40.1)).notes], [[[6, 0]], [{ kind: 'raided', goods: [{ good, qty: 6 }], who: '遇劫' }]]);
+  assert.deepEqual([(await hunter(40.1)).cargo!.items.map(({ qty, cost }: Item) => [qty, cost]), (await hunter(40.1)).notes], [[[6, 0]], [{ kind: 'raided', goods: [{ good, qty: 6 }], who: '遇劫' }]]);
+  // Neither owner is told before landing.
+  assert.deepEqual([await plain.told(40.1), await hunter.told(40.1)], [[20, []], [undefined, []]]);
   // Another pirate ship, the other way: the first victim isn't robbed again, nor is a pirate.
   const second = await fly('红帆', 40.2, 'pirate', 0, 0, true);
   assert.deepEqual([(await second(40.2)).cargo, (await plain(40.2)).cargo!.items[0].qty], [null, 14]);
@@ -175,12 +177,26 @@ test('a pirate ship robs whoever is on its lane, either way, once a trip, until 
   assert.deepEqual([(await hunter(40.5)).cargo!.items[0].qty, (await full(40.5)).cargo!.items[0].qty], [CRAFTS.pirate.holds[1], 24]);
   // Nothing appears or vanishes on the way.
   assert.equal((await plain(40.5)).cargo!.items[0].qty, 14);
+  assert.deepEqual([await plain.told(40.5), await full.told(40.5), await hunter.told(40.5)], [[20, []], [35, []], [undefined, []]]);
+  assert.deepEqual([await plain.told(49), await hunter.told(49)], [[14, ['plundered']], [CRAFTS.pirate.holds[1], ['raided', 'raided', 'raided']]]);
   // With room for 14: the freighter that left last gives 11, the plain ship the 3 left over, the smuggler that left first nothing.
   const sly = await fly('面罩', 50, 'smuggler', 26);
   const novice = await fly('开局', 50.1, null, 20);
   const heavy = await fly('大船', 50.2, 'freighter', 35);
   await fly('半满', 50.3, 'pirate', 14);
   assert.deepEqual(await Promise.all([sly, novice, heavy].map(async (ship) => (await ship(50.3)).cargo!.items[0].qty)), [26, 17, 24]);
+});
+
+test('a pirate ship buys only half a hold, loot aboard included, but flies with more', async () => {
+  const { good, to } = route((each) => GOODS[each].size === 1);
+  const player = await newPlayer('半舱', 20_000);
+  const ship = (await stateFor(pool, at(55), player)).ships[0].id;
+  await upgrade(pool, at(55), player, ship, 'pirate');
+  await refuses('loot_room', depart(pool, at(55), player, { ship, to, buy: [{ good, qty: 15 }] }));
+  await pool.query('UPDATE ships SET items = $2 WHERE id = $1', [ship, JSON.stringify([{ good, qty: 20, cost: 0 }])]);
+  await refuses('loot_room', depart(pool, at(55), player, { ship, to, buy: [{ good, qty: 1 }] }));
+  await depart(pool, at(55), player, { ship, to });
+  assert.equal((await stateFor(pool, at(55), player)).ships[0].cargo!.items[0].qty, 20);
 });
 
 test('customs takes part of a caught smuggler\'s cargo, once, and nobody else\'s', async () => {
@@ -336,7 +352,7 @@ test('each kind of ship has its own speed, and the battery goes by the distance'
     const { flight, battery, hold } = (await stateFor(pool, at(5), player)).ships[0];
     assert.equal(hold, 3);
     assert.ok(Math.abs((flight!.arriveAt - flight!.departAt) / HOUR - way * CRAFTS[craft].time) < 0.001);
-    assert.ok(Math.abs(battery.charge - (16 - way)) < 0.001, `${battery.charge}`);
+    assert.ok(Math.abs(battery.charge - (BATTERY.hours - way)) < 0.001, `${battery.charge}`);
   }
   // Another kind only by way of the first ship, which pays half of the old one.
   const player = await newPlayer('反悔', 30_000);
@@ -346,11 +362,11 @@ test('each kind of ship has its own speed, and the battery goes by the distance'
   await refuses('other_craft', upgrade(pool, at(5), player, ship, 'pirate'));
   await resetShip(pool, at(5), player, ship);
   const plain = await stateFor(pool, at(5), player);
-  assert.deepEqual([plain.me.cash - before, plain.ships[0].craft, plain.ships[0].hold], [5750, null, 0]);
+  assert.deepEqual([plain.me.cash - before, plain.ships[0].craft, plain.ships[0].hold], [11750, null, 0]);
   await refuses('no_craft', resetShip(pool, at(5), player, ship));
   await upgrade(pool, at(5), player, ship, 'pirate');
   const after = await stateFor(pool, at(5), player);
-  assert.deepEqual([after.me.cash - before, after.ships[0].craft, after.ships[0].hold], [5250, 'pirate', 1]);
+  assert.deepEqual([after.me.cash - before, after.ships[0].craft, after.ships[0].hold], [10750, 'pirate', 1]);
 });
 
 test('a mixed hold: sizes count, goods sell one by one, and what a planet does not buy stays aboard', async () => {
@@ -394,13 +410,17 @@ test('a mixed hold: sizes count, goods sell one by one, and what a planet does n
   assert.ok(state.ships[0].cargo === null && state.me.cash > 0);
 });
 
-test('a ship with nothing aboard stays in port', async () => {
+test('any ship may fly empty, and pays for it out of its profit', async () => {
   const { start: from, planets } = season.galaxy;
+  const to = planets.find(({ id }) => id !== from)!;
   const player = await newPlayer('空船', 1000);
   const ship = (await stateFor(pool, at(6), player)).ships[0].id;
-  await refuses('bad_cargo', depart(pool, at(6), player, { ship, to: planets.find(({ id }) => id !== from)!.id }));
+  await depart(pool, at(6), player, { ship, to: to.id });
   const state = await stateFor(pool, at(6), player);
-  assert.deepEqual([state.me.cash, state.me.trips, state.ships[0].flight], [1000, 0, null]);
+  const cost = flightCost(travelHours(planetOf(season.galaxy, from), to));
+  assert.deepEqual([state.me.cash, state.me.profit, state.ships[0].flight?.to, state.ships[0].cargo], [1000 - cost, -cost, to.id, null]);
+  const landed = (await stateFor(pool, at(12), player)).ships[0];
+  assert.deepEqual([landed.flight, landed.planet, landed.cargo], [null, to.id, null]);
 });
 
 test('money only changes hands: what a player pays or gets, the planet gets or pays', async () => {
@@ -486,12 +506,13 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   }
   const { rows } = await pool.query<{ actor: string; count: number }>('SELECT actor, count(*)::integer AS count FROM trades GROUP BY actor');
   const trades = Object.fromEntries(rows.map((row) => [row.actor, row.count]));
-  // Each kind of bot keeps its own hours and its own size of ship.
+  // Every kind of bot is about, with its own size of ship.
   assert.ok(trades.bot > 60, JSON.stringify(trades));
   const { rows: crew } = await pool.query<{ plan: keyof typeof PLANS; trips: number; hold: number; craft: string | null }>("SELECT bot->>'plan' AS plan, max(trips) AS trips, max(hold) AS hold, max(craft) AS craft FROM entries JOIN players ON players.id = entries.player_id JOIN ships ON ships.player_id = players.id WHERE kind = 'bot' GROUP BY 1");
   assert.deepEqual(crew.map(({ plan }) => plan).sort(), Object.keys(PLANS).sort());
   const tripsOf = (plan: keyof typeof PLANS) => crew.find((each) => each.plan === plan)!.trips;
-  assert.ok(tripsOf('worker') > 2 * tripsOf('novice') && tripsOf('worker') <= 45 && tripsOf('novice') <= 7, JSON.stringify(crew));
+  // The battery keeps them from flying around the clock, but nobody idles.
+  assert.ok(crew.every(({ trips }) => trips >= 3 && trips <= 40) && tripsOf('worker') > 5, JSON.stringify(crew));
   assert.ok(crew.every(({ plan, hold }) => hold <= PLANS[plan].hold), JSON.stringify(crew));
   // The busiest never upgrade anything; the others do.
   assert.equal(crew.find(({ plan }) => plan === 'worker')!.craft, null);
@@ -512,7 +533,7 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.ok(aloft.some((flight) => botNames.has(flight.name)));
   assert.ok(aloft.every((flight) => !('good' in flight)), 'cargo stays private');
   assert.ok(Object.values(state.funds).every((funds) => funds > -1 && funds < 6), JSON.stringify(state.funds));
-  assert.ok(Object.values(state.flows).every((goods) => Object.values(goods).every((flow) => flow.make > 0.03 && flow.make < 20)));
+  assert.ok(Object.entries(state.flows).every(([planet, goods]) => Object.entries(goods).every(([good, { make }]) => (isHome(season.galaxy, planet, good as GoodId) ? make > 0.03 && make < 20 : make === 0))));
   for (const planet of Object.values(state.prices)) for (const price of Object.values(planet)) assert.ok(price > 1 && price < 5000);
   const past = await historyFor(pool, { season, now: new Date(start.getTime() + 43.8 * HOUR), random }, to);
   assert.ok(past.times.length > 60 && past.times.every((time, i) => !i || time > past.times[i - 1]), `${past.times.length} readings`);

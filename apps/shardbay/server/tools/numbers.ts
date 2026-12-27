@@ -2,10 +2,10 @@
 //   npm run numbers      (test/numbers.test.ts fails when they are out of date)
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  EVENTS, REGIONS, costOf, DEPTH, CRAFTS, CRAFT_IDS, CUSTOMS, GOOD_IDS, GOODS, LEAST_HOLD, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK,
+  EVENTS, HOMES, REGIONS, costOf, DEPTH, buySlots, CRAFTS, CRAFT_IDS, CUSTOMS, GOOD_IDS, GOODS, LEAST_HOLD, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK,
   BATTERY, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, ROBBED, robberyChance, searchChance, TRADE_IN, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, LOAN, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, usualMake, usualNeed, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Craft, MARKET,
 } from '../src/rules.ts';
-import { BOT_FLOOR, CREW, PLANS, TRADERS } from '../src/world.ts';
+import { BOT_FLOOR, BOT_PACE, CREW, PLANS, TRADERS } from '../src/world.ts';
 
 /** From the safest to the roughest. */
 const LANE_ENDS = Object.keys(LAWLESS).sort((a, b) => LAWLESS[a] - LAWLESS[b]);
@@ -49,7 +49,7 @@ const sections: Section[] = [
   },
   {
     title: '每个星球交易什么', head: ['项目', '数值'],
-    rows: [['可交易的货', `${MARKET.goods} 种，都能买也能卖`], ['标「产出」', `${MARKET.known} 种，当地最便宜的`], ['标「需求」', `${MARKET.known} 种，当地最贵的`], ['每种货至少', `${MARKET.leastPlanets} 个星球交易，外加空间站`], ['空间站', `${GOOD_IDS.length} 种全都交易，平时价等于全星系的中间价`], ['空间站手续费', `每笔卖出另收成交额的 ${percent(STATION.fee)}`]],
+    rows: [['可交易的货', `${MARKET.goods} 种，都能买也能卖`], ['标「产出」', `${HOMES.each} 种，它自己产的；别的一概不产`], ['标「需求」', `${MARKET.known} 种，当地最贵的`], ['每种货至少', `${MARKET.leastPlanets} 个星球交易，外加空间站`], ['空间站', `${GOOD_IDS.length} 种全都交易，平时价等于全星系的中间价`], ['空间站手续费', `每笔卖出另收成交额的 ${percent(STATION.fee)}`]],
   },
   {
     title: '哪种星球产什么、缺什么', head: ['星球', '盛产', '缺'],
@@ -64,9 +64,10 @@ const sections: Section[] = [
     title: '价格', head: ['参数', '数值', '作用'], rows: [
       ['公式', '价格 = 基准价 × 标准库存 D ÷ 当前库存', '库存少一半，价格翻倍'],
       ['标准库存 D', `max(${DEPTH.least}, ${DEPTH.perTrader} × 活跃人数) × 星球大小 × 货物数量`, '人越多，市场越厚，越难推动价格'],
-['产区', `每种货 1 个产区，有时 2 个`, '挑适合产它的星球'],
-      ['平时价', `离产区越远越贵，按航程均匀上涨，${REGIONS.full} 小时外约是产区的 ${round(Math.exp(REGIONS.spread))} 倍`, '远途的利润来自这里；整个赛季不变'],
-      ['库存恢复', `半衰期约 ${STOCK_HALF_LIFE_H} 小时`, '买卖造成的涨跌，约 3 小时消退一半'],
+['产地', `每颗星球产 ${HOMES.each} 种，每种货 1 到 2 个产地`, '挑适合产它的星球，尽量不和原料同在一处'],
+      ['非产地', `产量为 0，用量是平常的 ${percent(HOMES.use)}，价格最高到基准价的 ${HOMES.dearest} 倍`, '全靠船送；用得再快，船队就送不过来'],
+      ['开局价', `离产地越远越贵，按航程均匀上涨，${REGIONS.full} 小时外约是产地的 ${round(Math.exp(REGIONS.spread))} 倍`, '远途的利润来自这里；之后看有没有人送'],
+      ['产地库存恢复', `半衰期约 ${STOCK_HALF_LIFE_H} 小时`, '买卖造成的涨跌，约 3 小时消退一半'],
       ['产量起伏', `标准差 ${YIELD_SIGMA}，最多偏离 ${MOST_LUCK} 倍标准差，半衰期 ${YIELD_HALF_LIFE_H} 小时，每 ${STEP_MS / 3_600_000} 小时变一次，每颗星球各变各的、时间点错开`, '价格平时也有点活气；大涨大跌来自大事'],
       ['一次最多买', `当时库存的 ${percent(MOST_OF_STOCK)}`, '不会被一个人买光'],
       ['交易税', `每笔卖出收成交额的 ${percent(TRADE_TAX)}，另加货物税`, '跑一趟收一次，差价小的短途最不划算'],
@@ -82,7 +83,7 @@ const sections: Section[] = [
   {
     title: '三种船', head: ['', ...CRAFT_IDS.map((craft) => CRAFT_NAMES[craft])], rows: [
       ['飞行时间', ...CRAFT_IDS.map((craft) => percent(CRAFTS[craft].time))],
-      ...UPGRADE_COST.map((cost, i) => [`${i + 1} 级货舱，${money(cost)}`, ...CRAFT_IDS.map((craft) => `${CRAFTS[craft].holds[i + 1]} 格`)]),
+      ...UPGRADE_COST.map((cost, i) => [`${i + 1} 级货舱，${money(cost)}`, ...CRAFT_IDS.map((craft) => `${CRAFTS[craft].holds[i + 1]} 格${craft === 'pirate' ? `，最多买 ${buySlots({ craft, hold: i + 1 })} 格` : ''}`)]),
       ['税和手续费', '照交', '全免', '照交'],
       ['碰到一艘海盗船时被抢的概率', ...CRAFT_IDS.map((craft) => (CRAFTS[craft].robbed ? `平均约 ${percent(CRAFTS[craft].robbed)}` : '不会'))],
     ],
@@ -137,7 +138,8 @@ const sections: Section[] = [
   },
   {
     title: '玩家 bot', head: ['项目', '数值'], rows: [
-      ...Object.entries(PLANS).map(([id, { label, every }]) => [label, `每 ${every.join(' 到 ')} 小时来一次，每 ${CREW.length} 个里 ${CREW.filter((each) => each === id).length} 个`]),
+      ...Object.entries(PLANS).map(([id, { label }]) => [label, `每 ${CREW.length} 个里 ${CREW.filter((each) => each === id).length} 个`]),
+      ['节奏', `有电就跑，最多每天飞 ${BATTERY.hours} 小时；到港马上卖货，停 ${Math.round(BOT_PACE.stop * 60)} 分钟再出发`],
       ['数量', `${TRADERS} − 24 小时内的真人数，最少 0`],
       ['规则', '和真人一样：花自己的本金，看同样的价格，付同样的税，会亏钱'],
       ['破产', `没货又没钱时补到 ${BOT_FLOOR}`],

@@ -75,6 +75,7 @@ const MESSAGES: Record<string, [zh: string, en: string]> = {
   price_moved: ['刚才价格变了，看一眼新价格再起飞', 'The price just changed. Have a look, then launch'],
   no_money: ['钱不够了', 'Not enough money'],
   hold_full: ['货舱装不下这么多', "That doesn't fit in the hold"],
+  loot_room: ['海盗船买的货最多装半个货舱', 'A pirate ship can fill only half its hold by buying'],
   not_wanted: ['那里不收这批货', 'Nobody there buys this cargo'],
   short_stock: ['这里没那么多货了，少买点', "There isn't that much in stock. Buy less"],
   season_over: ['这个赛季结束了，新赛季开始了', 'The season is over and a new one has begun'],
