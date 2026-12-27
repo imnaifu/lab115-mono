@@ -8,8 +8,8 @@ import {
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  CRAFT_IDS, costOf, createGalaxy, createEvents, chargeWait, flightHours, flightCost, inputsFor, isHome, LEVELS, levelAfter, useAt, marketDepth, maxQty, eventAt, openingLuck, planetOf, priceOf, LOAN, rushBoxes, scarcest, RUSH, BATTERY, GOODS, saleWithRush, SHIP_NAMES,
-  HOMES, jumpIn, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, feeFor, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
+  CRAFT_IDS, costOf, createGalaxy, createEvents, chargeWait, flightHours, flightCost, inputsFor, isHome, LEVELS, levelAfter, levelOf, useAt, marketDepth, maxQty, eventAt, openingLuck, planetOf, priceOf, LOAN, rushBoxes, scarcest, RUSH, BATTERY, GOODS, saleWithRush, SHIP_NAMES,
+  HOMES, jumpIn, slotsOf, STEP_MS, CHART_MS, stepLuck, turnOffset, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, feeFor, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -158,7 +158,7 @@ export async function runPlanets(client: PoolClient, { season, now, random }: Tu
     const here = rows.filter((each) => each.planet === planet);
     bringTo(at, here);
     // Events start on a planet's own minute, never between two.
-    for (const each of here) each.level = Math.max(1 / HOMES.dearest, each.level * Math.exp(jumpIn(season.news, planet, each.good, at - 1, at)));
+    for (const each of here) each.level = Math.max(HOMES.least, each.level * Math.exp(jumpIn(season.news, planet, each.good, at - 1, at)));
     for (const each of here) {
       // `luck` is what the output does now, an event included; `luck_next` is the wandering alone.
       each.luck_next = stepLuck(each.luck_next, random);
@@ -261,7 +261,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
         const { make, work } = flows[planet.id][good];
         const arrival = now + hours * HOUR_MS;
         const shiftAt = (side: 'make' | 'need', at: number) => Math.exp(eventAt(known, planet.id, good, side, at) - eventAt(known, planet.id, good, side, now));
-        let level = stockOf(good, there, 1) / standardStock(good, 1);
+        let level = levelOf(good, there);
         for (let at = now; at < arrival; at += HOUR_MS / 2) level = levelAfter(level, season.galaxy.coef[planet.id][good], make * shiftAt('make', at), at, Math.min(at + HOUR_MS / 2, arrival), work * shiftAt('need', at));
         return priceOf(good, level) * (1 - 0.01 * Math.min(10, inbound[planet.id]));
       };

@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   EVENTS, THEMES, HOMES, REGIONS, costOf, DEPTH, buySlots, CRAFTS, CRAFT_IDS, CUSTOMS, GOOD_IDS, GOODS, LEAST_HOLD, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK,
-  BATTERY, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, ROBBED, robberyChance, searchChance, TRADE_IN, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, LOAN, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, usualMake, usualNeed, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Craft, MARKET,
+  BATTERY, DEAREST, PRICE_POWER, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, ROBBED, robberyChance, searchChance, TRADE_IN, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, LOAN, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, usualMake, usualNeed, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Craft, MARKET,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOT_PACE, CREW, PLANS, TRADERS } from '../src/world.ts';
 
@@ -62,11 +62,11 @@ const sections: Section[] = [
   },
   {
     title: '价格', head: ['参数', '数值', '作用'], rows: [
-      ['公式', '价格 = 基准价 × 标准库存 D ÷ 当前库存', '库存少一半，价格翻倍'],
+      ['公式', `价格 = 基准价 × (标准库存 D ÷ 当前库存)^${round(PRICE_POWER)}`, `库存少一半，价格变成 ${round(2 ** PRICE_POWER)} 倍`],
       ['标准库存 D', `max(${DEPTH.least}, ${DEPTH.perTrader} × 活跃人数) × 星球大小 × 货物数量`, '人越多，市场越厚，越难推动价格'],
 ['产地', `每颗星球产 ${HOMES.each} 种，每种货 1 到 2 个产地`, '挑适合产它的星球，尽量不和原料同在一处'],
-      ['非产地', `产量为 0，没人送货时库存约 ${HOMES.lastsH} 小时少一半，价格最高到基准价的 ${HOMES.dearest} 倍`, '全靠船送；平时越贵的地方用得越慢'],
-      ['开局价', `离产地越远越贵，按航程均匀上涨，${REGIONS.full} 小时外约是产地的 ${round(Math.exp(REGIONS.spread))} 倍`, '远途的利润来自这里；之后看有没有人送'],
+      ['非产地', `产量为 0，没人送货时库存约 ${HOMES.lastsH} 小时少一半，价格最高到基准价的 ${round(DEAREST)} 倍`, '全靠船送；平时越贵的地方用得越慢'],
+      ['开局价', `离产地越远越贵，按航程均匀上涨，${REGIONS.full} 小时外约是产地的 ${round(Math.exp(REGIONS.spread * PRICE_POWER))} 倍`, '远途的利润来自这里；之后看有没有人送'],
       ['产地库存恢复', `半衰期约 ${STOCK_HALF_LIFE_H} 小时`, '买卖造成的涨跌，约 3 小时消退一半'],
       ['产量起伏', `标准差 ${YIELD_SIGMA}，最多偏离 ${MOST_LUCK} 倍标准差，半衰期 ${YIELD_HALF_LIFE_H} 小时，每 ${STEP_MS / 3_600_000} 小时变一次，每颗星球各变各的、时间点错开`, '价格平时也有点活气；大涨大跌来自大事'],
       ['一次最多买', `当时库存的 ${percent(MOST_OF_STOCK)}`, '不会被一个人买光'],

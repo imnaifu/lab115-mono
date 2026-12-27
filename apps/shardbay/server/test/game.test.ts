@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import { announced, currentSeason, marketsOf,
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { BATTERY, HOMES, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
+import { BATTERY, DEAREST, PRICE_POWER, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
 import { ALL_IN_H, ensureSeason, runPlanets, seasonEnd, tick, craftAt, CREW, PLANS, TRADERS } from '../src/world.ts';
 
@@ -309,7 +309,7 @@ test('an event moves its planet from its hour on, and nobody hears of it before 
         const [good] = item.goods;
         if (!before || item.startAt <= turn.now.getTime() - HOUR) continue;
         const [was, is] = [before[item.planet][good], prices[item.planet][good]];
-        const due = Math.min(HOMES.dearest * GOODS[good].base, was * Math.exp(-item.shift));
+        const due = Math.min(DEAREST * GOODS[good].base, was * Math.exp(-item.shift * PRICE_POWER));
         assert.ok(Math.abs(Math.log(is / due)) < 0.35, `${item.kind} ${good} ${was} ${is}`);
         seen.stock++;
         continue;
@@ -374,11 +374,11 @@ test('each kind of ship has its own speed, and the battery goes by the distance'
   await refuses('other_craft', upgrade(pool, at(5), player, ship, 'pirate'));
   await resetShip(pool, at(5), player, ship);
   const plain = await stateFor(pool, at(5), player);
-  assert.deepEqual([plain.me.cash - before, plain.ships[0].craft, plain.ships[0].hold], [11750, null, 0]);
+  assert.deepEqual([plain.me.cash - before, plain.ships[0].craft, plain.ships[0].hold], [8250, null, 0]);
   await refuses('no_craft', resetShip(pool, at(5), player, ship));
   await upgrade(pool, at(5), player, ship, 'pirate');
   const after = await stateFor(pool, at(5), player);
-  assert.deepEqual([after.me.cash - before, after.ships[0].craft, after.ships[0].hold], [10750, 'pirate', 1]);
+  assert.deepEqual([after.me.cash - before, after.ships[0].craft, after.ships[0].hold], [7250, 'pirate', 1]);
 });
 
 test('a mixed hold: sizes count, goods sell one by one, and what a planet does not buy stays aboard', async () => {

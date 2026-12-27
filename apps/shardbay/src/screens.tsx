@@ -3,7 +3,7 @@
 import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Board, Haul, Note, ShipView, State } from '../server/src/api-types.ts';
 import {
-  BATTERY, HOMES, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, CUSTOMS, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, repaymentOf, ROBBED, robberyChance, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, taxOf, usualMake, usualNeed,
+  BATTERY, HOMES, levelOf, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, CUSTOMS, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, repaymentOf, ROBBED, robberyChance, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, taxOf, usualMake, usualNeed,
   type GoodId, type Item, type Craft, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, feeFor, isStation, sizeName, wealthName, isHome, MARKET, knownFor, useAt, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
@@ -401,7 +401,7 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
   const change = makes - uses;
   const recipe = (isStation(planet) ? [] : RECIPES[good] ?? []).filter((input) => goods.includes(input));
   // The one it is shortest of, against what the planet usually has, holds the output back.
-  const plenty = (input: GoodId) => (GOODS[input].base / state.prices[planet][input]) * coef[planet][input];
+  const plenty = (input: GoodId) => levelOf(input, state.prices[planet][input]) * coef[planet][input];
   const scarcest = recipe.reduce((least, input) => (plenty(input) < plenty(least) ? input : least), recipe[0]);
   const madeInto = isStation(planet) ? [] : usedFor(good, goods);
   const madeHere = madeInto.filter((each) => isHome(state.season, planet, each));

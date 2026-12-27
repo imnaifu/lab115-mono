@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  HOMES, STOCK_HALF_LIFE_H, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, jumpIn, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  HOMES, DEAREST, levelOf, stockOf, STOCK_HALF_LIFE_H, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, jumpIn, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
   BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest,
 } from '../src/rules.ts';
 
@@ -25,10 +25,11 @@ test('every galaxy fits the rules', () => {
 });
 
 test('splitting an order gains nothing', () => {
-  const [depth, base] = [1000, GOODS.water.base];
-  const [stock, after] = [(base * depth) / 72, (base * depth) / 72 - 50]; // 72 apiece: a thin stock
-  assert.ok(Math.abs(costOf('water', 72, 100, depth) - costOf('water', 72, 50, depth) - costOf('water', (base * depth) / after, 50, depth)) <= 1);
-  const parts = [saleOf('water', 72, 50, depth, 1), saleOf('water', (base * depth) / (stock + 50), 50, depth, 1)];
+  const depth = 1000;
+  const stock = stockOf('water', 72, depth); // 72 apiece: a thin stock
+  const priceAt = (boxes: number) => priceOf('water', boxes / standardStock('water', depth));
+  assert.ok(Math.abs(costOf('water', 72, 100, depth) - costOf('water', 72, 50, depth) - costOf('water', priceAt(stock - 50), 50, depth)) <= 1);
+  const parts = [saleOf('water', 72, 50, depth, 1), saleOf('water', priceAt(stock + 50), 50, depth, 1)];
   assert.ok(Math.abs(saleOf('water', 72, 100, depth, 1).revenue - parts[0].revenue - parts[1].revenue) <= 3);
   assert.equal(costOf('water', 72, Math.ceil(stock), depth), Infinity);
 });
@@ -36,7 +37,7 @@ test('splitting an order gains nothing', () => {
 test('buying and selling on the spot loses money', () => {
   for (const good of Object.keys(GOODS) as (keyof typeof GOODS)[]) {
     const price = GOODS[good].base;
-    assert.ok(saleOf(good, GOODS[good].base / (1 - 10 / standardStock(good, 1000)), 10, 1000, 1).revenue < costOf(good, price, 10, 1000), good);
+    assert.ok(saleOf(good, priceOf(good, 1 - 10 / standardStock(good, 1000)), 10, 1000, 1).revenue < costOf(good, price, 10, 1000), good);
   }
 });
 
@@ -49,9 +50,9 @@ test('a rush can make a good dear but never empty the shelf', () => {
     const qty = maxQty('rime', price, 1e9, 120, 1000);
     assert.ok(qty <= stock / 2 && Number.isFinite(costOf('rime', price, qty, 1000)));
     stock -= qty;
-    price = (GOODS.rime.base * full) / stock;
+    price = priceOf('rime', stock / full);
   }
-  assert.ok(stock >= 1 && price > GOODS.rime.base * 100);
+  assert.ok(stock >= 1 && price > GOODS.rime.base * 10);
 });
 
 test('maxQty is affordable and one more is not', () => {
@@ -84,7 +85,9 @@ test('every sale pays the trade tax on top of the good\'s own', () => {
 test('a stock goes back to where output and need meet, half the way in 3 hours', () => {
   const hour = 3_600_000;
   assert.ok(Math.abs(levelAfter(2, 1, 1, 0, 3 * hour) - 1.5) < 1e-9);
-  assert.ok(Math.abs(priceOf('rime', levelAfter(0.2, 1.3, 1, 0, 99 * hour)) - 32.5) < 0.01);
+  assert.ok(Math.abs(levelAfter(0.2, 1.3, 1, 0, 99 * hour) - 1 / 1.3) < 1e-3);
+  // Half the stock, half as much again.
+  assert.ok(Math.abs(priceOf('rime', 0.5) / GOODS.rime.base - 1.5) < 1e-9 && Math.abs(levelOf('rime', priceOf('rime', 0.3)) - 0.3) < 1e-9);
   // In one go or in two.
   const half = levelAfter(2, 1.2, 1, 0, 3 * hour);
   assert.ok(Math.abs(levelAfter(2, 1.2, 1, 0, 8 * hour) - levelAfter(half, 1.2, 1, 3 * hour, 8 * hour)) < 1e-9);
@@ -213,11 +216,11 @@ test('three kinds of ship: the first upgrade picks one, the rest make it bigger,
   assert.equal(slotsIn({ craft: null, hold: 0 }), LEAST_HOLD);
   for (const craft of CRAFT_IDS) {
     assert.deepEqual(upgradeTo({ craft: null, hold: 0 }, craft), { hold: 1, price: 1000 });
-    assert.deepEqual(upgradeTo({ craft, hold: 1 }, craft), { hold: 2, price: 4500 });
+    assert.deepEqual(upgradeTo({ craft, hold: 1 }, craft), { hold: 2, price: 3500 });
     assert.equal(upgradeTo({ craft, hold: LEVELS }, craft), null);
   }
   assert.equal(upgradeTo({ craft: 'freighter', hold: 1 }, 'pirate'), null);
-  assert.deepEqual([1, 2, 3].map(refundOf), [500, 2750, 11750]);
+  assert.deepEqual([1, 2, 3].map(refundOf), [500, 2250, 8250]);
   assert.deepEqual([1, 2, 3].map((hold) => buySlots({ craft: 'pirate', hold })), [14, 19, 25]);
   for (const craft of [null, 'freighter', 'smuggler'] as const) assert.equal(buySlots({ craft, hold: 1 }), slotsIn({ craft, hold: 1 }));
   assert.ok(CRAFTS.pirate.time < CRAFTS.smuggler.time && CRAFTS.smuggler.time < CRAFTS.freighter.time);
@@ -247,7 +250,7 @@ test('a poor planet pays less, never nothing, and splitting a sale changes nothi
   for (const funds of [2, 0.6, 0.3, 0.02, -0.5]) {
     const whole = saleOf('relic', 800, 60, depth, funds);
     const first = saleOf('relic', 800, 30, depth, funds);
-    const second = saleOf('relic', (800 * stock) / (stock + 30), 30, depth, first.funds);
+    const second = saleOf('relic', priceOf('relic', (stock + 30) / stock), 30, depth, first.funds);
     assert.ok(Math.abs(whole.revenue - first.revenue - second.revenue) <= 3, `${funds}`);
     assert.ok(Math.abs(whole.funds - second.funds) < 1e-3);
     assert.ok(Math.abs((funds - whole.funds) * purseOf(depth) - whole.revenue) < 1e-6, 'what the seller gets, the planet pays');
@@ -276,11 +279,11 @@ test('every planet makes three goods and nobody else makes them, and a full load
       assert.ok(homes[good].includes(usual[0]), 'cheapest where it is made');
     }
   }
-  // Unattended, the stock where it isn't made only shrinks, slowly, and the price stops at five times the base.
+  // Unattended, the stock where it isn't made only shrinks, slowly, and the price stops at DEAREST.
   const hour = 3_600_000;
   const after = (hours: number) => levelAfter(0.5, 2, 0, 0, hours * hour, STOCK_HALF_LIFE_H / HOMES.lastsH);
-  assert.ok(after(6) > 0.4 && after(24) < after(6) && after(999) === 1 / HOMES.dearest, `${after(6)} ${after(24)}`);
-  assert.equal(priceOf('water', after(999)), GOODS.water.base * HOMES.dearest);
+  assert.ok(after(6) > 0.4 && after(24) < after(6) && after(999) === HOMES.least, `${after(6)} ${after(24)}`);
+  assert.equal(priceOf('water', after(999)), GOODS.water.base * DEAREST);
   // Little of what is dear: a full load of anything moves an ordinary market by 5 to 20%.
   for (const good of Object.keys(GOODS) as (keyof typeof GOODS)[]) {
     const share = 120 / GOODS[good].size / standardStock(good, 1000);

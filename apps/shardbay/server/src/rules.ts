@@ -54,7 +54,7 @@ export const PIRATE_BUYS = 0.5;
 export const buySlots = (hull: Hull) => Math.floor(slotsIn(hull) * (hull.craft === 'pirate' ? PIRATE_BUYS : 1));
 export const LEAST_HOLD = CRAFTS.freighter.holds[0];
 /** What each level costs, whatever the kind of ship: the same on every planet, all week. */
-export const UPGRADE_COST = [1000, 4500, 18000];
+export const UPGRADE_COST = [1000, 3500, 12000];
 export const LEVELS = UPGRADE_COST.length;
 /** Going back to the ship everyone starts with gives back this much of what the old one cost. */
 export const TRADE_IN = 0.5;
@@ -133,8 +133,10 @@ const gauss = (random: Random) => Math.sqrt(-2 * Math.log(1 - random())) * Math.
 
 // `depth` is always one planet's: the galaxy's times the planet's size (depthAt). A planet's standard
 // stock of a good is that times the good's volume. A `level` is a stock measured in standard stocks.
-// Price = base / level: half the stock, twice the price. `coef` is a planet's usual price factor,
-// which is need over make.
+// Price = base / level ** PRICE_POWER: half the stock, half as much again. `coef` is how short of a good a
+// planet usually is, need over make: its usual level is 1 / coef.
+/** How hard a price follows the stock. At 1 half the stock would double it, and prices would swing, and pay, too much. */
+export const PRICE_POWER = Math.log2(1.5);
 /** How much of a price gap comes from the output. At 1.45 a home of a good makes about eight times what the places short of it do. */
 export const MAKE_POWER = 1.45;
 export const usualMake = (coef: number) => coef ** -MAKE_POWER;
@@ -143,8 +145,9 @@ export const depthAt = (depth: number, galaxy: { planets: Planet[] }, planet: Pl
 export const standardStock = (good: GoodId, depth: number) => depth * GOODS[good].volume;
 /** Boxes a minute that a make or need of 1 stands for. */
 export const perMinute = (good: GoodId, depth: number) => (standardStock(good, depth) * Math.LN2) / (STOCK_HALF_LIFE_H * 60);
-export const priceOf = (good: GoodId, level: number) => GOODS[good].base / level;
-export const stockOf = (good: GoodId, price: number, depth: number) => (GOODS[good].base * standardStock(good, depth)) / price;
+export const priceOf = (good: GoodId, level: number) => GOODS[good].base * level ** -PRICE_POWER;
+export const levelOf = (good: GoodId, price: number) => (GOODS[good].base / price) ** (1 / PRICE_POWER);
+export const stockOf = (good: GoodId, price: number, depth: number) => levelOf(good, price) * standardStock(good, depth);
 /** How much more or less of a good is made, given the stock of what it's made from. */
 export const inputEffect = (inputLevel: number, inputCoef: number) =>
   Math.min(INPUT_EFFECT.most, Math.max(INPUT_EFFECT.least, inputLevel * inputCoef)) ** INPUT_EFFECT.power;
@@ -166,9 +169,11 @@ export const workOf = (input: GoodId, goods: GoodId[], make: (good: GoodId) => n
 
 /**
  * Every planet makes `each` goods, and nobody else makes any. What a planet doesn't make lasts it a good
- * while: a stock halves in about `lastsH` hours, which is about what the ships can bring. No shelf runs dry altogether: a price stops at `dearest` times the base price.
+ * while: a stock halves in about `lastsH` hours, which is about what the ships can bring. No shelf runs dry altogether: `least` of the standard stock always stays.
  */
-export const HOMES = { each: 3, lastsH: 30, dearest: 5 };
+export const HOMES = { each: 3, lastsH: 30, least: 0.2 };
+/** Where prices stop, against the base price. */
+export const DEAREST = HOMES.least ** -PRICE_POWER;
 export type Homes = Record<GoodId, PlanetId[]>;
 export const isHome = ({ homes }: { homes: Homes }, planet: PlanetId, good: GoodId) => homes[good].includes(planet);
 /** How fast a planet goes through a good, against the planets that make it, where it comes and goes quickly. */
@@ -197,13 +202,18 @@ function shareHomes(planets: Planet[], goods: GoodId[], random: Random): Homes |
 export function levelAfter(level: number, coef: number, make: number, from: number, to: number, work = 1): number {
   const need = usualNeed(coef) * work;
   const settled = (usualMake(coef) * make) / need;
-  return Math.max(1 / HOMES.dearest, settled + (level - settled) * 0.5 ** ((Math.max(0, to - from) / HOUR_MS / STOCK_HALF_LIFE_H) * need));
+  return Math.max(HOMES.least, settled + (level - settled) * 0.5 ** ((Math.max(0, to - from) / HOUR_MS / STOCK_HALF_LIFE_H) * need));
 }
 
+/** The boxes between a stock of `low` and one of `high`, each at the price it has at that stock. */
+function worthBetween(good: GoodId, low: number, high: number, depth: number): number {
+  const power = 1 - PRICE_POWER;
+  return (GOODS[good].base * standardStock(good, depth) ** PRICE_POWER * (high ** power - low ** power)) / power;
+}
 // A purchase empties the stock as it goes, so one big order costs the same as many small ones.
 export function costOf(good: GoodId, price: number, qty: number, depth: number): number {
   const stock = stockOf(good, price, depth);
-  return qty < stock ? Math.ceil(GOODS[good].base * standardStock(good, depth) * Math.log(stock / (stock - qty))) : Infinity;
+  return qty < stock ? Math.ceil(worthBetween(good, stock - qty, stock, depth)) : Infinity;
 }
 /**
  * Taken from every sale on top of the good's own tax. A trip pays it once however far it goes, so
@@ -247,7 +257,7 @@ function paidFor(worth: number, funds: number, tax: number, depth: number): numb
 export type Sale = { revenue: number; tax: number; /** The planet's purse afterwards. */ funds: number };
 export function saleOf(good: GoodId, price: number, qty: number, depth: number, funds: number, taxRate = taxOf(good)): Sale {
   const stock = stockOf(good, price, depth);
-  const paid = paidFor(GOODS[good].base * standardStock(good, depth) * Math.log((stock + qty) / stock), funds, taxRate, depth);
+  const paid = paidFor(worthBetween(good, stock, stock + qty, depth), funds, taxRate, depth);
   const tax = Math.round(paid * taxRate);
   const revenue = Math.floor(paid) - tax;
   return { revenue, tax, funds: funds - revenue / purseOf(depth) };
@@ -289,7 +299,10 @@ export function sellAll(items: { good: GoodId; qty: number }[], price: (good: Go
 }
 export function maxQty(good: GoodId, price: number, cash: number, hold: number, depth: number): number {
   const stock = stockOf(good, price, depth);
-  let qty = Math.floor(Math.min(hold / GOODS[good].size, stock * MOST_OF_STOCK, stock * (1 - Math.exp(-cash / (GOODS[good].base * standardStock(good, depth))))));
+  // What `cash` leaves in stock: worthBetween turned round.
+  const power = 1 - PRICE_POWER;
+  const left = Math.max(0, stock ** power - (cash * power) / (GOODS[good].base * standardStock(good, depth) ** PRICE_POWER)) ** (1 / power);
+  let qty = Math.floor(Math.min(hold / GOODS[good].size, stock * MOST_OF_STOCK, stock - left));
   while (qty > 0 && costOf(good, price, qty, depth) > cash) qty--;
   return Math.max(0, qty);
 }
@@ -443,7 +456,7 @@ export function wealthAfter(wealth: number, brought: number, average: number, ho
 }
 export const wealthName = (wealth: number) => (wealth >= WEALTH.rich ? 'rich' : wealth <= WEALTH.poor ? 'poor' : 'steady');
 export type Spot = { x: number; y: number };
-export type Galaxy = { planets: Planet[]; /** This week's goods; the rest don't trade. */ goods: GoodId[]; /** One end of the shortest route; never small. */ start: PlanetId; /** The usual price against the base price. */ coef: Record<PlanetId, Record<GoodId, number>>; markets: Markets; /** The only planets that make each good. */ homes: Homes };
+export type Galaxy = { planets: Planet[]; /** This week's goods; the rest don't trade. */ goods: GoodId[]; /** One end of the shortest route; never small. */ start: PlanetId; /** How short of a good each planet usually is; see the markets above. */ coef: Record<PlanetId, Record<GoodId, number>>; markets: Markets; /** The only planets that make each good. */ homes: Homes };
 /** The goods each planet trades, both ways, cheapest for it first. It keeps the rest to itself. */
 export type Markets = Record<PlanetId, GoodId[]>;
 /** Its own, and four that ships bring: with three, most goods had a single planet to go to. */
@@ -471,7 +484,7 @@ export function shareMarkets(planets: { id: PlanetId }[], goods: GoodId[], coef:
   }
   if (goods.some((good) => !buyers(good))) return null;
   const sorted = Object.fromEntries(planets.map(({ id }) => [id, byPrice(id, markets[id])]));
-  const pays = (id: PlanetId) => sorted[id].some((good) => GOODS[good].base * coef[id][good] <= START_CASH / 4 && planets.some((other) => sorted[other.id].includes(good) && coef[other.id][good] >= MARKET.worthwhile * coef[id][good]));
+  const pays = (id: PlanetId) => sorted[id].some((good) => priceOf(good, 1 / coef[id][good]) <= START_CASH / 4 && planets.some((other) => sorted[other.id].includes(good) && priceOf(good, 1 / coef[other.id][good]) >= MARKET.worthwhile * priceOf(good, 1 / coef[id][good])));
   return planets.every(({ id }) => pays(id)) ? sorted : null;
 }
 
