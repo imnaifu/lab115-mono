@@ -23,7 +23,7 @@ function chapters(): { title: string; body: ReactNode }[] {
     { title: say('怎么赚钱', 'Making money'), body: <Lines lines={[
       say('在便宜的地方买，运到贵的地方卖，差价就是你的。', 'Buy where it is cheap, sell where it is dear, keep the difference.'),
       say(`每颗星球只产 ${HOMES.each} 种货，市场里标「产出」，在那里买最便宜。别的货它一概不产，全靠船送。`, `Each planet makes only ${HOMES.each} goods, marked 'Made here' in the market: buy them there. Everything else has to be shipped in.`),
-      say(`没人送的货会越来越少，价格慢慢涨，最高到基准价的 ${HOMES.dearest} 倍。标「需求」的，这里通常最贵。`, `What nobody brings runs low and gets dearer, up to ${HOMES.dearest} times the base price. 'Needed' goods are usually the dearest.`),
+      say(`没人送的货会越来越少，价格慢慢涨，最高到基准价的 ${HOMES.dearest} 倍。标「需求」的，这里不产，只能靠船送。`, `What nobody brings runs low and gets dearer, up to ${HOMES.dearest} times the base price. 'Needed' goods aren't made here: only ships bring them.`),
       say('手上没有值得带的货，可以空船飞去别处买，飞行成本照付。', 'Nothing worth carrying? Fly empty and buy elsewhere. The flight still costs money.'),
       say('百分比是和现在各地均价比：蓝色便宜，橙色贵。', 'The percentage compares with the average price everywhere now: blue is cheap, orange is dear.'),
       say('一条船可以混装几种货。榜单只看利润，卖出去才算数。', 'One ship can carry several goods. Ranks go by profit, and only sold cargo counts.'),

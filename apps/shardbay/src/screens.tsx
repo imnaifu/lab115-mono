@@ -3,8 +3,8 @@
 import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Board, Haul, Note, ShipView, State } from '../server/src/api-types.ts';
 import {
-  BATTERY, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, CUSTOMS, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, repaymentOf, ROBBED, robberyChance, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, taxOf, usualMake, usualNeed,
-  type GoodId, type Item, type Craft, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, feeFor, isStation, sizeName, wealthName, isHome, knownFor, useAt, usedFor,
+  BATTERY, HOMES, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, CUSTOMS, FIRST_TRIP_LEAST, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, repaymentOf, ROBBED, robberyChance, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, taxOf, usualMake, usualNeed,
+  type GoodId, type Item, type Craft, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, feeFor, isStation, sizeName, wealthName, isHome, MARKET, knownFor, useAt, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
 import { Arrow, EventIcon, GoodIcon, HoldGrid, Medal, Pencil, PlanetArt, PlanetIcon, type Tab } from './art.tsx';
@@ -196,37 +196,39 @@ function Rushes({ state, now, onPlanet }: { state: State; now: number; onPlanet:
     </Rolling>
   );
 }
+const isOpen = (state: State, id: PlanetId) => state.season.planets.some((planet) => planet.id === id);
 /** Hints and asides for each of the four tabs. Every line has to be true, and to fit a phone's width. */
 const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipView, now: number) => string[]> = {
-  map: () => [
+  map: (state) => [
     say('远处的差价通常更大，寂寞也是', 'Fly farther: wider gaps, more solitude'),
     say('骷髅画在哪条航线，海盗船就在哪条飞', 'A skull on a lane: pirate ships are flying it'),
+    say('海盗先抢货船，走私船排最后', 'Pirates rob freighters first, smugglers last'),
     say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
-    say('备战会预告，风暴可不会打招呼', 'War prep is announced. Storms are not that polite'),
+    say('大事多半提前一小时有风声，风暴和罢工除外', 'Most events are known an hour ahead. Storms are not'),
     say('哪里备战，哪里就缺武器，生意人都懂', 'War prep means they need arms. Just saying'),
-    say('船在飞，你可以去睡觉，它不会想你', "Go to sleep. Your ship flies itself"),
-    say('帝国要塞有驻军，附近最太平', 'The Imperial fleet keeps its own space safe'),
-    say('飞船坟场最乱，坏人也爱捡破烂', 'The ship graveyard is the roughest corner'),
-    say('海盗船也是人开的，抢你的可能就是榜上那位', 'Pirates are players too, maybe that one on the ranks'),
-    say('抢劫的结果，落地那一刻才揭晓', 'Robberies come to light on landing'),
-    say('空间站什么都收，就是不收感情', 'The station buys everything except excuses'),
+    say('船在飞，你可以去睡觉，它不会想你', 'Go to sleep. Your ship flies itself'),
+    // Only of planets that are open this season.
+    ...(isOpen(state, 'moon') ? [say('帝国要塞有驻军，附近最太平', 'The Imperial fleet keeps its own space safe')] : []),
+    ...(isOpen(state, 'rust') ? [say('飞船坟场最乱，坏人也爱捡破烂', 'The ship graveyard is the roughest corner')] : []),
+    say('海盗船也是人开的，抢你的可能就是榜上那位', 'Pirates are players too, maybe one on the ranks'),
+    say('空间站什么都收，就是手续费不讲感情', 'The station buys everything, for a fee'),
   ],
   market: () => [
     say('百分比是和碎星湾现在的均价比', 'Percentages compare with the average price'),
     say('蓝色便宜适合买，橙色贵适合卖，别记反', 'Blue is cheap: buy. Orange is dear: sell'),
     say('低买高卖，说起来就四个字', 'Buy low, sell high. How hard can it be?'),
-    say('每颗星球每小时换一次产量，时间各不相同', 'Outputs change hourly, each planet in turn'),
-    say('你买得越多越贵，星球也会看人下菜', 'The more you buy, the more it costs'),
-    say('一口气卖太多，价格会当场躺平', 'Sell too much and the price lies down'),
-    say('有人送货就兴旺，没人理就萧条', 'Planets thrive on deliveries, sulk without'),
-    say('每颗星球只会造三样，别的全指望你', 'Each planet makes three things. The rest is on you'),
+    say(`每颗星球产 ${HOMES.each} 种货，收 ${MARKET.goods - HOMES.each} 种货`, `A planet makes ${HOMES.each} goods and needs ${MARKET.goods - HOMES.each} more`),
     say('好久没人送的货，价格会一路往上爬', 'What nobody delivers keeps getting dearer'),
-    say('没好货就空船走，总比发呆强', 'Nothing good here? Fly empty. Beats staring'),
+    say('一次买得越多越贵，星球也懂坐地起价', 'The more you buy at once, the more it costs'),
+    say('一口气卖太多，价格会当场躺平', 'Sell too much and the price lies down'),
+    say('小星球脾气大，一船货就能让它涨跌', 'Small planets overreact to a single shipload'),
+    say('有人送货就兴旺，没人理就萧条', 'Planets thrive on deliveries, sulk without'),
     say('国库见底会压价，它是真的没钱了', 'A broke planet pays less. It is not a trick'),
+    say('装错货不用清空，点别的「装满」直接换', 'Wrong cargo? Tap Fill on another good to swap'),
     say('左右滑一滑，就到隔壁星球', 'Swipe sideways for the next planet'),
     say('再点一次星球，偷看它的国库和治安', 'Tap the planet again: treasury and safety'),
     say('治安分越低，来往的航线越容易被抢', 'Low safety means more robberies on its lanes'),
-    say('小星球脾气大，一船货就能让它涨跌', 'Small planets overreact to a single shipload'),
+    say('没好货就空船走，飞行成本照付', 'Nothing good? Fly empty, at the usual flight cost'),
     say('奢侈品税最高，享受总是要付钱的', 'Luxuries are taxed the most, naturally'),
     say('废船零件：别人的垃圾，你的房贷', "Scrap: one ship's junk, your mortgage"),
   ],
@@ -234,22 +236,21 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('按赛季利润排名，卖出去才算数', 'Ranked by profit: only sold cargo counts'),
     say('升级花的钱不影响排名，放心花', "Upgrades don't lower your rank. Go on"),
     say('赛季结束还没卖的货，只剩纪念意义', 'Cargo unsold at the season end is a souvenir'),
-    say('下赛季的空间站会用冠军的船名', "Next season's station takes the champion's ship name"),
+    say('下赛季的空间站会用冠军的船名', "The champion's ship names the next station"),
     say('前三名下赛季带着金银铜背景飞', 'The top three get gold, silver and bronze next'),
-    say('第一名也是从 $500 开始的', 'First place started with $500 too'),
+    say(`第一名也是从 ${money(START_CASH)} 开始的`, `First place started with ${money(START_CASH)} too`),
     say('每个赛季都从头来，输赢都不过夜', 'Every season starts over, for everyone'),
     say('盯着榜单看，名次不会自己涨', "Staring at the ranks doesn't move them"),
     say('排在你前面的人，此刻可能正在被抢', 'Your rival may be getting robbed now'),
   ],
   me: (state, ship, now) => [
-    say('飞得越远，飞行成本越高，不过差价通常也越大', 'Farther costs a bit more, but often pays more'),
-    say('飞行成本和电量只看远近，什么船都一样', 'Flight cost and battery: distance only'),
-    say('走私船不交税，海关对此很有意见', 'Smugglers pay no tax. Customs has opinions'),
-    say('想换方向，先退回普通船，再重新选', 'To change kinds, reset the ship and choose again'),
-    say('升级花的钱不影响利润榜', "Upgrades don't lower your profit rank"),
-    say('飞船也要充电，别问为什么不用太阳能', 'Ships need charging too. Do not ask why'),
+    say('飞行成本和耗电只看航程，什么船都一样', 'Flight cost and battery go by distance only'),
     say(`充满电能飞 ${BATTERY.hours} 小时，停港自动充`, `A full battery flies ${BATTERY.hours} hours. Port recharges it`),
+    say('飞船也要充电，别问为什么不用太阳能', 'Ships need charging too. Do not ask why'),
+    say('货船装得最多，也最招海盗喜欢', 'Freighters carry the most. Pirates noticed'),
+    say('走私船不交税，海关对此很有意见', 'Smugglers pay no tax. Customs has opinions'),
     say('海盗船可以空着出门，满载回来', 'Pirates may leave empty and come back full'),
+    say('想换方向，先退回普通船，再重新选', 'To change kinds, reset the ship and choose again'),
     say('换外形不会飞得更快，但心情会', "A new look isn't faster. It only feels so"),
     say('给船起个好名字，上榜时才好看', 'Name your ship well: the ranks will show it'),
     say(`${duration(state.season.endsAt - now)}后新赛季，钱、船和货重新开始`, `New season in ${duration(state.season.endsAt - now)}: all starts over`),
@@ -335,17 +336,14 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
     sheet = (
       <>
         <div className="flying" style={{ '--letters': signed(value).length } as CSSProperties}>
-          <span>{items.length ? say('按现价能赚', 'At prices now') : ship.craft === 'pirate' ? say('空船巡航中，抢到', 'On the prowl, taken') : say('空船航行中', 'Flying empty')}</span><span>{say(`到${here}还有`, `${here} in`)}</span>
+          <span>{items.length ? say('按现价能赚', 'At prices now') : ship.craft === 'pirate' ? say('空船巡航中，抢到', 'On the prowl, taken') : say('空船航行中', 'Flying empty')}</span><span>{say(`${clock(flight.arriveAt)} 到${here}`, `${here} at ${clock(flight.arriveAt)}`)}</span>
           <b className={`number gain ${items.length ? tone(value) : ''}`}>{items.length ? signed(value) : ship.craft === 'pirate' ? '?' : say(`${slotsIn(ship)} 格空着`, `${slotsIn(ship)} free`)}</b><b className="number">{left ? duration(left) : say('进港中', 'Docking')}</b>
         </div>
         <div className="bar" role="progressbar" aria-label={say('航程', 'Trip')} aria-valuenow={Math.round(done)}><i className="flow" style={{ width: `${done}%` }} /></div>
         {items.length > 0 && <Aboard {...{ ship, items }} />}
-        <p className="soft">{say(`${clock(flight.arriveAt)} 到`, `Lands ${clock(flight.arriveAt)}`)}</p>
         {/* Nothing to sell, unless it is out robbing. */}
-        {(items.length > 0 || ship.craft === 'pirate') && <div className="then">
-          <button className="switch" role="switch" aria-checked={ship.autoSell === 'now'} disabled={busy} onClick={() => void run('auto', { ship: ship.id, mode: ship.autoSell === 'now' ? 'ask' : 'now' })}>{say('到港自动卖', 'Sell on landing')}<i /></button>
-          <p className="soft">{ship.autoSell === 'now' ? say('一到港就全卖掉，亏了也卖', 'Sells everything on landing, even at a loss') : say('到港后货留着，等你回来卖', 'The cargo waits until you are back')}</p>
-        </div>}
+        {(items.length > 0 || ship.craft === 'pirate') &&
+          <button className="switch" role="switch" aria-checked={ship.autoSell === 'now'} disabled={busy} onClick={() => void run('auto', { ship: ship.id, mode: ship.autoSell === 'now' ? 'ask' : 'now' })}><span>{say('到港自动卖', 'Sell on landing')}<small>{ship.autoSell === 'now' ? say('全卖掉，亏了也卖', 'All of it, even at a loss') : say('货留着，等你回来卖', 'It waits for you')}</small></span><i /></button>}
       </>
     );
   } else if (cargo && !wantedAt(state, ship.planet, cargo.items).length) {
@@ -382,7 +380,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
         <StarMap {...{ state, now }} onPlanet={onPlanet} />
       </div>
       <p className="lanes"><span><EmblemIcon craft="pirate" size={18} />{say('航线上的海盗船', 'Pirates on a lane')}</span><span className="busyness">{say('船少', 'Few ships')}<i /><i /><i />{say('船多', 'Many')}</span></p>
-      <section className="sheet">{sheet}</section>
+      <section className="sheet slim">{sheet}</section>
     </>
   );
 }
@@ -467,10 +465,8 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
   /** The readings so far and the price right now. */
   const trend = (good: GoodId): Point[] => (history ? [...history.times.map((at, i) => ({ at, value: history.prices[good][i] })), { at: now, value: state.prices[planet][good] }] : []);
   const known = knownFor(state.season, planet);
-  // What it makes, what it needs, then the ordinary goods.
-  const special = [...known.makes, ...known.lacks];
-  const traded = goodsAt(state.season, planet);
-  const listed = [...special, ...traded.filter((good) => !special.includes(good))];
+  // What it makes, then what it needs; the station has everything and neither.
+  const listed = isStation(planet) ? goodsAt(state.season, planet) : [...known.makes, ...known.lacks];
   const { name, size, wealth, namedBy } = planetOf(state.season, planet);
   // The planet being looked at is kept in the middle of the row.
   const strip = useRef<HTMLElement>(null);
@@ -577,6 +573,11 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
             const have = aboard.find((each) => each.good === good)?.qty ?? 0;
             // What could be had of this good if everything else in the order stays.
             const most = canBuy ? Math.max(chosen, maxQty(good, price, cash + (buying.find((each) => each.good === good)?.cost ?? 0), limit - used + chosen * GOODS[good].size, depth)) : 0;
+            // Once another good fills the hold or takes all the money, or no more of this one fits, filling up puts the others back.
+            const others = canBuy ? buying.filter((each) => each.good !== good) : [];
+            const filled = most <= chosen || others.some((each) => maxQty(each.good, state.prices[planet][each.good], cash + each.cost, limit - used + slotsOf([each]), depth) <= each.qty);
+            const alone = others.length && filled ? maxQty(good, price, toSpend(state, ship), limit - slotsOf(aboard), depth) : 0;
+            const swaps = alone > chosen;
             const step = Math.max(1, Math.round(slots / GOODS[good].size / 10));
             const item = events.find((each) => each.goods.includes(good));
             const rush = rushes.find((each) => each.good === good);
@@ -595,11 +596,12 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
                       <button aria-label={say(`少买${goodName(good)}`, `Less ${goodName(good)}`)} data-sound="less" disabled={!chosen} onClick={() => change(good, chosen - step)}>−</button>
                       <b className="number">{chosen}</b>
                       <button aria-label={say(`多买${goodName(good)}`, `More ${goodName(good)}`)} data-sound="add" disabled={most <= chosen} onClick={() => change(good, Math.min(most, chosen + step))}>+</button>
-                      <button className="fill" aria-label={say(`装满${goodName(good)}`, `Fill up with ${goodName(good)}`)} data-sound="add" disabled={most <= chosen} onClick={() => change(good, most)}>{say('装满', 'Fill')}</button>
+                      <button className="fill" aria-label={say(`装满${goodName(good)}`, `Fill up with ${goodName(good)}`)} data-sound="add" disabled={most <= chosen && !swaps} onClick={() => (swaps ? onOrder([{ good, qty: alone }]) : change(good, most))}>{say('装满', 'Fill')}</button>
                       <button className="fill clear" aria-label={say(`清空${goodName(good)}`, `Clear ${goodName(good)}`)} data-sound="less" disabled={!chosen} onClick={() => change(good, 0)}>{say('清空', 'Clear')}</button>
                     </> : <h3>{goodName(good)}</h3>}
                   </div>
-                  {canBuy && most < 1 && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : used + GOODS[good].size > limit ? say(`买的货最多装到 ${limit} 格，剩下的只能装抢来的货`, `You can buy up to ${limit} slots. The rest is for what you rob`) : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
+                  {swaps && <p><b>{say(`点「装满」会清空别的，全换成${goodName(good)}`, `Fill clears the rest and takes only ${goodName(good)}`)}</b></p>}
+                  {canBuy && most < 1 && !swaps && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : used + GOODS[good].size > limit ? say(`买的货最多装到 ${limit} 格，剩下的只能装抢来的货`, `You can buy up to ${limit} slots. The rest is for what you rob`) : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
                   {item && <p><b>{newsEffect(item, [good])}{say('，', ', ')}{newsTime(item, now)}</b></p>}
                   {rush && <p><b>{say('悬赏：', 'Bounty: ')}{rushTitle(rush)}{say('，', ', ')}{rushTerms(rush, now)}</b></p>}
                   <TrendChart name={say('价格', 'Price')} points={trend(good)} show={money} mark={average} markText={say(`虚线：现在的均价 ${money(average)}`, `Dashed: average now, ${money(average)}`)} />

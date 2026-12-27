@@ -49,7 +49,7 @@ const sections: Section[] = [
   },
   {
     title: '每个星球交易什么', head: ['项目', '数值'],
-    rows: [['可交易的货', `${MARKET.goods} 种，都能买也能卖`], ['标「产出」', `${HOMES.each} 种，它自己产的；别的一概不产`], ['标「需求」', `${MARKET.known} 种，当地最贵的`], ['每种货至少', `${MARKET.leastPlanets} 个星球交易，外加空间站`], ['空间站', `${GOOD_IDS.length} 种全都交易，平时价等于全星系的中间价`], ['空间站手续费', `每笔卖出另收成交额的 ${percent(STATION.fee)}`]],
+    rows: [['可交易的货', `${MARKET.goods} 种，都能买也能卖`], ['标「产出」', `${HOMES.each} 种，它自己产的；别的一概不产`], ['标「需求」', `${MARKET.goods - HOMES.each} 种，它不产、要靠船送的`], ['每种货至少', '有 1 个不产它的星球收，外加空间站'], ['空间站', `${GOOD_IDS.length} 种全都交易，平时价等于全星系的中间价`], ['空间站手续费', `每笔卖出另收成交额的 ${percent(STATION.fee)}`]],
   },
   {
     title: '哪种星球产什么、缺什么', head: ['星球', '盛产', '缺'],

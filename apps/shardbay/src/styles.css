@@ -37,6 +37,10 @@ em.flash { background: var(--signal); }
 .sheet, .detail, .my-rank, .dest[aria-pressed=true], .good.chosen, .settings { --low: #0b5a94; --high: #a83c00; --danger: #a51f4e; --ink: var(--space); background: var(--paper); color: var(--space); }
 .sheet { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 11px; }
 .sheet > * { flex: none; }
+/* Under the star map, which gets all the room there is. */
+.slim { padding: 10px 16px; gap: 7px; } .slim h2 { font-size: var(--head-s); line-height: 24px; } .slim p { font-size: var(--text-s); line-height: 17px; }
+.slim .main { min-height: 44px; font-size: var(--head-s); line-height: 24px; } .slim .switch { min-height: 36px; font-size: var(--text-m); } .slim .switch i { width: 44px; height: 24px; } .slim .switch i::after { width: 16px; height: 16px; } .slim .switch[aria-checked=true] i::after { transform: translateX(20px); } .slim .switch small { margin-left: 8px; color: var(--soft); font-size: var(--text-s); font-weight: 400; }
+.slim .flying .gain { font-size: min(30px, calc(98cqw / var(--letters))); line-height: 30px; } .slim .flying > b { font-size: var(--head-s); line-height: 28px; } .slim .bar { height: 8px; } .slim .aboard li { font-size: 11px; line-height: 20px; font-weight: 500; } .slim .aboard svg { width: 16px; height: 16px; } .slim .aboard .number { font-size: var(--text-s); }
 .sheet p { font-size: var(--text-m); line-height: 19px; }
 .soft, .sheet .soft { color: var(--soft); font-size: var(--text-s); line-height: 17px; }
 .main { flex: none; width: 100%; min-height: 60px; padding: 4px 12px; background: var(--space); color: var(--paper); font: 400 var(--head-m)/30px var(--title); letter-spacing: 1px; }
@@ -89,7 +93,7 @@ em.flash { background: var(--signal); }
 
 /* Map */
 .map { position: relative; flex: 1 1 0; min-height: 130px; }
-@media (min-height: 640px) { .rushes ~ .map { margin-top: 20px; } } /* the "your ship" label can stick out of the top of the map */
+@media (min-height: 640px) { .rushes ~ .map { margin-top: 12px; } } /* the "your ship" label can stick out of the top of the map */
 .map > svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .planet { cursor: pointer; } .planet:focus-visible { outline: none; } .planet:focus-visible > circle { fill: #f2e05a55; }
 .map .name { font: 13.5px var(--title); fill: var(--paper); stroke: #34163f; stroke-width: 4; stroke-linejoin: round; paint-order: stroke; }
@@ -112,11 +116,10 @@ em.flash { background: var(--signal); }
 @keyframes ahead { to { stroke-dashoffset: -9; } }
 @keyframes flame { from { transform: scaleX(.7); } to { transform: scaleX(1.5); } }
 @keyframes sway { from { transform: translateY(-2.5px); } to { transform: translateY(2.5px); } }
-.lanes { position: relative; z-index: 1; flex: none; display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 4px 16px 10px; font-size: var(--text-s); line-height: 16px; font-weight: 700; color: var(--paper-mute); }
+.lanes { position: relative; z-index: 1; flex: none; display: flex; justify-content: space-between; align-items: center; gap: 14px; padding: 0 16px 6px; font-size: var(--text-s); line-height: 16px; font-weight: 700; color: var(--paper-mute); }
 .lanes span { display: flex; align-items: center; gap: 5px; } .busyness i { width: 15px; height: 1.5px; background: #5f4170; } .busyness i:nth-of-type(2) { height: 2.5px; background: #a283b3; } .busyness i:nth-of-type(3) { height: 4px; background: #efe5f3; }
 .flying { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 12px; align-items: end; }
 .flying > span:not(.gain) { font-size: var(--text-s); line-height: 17px; color: var(--soft); } .flying > :nth-child(2n) { text-align: right; } .flying .gain { font-size: min(54px, calc(98cqw / var(--letters))); line-height: .95; } .flying > b { font-size: min(var(--head-l), 8.3cqw); line-height: 40px; white-space: nowrap; }
-.then > .soft { margin-top: 0; }
 .aboard { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 0; padding: 0; list-style: none; } .aboard li { display: flex; align-items: center; gap: 4px; padding: 2px 8px 2px 4px; background: var(--paper-mute); font-size: var(--text-m); line-height: 22px; font-weight: 700; } .aboard .number { font-size: var(--text-l); } .aboard .room { padding: 2px 0; background: none; font-size: var(--text-s); font-weight: 400; color: var(--soft); }
 /* What happened on the way: whose doing, what, and what it was worth. */
 .log { list-style: none; margin: 0; padding: 5px 12px; border-radius: 4px; background: #dccfe2; } .log li { display: flex; align-items: center; gap: 10px; min-height: 34px; line-height: 18px; } .log b { flex: 1; min-width: 0; } .log b.number { flex: none; font-size: var(--head-s); }
@@ -233,7 +236,7 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 @keyframes warp { 0%, 75% { opacity: 1; } to { opacity: 0; } } @keyframes streak { from { stroke-dashoffset: 60; } to { stroke-dashoffset: -400; } }
 .settings { width: min(340px, calc(100vw - 32px)); padding: 0; border: 0; border-radius: 4px; } .settings::backdrop { background: #1b0822c9; } .settings > div { padding: 18px 16px 16px; display: flex; flex-direction: column; gap: 10px; }
 .switch { width: 100%; min-height: 44px; display: flex; justify-content: space-between; align-items: center; font-size: var(--text-l); font-weight: 700; } .switch i { width: 52px; height: 28px; padding: 4px; border-radius: 4px; background: var(--rule); } .switch i::after { content: ''; display: block; width: 20px; height: 20px; border-radius: 2px; background: var(--paper); transition: transform .15s; } .switch[aria-checked=true] i { background: var(--space); } .switch[aria-checked=true] i::after { transform: translateX(24px); background: var(--signal); }
-@media (max-height: 700px) { .battery .rule { display: none; } .aboard { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .aboard li { flex: none; } .aboard .room { order: -1; } .flying ~ .soft, .then > .soft { display: none; } .hangar { flex-basis: 184px; } .hangar .ship { height: 116px; } .verdict { min-height: 170px; } .rushes, .rushes button { height: 44px; } .levels li { min-height: 62px; } .levels .number { font-size: var(--head-l); line-height: 32px; } .main { min-height: 52px; } .podium > div > div { height: 100px; } .podium .first > div { height: 110px; } .podium .third > div { height: 90px; } .podium div > .number { font-size: var(--head-l); line-height: 32px; } .guide { min-height: 60px; } .flying .gain { font-size: min(54px, calc(98cqw / var(--letters))); } }
+@media (max-height: 700px) { .battery .rule { display: none; } .aboard { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; } .aboard li { flex: none; } .aboard .room { order: -1; } .hangar { flex-basis: 184px; } .hangar .ship { height: 116px; } .verdict { min-height: 170px; } .rushes, .rushes button { height: 44px; } .levels li { min-height: 62px; } .levels .number { font-size: var(--head-l); line-height: 32px; } .main { min-height: 52px; } .podium > div > div { height: 100px; } .podium .first > div { height: 110px; } .podium .third > div { height: 90px; } .podium div > .number { font-size: var(--head-l); line-height: 32px; } .guide { min-height: 60px; } .flying .gain { font-size: min(54px, calc(98cqw / var(--letters))); } }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } .hold-down.holding .filled { animation: fill 1s linear forwards !important; } .warp, .scan { display: none; } }
 /* The market's basket: one thin strip, so the goods keep the screen. */
 .order { gap: 6px; padding-top: 8px; padding-bottom: 8px; } .order .hold i { height: 7px; } .order .total { display: flex; align-items: center; gap: 12px; }

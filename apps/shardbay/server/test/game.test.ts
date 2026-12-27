@@ -376,9 +376,9 @@ test('a mixed hold: sizes count, goods sell one by one, and what a planet does n
   const wants = (planet: string, good: GoodId) => goodsAt(galaxy, planet).includes(good);
   const ofSize = (size: number) => lasting(from).filter((good) => GOODS[good].size === size);
   const [small, big, to] = ofSize(1).flatMap((one) => ofSize(2).flatMap((two) => planets.filter(({ id }) => id !== from && wants(id, one) && wants(id, two)).map(({ id }) => [one, two, id] as const)))
-    .find(([one, , there]) => planets.some(({ id }) => id !== there && !wants(id, one) && lasting(there).some((good) => wants(id, good))))!;
+    .find(([one, two, there]) => planets.some(({ id }) => id !== there && !wants(id, one) && lasting(there).some((good) => good !== two && wants(id, good))))!;
   // From there on with the small ones and something new, to a planet that buys only the new one.
-  const [next, added] = planets.filter(({ id }) => id !== to && !wants(id, small)).flatMap(({ id }) => lasting(to).filter((good) => wants(id, good)).map((good) => [id, good] as const))[0];
+  const [next, added] = planets.filter(({ id }) => id !== to && !wants(id, small)).flatMap(({ id }) => lasting(to).filter((good) => good !== big && wants(id, good)).map((good) => [id, good] as const))[0];
   const player = await newPlayer('混装', 90_000);
   const ship = (await stateFor(pool, at(6), player)).ships[0].id;
   await refuses('hold_full', depart(pool, at(6), player, { ship, to, buy: [{ good: small, qty: 5 }, { good: big, qty: 8 }] }));
