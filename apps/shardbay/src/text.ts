@@ -44,8 +44,8 @@ export const rushShort = (rush: Rush, season: State['season'], now: number): [st
 };
 export const rushTerms = (rush: Rush, now: number) => say(`${rush.left} 箱，每箱 ${money(rush.price)}，还剩 ${duration(rush.endAt - now)}`, `${count(rush.left)} at ${money(rush.price)}, ${duration(rush.endAt - now)} left`);
 const EVENT_TEXT: Record<EventKind, () => string> = {
-  war: () => say('备战', 'War prep'), truce: () => say('停战', 'Truce'), festival: () => say('庆典', 'Festival'), plague: () => say('疫病', 'Outbreak'),
-  storm: () => say('风暴', 'Storm'), strike: () => say('罢工', 'Strike'), lode: () => say('富矿', 'Rich vein'), harvest: () => say('丰收', 'Harvest'),
+  war: () => say('备战', 'War prep'), truce: () => say('停战', 'Truce'), festival: () => say('庆典', 'Festival'), plague: () => say('疫情', 'Outbreak'),
+  storm: () => say('仓库失火', 'Fire'), strike: () => say('全员罢工', 'Strike'), lode: () => say('大批到货', 'Big delivery'), harvest: () => say('产量暴增', 'Boom'),
 };
 export function newsTitle(item: News, season: State['season']): string {
   const place = nameOf(planetOf(season, item.planet).name);
@@ -55,14 +55,18 @@ export function newsTitle(item: News, season: State['season']): string {
 export const eventTag = (item: News, now: number): string => `${now < item.startAt ? say('即将', 'Soon: ') : ''}${EVENT_TEXT[item.kind]()} ${raises(item) ? '↑' : '↓'}`;
 /** What it does to these goods, or to all it moves. */
 export function newsEffect(item: News, goods = item.goods): string {
-  // A storm can hit nearly everything: three names and a count are enough to read.
+  // Three names and a count are enough to read.
   const names = goods.slice(0, 3).map(goodName).join(say('、', ', ')) + (goods.length > 3 ? say(`等 ${goods.length} 种`, ` and ${goods.length - 3} more`) : '');
   const more = item.shift > 0;
-  if (THEMES[item.kind].side === 'need') return more ? say(`${names}用得快，会涨价`, `${names}: used up fast, prices rise`) : say(`${names}用得少，会跌价`, `${names}: hardly used, prices fall`);
+  const { what } = THEMES[item.kind];
+  if (what === 'stock') return more ? say(`${names}库存翻倍，价格大跌`, `${names}: twice the stock, prices drop`) : say(`${names}库存少了一半，价格大涨`, `${names}: half the stock gone, prices jump`);
+  if (what === 'need') return more ? say(`${names}抢着要，会涨价`, `${names}: in great demand, prices rise`) : say(`${names}没人要，会跌价`, `${names}: hardly wanted, prices fall`);
   return more ? say(`${names}产得多，会跌价`, `${names}: plenty made, prices fall`) : say(`${names}产得少，会涨价`, `${names}: little made, prices rise`);
 }
 export function newsTime(item: News, now: number): string {
   if (now < item.startAt) return say(`${duration(item.startAt - now)}后开始，持续 ${duration(item.endAt - item.startAt)}`, `starts in ${duration(item.startAt - now)}, lasts ${duration(item.endAt - item.startAt)}`);
+  // A stock jumps once: nothing goes on, it only matters how long ago that was.
+  if (THEMES[item.kind].what === 'stock') return now - item.startAt < 60_000 ? say('刚刚', 'just now') : say(`${duration(now - item.startAt)}前`, `${duration(now - item.startAt)} ago`);
   return say(`还剩 ${duration(item.endAt - now)}`, `${duration(item.endAt - now)} left`);
 }
 

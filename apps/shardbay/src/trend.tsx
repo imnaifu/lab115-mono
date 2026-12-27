@@ -33,11 +33,11 @@ function scale(points: Point[], width: number, height: number, include: number[]
   return { x, y, line: points.map(({ at, value }, i) => `${i ? 'L' : 'M'}${x(at).toFixed(1)} ${y(value).toFixed(1)}`).join('') };
 }
 
-/** `mark` is where the dashed line goes, and `markText` says what it is. */
-export function TrendChart({ name, points, show, mark, markText }: { name: string; points: Point[]; show: (value: number) => string; mark: number; markText: string }) {
+/** Half a card wide, so the words are few. `mark` is where the dashed line goes, and `markText` says what it is; `brief` is `show` without the unit. */
+export function TrendChart({ name, points, show, brief = show, mark, markText }: { name: string; points: Point[]; show: (value: number) => string; brief?: (value: number) => string; mark: number; markText: string }) {
   const [touched, setTouched] = useState<number | null>(null);
   if (points.length < 2) return <p className="soft">{say('走势图正在积累，每 10 分钟记一次价。', 'The chart is still filling up: one reading every 10 minutes.')}</p>;
-  const width = 300;
+  const width = 140;
   const height = 84;
   const { x, y, line } = scale(points, width, height, [mark]);
   const last = points[points.length - 1];
@@ -50,7 +50,7 @@ export function TrendChart({ name, points, show, mark, markText }: { name: strin
   };
   return (
     <figure className="trend">
-      <figcaption><span>{name}</span><b>{show(shown.value)}</b> <span>{shown === last ? say('现在', 'now') : clock(shown.at)}</span><span className="range">{say('最低', 'low')} {show(Math.min(...values))} · {say('最高', 'high')} {show(Math.max(...values))}</span></figcaption>
+      <figcaption><span>{name}{shown !== last && ` ${clock(shown.at)}`}</span><b>{show(shown.value)}</b><small>{brief(Math.min(...values))} ~ {brief(Math.max(...values))}</small></figcaption>
       <svg viewBox={`0 -6 ${width} ${height + 12}`} preserveAspectRatio="none" role="img" aria-label={say(`${name}走势：最低 ${show(Math.min(...values))}，最高 ${show(Math.max(...values))}，现在 ${show(last.value)}`, `${name} trend: low ${show(Math.min(...values))}, high ${show(Math.max(...values))}, now ${show(last.value)}`)}
         onContextMenu={(event) => event.preventDefault()} onPointerDown={touch} onPointerMove={touch} onPointerLeave={() => setTouched(null)} onPointerUp={() => setTouched(null)} onPointerCancel={() => setTouched(null)}>
         <path className="area" d={`${line}V${height + 6}H0z`} />
@@ -60,7 +60,8 @@ export function TrendChart({ name, points, show, mark, markText }: { name: strin
         {/* A dot of no length: its round cap stays round however the chart is stretched. */}
         <path className="dot" d={`M${x(shown.at).toFixed(1)} ${y(shown.value).toFixed(1)}h.01`} />
       </svg>
-      <div className="row soft"><small>{clock(points[0].at)}</small><small>{markText}</small><small>{say('现在', 'now')}</small></div>
+      <div className="row soft"><small>{clock(points[0].at)}</small><small>{say('现在', 'now')}</small></div>
+      <small className="soft">{markText}</small>
     </figure>
   );
 }

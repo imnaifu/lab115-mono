@@ -159,21 +159,20 @@ export const usedFor = (input: GoodId, goods: GoodId[]) => goods.filter((good) =
 export const workShare = (input: GoodId, good: GoodId) => (INPUT_WORTH * GOODS[good].base * GOODS[good].volume) / (RECIPES[good]!.length * GOODS[input].base * GOODS[input].volume);
 /**
  * How much of a good a planet uses, against its usual: more while the factories that take it are busy.
- * At their usual pace it is 1, so what is made of what never moves the usual prices. `make` is a good's output against its usual.
+ * Where nothing is made of it, or at the usual pace, it is 1, so what is made of what never moves the usual prices. `make` is a good's output against its usual.
  */
 export const workOf = (input: GoodId, goods: GoodId[], make: (good: GoodId) => number) =>
-  1 + usedFor(input, goods).reduce((sum, good) => sum + workShare(input, good) * (Math.min(MOST_WORK, make(good)) - 1), 0);
+  1 + usedFor(input, goods).filter((good) => make(good) > 0).reduce((sum, good) => sum + workShare(input, good) * (Math.min(MOST_WORK, make(good)) - 1), 0);
 
 /**
- * Every planet makes `each` goods, and nobody else makes any. A planet uses what it doesn't make at only
- * `use` of the usual rate, about what the ships can bring: any faster and every shelf would stand empty
- * whatever anyone did. No shelf runs dry altogether: a price stops at `dearest` times the base price.
+ * Every planet makes `each` goods, and nobody else makes any. What a planet doesn't make lasts it a good
+ * while: a stock halves in about `lastsH` hours, which is about what the ships can bring. No shelf runs dry altogether: a price stops at `dearest` times the base price.
  */
-export const HOMES = { each: 3, use: 0.1, dearest: 5 };
+export const HOMES = { each: 3, lastsH: 30, dearest: 5 };
 export type Homes = Record<GoodId, PlanetId[]>;
 export const isHome = ({ homes }: { homes: Homes }, planet: PlanetId, good: GoodId) => homes[good].includes(planet);
-/** How much of its usual use of a good a planet really has. */
-export const useAt = (season: { homes: Homes }, planet: PlanetId, good: GoodId) => (isHome(season, planet, good) ? 1 : HOMES.use);
+/** How fast a planet goes through a good, against the planets that make it, where it comes and goes quickly. */
+export const useAt = (season: { homes: Homes }, planet: PlanetId, good: GoodId) => (isHome(season, planet, good) ? 1 : STOCK_HALF_LIFE_H / HOMES.lastsH);
 /** Hands out the homes: at least one to every good, by what suits each planet, and beside its own inputs only if there is no other way. Null when it doesn't work out. */
 function shareHomes(planets: Planet[], goods: GoodId[], random: Random): Homes | null {
   const homes = Object.fromEntries(goods.map((good) => [good, [] as PlanetId[]])) as Homes;
@@ -355,33 +354,37 @@ export function lossOf(items: { qty: number }[], share: number): number[] {
 // ---- Galaxy news ----
 
 /**
- * What there is to read about one planet: an event, which moves its output or use of `goods` for as long
- * as it lasts. e^shift is the output or use against the usual. Times are epoch milliseconds.
+ * What there is to read about one planet: an event, which moves the stock of `goods` at once, or their output
+ * or use for as long as it lasts. e^shift is that against the usual. Times are epoch milliseconds.
  */
 export type EventKind = 'war' | 'truce' | 'festival' | 'plague' | 'storm' | 'strike' | 'lode' | 'harvest';
 export type News = { kind: EventKind; planet: string; goods: GoodId[]; shift: number; announceAt: number; startAt: number; endAt: number };
 
 /**
- * The same few events every season, each moving several goods at once: that is as much news as anyone
- * keeps in mind. `side` is what changes, the output or the use; stocks and prices follow by themselves.
+ * The same few events every season: a sudden jump, up or down, in the stock, the output or the use of
+ * a few goods. `times` is what becomes of it. A made good's stock comes back by itself in hours, so what makes goods
+ * cheap happens at `home`, where they are made; what makes them dear mostly happens where only ships bring them.
  */
-export const THEMES: Record<EventKind, { side: 'make' | 'need'; up: boolean; /** Nobody hears of it before it starts. */ sudden?: boolean; hits: (good: GoodId) => boolean }> = {
-  war: { side: 'need', up: true, hits: (good) => GOODS[good].kind === 'arms' },
-  truce: { side: 'need', up: false, hits: (good) => GOODS[good].kind === 'arms' },
-  festival: { side: 'need', up: true, hits: (good) => GOODS[good].kind === 'luxury' || good === 'ration' },
-  plague: { side: 'need', up: true, hits: (good) => good === 'water' || good === 'gel' },
-  storm: { side: 'make', up: false, sudden: true, hits: () => true }, // whatever the planet lives off
-  strike: { side: 'make', up: false, sudden: true, hits: (good) => !!RECIPES[good] },
-  lode: { side: 'make', up: true, hits: (good) => ['rime', 'scrap', 'steel', 'gem'].includes(good) },
-  harvest: { side: 'make', up: true, hits: (good) => ['algae', 'rime', 'ration', 'water'].includes(good) },
+export const THEMES: Record<EventKind, { what: 'stock' | 'make' | 'need'; times: number; home: boolean; /** Known ahead. */ known?: boolean; /** Only so many of the goods there, drawn at random. */ pick?: number; hits: (good: GoodId) => boolean }> = {
+  lode: { what: 'stock', times: 2, home: true, pick: 2, hits: () => true }, // a big delivery
+  storm: { what: 'stock', times: 0.5, home: false, pick: 2, hits: () => true }, // a warehouse fire
+  harvest: { what: 'make', times: 3, home: true, pick: 1, hits: () => true },
+  strike: { what: 'make', times: 0.1, home: true, hits: (good) => !!RECIPES[good] },
+  war: { what: 'need', times: 10, home: false, known: true, hits: (good) => GOODS[good].kind === 'arms' },
+  festival: { what: 'need', times: 10, home: false, known: true, hits: (good) => GOODS[good].kind === 'luxury' || good === 'ration' },
+  plague: { what: 'need', times: 10, home: false, hits: (good) => good === 'water' || good === 'gel' },
+  truce: { what: 'need', times: 0.1, home: true, hits: (good) => GOODS[good].kind === 'arms' },
 };
-/** About `atOnce` events at any time, of `factor` times the usual or one part in that, give or take. Hours: how long, how far ahead it's known, how long until the next. */
-export const EVENTS = { atOnce: 3, factor: 2.5, spread: 0.2, lasts: [8, 16] as [number, number], ahead: 1, pause: [0, 2] as [number, number], opening: [1, 6] as [number, number], leastGoods: { make: 1, need: 2 } };
+/** At most `atOnce` events at any time. Hours: how long each lasts, how far ahead some are known, how long until the next. */
+export const EVENTS = { atOnce: 3, lasts: 4, ahead: 1, pause: [4, 8] as [number, number], opening: [1, 6] as [number, number] };
 /** Whether an event makes its goods dearer. */
-export const raises = ({ kind, shift }: News & { kind: EventKind }) => (THEMES[kind].side === 'need') === shift > 0;
+export const raises = ({ kind, shift }: News) => (THEMES[kind].what === 'need') === shift > 0;
+/** What the events that start in (from, to] make of a stock, as a power of e. */
+export const jumpIn = (news: News[], planet: PlanetId, good: GoodId, from: number, to: number): number =>
+  news.reduce((sum, item) => (THEMES[item.kind].what === 'stock' && item.planet === planet && item.goods.includes(good) && item.startAt > from && item.startAt <= to ? sum + item.shift : sum), 0);
 /** What events do to a planet's output or use of a good, as a power of e. */
 export const eventAt = (news: News[], planet: PlanetId, good: GoodId, side: 'make' | 'need', at: number): number =>
-  news.reduce((sum, item) => (THEMES[item.kind].side === side && item.planet === planet && item.goods.includes(good) && item.startAt <= at && at < item.endAt ? sum + item.shift : sum), 0);
+  news.reduce((sum, item) => (THEMES[item.kind].what === side && item.planet === planet && item.goods.includes(good) && item.startAt <= at && at < item.endAt ? sum + item.shift : sum), 0);
 
 type NewsGalaxy = { planets: Planet[]; markets: Markets; homes: Homes };
 const between = (random: Random, [low, high]: [number, number]) => low + random() * (high - low);
@@ -398,20 +401,22 @@ export function createEvents(galaxy: NewsGalaxy, start: number, end: number, ran
     const open = events.filter((item) => item.endAt > at);
     const options: { planet: Planet; kind: EventKind; goods: GoodId[] }[] = planets.filter(({ id }) => !open.some((item) => item.planet === id)).flatMap((planet) => (Object.keys(THEMES) as EventKind[])
       .filter((kind) => !open.some((item) => item.kind === kind))
-      .map((kind) => ({ planet, kind, goods: goodsAt(galaxy, planet.id).filter((good) => THEMES[kind].hits(good) && (THEMES[kind].side === 'need' || isHome(galaxy, planet.id, good))) })))
-      .filter(({ kind, goods }) => goods.length >= EVENTS.leastGoods[THEMES[kind].side]);
+      .map((kind) => ({ planet, kind, goods: goodsAt(galaxy, planet.id).filter((good) => THEMES[kind].hits(good) && THEMES[kind].home === isHome(galaxy, planet.id, good)) })))
+      .filter(({ goods }) => goods.length);
     if (!options.length) {
       free[string] = at + HOUR_MS;
       continue;
     }
     let roll = random() * options.reduce((sum, { planet }) => sum + planet.size, 0);
-    const { planet, kind, goods } = options.find((option) => (roll -= option.planet.size) < 0) ?? options[options.length - 1];
+    const { planet, kind, goods: fitting } = options.find((option) => (roll -= option.planet.size) < 0) ?? options[options.length - 1];
     // It starts and ends when the planet's outputs change anyway.
     const startAt = nextTurn(galaxy.planets, planet.id, at);
     if (startAt >= end) return events;
-    const endAt = nextTurn(galaxy.planets, planet.id, startAt + between(random, EVENTS.lasts) * HOUR_MS);
-    const size = Math.log(EVENTS.factor) * (1 + (2 * random() - 1) * EVENTS.spread);
-    events.push({ kind, planet: planet.id, goods, shift: THEMES[kind].up ? size : -size, announceAt: THEMES[kind].sudden ? startAt : Math.max(start, startAt - EVENTS.ahead * HOUR_MS), startAt, endAt: Math.min(end, endAt) });
+    const endAt = nextTurn(galaxy.planets, planet.id, startAt + EVENTS.lasts * HOUR_MS);
+    const { times, known, pick = Infinity } = THEMES[kind];
+    const goods = [...fitting];
+    while (goods.length > pick) goods.splice(Math.floor(random() * goods.length), 1);
+    events.push({ kind, planet: planet.id, goods, shift: Math.log(times), announceAt: known ? Math.max(start, startAt - EVENTS.ahead * HOUR_MS) : startAt, startAt, endAt: Math.min(end, endAt) });
     free[string] = endAt + between(random, EVENTS.pause) * HOUR_MS;
   }
 }

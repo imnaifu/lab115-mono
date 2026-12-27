@@ -102,10 +102,10 @@ const EVENT_ICONS: Record<EventKind, ReactNode> = {
   truce: <path d="M-5 7V-7H6L3-3.5 6 0H-3V7z" fill="currentColor" />,
   festival: <path d="M-7-5H7V-3.5H-7zM-6.5-3.5h4l-2 5zM-2-3.5h4L0 3zM2.5-3.5h4l-2 5z" fill="currentColor" />,
   plague: <path d="M-2-6H2V-2H6V2H2V6H-2V2H-6V-2H-2z" fill="currentColor" />,
-  storm: <path d="M2-7-5 1H-1L-3 7 5-2H1z" fill="currentColor" />,
+  storm: <path d="M0-8C1-4 6-3 6 2A6 5.5 0 0 1-6 2C-6-1-4-2-3.5-4-2.5-3-2-2-1.5-1-.5-3-1-6 0-8z" fill="currentColor" />,
   strike: <path d="M-5-5h3.5V5H-5zM1.5-5H5V5H1.5z" fill="currentColor" />,
-  lode: <path d="M-6-2-3-6H3L6-2 0 6z" fill="currentColor" />,
-  harvest: <path d="M-1 7V2C-5 2-6-1-6-4-3-4-1-3 0-1 1-3 3-4 6-4 6-1 5 2 1 2V7z" fill="currentColor" />,
+  lode: <path d="M-6-5H6V-2H-6zM-5-1H5V6H-5z" fill="currentColor" />,
+  harvest: <path d="M-6 2H-3V6H-6zM-1.5-2H1.5V6H-1.5zM3-6H6V6H3z" fill="currentColor" />,
 };
 /** An event's badge, around 0 0: full once it is on, an outline while it is only announced. */
 export const EventBadge = ({ kind, on }: { kind: EventKind; on: boolean }) => (

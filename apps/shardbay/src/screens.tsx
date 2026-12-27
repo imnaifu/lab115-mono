@@ -204,7 +204,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('骷髅画在哪条航线，海盗船就在哪条飞', 'A skull on a lane: pirate ships are flying it'),
     say('海盗先抢货船，走私船排最后', 'Pirates rob freighters first, smugglers last'),
     say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
-    say('大事多半提前一小时有风声，风暴和罢工除外', 'Most events are known an hour ahead. Storms are not'),
+    say('备战和庆典提前一小时知道，别的说来就来', 'War prep and festivals are known an hour ahead'),
     say('哪里备战，哪里就缺武器，生意人都懂', 'War prep means they need arms. Just saying'),
     say('船在飞，你可以去睡觉，它不会想你', 'Go to sleep. Your ship flies itself'),
     // Only of planets that are open this season.
@@ -385,13 +385,15 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
   );
 }
 
+const boxes = (count: number) => say(`${amount(count)} 箱`, `${amount(count)} ${Math.round(count) === 1 ? 'box' : 'boxes'}`);
 /** The stock of a good and where it's heading, boxes a minute. */
 function StockLine({ state, planet, good, now }: { state: State; planet: PlanetId; good: GoodId; now: number }) {
   const { coef, goods } = state.season;
   const depth = depthIn(state, planet);
   const usual = coef[planet][good];
   const { make, inputs, work, wants } = state.flows[planet][good];
-  const factories = work / wants / useAt(state.season, planet, good);
+  // Against the usual: more while much is made of it here, less while little is.
+  const taken = work / wants / useAt(state.season, planet, good);
   const stock = stockOf(good, state.prices[planet][good], depth);
   const makes = perMinute(good, depth) * usualMake(usual) * make;
   // What is really used goes with the stock: plenty is used freely, a little is stretched.
@@ -402,6 +404,7 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
   const plenty = (input: GoodId) => (GOODS[input].base / state.prices[planet][input]) * coef[planet][input];
   const scarcest = recipe.reduce((least, input) => (plenty(input) < plenty(least) ? input : least), recipe[0]);
   const madeInto = isStation(planet) ? [] : usedFor(good, goods);
+  const madeHere = madeInto.filter((each) => isHome(state.season, planet, each));
   const listed = (names: GoodId[]) => names.map(goodName).join(say('、', ' + '));
   const facts: [string, ReactNode][] = [
     [say('库存', 'In stock'), <>{amount(stock)}{change > 0.15 ? ' ↑' : change < -0.15 ? ' ↓' : ''}</>], [say('税率', 'Tax'), percent(taxOf(good, planet))],
@@ -414,9 +417,9 @@ function StockLine({ state, planet, good, now }: { state: State; planet: PlanetI
       {recipe.length > 0 && <p className="soft">{say(`原料：${listed(recipe)}`, `Made from ${listed(recipe)}`)}{!isHome(state.season, planet, good) ? '' : inputs <= 0.92
         ? say(`。这里缺${goodName(scarcest)}，产量 −${percent(1 - inputs)}`, `. Short of ${goodName(scarcest)} here: output −${percent(1 - inputs)}`)
         : inputs >= 1.08 && say(`。这里原料充足，产量 +${percent(inputs - 1)}`, `. Plenty here: output +${percent(inputs - 1)}`)}</p>}
-      {madeInto.length > 0 && <p className="soft">{say(`用来造：${listed(madeInto)}`, `Goes into ${madeInto.map(goodName).join(', ')}`)}{Math.abs(factories - 1) >= 0.08 && (factories > 1
-        ? say(`。这里的工厂正忙，消耗 +${percent(factories - 1)}`, `. Factories here are busy: use +${percent(factories - 1)}`)
-        : say(`。这里的工厂开工少，消耗 −${percent(1 - factories)}`, `. Factories here are slow: use −${percent(1 - factories)}`))}</p>}
+      {madeInto.length > 0 && <p className="soft">{say(`用来造：${listed(madeInto)}`, `Goes into ${madeInto.map(goodName).join(', ')}`)}{madeHere.length > 0 && Math.abs(taken - 1) >= 0.08 && (taken > 1
+        ? say(`。这里在赶造${madeHere.map(goodName).join('、')}，消耗 +${percent(taken - 1)}`, `. Much is made of it here: use +${percent(taken - 1)}`)
+        : say(`。这里${madeHere.map(goodName).join('、')}造得少，消耗 −${percent(1 - taken)}`, `. Little is made of it here: use −${percent(1 - taken)}`))}</p>}
     </>
   );
 }
@@ -604,9 +607,11 @@ export function Market({ state, ship, now, run, asked, look, order, hint, onLook
                   {canBuy && most < 1 && !swaps && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : used + GOODS[good].size > limit ? say(`买的货最多装到 ${limit} 格，剩下的只能装抢来的货`, `You can buy up to ${limit} slots. The rest is for what you rob`) : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
                   {item && <p><b>{newsEffect(item, [good])}{say('，', ', ')}{newsTime(item, now)}</b></p>}
                   {rush && <p><b>{say('悬赏：', 'Bounty: ')}{rushTitle(rush)}{say('，', ', ')}{rushTerms(rush, now)}</b></p>}
-                  <TrendChart name={say('价格', 'Price')} points={trend(good)} show={money} mark={average} markText={say(`虚线：现在的均价 ${money(average)}`, `Dashed: average now, ${money(average)}`)} />
-                  {/* The price is the base price over the stock, so past prices tell the past stocks. */}
-                  {history && history.times.length > 0 && <TrendChart name={say('库存', 'Stock')} points={trend(good).map(({ at, value }) => ({ at, value: GOODS[good].base / value }))} show={percent} mark={1} markText={say('虚线：标准库存 100%', 'Dashed: standard stock, 100%')} />}
+                  <div className="trends">
+                    <TrendChart name={say('价格', 'Price')} points={trend(good)} show={money} mark={average} markText={say(`虚线：均价 ${money(average)}`, `Dashed: average ${money(average)}`)} />
+                    {/* The price tells the stock, so past prices tell the past stocks, as if the market had always been the size it is now. */}
+                    {history && history.times.length > 0 && <TrendChart name={say('库存', 'Stock')} points={trend(good).map(({ at, value }) => ({ at, value: stockOf(good, value, depthIn(state, planet)) }))} show={boxes} brief={amount} mark={standardStock(good, depthIn(state, planet))} markText={say(`虚线：标准 ${boxes(standardStock(good, depthIn(state, planet)))}`, `Dashed: standard ${amount(standardStock(good, depthIn(state, planet)))}`)} />}
+                  </div>
                   <StockLine state={state} planet={planet} good={good} now={now} />
                 </div>
               ),
@@ -905,18 +910,19 @@ export function Rank({ state, now, asked }: { state: State; now: number; asked: 
   const top = rows.length >= 3 ? rows.slice(0, 3) : [];
   const mine = rows.findIndex((row) => row.me);
   const me = rows[mine];
-  const ahead = rows[mine - 1];
+  // The next one who has earned more; whoever is level shares my place.
+  const ahead = me && rows.filter((row) => row.rank < me.rank).at(-1);
   const worth = (row: Board['rows'][number]) => (row.value < 0 ? signed(row.value) : money(row.value));
   const gap = ahead && money(ahead.value - me.value + 1);
-  // Past the thirtieth, the row above mine is the last one shown, not my neighbour.
-  const near = ahead && me.rank - ahead.rank <= 1;
+  // Past the thirtieth, that is the last one shown, not my neighbour.
+  const near = ahead && me.rank <= mine + 1;
   return (
     <>
       <header className="plain"><h1>{say('榜单', 'Ranks')}</h1><span className="left">{which === 'last' ? say('已结束', 'Final') : say(`还剩 ${duration(state.season.endsAt - now)}`, `${duration(state.season.endsAt - now)} left`)}</span></header>
       <div className="under"><Choice options={[['now', say('本赛季', 'This season')], ['last', say('上赛季', 'Last season')]] as const} chosen={which} onPick={pick} /></div>
       <div className="body ranks">
         {top.length > 0 && <div className="podium">{[top[1], top[0], top[2]].map((row, i) => (
-          <div key={i} className={['second', 'first', 'third'][i]}><ShipFace look={row.look} craft={row.craft} medal={which === 'last' ? row.rank : row.medal} width={(i === 1 ? 100 : 78) * (which === 'last' || row.medal ? 1.16 : 1)} /><div>{row.rank <= 3 ? <Medal place={row.rank} /> : <b className="number">{row.rank}</b>}<span><b>{shipName(row.name)}{row.me && <em>{say('你', 'you')}</em>}</b><strong className="number">{worth(row)}</strong></span></div></div>
+          <div key={i} className={['second', 'first', 'third'][i]}><ShipFace look={row.look} craft={row.craft} medal={which === 'last' ? row.rank : row.medal} width={which === 'last' || row.medal ? 96 : 84} /><div>{row.rank <= 3 ? <Medal place={row.rank} /> : <b className="number">{row.rank}</b>}<span><b>{shipName(row.name)}{row.me && <em>{say('你', 'you')}</em>}</b><strong className="number">{worth(row)}</strong></span></div></div>
         ))}</div>}
         {failed && <p className="notice">{say('榜单没加载出来，再点一次「榜单」试试', "The ranks didn't load. Tap Ranks again to retry")}</p>}
         {board?.rows.length === 0 && <p className="notice">{which === 'last' ? say('没有上赛季的成绩', 'No results from last season') : say('还没有人上榜', 'Nobody ranks yet')}</p>}

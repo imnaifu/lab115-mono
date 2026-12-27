@@ -163,10 +163,10 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 .pick button:disabled { opacity: .4; } .pick .number { min-width: 42px; text-align: center; font-size: var(--head-l); line-height: 40px; }
 .facts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 20px; } .facts div { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
 .facts dt { font-size: var(--text-s); color: var(--soft); } .facts dd { font-size: var(--text-m); line-height: 20px; font-weight: 700; white-space: nowrap; }
-.trend { margin: 0; } .trend + .trend { margin-top: 6px; } .trend + .trend svg { height: 44px; } .trend figcaption { display: flex; align-items: baseline; gap: 5px; font-size: var(--text-s); color: var(--soft); } .trend figcaption b { font: 800 var(--text-l)/20px var(--number); color: var(--space); } .trend .range { margin-left: auto; color: var(--soft); }
+.trends { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 14px; } .trend { margin: 0; min-width: 0; } .trend figcaption > * { display: block; white-space: nowrap; } .trend figcaption { font-size: var(--text-s); color: var(--soft); } .trend figcaption b { font: 800 var(--text-l)/20px var(--number); color: var(--space); }
 .trend svg { display: block; width: 100%; height: 60px; margin: 2px 0; touch-action: pan-y; } .trend path { fill: none; vector-effect: non-scaling-stroke; }
 .trend .area { fill: #7a4a8c2b; } .trend .line { stroke: #7a4a8c; stroke-width: 2; stroke-linejoin: round; } .trend .base { stroke: var(--soft); stroke-width: 1.5; stroke-dasharray: 4 4; } .trend .cross { stroke: var(--space); } .trend .dot { stroke: var(--space); stroke-width: 7; stroke-linecap: round; }
-.trend .row small { font-size: var(--text-s); line-height: 13px; }
+.trend small { font-size: var(--text-s); line-height: 15px; } .trend > small { display: block; white-space: nowrap; }
 .hold { display: grid; grid-template-columns: repeat(var(--columns), minmax(0, 1fr)); gap: 2px; } .hold i { height: 13px; background: var(--rule); }
 .order { gap: 9px; padding-top: 12px; } .total { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: center; }
 .total dl { display: grid; grid-template-columns: max-content max-content; gap: 0 8px; align-items: baseline; } .total dt { font-size: var(--text-s); color: var(--soft); } .total dd { font-size: var(--head-m); line-height: 30px; } .total small { font-size: var(--head-s); }

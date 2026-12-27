@@ -2,7 +2,7 @@ import type { State } from '../server/src/api-types.ts';
 import { isStation, planetOf, STATION, routePoint, type Planet, type PlanetId } from '../server/src/rules.ts';
 import { EventBadge, PlanetArt } from './art.tsx';
 import { nameOf, say } from './lang.ts';
-import { Emblem, ShipArt, ShipGlory } from './ship.tsx';
+import { Emblem, GloryPlace, ShipArt, ShipGlory } from './ship.tsx';
 
 /** Few and small, spread over more than the map so the sky runs on behind the header. */
 const STARS = Array.from({ length: 34 }, (_, i) => ({ x: -90 + ((i * 0.754877) % 1) * 474, y: -120 + ((i * 0.56984) % 1) * 600, r: 0.7 + (i % 3) * 0.25 }));
@@ -89,6 +89,7 @@ export function StarMap({ state, now, onPlanet, picking }: { state: State; now: 
         <g transform={`translate(${spot.x} ${spot.y})`}>
           {medal ? <g transform="scale(.21)"><ShipGlory medal={medal} /></g> : <circle className="here" r="17" />}
           <g transform={`rotate(${spot.angle}) scale(${medal ? 0.25 : 0.3}) translate(-48 -32)`}><g className="sway"><ShipArt look={state.me.look} craft={mine.craft} burning={!!mine.flight} /></g></g>
+          {medal && <g transform="scale(.21)"><GloryPlace medal={medal} small /></g>}
         </g>
       </g>
     </svg>

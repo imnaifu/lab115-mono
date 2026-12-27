@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  HOMES, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  HOMES, STOCK_HALF_LIFE_H, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, jumpIn, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
   BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest,
 } from '../src/rules.ts';
 
@@ -111,14 +111,14 @@ test('with nobody trading, events move prices and nothing runs away, inputs incl
         luck = all((good) => stepLuck(luck[good], random));
         const make = all((good) => Number(isHome(galaxy, id, good)) * Math.exp(luck[good] + eventAt(events, id, good, 'make', at)) * inputsFor(good, goods, (input) => level[input], coef[id]));
         const work = all((good) => workOf(good, goods, (made) => make[made]) * Math.exp(eventAt(events, id, good, 'need', at)));
-        level = all((good) => levelAfter(level[good], coef[id][good], make[good], 0, STEP_MS, work[good] * useAt(galaxy, id, good)));
-        for (const good of goods) if (isHome(galaxy, id, good)) strays.push({ off: Math.abs(Math.log(level[good] / calm[good])), on: events.some((item) => item.planet === id && item.goods.includes(good) && item.startAt <= at - 5 * hour && at < item.endAt) });
+        level = all((good) => levelAfter(level[good] * Math.exp(jumpIn(events, id, good, at - STEP_MS, at)), coef[id][good], make[good], 0, STEP_MS, work[good] * useAt(galaxy, id, good)));
+        for (const good of goods) if (isHome(galaxy, id, good)) strays.push({ off: Math.abs(Math.log(level[good] / calm[good])), on: events.some((item) => item.planet === id && item.goods.includes(good) && item.startAt <= at - 2 * hour && at < item.endAt) });
       }
     }
   }
   const middle = (offs: number[]) => offs.sort((a, b) => a - b)[offs.length >> 1];
   const [quiet, stirred] = [false, true].map((on) => middle(strays.filter((each) => each.on === on).map((each) => each.off)));
-  // Within a tenth or so on an ordinary day; about double or half some hours into an event.
+  // Within a tenth or so on an ordinary day; about double or half when an event nears its end.
   assert.ok(quiet < 0.15, `quiet ${quiet}`);
   assert.ok(stirred > 0.5 && stirred < 0.95, `stirred ${stirred}`);
   const furthest = strays.reduce((most, { off }) => Math.max(most, off), 0);
@@ -138,7 +138,10 @@ test('made goods take one input or two, the scarcer one decides, and making them
   const swords = (good: GoodId) => (good === 'sword' ? 2 : 1);
   for (const good of GOOD_IDS) assert.equal(workOf(good, GOOD_IDS, () => 1), 1);
   assert.ok(Math.abs(workOf('gem', GOOD_IDS, swords) - 1 - workShare('gem', 'sword')) < 1e-9 && workOf('scrap', GOOD_IDS, swords) === 1);
-  for (const good of GOOD_IDS) assert.ok(workOf(good, GOOD_IDS, () => 0) > 0.2, `${good} is still wanted when every factory stands still`);
+  for (const good of GOOD_IDS) {
+    assert.ok(workOf(good, GOOD_IDS, () => 0.001) > 0.2, `${good} is still wanted when hardly anything is made of it`);
+    assert.equal(workOf(good, GOOD_IDS, () => 0), 1, `${good} is used as usual where nothing is made of it at all`);
+  }
   const hour = 3_600_000;
   assert.ok(levelAfter(1, 1, 1, 0, 4 * hour, workOf('gem', GOOD_IDS, swords)) < 1);
 });
@@ -164,7 +167,7 @@ test('a planet usually makes what its kind makes', () => {
   assert.ok(wrong / (right + wrong) < 0.25, `${wrong} of ${right + wrong}`);
 });
 
-test('two or three events are on at a time, each on its own planet and of its own kind', () => {
+test('up to three events are on at a time, each on its own planet and of its own kind', () => {
   const hour = 3_600_000;
   const end = 168 * hour;
   const seen = new Set<string>();
@@ -173,15 +176,19 @@ test('two or three events are on at a time, each on its own planet and of its ow
     const galaxy = createGalaxy(seeded(seed));
     const events = createEvents(galaxy, 0, end, seeded(seed));
     for (const item of events) {
-      const { side, up } = THEMES[item.kind];
+      const { what, times, home, known, pick = Infinity } = THEMES[item.kind];
       seen.add(item.kind);
-      assert.ok(!isStation(item.planet) && item.goods.length >= EVENTS.leastGoods[side] && (side === 'need' || item.goods.every((good) => isHome(galaxy, item.planet, good))) && item.goods.every((good) => goodsAt(galaxy, item.planet).includes(good)));
-      assert.ok(item.shift > 0 === up && Math.abs(Math.abs(item.shift) / Math.log(EVENTS.factor) - 1) <= EVENTS.spread + 1e-9);
-      assert.equal(raises(item), (side === 'need') === up);
-      assert.equal(item.startAt - item.announceAt, ['storm', 'strike'].includes(item.kind) ? 0 : EVENTS.ahead * hour);
-      assert.ok(item.endAt === end || (item.endAt - item.startAt >= EVENTS.lasts[0] * hour && item.endAt - item.startAt <= (EVENTS.lasts[1] + 1) * hour));
-      assert.equal(eventAt(events, item.planet, item.goods[0], side, item.startAt), item.shift);
-      assert.equal(eventAt(events, item.planet, item.goods[0], side, item.startAt - 1), 0);
+      assert.ok(!isStation(item.planet) && item.goods.length >= 1 && item.goods.length <= pick && new Set(item.goods).size === item.goods.length);
+      assert.ok(item.goods.every((good) => goodsAt(galaxy, item.planet).includes(good) && isHome(galaxy, item.planet, good) === home));
+      assert.equal(item.shift, Math.log(times));
+      assert.equal(raises(item), ['war', 'festival', 'plague', 'storm', 'strike'].includes(item.kind));
+      assert.equal(item.startAt - item.announceAt, known ? EVENTS.ahead * hour : 0);
+      assert.ok(item.endAt === end || (item.endAt - item.startAt >= EVENTS.lasts * hour && item.endAt - item.startAt <= (EVENTS.lasts + 1) * hour));
+      const [good] = item.goods;
+      const rates = (['make', 'need'] as const).map((side) => eventAt(events, item.planet, good, side, item.startAt));
+      assert.deepEqual(rates, [what === 'make' ? item.shift : 0, what === 'need' ? item.shift : 0]);
+      assert.equal(jumpIn(events, item.planet, good, item.startAt - 1, item.startAt), what === 'stock' ? item.shift : 0);
+      assert.equal(jumpIn(events, item.planet, good, item.startAt, item.endAt), 0, 'a stock jumps only once');
     }
     for (let at = 12 * hour; at < end - 12 * hour; at += hour) {
       const open = events.filter((item) => item.startAt <= at && at < item.endAt);
@@ -191,7 +198,7 @@ test('two or three events are on at a time, each on its own planet and of its ow
     }
   }
   assert.equal(seen.size, Object.keys(THEMES).length);
-  assert.ok(on / looks > 2.2, `${on / looks}`);
+  assert.ok(on / looks > 0.9 && on / looks < 1.8, `${on / looks}`);
 });
 
 test('losses are spread over a mixed hold and never take the last box of a kind', () => {
@@ -270,7 +277,7 @@ test('every planet makes three goods and nobody else makes them, and a full load
   }
   // Unattended, the stock where it isn't made only shrinks, slowly, and the price stops at five times the base.
   const hour = 3_600_000;
-  const after = (hours: number) => levelAfter(0.5, 2, 0, 0, hours * hour, HOMES.use);
+  const after = (hours: number) => levelAfter(0.5, 2, 0, 0, hours * hour, STOCK_HALF_LIFE_H / HOMES.lastsH);
   assert.ok(after(6) > 0.4 && after(24) < after(6) && after(999) === 1 / HOMES.dearest, `${after(6)} ${after(24)}`);
   assert.equal(priceOf('water', after(999)), GOODS.water.base * HOMES.dearest);
   // Little of what is dear: a full load of anything moves an ordinary market by 5 to 20%.

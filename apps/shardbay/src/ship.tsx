@@ -169,24 +169,27 @@ export function ShipArt({ look, craft, burning = true }: { look: number; craft: 
   );
 }
 
-/** Gold, silver and bronze, and how far the rays reach. */
-const HONOURS = [['#ffc93c', 108], ['#c3d3df', 101], ['#dc8250', 94]] as const;
+/** Gold, silver and bronze. All as big: in the ranks anything larger runs into the next row. */
+const HONOURS = ['#ffc93c', '#c3d3df', '#dc8250'];
 const DIGITS = ['M-3-2.8L.2-5.5H2V5.5H-.8V-1.8L-3-.4z', 'M-3.4-5.5H3.4V1.2H-.7V3H3.4V5.5H-3.4V-1.2H.7V-3H-3.4z', 'M-3.4-5.5H3.4V5.5H-3.4V3H.7V1.2H-2.2V-1.2H.7V-3H-3.4z'];
-const LONG_RAYS = poly(ring(16, 128, 84));
-/** What the first three of last season fly in front of, around 0 0: a ring of rays, a dark middle 132 across, and the place if there is room to read it. */
-export function ShipGlory({ medal, numbered }: { medal: number; numbered?: boolean }) {
-  const [metal, reach] = HONOURS[medal - 1];
+const RAYS = poly(ring(16, 100, 78));
+/** What the first three of last season fly in front of, around 0 0: a ring of rays, and a dark middle 132 across. */
+export function ShipGlory({ medal }: { medal: number }) {
+  const metal = HONOURS[medal - 1];
   return (
     <g>
-      {medal === 1 && <><g className="glow" fill="#ffbe3c" fillOpacity=".09">{[146, 136, 127, 119, 112].map((radius) => <circle key={radius} r={radius} />)}</g><path className="spin" d={LONG_RAYS} fill="#ffd666" fillOpacity=".38" /></>}
-      <path className="spin" d={poly(ring(16, reach, 78))} fill={metal} />
+      {medal === 1 && <circle className="glow" r="98" fill="#ffbe3c" fillOpacity=".3" />}
+      <path className="spin" d={RAYS} fill={metal} />
       {medal === 1 && <circle className="glow" r="73" fill="#fff3b8" />}
       <circle r="66" fill="#24102e" />
-      {numbered && <g transform="translate(0 70)"><circle r="17" fill="#24102e" /><circle r="14" fill={metal} /><path d={DIGITS[medal - 1]} transform="scale(1.7)" fill="#24102e" /></g>}
     </g>
   );
 }
+/** The place they took, for in front of the ship. `small` is bigger and off to the side, to be read at 40 pixels. */
+export const GloryPlace = ({ medal, small }: { medal: number; small?: boolean }) => (
+  <g transform={small ? 'translate(62 54) scale(2.3)' : 'translate(0 70)'}><circle r="17" fill="#24102e" /><circle r="14" fill={HONOURS[medal - 1]} /><path d={DIGITS[medal - 1]} transform="scale(1.7)" fill="#24102e" /></g>
+);
 /** A ship's portrait, for the ranks and the ship's own page. With a medal it is as wide, but round. */
 export const ShipFace = ({ look, craft, width, medal }: { look: number; craft: Craft | null; width: number; medal?: number | null }) => (medal
-  ? <svg viewBox="-112 -100 224 200" width={width} height={Math.round((width * 200) / 224)} className="ship" aria-hidden="true"><ShipGlory medal={medal} numbered={width > 90} /><g transform="scale(1.4) translate(-48 -32)"><g className="sway"><ShipArt look={look} craft={craft} /></g></g></svg>
+  ? <svg viewBox="-112 -100 224 200" width={width} height={Math.round((width * 200) / 224)} className="ship" aria-hidden="true"><ShipGlory medal={medal} /><g transform="scale(1.4) translate(-48 -32)"><g className="sway"><ShipArt look={look} craft={craft} /></g></g><GloryPlace medal={medal} small={width <= 90} /></svg>
   : <svg viewBox="-4 -1 102 62" width={width} height={Math.round(width * 0.61)} className="ship" aria-hidden="true"><g className="sway"><ShipArt look={look} craft={craft} /></g></svg>);

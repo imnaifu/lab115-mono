@@ -9,7 +9,7 @@ import {
 } from './game.ts';
 import {
   costOf, createGalaxy, createEvents, chargeWait, flightHours, flightCost, inputsFor, isHome, LEVELS, levelAfter, useAt, marketDepth, maxQty, eventAt, openingLuck, planetOf, priceOf, LOAN, rushBoxes, scarcest, RUSH, BATTERY, GOODS, saleWithRush, SHIP_NAMES,
-  slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, feeFor, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
+  HOMES, jumpIn, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, feeFor, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -55,6 +55,9 @@ export function seasonEnd(now: Date): Date {
   return end;
 }
 
+/** Every bot has joined a new season within this many hours. */
+export const ALL_IN_H = 1;
+
 export async function ensureSeason(pool: Pool, now: Date, random: Random): Promise<Season> {
   const running = await currentSeason(pool, now);
   if (running) return running;
@@ -77,6 +80,11 @@ export async function ensureSeason(pool: Pool, now: Date, random: Random): Promi
       }
     }
     for (const planet of galaxy.planets) await client.query('INSERT INTO planets (season_id, planet, funds_at) VALUES ($1, $2, $3)', [rows[0].id, planet.id, now]);
+    // Left to last season's timetable, those that were charging would stay away for half a day. One by one, so
+    // that they don't all buy the same thing at once; by id, which is as good as shuffled.
+    await client.query(
+      `UPDATE players SET bot_next_at = $1::timestamptz + turns.share * $2 * interval '1 hour'
+       FROM (SELECT id, (row_number() OVER (ORDER BY id))::float8 / count(*) OVER () AS share FROM players WHERE kind = 'bot') turns WHERE turns.id = players.id`, [now, ALL_IN_H]);
     return nameStation(client, rows[0]);
   });
 }
@@ -143,14 +151,16 @@ export async function runPlanets(client: PoolClient, { season, now, random }: Tu
     }
     const here = rows.filter((each) => each.planet === planet);
     bringTo(at, here);
+    // Events start on a planet's own minute, never between two.
+    for (const each of here) each.level = Math.max(1 / HOMES.dearest, each.level * Math.exp(jumpIn(season.news, planet, each.good, at - 1, at)));
     for (const each of here) {
       // `luck` is what the output does now, an event included; `luck_next` is the wandering alone.
       each.luck_next = stepLuck(each.luck_next, random);
       each.luck = each.luck_next + eventAt(season.news, planet, each.good, 'make', at);
       each.inputs = inputsFor(each.good, goods, (input) => row(planet, input).level, coef[planet]);
     }
-    // Only now is it known how busy every factory is, and so how much it takes.
-    for (const each of here) each.work = workOf(each.good, goods, (good) => makes(row(planet, good))) * Math.exp(eventAt(season.news, planet, each.good, 'need', at));
+    // Only now is it known how much is made of every input. Without what an event adds: that would empty the inputs too.
+    for (const each of here) each.work = workOf(each.good, goods, (good) => makes({ ...row(planet, good), luck: row(planet, good).luck_next })) * Math.exp(eventAt(season.news, planet, each.good, 'need', at));
   }
   await client.query(
     `UPDATE markets SET level = made.level, level_at = made.level_at, luck = made.luck, inputs = made.inputs, work = made.work, luck_next = made.luck_next
@@ -172,7 +182,7 @@ async function recruitBots(pool: Pool, turn: Turn, wanted: number): Promise<Bot[
   const { rows } = await pool.query<{ count: number }>("SELECT count(*)::integer AS count FROM players WHERE kind = 'bot'");
   for (let i = rows[0].count; i < wanted; i++) {
     await pool.query("INSERT INTO players (kind, name, tutorial, bot, bot_next_at) VALUES ('bot', $1, 'done', $2, $3)",
-      [SHIP_NAMES[i % SHIP_NAMES.length], JSON.stringify({ plan: planAt(i) }), new Date(turn.now.getTime() + turn.random() * 2 * HOUR_MS)]);
+      [SHIP_NAMES[i % SHIP_NAMES.length], JSON.stringify({ plan: planAt(i) }), new Date(turn.now.getTime() + turn.random() * ALL_IN_H * HOUR_MS)]);
   }
   // Only the first `wanted` play; those hired when there were more just stay home.
   return (await pool.query<Bot>(

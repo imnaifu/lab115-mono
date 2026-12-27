@@ -7,9 +7,9 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import { announced, currentSeason, marketsOf,
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { BATTERY, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, CRAFTS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
+import { BATTERY, HOMES, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, CRAFTS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
-import { ensureSeason, runPlanets, seasonEnd, tick, PLANS, type Plan } from '../src/world.ts';
+import { ALL_IN_H, ensureSeason, runPlanets, seasonEnd, tick, PLANS, type Plan } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay';
 const DATABASE = `shardbay_test_${process.pid}`;
@@ -293,24 +293,36 @@ test('an event moves its planet from its hour on, and nobody hears of it before 
   await pool.query('INSERT INTO planets (season_id, planet, funds_at) SELECT $1, planet, $2 FROM planets WHERE season_id = $3', [bare.id, bare.starts_at, season.id]);
   const start = bare.starts_at.getTime();
   const week: Season = { ...bare, news: createEvents(bare.galaxy, start, bare.ends_at.getTime(), seeded(4)) };
-  const seen = { make: 0, need: 0 };
-  for (let hour = 1; hour <= 60; hour++) {
+  const seen = { stock: 0, make: 0, need: 0 };
+  let before: Awaited<ReturnType<typeof marketsOf>>['prices'] | null = null;
+  for (let hour = 1; hour <= 100; hour++) {
     const turn = { season: week, now: new Date(start + hour * HOUR), random };
     await transaction(pool, (client) => runPlanets(client, turn));
     const known = announced(turn);
     assert.deepEqual(known.filter((item) => item.announceAt > turn.now.getTime() || item.endAt <= turn.now.getTime()), []);
-    const { flows } = await marketsOf(pool, turn);
+    const { flows, prices } = await marketsOf(pool, turn);
     for (const item of known) {
-      const { side } = THEMES[item.kind];
+      const { what: side } = THEMES[item.kind];
       const on = item.startAt <= turn.now.getTime();
+      if (side === 'stock') {
+        // Once, in the hour it starts; a price can't go past the dearest there is.
+        const [good] = item.goods;
+        if (!before || item.startAt <= turn.now.getTime() - HOUR) continue;
+        const [was, is] = [before[item.planet][good], prices[item.planet][good]];
+        const due = Math.min(HOMES.dearest * GOODS[good].base, was * Math.exp(-item.shift));
+        assert.ok(Math.abs(Math.log(is / due)) < 0.35, `${item.kind} ${good} ${was} ${is}`);
+        seen.stock++;
+        continue;
+      }
       const { make, inputs, wants } = flows[item.planet][item.goods[0]];
       const moved = Math.log(side === 'need' ? wants : make / inputs);
       // Ordinary wandering and wealth are small beside it.
       assert.ok(Math.abs(moved - eventAt(known, item.planet, item.goods[0], side, turn.now.getTime())) < (side === 'need' ? 1e-9 : 0.65), `${item.kind} ${on} ${moved} ${item.shift}`);
       if (on) seen[side]++;
     }
+    before = prices;
   }
-  assert.ok(seen.make > 0 && seen.need > 0, JSON.stringify(seen));
+  assert.ok(seen.stock > 0 && seen.make > 0 && seen.need > 0, JSON.stringify(seen));
   await pool.query('DELETE FROM markets WHERE season_id = $1', [week.id]);
   await pool.query('DELETE FROM planets WHERE season_id = $1', [week.id]);
   await pool.query('DELETE FROM seasons WHERE id = $1', [week.id]);
@@ -554,6 +566,10 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   const later = season.ends_at;
   await refuses('season_over', sell(pool, { season, now: later, random }, player, ship));
   const [next, same] = await Promise.all([ensureSeason(pool, later, random), ensureSeason(pool, later, random)]);
+  const { rows: [bots] } = await pool.query<{ count: number; times: number; late: number }>(
+    `SELECT count(*)::integer AS count, count(DISTINCT bot_next_at)::integer AS times, count(*) FILTER (WHERE bot_next_at <= $1 OR bot_next_at > $1::timestamptz + $2 * interval '1 hour')::integer AS late
+     FROM players WHERE kind = 'bot'`, [later, ALL_IN_H]);
+  assert.ok(bots.count > 0 && bots.times === bots.count && bots.late === 0, 'every bot joins within the hour, one at a time');
   assert.equal(next.id, same.id);
   assert.notEqual(next.id, season.id);
   const fresh = await stateFor(pool, { season: next, now: later, random }, player);
