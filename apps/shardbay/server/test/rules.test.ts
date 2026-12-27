@@ -183,7 +183,7 @@ test('up to three events are on at a time, each on its own planet and of its own
       assert.equal(item.shift, Math.log(times));
       assert.equal(raises(item), ['war', 'festival', 'plague', 'storm', 'strike'].includes(item.kind));
       assert.equal(item.startAt - item.announceAt, known ? EVENTS.ahead * hour : 0);
-      assert.ok(item.endAt === end || (item.endAt - item.startAt >= EVENTS.lasts * hour && item.endAt - item.startAt <= (EVENTS.lasts + 1) * hour));
+      assert.ok(item.endAt === end || item.endAt - item.startAt === EVENTS.lasts * hour);
       const [good] = item.goods;
       const rates = (['make', 'need'] as const).map((side) => eventAt(events, item.planet, good, side, item.startAt));
       assert.deepEqual(rates, [what === 'make' ? item.shift : 0, what === 'need' ? item.shift : 0]);

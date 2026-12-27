@@ -412,7 +412,7 @@ export function createEvents(galaxy: NewsGalaxy, start: number, end: number, ran
     // It starts and ends when the planet's outputs change anyway.
     const startAt = nextTurn(galaxy.planets, planet.id, at);
     if (startAt >= end) return events;
-    const endAt = nextTurn(galaxy.planets, planet.id, startAt + EVENTS.lasts * HOUR_MS);
+    const endAt = startAt + EVENTS.lasts * HOUR_MS;
     const { times, known, pick = Infinity } = THEMES[kind];
     const goods = [...fitting];
     while (goods.length > pick) goods.splice(Math.floor(random() * goods.length), 1);
