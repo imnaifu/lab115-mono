@@ -8,7 +8,7 @@ import {
   type Player, type Season, type Turn,
 } from './game.ts';
 import {
-  costOf, createGalaxy, createEvents, chargeWait, flightHours, flightCost, inputsFor, isHome, LEVELS, levelAfter, useAt, marketDepth, maxQty, eventAt, openingLuck, planetOf, priceOf, LOAN, rushBoxes, scarcest, RUSH, BATTERY, GOODS, saleWithRush, SHIP_NAMES,
+  CRAFT_IDS, costOf, createGalaxy, createEvents, chargeWait, flightHours, flightCost, inputsFor, isHome, LEVELS, levelAfter, useAt, marketDepth, maxQty, eventAt, openingLuck, planetOf, priceOf, LOAN, rushBoxes, scarcest, RUSH, BATTERY, GOODS, saleWithRush, SHIP_NAMES,
   HOMES, jumpIn, slotsOf, STEP_MS, CHART_MS, standardStock, stepLuck, turnOffset, stockOf, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, feeFor, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
 } from './rules.ts';
 
@@ -25,8 +25,7 @@ export const BOT_PACE = { stop: 1, retry: [0.5, 1] } as const;
  */
 export type Plan = {
   label: string; style: Style;
-  /** The kind of ship it goes for; without one it never upgrades: it flies so often that a better ship would put it out of people's reach. */ craft?: Craft;
-  /** Never gets a bigger hold than this level. */ hold: number;
+  /** Never gets a bigger hold than this level. At 0 it never upgrades at all: it flies so often that a better ship would put it out of people's reach. */ hold: number;
   /** Deals in nothing else. */ kinds?: Kind[];
   /** Flies no shorter than this many hours. */ far?: number;
   /** Waits for a flight that earns this share of what the cargo costs. */ margin?: number;
@@ -34,15 +33,22 @@ export type Plan = {
 };
 export const PLANS = {
   worker: { label: '劳模', style: 'greedy', hold: 0, kinds: ['raw'] },
-  picky: { label: '精明商人', style: 'careful', craft: 'smuggler', hold: 1, margin: 0.5 },
-  hauler: { label: '长途船', style: 'careful', craft: 'freighter', hold: 3, far: 2 },
-  dealer: { label: '军火贩子', style: 'careful', craft: 'smuggler', hold: 2, kinds: ['arms', 'luxury'] },
-  hunter: { label: '赏金猎手', style: 'greedy', craft: 'pirate', hold: 1, bounties: true },
-  novice: { label: '新手', style: 'reckless', craft: 'freighter', hold: 3 },
+  picky: { label: '精明商人', style: 'careful', hold: 1, margin: 0.5 },
+  hauler: { label: '长途船', style: 'careful', hold: 3, far: 2 },
+  dealer: { label: '军火贩子', style: 'careful', hold: 2, kinds: ['arms', 'luxury'] },
+  hunter: { label: '赏金猎手', style: 'greedy', hold: 1, bounties: true },
+  novice: { label: '新手', style: 'reckless', hold: 3 },
 } satisfies Record<string, Plan>;
 /** Who is hired in which order. People take the last ones' places first, so the first few are a mix. */
 export const CREW: (keyof typeof PLANS)[] = ['worker', 'picky', 'novice', 'hauler', 'hunter', 'dealer', 'novice', 'worker', 'hauler', 'picky', 'dealer', 'hunter'];
 const planAt = (place: number) => CREW[place % CREW.length];
+/** The kind of ship each goes for: every way of playing has as many of each kind, so that no kind of ship owes its rank to who flies it. */
+export function craftAt(place: number): Craft | undefined {
+  const plan = planAt(place);
+  if (!PLANS[plan].hold) return undefined;
+  const before = Array.from({ length: place }, (_, i) => planAt(i)).filter((each) => each === plan).length;
+  return CRAFT_IDS[(before + Object.keys(PLANS).indexOf(plan)) % CRAFT_IDS.length];
+}
 
 /**
  * Weeks end everywhere at once, on Sunday 14:00 UTC: 22:00 in China, 14:00 in London, 9:00 in New
@@ -201,7 +207,7 @@ async function unload(pool: Pool, turn: Turn, bot: Player): Promise<void> {
  * One visit by a computer trader, through the same moves and the same knowledge a player has.
  * tools/fairness.ts plays pretend people with it too.
  */
-export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, hoursBetweenVisits: number, plan?: Plan, craft: Craft | undefined = plan?.craft): Promise<void> {
+export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, hoursBetweenVisits: number, plan?: Plan, craft?: Craft): Promise<void> {
   const { season, random } = turn;
   await unload(pool, turn, bot);
 
@@ -381,7 +387,7 @@ export async function tick(pool: Pool, now: Date, random: Random = Math.random):
     let next = leavesAt;
     if (leavesAt > now.getTime()) await unload(pool, turn, bot).catch(oops);
     else {
-      await visit(pool, turn, bot, plan.style, BOT_PACE.retry[0], plan).catch(oops);
+      await visit(pool, turn, bot, plan.style, BOT_PACE.retry[0], plan, craftAt(bot.place)).catch(oops);
       const flight = (await shipsOf(pool, bot.id, season)).find((each) => each.flying);
       const [from, to] = BOT_PACE.retry;
       next = flight ? flight.arrive_at!.getTime() : now.getTime() + (from + random() * (to - from)) * HOUR_MS;

@@ -7,9 +7,9 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import { announced, currentSeason, marketsOf,
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { BATTERY, HOMES, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
+import { BATTERY, HOMES, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
-import { ALL_IN_H, ensureSeason, runPlanets, seasonEnd, tick, PLANS, type Plan } from '../src/world.ts';
+import { ALL_IN_H, ensureSeason, runPlanets, seasonEnd, tick, craftAt, CREW, PLANS, TRADERS } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay';
 const DATABASE = `shardbay_test_${process.pid}`;
@@ -528,7 +528,12 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   assert.ok(crew.every(({ plan, hold }) => hold <= PLANS[plan].hold), JSON.stringify(crew));
   // The busiest never upgrade anything; the others do.
   assert.equal(crew.find(({ plan }) => plan === 'worker')!.craft, null);
-  assert.ok(crew.filter(({ craft }) => craft).length >= 2 && crew.every(({ plan, craft }) => !craft || craft === (PLANS[plan] as Plan).craft), JSON.stringify(crew));
+  assert.ok(crew.filter(({ craft }) => craft).length >= 2, JSON.stringify(crew));
+  // Every kind of bot that upgrades has as many of each kind of ship.
+  for (const plan of Object.keys(PLANS) as (keyof typeof PLANS)[]) {
+    const crafts = Array.from({ length: TRADERS }, (_, place) => place).filter((place) => CREW[place % CREW.length] === plan).map((place) => craftAt(place));
+    for (const craft of CRAFT_IDS) assert.equal(crafts.filter((each) => each === craft).length, PLANS[plan].hold ? crafts.length / CRAFT_IDS.length : 0, `${plan} ${craft}`);
+  }
   // Rush orders come every four hours or an hour after the last was filled, one at a time, and never the same twice in a row.
   const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number; from: Date; till: Date; filled: Date | null }>('SELECT planet, good, boxes, posted_at AS "from", coalesce(filled_at, ends_at) AS till, filled_at AS filled FROM rushes WHERE posted_at >= $1 ORDER BY posted_at', [new Date(start.getTime() + 20 * HOUR)]);
   assert.ok(rushes.every((rush, i) => !i || rush.planet !== rushes[i - 1].planet || rush.good !== rushes[i - 1].good));
