@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import { announced, currentSeason, marketsOf,
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { BATTERY, HOMES, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, CRAFTS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
+import { BATTERY, HOMES, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
 import { ALL_IN_H, ensureSeason, runPlanets, seasonEnd, tick, PLANS, type Plan } from '../src/world.ts';
 
@@ -529,10 +529,16 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   // The busiest never upgrade anything; the others do.
   assert.equal(crew.find(({ plan }) => plan === 'worker')!.craft, null);
   assert.ok(crew.filter(({ craft }) => craft).length >= 2 && crew.every(({ plan, craft }) => !craft || craft === (PLANS[plan] as Plan).craft), JSON.stringify(crew));
-  // Rush orders come every four hours, one at a time, and never the same twice in a row.
-  const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number; from: Date; till: Date }>('SELECT planet, good, boxes, posted_at AS "from", coalesce(filled_at, ends_at) AS till FROM rushes WHERE posted_at >= $1 ORDER BY posted_at', [new Date(start.getTime() + 20 * HOUR)]);
+  // Rush orders come every four hours or an hour after the last was filled, one at a time, and never the same twice in a row.
+  const { rows: rushes } = await pool.query<{ planet: string; good: GoodId; boxes: number; from: Date; till: Date; filled: Date | null }>('SELECT planet, good, boxes, posted_at AS "from", coalesce(filled_at, ends_at) AS till, filled_at AS filled FROM rushes WHERE posted_at >= $1 ORDER BY posted_at', [new Date(start.getTime() + 20 * HOUR)]);
   assert.ok(rushes.every((rush, i) => !i || rush.planet !== rushes[i - 1].planet || rush.good !== rushes[i - 1].good));
-  assert.ok(rushes.length >= 5 && rushes.length <= 6 && rushes.every((rush) => rush.boxes >= 1 && rush.boxes * GOODS[rush.good].size <= LEAST_HOLD && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
+  assert.ok(rushes.length >= 5 && rushes.every((rush) => rush.boxes >= 1 && rush.boxes * GOODS[rush.good].size <= LEAST_HOLD && goodsAt(season.galaxy, rush.planet).includes(rush.good)), JSON.stringify(rushes));
+  // The world looks every 20 minutes here, so the next may be that much late.
+  for (const [i, rush] of rushes.slice(1).entries()) {
+    const due = Math.min(rushes[i].from.getTime() + RUSH.every * HOUR, rushes[i].filled ? rushes[i].filled!.getTime() + RUSH.again * HOUR : Infinity);
+    assert.ok(rush.from.getTime() >= due && rush.from.getTime() <= due + HOUR / 3, JSON.stringify(rushes));
+  }
+  assert.ok(rushes.some(({ filled }, i) => filled && i < rushes.length - 1), 'one was filled early');
   // One may be filled the very minute it is posted, by a ship that had the goods aboard.
   for (const { from } of rushes) {
     const open = rushes.filter((rush) => rush.from === from || (rush.from < from && rush.till > from)).map((rush) => rush.planet);

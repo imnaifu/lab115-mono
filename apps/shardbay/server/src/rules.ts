@@ -258,8 +258,8 @@ export function saleOf(good: GoodId, price: number, qty: number, depth: number, 
  * used at once and never reach the stock, so they don't push the market price down.
  */
 export type Rush = { id: number; planet: PlanetId; good: GoodId; price: number; left: number; endAt: number };
-/** One at a time, around the clock: the next comes `every` hours after the last, which was open for `lasts`. `premium` is on top of the planet's price when posted. It asks for `slots` of cargo, so that the ship everyone starts with can carry any of them, but never for more than `purse` of what the planet usually has. */
-export const RUSH = { every: 4, lasts: 4, premium: 0.4, slots: [10, 20], purse: 0.1 };
+/** One at a time, around the clock: the next comes `every` hours after the last, which was open for `lasts`, or `again` hours after that was filled if this is sooner. `premium` is on top of the planet's price when posted. It asks for `slots` of cargo, so that the ship everyone starts with can carry any of them, but never for more than `purse` of what the planet usually has. */
+export const RUSH = { every: 4, lasts: 4, again: 1, premium: 0.4, slots: [10, 20], purse: 0.1 };
 /** Boxes to ask for at `price` each; 0 when the planet can't afford even one. `roll` is from 0 to 1. */
 export function rushBoxes(good: GoodId, price: number, depth: number, roll: number): number {
   const [least, most] = RUSH.slots;
@@ -376,7 +376,7 @@ export const THEMES: Record<EventKind, { what: 'stock' | 'make' | 'need'; times:
   truce: { what: 'need', times: 0.1, home: true, hits: (good) => GOODS[good].kind === 'arms' },
 };
 /** At most `atOnce` events at any time. Hours: how long each lasts, how far ahead some are known, how long until the next. */
-export const EVENTS = { atOnce: 3, lasts: 4, ahead: 1, pause: [4, 8] as [number, number], opening: [1, 6] as [number, number] };
+export const EVENTS = { atOnce: 3, lasts: 4, ahead: 1, pause: [2, 5] as [number, number], opening: [1, 6] as [number, number] };
 /** Whether an event makes its goods dearer. */
 export const raises = ({ kind, shift }: News) => (THEMES[kind].what === 'need') === shift > 0;
 /** What the events that start in (from, to] make of a stock, as a power of e. */
@@ -388,7 +388,7 @@ export const eventAt = (news: News[], planet: PlanetId, good: GoodId, side: 'mak
 
 type NewsGalaxy = { planets: Planet[]; markets: Markets; homes: Homes };
 const between = (random: Random, [low, high]: [number, number]) => low + random() * (high - low);
-/** The season's events, written in advance: never two on one planet, nor two of a kind, at a time. Bigger planets, which can pay for more, see more of them. */
+/** The season's events, written in advance: never two on one planet, nor two of a kind, at a time, and never the same twice running on one planet, where the second would pile onto the first. Bigger planets, which can pay for more, see more of them. */
 export function createEvents(galaxy: NewsGalaxy, start: number, end: number, random: Random): News[] {
   const events: News[] = [];
   const planets = galaxy.planets.filter(({ id }) => !isStation(id));
@@ -400,7 +400,7 @@ export function createEvents(galaxy: NewsGalaxy, start: number, end: number, ran
     if (at >= end) return events;
     const open = events.filter((item) => item.endAt > at);
     const options: { planet: Planet; kind: EventKind; goods: GoodId[] }[] = planets.filter(({ id }) => !open.some((item) => item.planet === id)).flatMap((planet) => (Object.keys(THEMES) as EventKind[])
-      .filter((kind) => !open.some((item) => item.kind === kind))
+      .filter((kind) => !open.some((item) => item.kind === kind) && events.filter((item) => item.planet === planet.id).at(-1)?.kind !== kind)
       .map((kind) => ({ planet, kind, goods: goodsAt(galaxy, planet.id).filter((good) => THEMES[kind].hits(good) && THEMES[kind].home === isHome(galaxy, planet.id, good)) })))
       .filter(({ goods }) => goods.length);
     if (!options.length) {

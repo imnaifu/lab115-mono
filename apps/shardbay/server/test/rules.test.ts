@@ -190,6 +190,7 @@ test('up to three events are on at a time, each on its own planet and of its own
       assert.equal(jumpIn(events, item.planet, good, item.startAt - 1, item.startAt), what === 'stock' ? item.shift : 0);
       assert.equal(jumpIn(events, item.planet, good, item.startAt, item.endAt), 0, 'a stock jumps only once');
     }
+    for (const { id } of galaxy.planets) assert.ok(events.filter((item) => item.planet === id).every((item, i, own) => !i || item.kind !== own[i - 1].kind), 'never the same twice running');
     for (let at = 12 * hour; at < end - 12 * hour; at += hour) {
       const open = events.filter((item) => item.startAt <= at && at < item.endAt);
       assert.ok(open.length <= EVENTS.atOnce && new Set(open.map(({ planet }) => planet)).size === open.length && new Set(open.map(({ kind }) => kind)).size === open.length);

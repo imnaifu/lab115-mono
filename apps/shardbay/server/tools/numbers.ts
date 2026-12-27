@@ -131,7 +131,7 @@ const sections: Section[] = [
   },
   {
     title: '悬赏', head: ['项目', '数值'], rows: [
-      ['多久一张', `每 ${RUSH.every} 小时，${RUSH.lasts} 小时内有效，同时只有一张`],
+      ['多久一张', `每 ${RUSH.every} 小时，${RUSH.lasts} 小时内有效，同时只有一张；提前交满的话，${RUSH.again} 小时后贴下一张`],
       ['贴什么', '全场库存最低的货（和标准库存比），不连着贴同一张'],
       ['价格', `比贴单时的当地价高 ${percent(RUSH.premium)}`],
       ['大小', `${RUSH.slots[0]} 到 ${RUSH.slots[1]} 格的货，总价最多是当地平时国库的 ${percent(RUSH.purse)}`],
@@ -141,7 +141,7 @@ const sections: Section[] = [
   {
     title: '玩家 bot', head: ['项目', '数值'], rows: [
       ...Object.entries(PLANS).map(([id, { label }]) => [label, `每 ${CREW.length} 个里 ${CREW.filter((each) => each === id).length} 个`]),
-      ['节奏', `有电就跑，最多每天飞 ${BATTERY.hours} 小时；到港马上卖货，停 ${Math.round(BOT_PACE.stop * 60)} 分钟再出发`],
+      ['节奏', `有电就跑，最多每天飞 ${BATTERY.hours} 小时；到港马上卖货，停 ${BOT_PACE.stop} 小时再出发`],
       ['数量', `${TRADERS} − 24 小时内的真人数，最少 0`],
       ['规则', '和真人一样：花自己的本金，看同样的价格，付同样的税，会亏钱'],
       ['破产', `没货又没钱时补到 ${BOT_FLOOR}`],

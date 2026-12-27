@@ -18,7 +18,7 @@ export const BOT_FLOOR = 200;
 /** Ships in all when few people are about: every person who came today takes a bot's place. */
 export const TRADERS = 36;
 /** Hours a bot stays in port after landing, where it sells at once; and until it looks again, when nothing was worth flying or the battery is low. The battery alone makes it rest, like everyone. */
-export const BOT_PACE = { stop: 1 / 2, retry: [0.5, 1] } as const;
+export const BOT_PACE = { stop: 1, retry: [0.5, 1] } as const;
 /**
  * How each kind of bot plays: how it reads prices (Style) and what it sticks to. With the battery full it has waited long enough, and takes whatever pays. The keenest
  * keep to small ships, so that people can beat them.
@@ -324,8 +324,8 @@ async function runRushes(pool: Pool, turn: Turn): Promise<void> {
     const { rows: over } = await client.query<{ planet: PlanetId; back: number }>(
       'UPDATE rushes SET refunded = true WHERE season_id = $1 AND ends_at <= $2 AND NOT refunded AND boxes_left > 0 RETURNING planet, price * boxes_left AS back', [season.id, now]);
     for (const { planet, back } of over) await payPlanet(client, turn, planet, back);
-    const { rows: [last] } = await client.query<{ posted_at: Date; planet: PlanetId; good: GoodId }>('SELECT posted_at, planet, good FROM rushes WHERE season_id = $1 ORDER BY posted_at DESC LIMIT 1', [season.id]);
-    if (last && now.getTime() - last.posted_at.getTime() < RUSH.every * HOUR_MS) return;
+    const { rows: [last] } = await client.query<{ posted_at: Date; filled_at: Date | null; planet: PlanetId; good: GoodId }>('SELECT posted_at, filled_at, planet, good FROM rushes WHERE season_id = $1 ORDER BY posted_at DESC LIMIT 1', [season.id]);
+    if (last && now.getTime() < Math.min(last.posted_at.getTime() + RUSH.every * HOUR_MS, last.filled_at ? last.filled_at.getTime() + RUSH.again * HOUR_MS : Infinity)) return;
     const [{ prices }, open] = [await marketsOf(client, turn), await rushesAt(client, turn)];
     const { galaxy } = season;
     const roll = random();

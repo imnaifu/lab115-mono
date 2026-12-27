@@ -66,7 +66,7 @@ function chapters(): { title: string; body: ReactNode }[] {
       say('跌价：大批到货让库存翻倍，产量暴增越堆越多，停战没人要武器。', 'Cheaper: a big delivery doubles the stock, a boom piles it up, a truce leaves arms unwanted.'),
       say('到货和失火马上变价，别的 4 小时里越来越明显，有人送货就会回落。星图上实心图标是正在发生，虚线是预告。', 'Deliveries and fires move prices at once, the rest over the 4 hours, and shipments bring them back. On the map a full badge is on now, a dashed one is announced.'),
       say(`悬赏：比贴出时的市价高 ${percent(RUSH.premium)}，先到先得，可以只交一部分，照常收税。`, `A bounty pays ${percent(RUSH.premium)} over the price when it was posted. First come, first served; part of it is fine; taxed as usual.`),
-      say(`同时只有一张，每 ${RUSH.every} 小时换一次，专挑最缺的货。`, `There is one at a time, a new one every ${RUSH.every} hours, for whatever is scarcest.`),
+      say(`同时只有一张，每 ${RUSH.every} 小时换一次，交满了 ${RUSH.again} 小时后就有下一张，专挑最缺的货。`, `One at a time, a new one every ${RUSH.every} hours or ${RUSH.again} hour after the last was filled, for whatever is scarcest.`),
     ]} /> },
     { title: say('三种船', 'Three kinds of ship'), body: <>
       <table><tbody>{CRAFT_IDS.map((craft) => <tr key={craft}><th><span className="with-icon"><EmblemIcon craft={craft} size={24} />{CRAFT_TEXT[craft].name()}</span><small>{CRAFT_TEXT[craft].does()}</small></th><td className="number">{CRAFTS[craft].holds.slice(1).join(' / ')}<small>{say(`格，飞行时间 ${percent(CRAFTS[craft].time)}`, `slots, flight time ${percent(CRAFTS[craft].time)}`)}</small></td></tr>)}</tbody></table>
