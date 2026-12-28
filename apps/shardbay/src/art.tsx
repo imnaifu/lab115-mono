@@ -71,7 +71,6 @@ export function HoldGrid({ size, items }: { size: number; items: { good: GoodId;
   return <div className="hold" style={{ '--columns': size <= 40 ? 20 : size <= 70 ? 35 : 40 } as React.CSSProperties} aria-hidden="true">{Array.from({ length: Math.max(size, cells.length) }, (_, i) => <i key={i} style={cells[i] ? { background: cells[i] } : undefined} />)}</div>;
 }
 
-export const Arrow = ({ up }: { up: boolean }) => <svg viewBox="0 0 12 12" className="arrow" aria-hidden="true"><path d={up ? 'M6 0L12 7H8V12H4V7H0z' : 'M6 12L0 5H4V0H8V5H12z'} fill="currentColor" /></svg>;
 export const Pencil = () => <svg viewBox="0 0 18 18" width="18" height="18" aria-hidden="true"><path d="M1 13L11 3 15 7 5 17H1z M12.4 1.6L14 0 18 4 16.4 5.6z" fill="currentColor" /></svg>;
 
 const TABS = {

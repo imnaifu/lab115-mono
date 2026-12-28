@@ -25,7 +25,7 @@ function chapters(): { title: string; body: ReactNode }[] {
       say(`每颗星球只产 ${HOMES.each} 种货，市场里标「产出」，在那里买最便宜。别的货它一概不产，全靠船送。`, `Each planet makes only ${HOMES.each} goods, marked 'Made here' in the market: buy them there. Everything else has to be shipped in.`),
       say(`没人送的货会越来越少，价格慢慢涨，最高到基准价的 ${DEAREST.toFixed(1)} 倍。标「需求」的，这里不产，只能靠船送。`, `What nobody brings runs low and gets dearer, up to ${DEAREST.toFixed(1)} times the base price. 'Needed' goods aren't made here: only ships bring them.`),
       say('手上没有值得带的货，可以空船飞去别处买，飞行成本照付。', 'Nothing worth carrying? Fly empty and buy elsewhere. The flight still costs money.'),
-      say('百分比是和现在各地均价比：蓝色便宜，橙色贵。', 'The percentage compares with the average price everywhere now: blue is cheap, orange is dear.'),
+      say('只看得到船停靠的星球的价格。别处什么价，到了才知道，要靠自己记。', 'You only see prices where your ship is docked. What others pay you learn on landing: so keep them in mind.'),
       say('一条船可以混装几种货。榜单只看利润，卖出去才算数。', 'One ship can carry several goods. Ranks go by profit, and only sold cargo counts.'),
     ]} /> },
     { title: say('商品关系', 'What is made of what'), body: <>
@@ -43,7 +43,7 @@ function chapters(): { title: string; body: ReactNode }[] {
         say(`另外每笔卖出都收 ${percent(TRADE_TAX)} 交易税。`, `Every sale also pays a ${percent(TRADE_TAX)} trade tax.`),
         say(`在空间站卖，再加 ${percent(feeAt(STATION.id))} 手续费。`, `Selling at the station adds a ${percent(feeAt(STATION.id))} fee.`),
         say('走私船什么税都不交，手续费也免。', 'Smugglers pay none of these, the fee included.'),
-        say('起飞前和卸货时，都能看到每一项扣了多少。', 'Each one is listed before takeoff and when you unload.'),
+        say('起飞前能看到税率，卸货时能看到每一项扣了多少。', 'You see the rates before takeoff, and what each one took when you unload.'),
       ]} />
     </> },
     { title: say('电量和飞行成本', 'Battery and flight cost'), body: <Lines lines={[

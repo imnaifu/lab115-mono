@@ -61,12 +61,33 @@ test('a newcomer has the money at once, and ranks from the first sale on', async
   assert.deepEqual([first.me.cash, first.me.tutorial], [500, 'new']);
   const ranked = async () => (await boardFor(pool, season, player, 'now')).rows.some((row) => row.me);
   assert.equal(await ranked(), false);
-  const trip = firstTrip(first, first.ships[0], first.me.cash)!;
+  const real = firstTrip({ season: first.season, ...(await marketsOf(pool, at(0))) }, first.ships[0], first.me.cash)!;
+  assert.deepEqual(first.firstTrip, { to: real.to, good: real.good, hours: real.hours }, 'where to go, but not what it pays');
+  const trip = { ...first.firstTrip!, qty: real.qty };
   await depart(pool, at(0), player, { ship: first.ships[0].id, to: trip.to, buy: [{ good: trip.good, qty: trip.qty }], maxCost: 500 });
   await sell(pool, at(trip.hours + 0.01), await reload(player), first.ships[0].id);
   const { me } = await stateFor(pool, at(trip.hours + 0.01), await reload(player));
   assert.deepEqual([me.tutorial, me.trips], ['done', 1]);
   assert.equal(await ranked(), true);
+});
+test('a player sees prices only where the ship is docked, and none in flight', async () => {
+  const player = await newPlayer('看价', 3000);
+  const here = season.galaxy.start;
+  const { good, to: there } = route((each) => GOODS[each].size === 1);
+  const docked = await stateFor(pool, at(1), player);
+  const seen = ({ prices, flows, funds, season: { coef } }: typeof docked) => [prices, flows, funds, coef].map((each) => Object.keys(each));
+  assert.deepEqual(seen(docked), [[here], [here], [here], [here]]);
+  assert.equal(docked.firstTrip, null, 'only for newcomers');
+  await historyFor(pool, at(1), player, here);
+  await refuses('not_there', historyFor(pool, at(1), player, there));
+  await depart(pool, at(1), player, { ship: docked.ships[0].id, to: there, buy: [{ good, qty: 5 }] });
+  const flying = await stateFor(pool, at(1.01), player);
+  assert.deepEqual(seen(flying), [[], [], [], []]);
+  assert.deepEqual(Object.keys(flying.ships[0].cargo!), ['items'], 'no estimate that would tell the price there');
+  await refuses('not_there', historyFor(pool, at(1.01), player, there));
+  const hours = travelHours(planetOf(season.galaxy, here), planetOf(season.galaxy, there));
+  assert.deepEqual(seen(await stateFor(pool, at(1.01 + hours), player)), [[there], [there], [there], [there]]);
+  await refuses('not_there', historyFor(pool, at(1.01 + hours), player, here));
 });
 test('skipping the guide changes nothing else, however often it is tapped', async () => {
   const player = await newPlayer('跳过');
@@ -105,8 +126,9 @@ test('buy, fly, and sell: money and market add up', async () => {
   await refuses('flying', depart(pool, at(1), player, { ship, to: here, buy: [{ good, qty: 1 }] }));
 
   const flying = await stateFor(pool, at(1), player);
+  const { prices: moved } = await marketsOf(pool, at(1));
   assert.ok(Math.abs(3000 - flying.me.cash - cost) <= 1);
-  assert.ok(flying.prices[here][good] > before.prices[here][good]);
+  assert.ok(moved[here][good] > before.prices[here][good]);
   const hours = travelHours(planetOf(season.galaxy, here), planetOf(season.galaxy, there));
   await refuses('flying', sell(pool, at(1 + hours - 0.01), player, ship));
   await sell(pool, at(1 + hours), player, ship);
@@ -212,6 +234,7 @@ test('customs takes part of a caught smuggler\'s cargo, once, and nobody else\'s
       assert.equal(notes.filter((note) => note.kind === 'seized').length, expected < 20 ? 1 : 0);
     }
     const before = await stateFor(pool, at(66), player);
+    assert.deepEqual(Object.keys(before.prices), [to]);
     await sell(pool, at(66), player, ship);
     const { me } = await stateFor(pool, at(66), player);
     // Only a smuggler sells untaxed.
@@ -276,7 +299,7 @@ test('upgrades, one ship each, and the way back from broke', async () => {
   const { good, to } = route();
   await pool.query('UPDATE entries SET debt = 500 WHERE player_id = $1', [player.id]);
   for (const [qty, hour] of [[2, 6], [GOODS[good].base * 20 > 4000 ? 5 : 20, 7]]) {
-    await pool.query('UPDATE ships SET planet = $2, items = $3, estimate = 0 WHERE id = $1', [ship, to, JSON.stringify([{ good, qty, cost: 10 }])]);
+    await pool.query('UPDATE ships SET planet = $2, items = $3 WHERE id = $1', [ship, to, JSON.stringify([{ good, qty, cost: 10 }])]);
     const before = (await stateFor(pool, at(hour), player)).me;
     await sell(pool, at(hour), player, ship);
     const after = (await stateFor(pool, at(hour), player)).me;
@@ -439,7 +462,7 @@ test('money only changes hands: what a player pays or gets, the planet gets or p
   const { start: here } = season.galaxy;
   const { good, to: there } = route((each) => GOODS[each].size <= 2);
   const player = await newPlayer('对账', 300_000);
-  const purse = async (hour: number, planet: string) => (await stateFor(pool, at(hour), player)).funds[planet] * purseOf(depthIn(season, planet));
+  const purse = async (hour: number, planet: string) => (await marketsOf(pool, at(hour))).funds[planet] * purseOf(depthIn(season, planet));
   // The page gets the purse to a thousandth, so two looks at it can be that far out.
   const near = (a: number, b: number, planet: string) => assert.ok(Math.abs(a - b) <= purseOf(depthIn(season, planet)) / 1000 + 2, `${a} ${b}`);
   const ship = (await stateFor(pool, at(16), player)).ships[0].id;
@@ -588,13 +611,14 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   const botNames = new Set((await pool.query<{ name: string }>("SELECT name FROM players WHERE kind = 'bot'")).rows.map(({ name }) => name));
   assert.ok(aloft.some((flight) => botNames.has(flight.name)));
   assert.ok(aloft.every((flight) => !('good' in flight)), 'cargo stays private');
-  assert.ok(Object.values(state.funds).every((funds) => funds > -1 && funds < 6), JSON.stringify(state.funds));
-  assert.ok(Object.entries(state.flows).every(([planet, goods]) => Object.entries(goods).every(([good, { make }]) => (isHome(season.galaxy, planet, good as GoodId) ? make > 0.03 && make < 20 : make === 0))));
-  for (const planet of Object.values(state.prices)) for (const price of Object.values(planet)) assert.ok(price > 1 && price < 5000);
-  const past = await historyFor(pool, { season, now: new Date(start.getTime() + 43.8 * HOUR), random }, to);
+  const market = await marketsOf(pool, at(44));
+  assert.ok(Object.values(market.funds).every((funds) => funds > -1 && funds < 6), JSON.stringify(market.funds));
+  assert.ok(Object.entries(market.flows).every(([planet, goods]) => Object.entries(goods).every(([good, { make }]) => (isHome(season.galaxy, planet, good as GoodId) ? make > 0.03 && make < 20 : make === 0))));
+  for (const planet of Object.values(market.prices)) for (const price of Object.values(planet)) assert.ok(price > 1 && price < 5000);
+  const past = await historyFor(pool, { season, now: new Date(start.getTime() + 43.8 * HOUR), random }, player, state.ships[0].planet);
   assert.ok(past.times.length > 60 && past.times.every((time, i) => !i || time > past.times[i - 1]), `${past.times.length} readings`);
   assert.ok(season.galaxy.goods.every((good) => past.prices[good].length === past.times.length && past.prices[good].every((price) => price > 1)));
-  await refuses('bad_planet', historyFor(pool, at(44), 'nowhere'));
+  await refuses('bad_planet', historyFor(pool, at(44), player, 'nowhere'));
   assert.equal((await stateFor(pool, at(44), player)).lastSeason, null, 'the first season has none before it');
   assert.deepEqual((await boardFor(pool, season, player, 'last')).rows, []);
   {

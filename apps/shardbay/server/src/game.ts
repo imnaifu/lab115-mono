@@ -13,7 +13,7 @@ import type { AutoSell, Board, Haul, History, Note, ShipView, State, Traffic } f
 import { transaction } from './db.ts';
 import {
   chargeNow, chargeWait, costOf, depthAt, flightHours, fundsAfter, isHome, levelAfter, useAt, lossOf, MOST_OF_STOCK, planetOf, STATION_SUFFIX,
-  priceOf, purseOf, LOAN, repaymentOf, saleWithRush, sellAll, slotsOf, standardStock, START_CASH, travelHours, withFlight,
+  priceOf, purseOf, firstTrip, LOAN, repaymentOf, saleWithRush, slotsOf, standardStock, START_CASH, travelHours, withFlight,
   eventAt, type Galaxy, type GoodId, type Flow, type Item, type News, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeFor, GOODS, isCraft, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, refundOf, upgradeTo, type Craft, isStation, wealthMake,
 } from './rules.ts';
 
@@ -33,7 +33,7 @@ export type Player = { id: string; kind: 'human' | 'bot'; name: string; look: nu
 type Entry = { cash: number; debt: number; profit: number; trips: number };
 export type Ship = {
   id: number; player_id: string; craft: Craft | null; hold: number; planet: PlanetId; from_planet: PlanetId | null; depart_at: Date | null; arrive_at: Date | null; flying: boolean; charge: number; charge_at: Date | null;
-  items: Item[] | null; estimate: number | null; auto_sell: AutoSell;
+  items: Item[] | null; auto_sell: AutoSell;
   robbed: boolean; notes: Note[]; last_sale: ShipView['lastSale'];
 };
 type Db = Pool | PoolClient;
@@ -245,12 +245,12 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
   const earlier = ship.last_sale;
   ship.last_sale = { items: [...(earlier?.items ?? []), ...sold], profit: (earlier?.profit ?? 0) + profit, auto, notes: [...(earlier?.notes.filter((note) => note.kind === 'rush') ?? []), ...ship.notes, ...rushNotes] };
   ship.items = left.length ? left : null;
-  await client.query("UPDATE ships SET items = $2, last_sale = $3, estimate = CASE WHEN $4 THEN estimate END, auto_sell = CASE WHEN $4 AND NOT $5 THEN auto_sell ELSE 'ask' END, notes = CASE WHEN $4 THEN notes ELSE '[]' END WHERE id = $1",
+  await client.query("UPDATE ships SET items = $2, last_sale = $3, auto_sell = CASE WHEN $4 AND NOT $5 THEN auto_sell ELSE 'ask' END, notes = CASE WHEN $4 THEN notes ELSE '[]' END WHERE id = $1",
     [ship.id, ship.items && JSON.stringify(left), JSON.stringify(ship.last_sale), left.length > 0, auto]);
 }
 
 export const batteryOf = (ship: Ship, now: Date) => chargeNow(ship.charge, ship.charge_at && ship.charge_at.getTime(), now.getTime());
-async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId, cargo: { items: Item[]; estimate: number }): Promise<void> {
+async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId, items: Item[]): Promise<void> {
   const { galaxy } = turn.season;
   const [here, there] = [planetOf(galaxy, ship.planet), planetOf(galaxy, to)];
   const duration = flightHours(here, there, ship.craft) * HOUR_MS;
@@ -259,9 +259,9 @@ async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId,
   const charge = batteryOf(ship, turn.now);
   if (chargeWait(charge, way) > 0) throw new Refused('no_charge');
   await client.query(
-    `UPDATE ships SET planet = $2, from_planet = $3, depart_at = $4, arrive_at = $5, flying = true, items = $6, estimate = $7,
-       auto_sell = 'ask', robbed = false, notes = '[]', last_sale = NULL, charge = $8, charge_at = $5 WHERE id = $1`,
-    [ship.id, to, ship.planet, turn.now, new Date(turn.now.getTime() + duration), cargo.items.length ? JSON.stringify(cargo.items) : null, cargo.estimate, charge - way]);
+    `UPDATE ships SET planet = $2, from_planet = $3, depart_at = $4, arrive_at = $5, flying = true, items = $6,
+       auto_sell = 'ask', robbed = false, notes = '[]', last_sale = NULL, charge = $7, charge_at = $5 WHERE id = $1`,
+    [ship.id, to, ship.planet, turn.now, new Date(turn.now.getTime() + duration), items.length ? JSON.stringify(items) : null, charge - way]);
   await client.query('UPDATE entries SET trips = trips + 1 WHERE player_id = $1 AND season_id = $2', [ship.player_id, turn.season.id]);
   await raid(client, turn, ship.id);
 }
@@ -311,12 +311,7 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
     await client.query('UPDATE entries SET cash = cash - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, total]);
     // With no cargo to put it on, the flight comes off the profit right away.
     if (empty) await client.query('UPDATE entries SET profit = profit - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, flying]);
-    const loaded = empty ? [] : withFlight(items, flying);
-    // What isn't bought there stays aboard, and out of the estimate.
-    const forSale = loaded.filter(({ good }) => takes.includes(good));
-    const there = await marketsAt(client, turn, to, forSale.map((item) => item.good), false);
-    const { revenue } = sellAll(forSale, (good) => there.get(good)!.price, depthIn(turn.season, to), await fundsAt(client, turn, to, false), [], feeFor(to, ship.craft));
-    await takeOff(client, turn, ship, to, { items: loaded, estimate: revenue - forSale.reduce((sum, { cost }) => sum + cost, 0) });
+    await takeOff(client, turn, ship, to, empty ? [] : withFlight(items, flying));
   });
 }
 /** The caller's shopping list, checked: this week's goods, each once, in whole boxes. */
@@ -421,7 +416,7 @@ export async function settle(pool: Pool, turn: Turn, player: Player): Promise<vo
 export const announced = ({ season, now }: Turn): News[] =>
   season.news.filter((item) => item.announceAt <= now.getTime() && item.endAt > now.getTime()).reverse();
 
-/** Every planet's prices, output and purse at this moment, open to everyone. */
+/** Every planet's prices, output and purse at this moment. Not for players: stateFor shows them only the planet they are docked at. */
 export async function marketsOf(db: Db, turn: Turn): Promise<{ prices: State['prices']; flows: State['flows']; funds: State['funds'] }> {
   const purses = await db.query<{ planet: PlanetId; funds: number; funds_at: Date }>('SELECT planet, funds, funds_at FROM planets WHERE season_id = $1', [turn.season.id]);
   const funds = Object.fromEntries(purses.rows.map((row) => [row.planet, Math.round(fundsAfter(row.funds, row.funds_at.getTime(), turn.now.getTime()) * 1000) / 1000]));
@@ -472,26 +467,33 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   const { rows } = await pool.query<Player>('SELECT id, kind, name, look, tutorial FROM players WHERE id = $1', [player.id]);
   const [{ prices, flows, funds }, traffic, pirates, rushes, lastSeason, medal] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn, player.id), rushesAt(pool, turn), lastSeasonOf(pool, turn.season, player), medalOf(pool, turn.season, player)]);
   const { galaxy, depth, id, ends_at } = turn.season;
+  // Left out here rather than hidden by the page, or anyone could read other planets' prices off the answer.
+  const [ship] = ships;
+  const onlyHere = <T>(all: Record<PlanetId, T>): Record<PlanetId, T> => (ship.flying ? {} : { [ship.planet]: all[ship.planet] });
+  const trip = rows[0].tutorial === 'new' && !ship.flying && !ship.items ? firstTrip({ season: { ...galaxy, depth }, prices, funds }, ship, entry.cash) : null;
   return {
     now: turn.now.getTime(),
-    season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: galaxy.coef, markets: galaxy.markets, homes: galaxy.homes, depth },
+    season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: onlyHere(galaxy.coef), markets: galaxy.markets, homes: galaxy.homes, depth },
     me: { name: rows[0].name, look: rows[0].look, medal, ...entry, tutorial: rows[0].tutorial, canBorrow: canBorrow(entry, ships) },
     ships: ships.map((ship) => ({
       id: ship.id, craft: ship.craft, hold: ship.hold, planet: ship.planet,
       flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime() } : null,
-      cargo: knownOf(ship).items && { items: knownOf(ship).items!, estimate: ship.estimate! },
+      cargo: knownOf(ship).items && { items: knownOf(ship).items! },
       battery: { charge: ship.charge, at: ship.charge_at && ship.charge_at.getTime() },
       autoSell: ship.auto_sell,
       notes: knownOf(ship).notes, lastSale: ship.last_sale,
     })),
     news: announced(turn),
-    prices, flows, funds, pirates, rushes, inbound: inboundOf(galaxy.planets, traffic), traffic, lastSeason,
+    prices: onlyHere(prices), flows: onlyHere(flows), funds: onlyHere(funds),
+    firstTrip: trip && { to: trip.to, good: trip.good, hours: trip.hours }, pirates, rushes, inbound: inboundOf(galaxy.planets, traffic), traffic, lastSeason,
   };
 }
 
-export async function historyFor(pool: Pool, turn: Turn, planet: unknown): Promise<History> {
+/** Only of the planet the player is docked at, like its prices. */
+export async function historyFor(pool: Pool, turn: Turn, player: Player, planet: unknown): Promise<History> {
   const { goods, planets } = turn.season.galaxy;
   if (!planets.some((each) => each.id === planet)) throw new Refused('bad_planet');
+  if (!(await shipsOf(pool, player.id, turn.season)).some((ship) => !ship.flying && ship.planet === planet)) throw new Refused('not_there');
   const { rows } = await pool.query<{ at: Date; prices: Record<GoodId, number> }>(
     'SELECT at, prices -> $2 AS prices FROM price_history WHERE season_id = $1 AND at > $3 AND at <= $4 AND prices ? $2 ORDER BY at', [turn.season.id, planet, new Date(turn.now.getTime() - 24 * HOUR_MS), turn.now]);
   return { times: rows.map((row) => row.at.getTime()), prices: Object.fromEntries(goods.map((good) => [good, rows.map((row) => row.prices[good])])) as History['prices'] };

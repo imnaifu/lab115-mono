@@ -668,11 +668,10 @@ export function firstTrip(
 }
 
 export type Flow = { /** Against the planet's usual. */ make: number; /** The part of that owed to the inputs. */ inputs: number; /** What it uses, against its usual, given how busy the factories that take it are. */ work: number; /** The part of that owed to an event. */ wants: number };
-/** The goods a planet makes, and those it needs, dearest first. The station has neither. */
-export function knownFor(season: { markets: Markets; coef: Galaxy['coef']; homes: Homes }, planet: PlanetId): { makes: GoodId[]; lacks: GoodId[] } {
-  const coef = season.coef[planet];
-  const byPrice = [...goodsAt(season, planet)].sort((a, b) => coef[a] - coef[b]);
-  return { makes: byPrice.filter((good) => isHome(season, planet, good)), lacks: isStation(planet) ? [] : byPrice.filter((good) => !isHome(season, planet, good)).reverse() };
+/** The goods a planet makes, and those it needs. In no telling order: which is dearest there is for the player to find out. The station has neither. */
+export function knownFor(season: { markets: Markets; homes: Homes }, planet: PlanetId): { makes: GoodId[]; lacks: GoodId[] } {
+  const goods = goodsAt(season, planet);
+  return { makes: goods.filter((good) => isHome(season, planet, good)), lacks: isStation(planet) ? [] : goods.filter((good) => !isHome(season, planet, good)) };
 }
 /** What a flight costs right now. With nothing to buy, a ship short of money pays what it has: its cargo may have no buyer where it is. */
 export const flightBill = (way: number, cash: number, buying: boolean) => (buying ? flightCost(way) : Math.min(flightCost(way), cash));

@@ -124,7 +124,7 @@ async function answer(request: IncomingMessage): Promise<unknown> {
   };
   const turn = await turnNow();
   if (action === 'board') return boardFor(pool, turn.season, player, url.searchParams.get('season') === 'last' ? 'last' : 'now');
-  if (action === 'history') return historyFor(pool, turn, url.searchParams.get('planet'));
+  if (action === 'history') return historyFor(pool, turn, player, url.searchParams.get('planet'));
   if (isMove) await MOVES[action](turn, player, body);
   return stateFor(pool, await turnNow(), player);
 }
