@@ -190,8 +190,9 @@ export async function runPlanets(client: PoolClient, { season, now, random }: Tu
 const RAID = { worth: 550, room: 0.25 };
 export type Style = 'careful' | 'greedy' | 'reckless';
 type Bot = Player & { place: number };
-async function humansToday(pool: Pool, now: Date): Promise<number> {
-  const { rows } = await pool.query<{ count: number }>("SELECT count(*)::integer AS count FROM players WHERE kind = 'human' AND seen_at > $1", [new Date(now.getTime() - DAY_MS)]);
+/** People about in the last day who have ever sold something: an account that only opened the page (a passer-by, a crawler) must not send a bot home. */
+export async function humansToday(pool: Pool, now: Date): Promise<number> {
+  const { rows } = await pool.query<{ count: number }>("SELECT count(*)::integer AS count FROM players WHERE kind = 'human' AND seen_at > $1 AND EXISTS (SELECT FROM trades WHERE player_id = players.id AND qty < 0)", [new Date(now.getTime() - DAY_MS)]);
   return rows[0].count;
 }
 async function recruitBots(pool: Pool, turn: Turn, wanted: number): Promise<Bot[]> {

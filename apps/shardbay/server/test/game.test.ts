@@ -9,7 +9,7 @@ import { announced, currentSeason, marketsOf,
 } from '../src/game.ts';
 import { BATTERY, DEAREST, PRICE_POWER, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
-import { ALL_IN_H, BOT_SLEEP_H, botSleepLeft, ensureSeason, runPlanets, seasonEnd, tick, craftAt, CREW, PLANS, TRADERS } from '../src/world.ts';
+import { ALL_IN_H, BOT_SLEEP_H, botSleepLeft, ensureSeason, humansToday, runPlanets, seasonEnd, tick, craftAt, CREW, PLANS, TRADERS } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay';
 const DATABASE = `shardbay_test_${process.pid}`;
@@ -500,6 +500,21 @@ test('weeks end on Sunday 14:00 UTC', () => {
   assert.equal(seasonEnd(new Date('2026-12-23T08:00:00Z')).toISOString(), '2026-12-27T14:00:00.000Z');
   assert.equal(seasonEnd(new Date('2026-12-27T14:00:01Z')).toISOString(), '2027-01-03T14:00:00.000Z');
   assert.equal(seasonEnd(new Date('2026-12-26T08:00:00Z')).toISOString(), '2027-01-03T14:00:00.000Z');
+});
+
+test('somebody who only opened the page takes no bot\'s place; whoever has sold something does', async () => {
+  const visitor = await newPlayer('路人', 500);
+  const { now } = at(1);
+  await pool.query('UPDATE players SET seen_at = $2 WHERE id = $1', [visitor.id, now]);
+  const before = await humansToday(pool, now);
+  const deal = (qty: number) => pool.query("INSERT INTO trades (season_id, player_id, actor, name, planet, good, qty, total, at) VALUES ($1, $2, 'human', '路人', $3, $4, $5, 10, $6)", [season.id, visitor.id, route().to, route().good, qty, now]);
+  await deal(1);
+  assert.equal(await humansToday(pool, now), before, 'buying is not enough');
+  await deal(-1);
+  assert.equal(await humansToday(pool, now), before + 1);
+  await pool.query('UPDATE players SET seen_at = $2 WHERE id = $1', [visitor.id, new Date(now.getTime() - 25 * HOUR)]);
+  assert.equal(await humansToday(pool, now), before, 'gone for a day');
+  await pool.query('DELETE FROM trades WHERE player_id = $1', [visitor.id]);
 });
 
 test('each bot sleeps its hours every day, and never more than about a third of them at once', () => {
