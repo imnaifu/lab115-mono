@@ -58,10 +58,11 @@ export function newsEffect(item: News, goods = item.goods): string {
   // Three names and a count are enough to read.
   const names = goods.slice(0, 3).map(goodName).join(say('、', ', ')) + (goods.length > 3 ? say(`等 ${goods.length} 种`, ` and ${goods.length - 3} more`) : '');
   const more = item.shift > 0;
-  const { what } = THEMES[item.kind];
+  const { what, times } = THEMES[item.kind];
   if (what === 'stock') return more ? say(`${names}库存翻倍，价格大跌`, `${names}: twice the stock, prices drop`) : say(`${names}库存少了一半，价格大涨`, `${names}: half the stock gone, prices jump`);
-  if (what === 'need') return more ? say(`${names}抢着要，会涨价`, `${names}: in great demand, prices rise`) : say(`${names}没人要，会跌价`, `${names}: hardly wanted, prices fall`);
-  return more ? say(`${names}产得多，会跌价`, `${names}: plenty made, prices fall`) : say(`${names}产得少，会涨价`, `${names}: little made, prices rise`);
+  // Unlike a jump in stock, these work on the price little by little, for as long as they last.
+  if (what === 'need') return more ? say(`${names}消耗变成 ${times} 倍，价格慢慢涨`, `${names}: use ×${times}, prices slowly rise`) : say(`${names}几乎没人用，价格慢慢跌`, `${names}: hardly used, prices slowly fall`);
+  return more ? say(`${names}产量变成 ${times} 倍，价格慢慢跌`, `${names}: output ×${times}, prices slowly fall`) : say(`${names}几乎停产，价格慢慢涨`, `${names}: output all but stops, prices slowly rise`);
 }
 export function newsTime(item: News, now: number): string {
   if (now < item.startAt) return say(`${duration(item.startAt - now)}后开始，持续 ${duration(item.endAt - item.startAt)}`, `starts in ${duration(item.startAt - now)}, lasts ${duration(item.endAt - item.startAt)}`);
