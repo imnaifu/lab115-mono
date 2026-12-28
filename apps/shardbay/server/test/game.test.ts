@@ -9,7 +9,7 @@ import { announced, currentSeason, marketsOf,
 } from '../src/game.ts';
 import { BATTERY, DEAREST, PRICE_POWER, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
-import { ALL_IN_H, ensureSeason, runPlanets, seasonEnd, tick, craftAt, CREW, PLANS, TRADERS } from '../src/world.ts';
+import { ALL_IN_H, BOT_SLEEP_H, botSleepLeft, ensureSeason, runPlanets, seasonEnd, tick, craftAt, CREW, PLANS, TRADERS } from '../src/world.ts';
 
 const ADMIN_URL = process.env.TEST_DATABASE_URL ?? 'postgres://shardbay:shardbay-dev@127.0.0.1:55442/shardbay';
 const DATABASE = `shardbay_test_${process.pid}`;
@@ -502,6 +502,16 @@ test('weeks end on Sunday 14:00 UTC', () => {
   assert.equal(seasonEnd(new Date('2026-12-26T08:00:00Z')).toISOString(), '2027-01-03T14:00:00.000Z');
 });
 
+test('each bot sleeps its hours every day, and never more than about a third of them at once', () => {
+  const places = Array.from({ length: TRADERS }, (_, place) => place);
+  const day = Array.from({ length: 24 * 60 }, (_, minute) => new Date(start.getTime() + minute * 60_000));
+  for (const place of places) assert.equal(Math.round(day.filter((now) => botSleepLeft(place, now) > 0).length / 60), BOT_SLEEP_H);
+  for (const now of day) {
+    const asleep = places.filter((place) => botSleepLeft(place, now) > 0).length;
+    assert.ok(Math.abs(asleep - (TRADERS * BOT_SLEEP_H) / 24) <= 1, `${asleep} asleep`);
+  }
+});
+
 test('the world runs by itself, people trade alongside, and a new week starts clean', async () => {
   const player = await newPlayer('围观', 5000);
   const ship = (await stateFor(pool, at(20), player)).ships[0].id;
@@ -529,6 +539,14 @@ test('the world runs by itself, people trade alongside, and a new week starts cl
   // The busiest never upgrade anything; the others do.
   assert.equal(crew.find(({ plan }) => plan === 'worker')!.craft, null);
   assert.ok(crew.filter(({ craft }) => craft).length >= 2, JSON.stringify(crew));
+  // Nobody trades in their sleep, except on joining the season.
+  const { rows: places } = await pool.query<{ id: string }>("SELECT id FROM players WHERE kind = 'bot' ORDER BY created_at, id");
+  const { rows: deals } = await pool.query<{ player_id: string; at: Date; first: Date }>("SELECT player_id, at, min(at) OVER (PARTITION BY player_id) AS first FROM trades WHERE actor = 'bot'");
+  for (const deal of deals) {
+    if (deal.at.getTime() === deal.first.getTime()) continue;
+    const place = places.findIndex(({ id }) => id === deal.player_id);
+    assert.equal(botSleepLeft(place, deal.at), 0, `bot ${place} traded asleep at ${deal.at.toISOString()}`);
+  }
   // Every kind of bot that upgrades has as many of each kind of ship.
   for (const plan of Object.keys(PLANS) as (keyof typeof PLANS)[]) {
     const crafts = Array.from({ length: TRADERS }, (_, place) => place).filter((place) => CREW[place % CREW.length] === plan).map((place) => craftAt(place));

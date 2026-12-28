@@ -20,4 +20,6 @@ export const NAMES_EN: Record<string, string> = {
   独角鲸: 'Narwhal', 曙光: 'Daybreak', 回声: 'Echo', 长尾鲨: 'Thresher', 火花: 'Spark', 漫游者: 'Rover', 白矮星: 'White Dwarf', 彗尾: 'Comet Tail', 黑曜石: 'Obsidian', 极光: 'Aurora',
   旅鸫: 'Robin', 灯塔: 'Lighthouse', 逆风: 'Headwind', 水母: 'Jellyfish', 猎户: 'Orion', 天鹅座: 'Cygnus', 铁砧: 'Anvil', 月影: 'Moonshade', 渡鸦: 'Raven', 蓝鲸: 'Blue Whale',
   指南针: 'Compass', 金雀: 'Goldfinch', 风暴眼: 'Eye of Storm', 碎冰: 'Icebreaker', 孤星: 'Lone Star', 红矮星: 'Red Dwarf', 飞鱼: 'Flying Fish', 彼岸: 'Far Shore', 光子: 'Photon', 远航: 'Long Haul',
+  白鲸: 'Beluga', 沙狐: 'Desert Fox', 流沙: 'Quicksand', 月光: 'Moonlight', 海风: 'Sea Breeze', 红月: 'Red Moon', 北风: 'North Wind', 白夜: 'White Night', 雷光: 'Lightning', 黑星: 'Black Star',
+  日出: 'Sunrise', 飞火: 'Wildfire', 银鱼: 'Silverfish', 天火: 'Skyfire', 海星: 'Starfish', 星云: 'Nebula', 飞鸟: 'Free Bird', 火鸟: 'Firebird', 云雀: 'Skylark', 双子星: 'Gemini',
 };

@@ -15,10 +15,20 @@ import {
 const HOUR_MS = 3_600_000;
 const DAY_MS = 24 * HOUR_MS;
 export const BOT_FLOOR = 200;
-/** Ships in all when few people are about: every person who came today takes a bot's place. */
-export const TRADERS = 36;
+/** Ships in all when few people are about: every person who came today takes a bot's place. A third of the bots are asleep at any time (BOT_SLEEP_H), which leaves 36 up. */
+export const TRADERS = 54;
 /** Hours a bot stays in port after landing, where it sells at once; and until it looks again, when nothing was worth flying or the battery is low. The battery alone makes it rest, like everyone. */
 export const BOT_PACE = { stop: 1, retry: [0.5, 1] } as const;
+/** Hours a bot sleeps each day: whatever lands meanwhile waits aboard, as it does for people. */
+export const BOT_SLEEP_H = 8;
+/** How many planets a bot compares before it sets off, drawn afresh each time: nobody weighs up the whole galaxy, and one that did beat most people. */
+export const BOT_VIEW = 3;
+/** Hours until this bot wakes, 0 when it is up. Bedtimes are spread evenly over the day, so that a third of them sleep at any time and the markets never go quiet; the step of 7 spreads out each kind of bot too. */
+export function botSleepLeft(place: number, now: Date): number {
+  const bedtime = (((place * 7) % TRADERS) * 24) / TRADERS;
+  const abed = (((now.getTime() / HOUR_MS - bedtime) % 24) + 24) % 24;
+  return Math.max(0, BOT_SLEEP_H - abed);
+}
 /**
  * How each kind of bot plays: how it reads prices (Style) and what it sticks to. With the battery full it has waited long enough, and takes whatever pays. The keenest
  * keep to small ships, so that people can beat them.
@@ -242,9 +252,11 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
     const wanted = plan?.bounties ? rushes.find((rush) => rush.endAt > now && rush.planet !== ship.planet) : undefined;
     const sellsHere = wanted && goodsAt(season.galaxy, ship.planet).includes(wanted.good) && prices[ship.planet][wanted.good] < wanted.price;
     const fetchAt = wanted && !sellsHere ? planets.filter(({ id }) => id !== ship.planet && id !== wanted.planet && goodsAt(season.galaxy, id).includes(wanted.good) && prices[id][wanted.good] < wanted.price).map(({ id }) => id) : [];
+    // Only bots have a plan: the pretend people in tools/fairness.ts still compare every planet.
+    const others = planets.filter(({ id }) => id !== ship.planet);
+    const seen = plan ? others.map((planet) => ({ planet, roll: random() })).sort((left, right) => left.roll - right.roll).slice(0, BOT_VIEW).map(({ planet }) => planet) : others;
     const options: { to: PlanetId; buy: { good: GoodId; qty: number }[]; cost: number; gain: number; hours: number; score: number }[] = [];
-    for (const planet of planets) {
-      if (planet.id === ship.planet) continue;
+    for (const planet of seen) {
       const hours = flightHours(here, planet, ship.craft);
       if (chargeWait(battery, travelHours(here, planet)) > 0) continue;
       // Ships on this lane: prey for a pirate ship, which then keeps some room for what it takes; or pirates to beware of.
@@ -302,7 +314,7 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
       // Something here pays, only not the way it likes to fly: it waits and charges, or it would run its battery down on empty trips.
       if (options.some(({ score }) => score > 0)) continue;
       // Nothing worth carrying from here: off with an empty hold to where one good would pay best.
-      const moves = planets.filter((from) => from !== here && !chargeWait(battery, travelHours(here, from))).map((from) => {
+      const moves = seen.filter((from) => !chargeWait(battery, travelHours(here, from))).map((from) => {
         const bill = flightCost(travelHours(here, from));
         const rates = planets.filter((to) => to !== from).flatMap((to) => goodsAt(season.galaxy, from.id).filter((good) => goodsAt(season.galaxy, to.id).includes(good)).map((good) => {
           const [price, depth] = [prices[from.id][good], depthIn(season, from.id)];
@@ -382,6 +394,12 @@ export async function tick(pool: Pool, now: Date, random: Random = Math.random):
     const plan: Plan = PLANS[planAt(bot.place)];
     const oops = (error: unknown) => { if (!(error instanceof Refused)) console.error(`bot ${bot.name}:`, error); };
     const [ship] = await shipsOf(pool, bot.id, season);
+    // No ship yet means a season it hasn't joined: it stays up for that, so that everyone is in within ALL_IN_H.
+    const sleepLeft = ship ? botSleepLeft(bot.place, now) : 0;
+    if (sleepLeft > 0) {
+      await pool.query('UPDATE players SET bot_next_at = $2 WHERE id = $1', [bot.id, new Date(now.getTime() + sleepLeft * HOUR_MS)]);
+      continue;
+    }
     // Just landed: it sells at once, and sets off again when its stop is over.
     const leavesAt = ship?.arrive_at ? ship.arrive_at.getTime() + BOT_PACE.stop * HOUR_MS : 0;
     let next = leavesAt;

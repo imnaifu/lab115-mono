@@ -5,7 +5,7 @@ import {
   EVENTS, THEMES, HOMES, REGIONS, costOf, DEPTH, buySlots, CRAFTS, CRAFT_IDS, CUSTOMS, GOOD_IDS, GOODS, LEAST_HOLD, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK,
   BATTERY, DEAREST, PRICE_POWER, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, ROBBED, robberyChance, searchChance, TRADE_IN, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, LOAN, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, usualMake, usualNeed, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Craft, MARKET,
 } from '../src/rules.ts';
-import { BOT_FLOOR, BOT_PACE, CREW, PLANS, TRADERS } from '../src/world.ts';
+import { BOT_FLOOR, BOT_PACE, BOT_SLEEP_H, BOT_VIEW, CREW, PLANS, TRADERS } from '../src/world.ts';
 
 /** From the safest to the roughest. */
 const LANE_ENDS = Object.keys(LAWLESS).sort((a, b) => LAWLESS[a] - LAWLESS[b]);
@@ -141,7 +141,9 @@ const sections: Section[] = [
   {
     title: '玩家 bot', head: ['项目', '数值'], rows: [
       ...Object.entries(PLANS).map(([id, { label }]) => [label, `每 ${CREW.length} 个里 ${CREW.filter((each) => each === id).length} 个`]),
-      ['节奏', `有电就跑，最多每天飞 ${BATTERY.hours} 小时；到港马上卖货，停 ${BOT_PACE.stop} 小时再出发`],
+      ['节奏', `有电就跑，最多每天飞 ${BATTERY.hours} 小时；醒着时到港马上卖货，停 ${BOT_PACE.stop} 小时再出发`],
+      ['睡觉', `每天 ${BOT_SLEEP_H} 小时，睡觉时间平均错开，睡着时到港的货等醒了再卖`],
+      ['眼界', `每次出发前只看随机 ${BOT_VIEW} 颗星球`],
       ['数量', `${TRADERS} − 24 小时内的真人数，最少 0`],
       ['规则', '和真人一样：花自己的本金，看同样的价格，付同样的税，会亏钱'],
       ['破产', `没货又没钱时补到 ${BOT_FLOOR}`],
