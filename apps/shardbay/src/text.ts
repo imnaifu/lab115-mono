@@ -37,12 +37,11 @@ export function noteText(note: Note): string {
 
 export const rushTitle = (rush: Rush) => { const [zh, en] = BUYERS[rush.planet]; return say(`${zh}要${goodName(rush.good)}`, `${en} ${goodName(rush.good)}`); };
 /** For the one line there is room for on the star map. */
-export const rushShort = (rush: Rush, season: State['season'], now: number): [string, string] => {
+export const rushShort = (rush: Rush, season: State['season']): [string, string] => {
   const place = nameOf(planetOf(season, rush.planet).name);
-  const hours = Math.max(1, Math.round((rush.endAt - now) / 3_600_000));
-  return [say(`${place}收 ${boxes(rush.left, rush.good)}`, `${place}: ${rush.left} ${goodName(rush.good)}`), say(`每箱价格，剩 ${hours} 小时`, `per box, ${hours}h left`)];
+  return [say(`${place}收 ${boxes(rush.left, rush.good)}`, `${place}: ${rush.left} ${goodName(rush.good)}`), say(`每箱价格，${clock(rush.endAt)} 截止`, `per box, until ${clock(rush.endAt)}`)];
 };
-export const rushTerms = (rush: Rush, now: number) => say(`${rush.left} 箱，每箱 ${money(rush.price)}，还剩 ${duration(rush.endAt - now)}`, `${count(rush.left)} at ${money(rush.price)}, ${duration(rush.endAt - now)} left`);
+export const rushTerms = (rush: Rush) => say(`${rush.left} 箱，每箱 ${money(rush.price)}，${clock(rush.endAt)} 截止`, `${count(rush.left)} at ${money(rush.price)}, until ${clock(rush.endAt)}`);
 const EVENT_TEXT: Record<EventKind, () => string> = {
   war: () => say('备战', 'War prep'), truce: () => say('停战', 'Truce'), festival: () => say('庆典', 'Festival'), plague: () => say('疫情', 'Outbreak'),
   storm: () => say('仓库失火', 'Fire'), strike: () => say('全员罢工', 'Strike'), lode: () => say('大批到货', 'Big delivery'), harvest: () => say('产量暴增', 'Boom'),
@@ -67,10 +66,10 @@ export function newsEffect(item: News, goods = item.goods): string {
   return more ? say(`${names}产量变成 ${times} 倍，价格大跌，还会慢慢跌`, `${names}: output ×${times}, prices drop and keep falling`) : say(`${names}几乎停产，价格大涨，还会慢慢涨`, `${names}: output all but stops, prices jump and keep rising`);
 }
 export function newsTime(item: News, now: number): string {
-  if (now < item.startAt) return say(`${duration(item.startAt - now)}后开始，持续 ${duration(item.endAt - item.startAt)}`, `starts in ${duration(item.startAt - now)}, lasts ${duration(item.endAt - item.startAt)}`);
-  // A stock jumps once: nothing goes on, it only matters how long ago that was.
-  if (THEMES[item.kind].what === 'stock') return now - item.startAt < 60_000 ? say('刚刚', 'just now') : say(`${duration(now - item.startAt)}前`, `${duration(now - item.startAt)} ago`);
-  return say(`还剩 ${duration(item.endAt - now)}`, `${duration(item.endAt - now)} left`);
+  // A stock jumps once and the price goes back over many hours: an end time would promise that it is back by then.
+  if (THEMES[item.kind].what === 'stock') return say(`${clock(item.startAt)} 发生，很久才回到平时`, `since ${clock(item.startAt)}, slow to recover`);
+  if (now < item.startAt) return say(`${clock(item.startAt)} 开始，${clock(item.endAt)} 结束`, `from ${clock(item.startAt)} until ${clock(item.endAt)}`);
+  return say(`${clock(item.endAt)} 结束`, `until ${clock(item.endAt)}`);
 }
 
 export const CRAFT_TEXT: Record<Craft, { name: () => string; does: () => string }> = {

@@ -3,7 +3,7 @@
 import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Board, Haul, Note, ShipView, State } from '../server/src/api-types.ts';
 import {
-  BATTERY, HOMES, levelOf, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, repaymentOf, robberyChance, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, wantOf, taxOf, usualMake, usualNeed,
+  BATTERY, HOMES, levelOf, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, PIRATE_BUYS, repaymentOf, robberyChance, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, wantOf, taxOf, usualMake, usualNeed,
   type GoodId, type Item, type Craft, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, feeFor, isStation, sizeName, wealthName, isHome, MARKET, knownFor, useAt, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
@@ -186,7 +186,7 @@ function Rushes({ state, now, onPlanet }: { state: State; now: number; onPlanet:
   const flightTo = (to: PlanetId) => (ship.flight || to === ship.planet ? '' : say('，飞去 ', ', a flight of ') + duration(flightHours(planetOf(state.season, ship.planet), planetOf(state.season, to), ship.craft) * HOUR));
   return (
     <Rolling kind="rushes" label={say('悬赏，先到先得', 'Bounties, first come, first served')} every={3500}>
-      {rushes.map((rush, i) => { const [what, terms] = rushShort(rush, state.season, now); return <button key={rush.id} onClick={() => onPlanet(rush.planet)}><em className="flash">{say('悬赏', 'Bounty')}{rushes.length > 1 && ` ${i + 1}/${rushes.length}`}</em><span><b>{what}</b><small>{terms}{flightTo(rush.planet)}</small></span><b className="number">{money(rush.price)}</b></button>; })}
+      {rushes.map((rush, i) => { const [what, terms] = rushShort(rush, state.season); return <button key={rush.id} onClick={() => onPlanet(rush.planet)}><em className="flash">{say('悬赏', 'Bounty')}{rushes.length > 1 && ` ${i + 1}/${rushes.length}`}</em><span><b>{what}</b><small>{terms}{flightTo(rush.planet)}</small></span><b className="number">{money(rush.price)}</b></button>; })}
     </Rolling>
   );
 }
@@ -200,11 +200,15 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
     say('备战和庆典提前一小时知道，别的说来就来', 'War prep and festivals are known an hour ahead'),
     say('哪里备战，哪里就缺武器，生意人都懂', 'War prep means they need arms. Just saying'),
+    say('哪里停战，武器就别往哪运，会亏的', 'A truce? Take your arms somewhere else'),
+    say('刚有大批到货的地方，再运过去可能会亏', 'After a big delivery, more of it may lose money'),
+    say('全员罢工的地方，货会越来越贵', 'On strike: its goods get dearer by the hour'),
+    say('情报马上就知道，别处的价格是旧的', 'Intel is instant. Prices elsewhere are old'),
     say('船在飞，你可以去睡觉，它不会想你', 'Go to sleep. Your ship flies itself'),
     // Only of planets that are open this season.
     ...(isOpen(state, 'moon') ? [say('帝国要塞有驻军，附近最太平', 'The Imperial fleet keeps its own space safe')] : []),
     ...(isOpen(state, 'rust') ? [say('飞船坟场最乱，坏人也爱捡破烂', 'The ship graveyard is the roughest corner')] : []),
-    say('海盗船也是人开的，抢你的可能就是榜上那位', 'Pirates are players too, maybe one on the ranks'),
+    say('抢你的那艘海盗船，可能就在榜上', 'The pirate that robbed you may be on the ranks'),
     say('空间站什么都收，就是手续费不讲感情', 'The station buys everything, for a fee'),
   ],
   market: () => [
@@ -220,8 +224,11 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('有人送货就兴旺，没人理就萧条', 'Planets thrive on deliveries, sulk without'),
     say('国库见底会压价，它是真的没钱了', 'A broke planet pays less. It is not a trick'),
     say('装错货不用清空，点别的「装满」直接换', 'Wrong cargo? Tap Fill on another good to swap'),
-    say('左右滑一滑，看别的星球产什么、收什么', 'Swipe sideways: what other planets make and need'),
-    say('点一下星球名，看它的国库和治安', 'Tap the planet name: treasury and safety'),
+    say('左右滑一滑，看别的星球的旧价格和走势', 'Swipe sideways: old prices on other planets'),
+    say('点一下星球名，看它有多大、治安好不好', 'Tap the planet name: its size and safety'),
+    say('船上的货标着每箱买价，和这里比一比', 'Compare what you paid per box with the price here'),
+    say('原料缺了，成品过一阵就会涨价', 'Short of inputs now, dearer products later'),
+    say('产量暴增的地方，货会越等越便宜', 'During a boom, goods get cheaper by the hour'),
     say('治安分越低，来往的航线越容易被抢', 'Low safety means more robberies on its lanes'),
     say('没好货就空船走，飞行成本照付', 'Nothing good? Fly empty, at the usual flight cost'),
     say('奢侈品税最高，享受总是要付钱的', 'Luxuries are taxed the most, naturally'),
@@ -245,6 +252,8 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('货船装得最多，也最招海盗喜欢', 'Freighters carry the most. Pirates noticed'),
     say('走私船不交税，海关对此很有意见', 'Smugglers pay no tax. Customs has opinions'),
     say('海盗船可以空着出门，满载回来', 'Pirates may leave empty and come back full'),
+    say(`海盗船买货只能装${PIRATE_BUYS === 0.5 ? '一半' : percent(PIRATE_BUYS)}，剩下的靠抢`, `Pirates fill ${percent(PIRATE_BUYS)} by buying, the rest by robbing`),
+    say(`没钱进货？空船停港时能借 ${money(LOAN.amount)}，没利息`, `Broke? Dock empty and borrow ${money(LOAN.amount)}, no interest`),
     say('想换方向，先退回普通船，再重新选', 'To change kinds, reset the ship and choose again'),
     say('换外形不会飞得更快，但心情会', "A new look isn't faster. It only feels so"),
     say('给船起个好名字，上榜时才好看', 'Name your ship well: the ranks will show it'),
@@ -304,7 +313,7 @@ function Headlines({ state, now, onPlanet }: { state: State; now: number; onPlan
 /** What is aboard, good by good, and how full that makes the hold. */
 const Aboard = ({ ship, items }: { ship: ShipView; items: Item[] }) => (
   <ul className="aboard" aria-label={say('船上的货', 'Aboard')}>
-    {items.map(({ good, qty }, i) => <li key={i}><GoodIcon good={good} plain size={22} />{goodName(good)}<b className="number">×{qty}</b></li>)}
+    {items.map((item, i) => { const each = paidEach(item); return <li key={i}><GoodIcon good={item.good} plain size={22} />{goodName(item.good)}<b className="number">×{item.qty}</b>{each !== null && <small>{say(`每箱 ${money(each)}`, `${money(each)} each`)}</small>}</li>; })}
     <li className="room">{say(`${slotsOf(items)}/${slotsIn(ship)} 格`, `${slotsOf(items)}/${slotsIn(ship)} slots`)}</li>
   </ul>
 );
@@ -440,6 +449,9 @@ function fit(state: State, ship: ShipView, order: Order): Item[] {
   });
 }
 const costOfAll = (items: Item[]) => items.reduce((sum, { cost }) => sum + cost, 0);
+/** What each box left was bought for, to hold against a price: flights are a cost of the trip and stay out. Null for what was robbed. */
+const paidEach = ({ qty, cost, flown = 0 }: Item) => (cost - flown >= 0.5 ? (cost - flown) / qty : null);
+const paidText = (item: Item) => { const each = paidEach(item); return each === null ? say('没花钱', 'cost nothing') : say(`每箱 ${money(each)} 买的`, `bought at ${money(each)} each`); };
 
 const WEALTH_TEXT = { rich: () => say('兴旺', 'thriving'), steady: () => say('平稳', 'steady'), poor: () => say('萧条', 'struggling') };
 
@@ -484,7 +496,7 @@ function Happenings({ state, planet, now, onGood }: { state: State; planet: Plan
   return (
     <>
       {eventsOf(state, now).filter((event) => event.planet === planet).map((event) => line(event.kind, event.goods[0], <EventIcon kind={event.kind} on={event.startAt <= now} size={32} />, newsTitle(event, state.season), newsEffect(event) + say('，', ', ') + newsTime(event, now)))}
-      {openRushes(state, now).filter((rush) => rush.planet === planet).map((rush) => line(rush.id, rush.good, <GoodIcon good={rush.good} plain size={32} />, say(`悬赏：${rushTitle(rush)}`, `Bounty: ${rushTitle(rush)}`), rushTerms(rush, now) + say('，先到先得', '. First come, first served')))}
+      {openRushes(state, now).filter((rush) => rush.planet === planet).map((rush) => line(rush.id, rush.good, <GoodIcon good={rush.good} plain size={32} />, say(`悬赏：${rushTitle(rush)}`, `Bounty: ${rushTitle(rush)}`), rushTerms(rush) + say('，先到先得', '. First come, first served')))}
     </>
   );
 }
@@ -582,6 +594,7 @@ function FarMarket({ state, ship, planet, now, asked, order, unfolded, onUnfold,
             <button key={good} className="good" style={{ order: row }} aria-expanded={open === good} onClick={() => setOpen(open === good ? null : good)}><b className="name">{goodName(good)}</b><span className="what"><small>{[KIND_TEXT[GOODS[good].kind](), tag].filter(Boolean).join(' · ')}</small><GoodIcon good={good} /></span><span className="cost number"><b>{heard ? money(heard.prices[good]) : '—'}</b></span></button>,
             open === good && (
               <div key={`${good} detail`} ref={detail} className="detail" style={{ order: row + 1 }}>
+                {ship.cargo?.items.filter((item) => item.good === good).map((item) => <p key={item.good}><b>{say(`船上 ${item.qty} 箱，`, `${item.qty} aboard, `)}{paidText(item)}</b></p>)}
                 {!heard ? <p className="soft">{old}</p> : history && (
                   <div className="trends">
                     <TrendChart name={say('价格', 'Price')} points={trend(good)} show={money} old />
@@ -675,10 +688,12 @@ function PortMarket({ state, ship, now, asked, order, hint, unfolded, onUnfold, 
                       <button className="fill" aria-label={say(`装满${goodName(good)}`, `Fill up with ${goodName(good)}`)} data-sound="add" disabled={most <= chosen && !swaps} onClick={() => (swaps ? onOrder([{ good, qty: alone }]) : change(good, most))}>{say('装满', 'Fill')}</button>
                       <button className="fill clear" aria-label={say(`清空${goodName(good)}`, `Clear ${goodName(good)}`)} data-sound="less" disabled={!chosen} onClick={() => change(good, 0)}>{say('清空', 'Clear')}</button>
                   </div>
+                  {buying.filter((item) => item.good === good).map(({ qty, cost }) => <p key={good}><b>{say(`买 ${qty} 箱共 ${money(cost)}，平均每箱 ${money(cost / qty)}`, `${qty} for ${money(cost)}, ${money(cost / qty)} each on average`)}</b></p>)}
+                  {aboard.filter((item) => item.good === good).map((item) => <p key={good}><b>{say(`船上 ${item.qty} 箱，`, `${item.qty} aboard, `)}{paidText(item)}</b></p>)}
                   {swaps && <p><b>{say(`点「装满」会清空别的，全换成${goodName(good)}`, `Fill clears the rest and takes only ${goodName(good)}`)}</b></p>}
                   {most < 1 && !swaps && <p><b>{used + GOODS[good].size > slots ? say('货舱满了，减掉别的才能装', 'The hold is full. Take something out first') : used + GOODS[good].size > limit ? say(`买的货最多装到 ${limit} 格，剩下的只能装抢来的货`, `You can buy up to ${limit} slots. The rest is for what you rob`) : say('钱不够买一箱（已留出飞行成本）', 'Not enough money for one box (the flight cost is kept back)')}</b></p>}
                   {item && <p><b>{newsEffect(item, [good])}{say('，', ', ')}{newsTime(item, now)}</b></p>}
-                  {rush && <p><b>{say('悬赏：', 'Bounty: ')}{rushTitle(rush)}{say('，', ', ')}{rushTerms(rush, now)}</b></p>}
+                  {rush && <p><b>{say('悬赏：', 'Bounty: ')}{rushTitle(rush)}{say('，', ', ')}{rushTerms(rush)}</b></p>}
                   <div className="trends">
                     <TrendChart name={say('价格', 'Price')} points={trend(good)} show={money} />
                     {history && history.times.length > 0 && <TrendChart name={say('库存', 'Stock')} points={[...history.times.map((at, k) => ({ at, value: history.stocks[good][k] })), { at: now, value: stockOf(good, price, depth * wantIn(state, planet, good)) }]} show={boxes} brief={amount} />}
@@ -941,7 +956,7 @@ export function Reveal({ state, ship, now, busy, onSell, onCarry }: { state: Sta
         <div className="scroll">
           {events.length > 0 && <Log events={events} />}
           <div className="sales">{each.map(({ item: { good, qty }, gross, bought, gain }) => (
-            <div className="sale" key={good}><span className="crate"><GoodIcon good={good} size={28} /></span><span><b>{goodName(good)} × {qty}</b><small>{Math.round(bought) ? say(`花 ${money(bought)}，卖 ${money(gross)}`, `cost ${money(bought)}, sells for ${money(gross)}`) : say(`没花钱，卖 ${money(gross)}`, `cost nothing, sells for ${money(gross)}`)}</small></span><b className={`number gain ${tone(gain)}`}>{signed(gain)}</b>
+            <div className="sale" key={good}><span className="crate"><GoodIcon good={good} size={28} /></span><span><b>{goodName(good)} × {qty}</b><small>{Math.round(bought) ? say(`花 ${money(bought)}，卖 ${money(gross)}`, `cost ${money(bought)}, sells for ${money(gross)}`) : say(`没花钱，卖 ${money(gross)}`, `cost nothing, sells for ${money(gross)}`)}</small><small>{Math.round(bought) ? say(`每箱 ${money(bought / qty)} 买，${money(gross / qty)} 卖`, `per box: ${money(bought / qty)}, sells at ${money(gross / qty)}`) : say(`每箱卖 ${money(gross / qty)}`, `${money(gross / qty)} per box`)}</small></span><b className={`number gain ${tone(gain)}`}>{signed(gain)}</b>
               {many && <button className="quiet" aria-label={say(`只卖${goodName(good)}`, `Sell only ${goodName(good)}`)} disabled={busy} onClick={() => onSell(good)}>{say('卖', 'Sell')}</button>}</div>
           ))}</div>
           <span className="bill">
