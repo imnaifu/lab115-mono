@@ -6,7 +6,7 @@ import { Inks, TabIcon, type Tab } from './art.tsx';
 import { Guide, useFirstTrip } from './guide.tsx';
 import { say, useLang } from './lang.ts';
 import { play } from './sound.ts';
-import { Destinations, MapScreen, Market, Me, PlanetCard, Rank, Reveal, Warp, wantedAt, SeasonOver, Tips, type Order, type Run, type Screen } from './screens.tsx';
+import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, wantedAt, SeasonOver, Tips, type Order, type Run, type Screen } from './screens.tsx';
 
 const HOUR = 3_600_000;
 const POLL_MS = 60_000; // the server's world moves once a minute
@@ -133,11 +133,11 @@ export function App() {
     const sold = await run('sell', { ship: ship.id, good });
     if (sold) play('coin');
     if (sold && guided) setGraduated(true);
-    if (sold && last) setScreen('market');
+    if (sold && last) openMarket(null);
   };
   // Tapping the tab that is already open brings its data up to date and leaves everything else as it was.
   const tab = async (next: Tab) => {
-    if (next !== screen) { setScreen(next); return; }
+    if (next !== screen) { setLook(null); setScreen(next); return; }
     if (scanning) return;
     setScanning(true);
     forget();
@@ -146,21 +146,19 @@ export function App() {
     await Promise.all([refresh(), new Promise((done) => setTimeout(done, SCAN_MS))]);
     setScanning(false);
   };
-  /** Where the ship is, the market; anywhere else, only what everyone knows of the planet. */
-  const openPlanet = (planet: PlanetId | null) => { if (planet && (ship.flight || planet !== ship.planet)) setLook(planet); else setScreen('market'); };
+  const openMarket = (planet: PlanetId | null) => { setLook(planet); setScreen('market'); };
   const waiting = state.ships.some((each) => unloadable(state, each) && !each.flight);
 
   return (
     <main className="app">
       <Inks />
-      {(guided || graduated) && <Guide {...{ state, ship, screen, order, trip, named, busy }} done={!guided} onEnd={() => { setGraduated(false); if (guided) void run('tutorial'); }} />}
+      {(guided || graduated) && <Guide {...{ state, ship, screen, look, order, trip, named, busy }} done={!guided} onEnd={() => { setGraduated(false); if (guided) void run('tutorial'); }} />}
       {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
-      {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openPlanet} onReveal={() => setScreen('reveal')} />}
-      {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
+      {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
+      {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
       {/* Not for the moment between taking off and the screen changing: the prices are gone by then. */}
-      {screen === 'dest' && !ship.flight && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openPlanet(null)} onLaunch={(body) => void launch('depart', body)} />}
-      {screen === 'reveal' && ship.cargo && !ship.flight && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openPlanet(null)} />}
-      {look && <PlanetCard key={look} {...{ state, ship, now }} planet={look} onClose={() => setLook(null)} />}
+      {screen === 'dest' && !ship.flight && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onLaunch={(body) => void launch('depart', body)} />}
+      {screen === 'reveal' && ship.cargo && !ship.flight && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
       {screen === 'rank' && <Rank {...{ state, now, asked }} />}
       {screen === 'me' && <Me {...{ state, busy, run, now }} />}
       {error && <button className="toast" role="alert" onClick={() => setError('')}>{error}</button>}

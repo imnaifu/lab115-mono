@@ -23,8 +23,8 @@ export function useFirstTrip(state: State | null, order: Order): Trip | null {
   return kept.current!.trip;
 }
 
-export function Guide({ state, ship, screen, order, trip, named, done, busy, onEnd }: {
-  state: State; ship: ShipView; screen: Screen; order: Order; trip: Trip | null; /** Where the suggestion goes, when it was taken. */ named?: string; done: boolean; busy: boolean; onEnd: () => void;
+export function Guide({ state, ship, screen, look, order, trip, named, done, busy, onEnd }: {
+  state: State; ship: ShipView; screen: Screen; look: string | null; order: Order; trip: Trip | null; /** Where the suggestion goes, when it was taken. */ named?: string; done: boolean; busy: boolean; onEnd: () => void;
 }) {
   const nameAt = (id: string) => nameOf(planetOf(state.season, id).name);
   const [step, text] = ((): [number, string] => {
@@ -38,6 +38,7 @@ export function Guide({ state, ship, screen, order, trip, named, done, busy, onE
         : say('挑一个标着「需求」的近处，那里通常卖得贵。按住下面的按钮 1 秒', 'Pick somewhere near that needs it: it usually pays more there. Hold the button below for a second')];
     }
     if (screen !== 'market') return [1, say(`欢迎来到碎星湾。你有 ${money(state.me.cash)} 和一条小船。先买货：点「${screen === 'map' ? '看市场' : '市场'}」`, `Welcome to Shardbay. You have ${money(state.me.cash)} and a small ship. First, cargo: tap ${screen === 'map' ? 'Open the market' : 'Market'}`)];
+    if (look && look !== ship.planet) return [2, say(`船停在${nameAt(ship.planet)}，要回那里才能买货。点「回去」`, `Your ship is at ${nameAt(ship.planet)}: you can only buy there. Tap Go back`)];
     if (order.length) return [2, say('装好了。点「选目的地」', 'Loaded. Tap Pick destination')];
     if (!trip) return [2, say('标着「产出」的货在这里通常便宜。点一种，再点「装满」', 'Goods made here are usually cheap. Tap one, then Fill')];
     return [2, say(`${goodName(trip.good)}运到${nameAt(trip.to)}多半能赚，只飞 ${duration(trip.hours * HOUR)}。点它，再点「装满」`, `Take ${goodName(trip.good)} to ${nameAt(trip.to)}: it should pay, and it's only ${duration(trip.hours * HOUR)} away. Tap it, then Fill`)];
