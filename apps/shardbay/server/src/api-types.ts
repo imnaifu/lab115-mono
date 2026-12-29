@@ -38,9 +38,11 @@ export type State = {
   me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; /** 1 to 3 for the first three of last season. */ medal: number | null; cash: number; /** Still owed on loans; half of every sale goes to it. */ debt: number; profit: number; trips: number; tutorial: 'new' | 'done'; canBorrow: boolean };
   /** Always one. */
   ships: ShipView[];
-  /** Prices, output and purse only of the planet the ship is docked at, and of none in flight: what other planets pay is for the player to find out. */
+  /** Prices, output and purse only of the planet the ship is docked at, and of none in flight. */
   prices: Record<PlanetId, Record<GoodId, number>>;
   flows: Record<PlanetId, Record<GoodId, Flow>>;
+  /** Every other planet's prices as they were a flight ago: news travels no faster than the ship. Missing where the season is too young for any to have come. */
+  heard: Record<PlanetId, { at: number; prices: Record<GoodId, number> }>;
   /** Each planet's purse against its usual size. */
   funds: Record<PlanetId, number>;
   /** A trip that should pay, for a newcomer in port with an empty hold. */

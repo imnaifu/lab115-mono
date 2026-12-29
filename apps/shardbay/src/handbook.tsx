@@ -25,7 +25,7 @@ function chapters(): { title: string; body: ReactNode }[] {
       say(`每颗星球只产 ${HOMES.each} 种货，市场里标「产出」，在那里买最便宜。别的货它一概不产，全靠船送。`, `Each planet makes only ${HOMES.each} goods, marked 'Made here' in the market: buy them there. Everything else has to be shipped in.`),
       say(`没人送的货会越来越少，价格慢慢涨，最高到基准价的 ${DEAREST.toFixed(1)} 倍。标「需求」的，这里不产，只能靠船送。`, `What nobody brings runs low and gets dearer, up to ${DEAREST.toFixed(1)} times the base price. 'Needed' goods aren't made here: only ships bring them.`),
       say('手上没有值得带的货，可以空船飞去别处买，飞行成本照付。', 'Nothing worth carrying? Fly empty and buy elsewhere. The flight still costs money.'),
-      say('只看得到船停靠的星球的价格。别处什么价，到了才知道，要靠自己记。', 'You only see prices where your ship is docked. What others pay you learn on landing: so keep them in mind.'),
+      say('停靠的星球看到的是现在的价格。别处的是旧价格：飞过去要多久，看到的就是多久以前的。', 'Where your ship is docked you see prices as they are now. Elsewhere they are as old as the flight there is long.'),
       say('一条船可以混装几种货。榜单只看利润，卖出去才算数。', 'One ship can carry several goods. Ranks go by profit, and only sold cargo counts.'),
     ]} /> },
     { title: say('商品关系', 'What is made of what'), body: <>
@@ -93,6 +93,9 @@ function chapters(): { title: string; body: ReactNode }[] {
       say(`之后每次卖货，到手的钱拿 ${percent(LOAN.share)} 还债，还清为止；没还清不能升级或退船。借钱还钱都不算利润。`, `After that ${percent(LOAN.share)} of each sale repays it. No upgrades or new ships until it is paid. Loans never count as profit.`),
       say(`每赛季大家都从 ${money(START_CASH)} 重新开始，星球也会换。`, `Every season all start again with ${money(START_CASH)}, among other planets.`),
       say('赛季结束时没卖掉的货不算。前三名下赛季的船带金银铜背景，空间站用第一名的船名。', "Cargo unsold at the end doesn't count. The top three fly with a gold, silver or bronze backdrop next season, and the station takes the winner's ship name."),
+    ]} /> },
+    { title: say('数据', 'Stats'), body: <Lines lines={[
+      say('页面会记下打开、起飞、卖货的次数，用来改进，不记船名和账号。', 'The page counts visits, takeoffs, sales and the like, anonymously, to improve the game. Never your ship name or account.'),
     ]} /> },
   ];
 }

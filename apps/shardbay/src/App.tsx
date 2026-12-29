@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ShipView, State } from '../server/src/api-types.ts';
 import type { GoodId, PlanetId } from '../server/src/rules.ts';
-import { forget, getState, messageOf, move } from './api.ts';
+import { ApiError, forget, getState, messageOf, move } from './api.ts';
 import { Inks, TabIcon, type Tab } from './art.tsx';
 import { Guide, useFirstTrip } from './guide.tsx';
 import { say, useLang } from './lang.ts';
 import { play } from './sound.ts';
+import { eventOf, track } from './track.ts';
 import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, wantedAt, SeasonOver, Tips, type Order, type Run, type Screen } from './screens.tsx';
 
 const HOUR = 3_600_000;
@@ -21,10 +22,12 @@ function useGame() {
   const skew = useRef(0);
   // Answers can come back out of order; an older one must not undo a newer one.
   const latest = useRef(0);
+  const current = useRef<State | null>(null);
   const accept = useCallback((next: State) => {
     if (next.now < latest.current) return;
     latest.current = next.now;
     skew.current = next.now - Date.now();
+    current.current = next;
     setState(next);
     setNow(next.now);
   }, []);
@@ -42,12 +45,16 @@ function useGame() {
     running.current = true;
     setBusy(true);
     try {
-      accept(await move(action, body));
+      const [before, after] = [current.current, await move(action, body)];
+      accept(after);
+      const event = eventOf(action, before, after);
+      if (event) track(event.name, event.data);
       forget();
       setError('');
       return true;
     } catch (problem) {
       const message = messageOf(problem);
+      track('error', { action, code: problem instanceof ApiError ? problem.message : 'unknown' });
       await refresh();
       setError(message);
       return false;
@@ -106,6 +113,15 @@ export function App() {
     heard.current = newest;
   }, [newest]);
 
+  // Once per visit: whether people get as far as the market.
+  const sawMarket = useRef(false);
+  const isNew = state?.me.tutorial === 'new';
+  useEffect(() => {
+    if (screen !== 'market' || sawMarket.current) return;
+    sawMarket.current = true;
+    track('market', { newcomer: isNew });
+  }, [screen, isNew]);
+
   // A new season or a landing elsewhere can pull the ground from under an open screen.
   const ship = state?.ships[0];
   useEffect(() => {
@@ -152,7 +168,7 @@ export function App() {
   return (
     <main className="app">
       <Inks />
-      {(guided || graduated) && <Guide {...{ state, ship, screen, look, order, trip, named, busy }} done={!guided} onEnd={() => { setGraduated(false); if (guided) void run('tutorial'); }} />}
+      {(guided || graduated) && <Guide {...{ state, ship, screen, look, order, trip, named, busy }} done={!guided} onEnd={() => { setGraduated(false); if (guided) { track('guide_skip', { screen }); void run('tutorial'); } }} />}
       {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
       {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}

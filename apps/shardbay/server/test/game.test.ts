@@ -70,7 +70,7 @@ test('a newcomer has the money at once, and ranks from the first sale on', async
   assert.deepEqual([me.tutorial, me.trips], ['done', 1]);
   assert.equal(await ranked(), true);
 });
-test('a player sees prices only where the ship is docked, and none in flight', async () => {
+test('a player sees current prices only where the ship is docked, and none in flight', async () => {
   const player = await newPlayer('看价', 3000);
   const here = season.galaxy.start;
   const { good, to: there } = route((each) => GOODS[each].size === 1);
@@ -88,6 +88,37 @@ test('a player sees prices only where the ship is docked, and none in flight', a
   const hours = travelHours(planetOf(season.galaxy, here), planetOf(season.galaxy, there));
   assert.deepEqual(seen(await stateFor(pool, at(1.01 + hours), player)), [[there], [there], [there], [there]]);
   await refuses('not_there', historyFor(pool, at(1.01 + hours), player, here));
+});
+test('prices elsewhere are as old as the flight there is long, and freshen on the way', async () => {
+  const player = await newPlayer('旧闻', 3000);
+  const here = season.galaxy.start;
+  const { good, to: there } = route((each) => GOODS[each].size === 1);
+  const away = (from: string, to: string) => travelHours(planetOf(season.galaxy, from), planetOf(season.galaxy, to));
+  const hours = away(here, there);
+  // A reading every 10 minutes from the 40th hour on, each price telling when it was read.
+  const minutes = Array.from({ length: 6 * 12 }, (_, i) => i * 10);
+  for (const minute of minutes) {
+    const prices = Object.fromEntries(season.galaxy.planets.map(({ id }) => [id, { [good]: minute }]));
+    await pool.query('INSERT INTO price_history (season_id, at, prices) VALUES ($1, $2, $3)', [season.id, at(40 + minute / 60).now, JSON.stringify(prices)]);
+  }
+  try {
+    const heardAt = async (hour: number) => {
+      const { heard, prices } = await stateFor(pool, at(hour), player);
+      for (const [planet, each] of Object.entries(heard)) assert.equal(each.prices[good], Math.round((each.at - at(40).now.getTime()) / 60_000), planet);
+      return { heard, docked: Object.keys(prices), age: (planet: string) => (at(hour).now.getTime() - heard[planet].at) / 3_600_000 };
+    };
+    assert.deepEqual(Object.keys((await heardAt(40.01)).heard), [], 'no news from before the first reading');
+    const docked = await heardAt(48);
+    assert.deepEqual(Object.keys(docked.heard).sort(), season.galaxy.planets.map(({ id }) => id).filter((id) => id !== here).sort());
+    for (const planet of Object.keys(docked.heard)) assert.ok(docked.age(planet) >= away(here, planet) - 1e-6 && docked.age(planet) < away(here, planet) + 1 / 6 + 1e-6, planet);
+    await depart(pool, at(48), player, { ship: (await stateFor(pool, at(48), player)).ships[0].id, to: there, buy: [{ good, qty: 1 }] });
+    const nearly = await heardAt(48 + hours * 0.9);
+    assert.deepEqual(nearly.docked, [], 'nothing current in flight');
+    assert.ok(nearly.age(there) >= hours * 0.1 - 1e-6 && nearly.age(there) < hours * 0.1 + 1 / 6 + 1e-6, `${nearly.age(there)} for a flight of ${hours}`);
+    for (const planet of Object.keys(docked.heard)) assert.ok(nearly.heard[planet].at >= docked.heard[planet].at, `${planet} never gets older`);
+  } finally {
+    await pool.query('DELETE FROM price_history WHERE season_id = $1 AND at >= $2', [season.id, at(40).now]);
+  }
 });
 test('skipping the guide changes nothing else, however often it is tapped', async () => {
   const player = await newPlayer('跳过');

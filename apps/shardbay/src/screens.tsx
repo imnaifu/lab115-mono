@@ -206,7 +206,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('空间站什么都收，就是手续费不讲感情', 'The station buys everything, for a fee'),
   ],
   market: () => [
-    say('别处什么价，飞过去才知道', 'Nobody tells you prices elsewhere. Go and see'),
+    say('别处的价格是旧消息，越远越旧', 'Prices elsewhere are old news. Farther means older'),
     say('标「产出」的通常便宜，标「需求」的通常贵', 'Made here: usually cheap. Needed: usually dear'),
     say('看看走势图，现在算便宜还是算贵', 'Check the chart: is it cheap right now?'),
     say('低买高卖，说起来就四个字', 'Buy low, sell high. How hard can it be?'),
@@ -252,7 +252,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
 /** What to know while the ship is flying; said before any tip. */
 const IN_FLIGHT: Partial<Record<keyof typeof TIPS, (ship: ShipView) => string>> = {
   map: (ship) => ship.craft === 'pirate' ? say('抢没抢到，到港才知道', 'You learn what you robbed on landing') : ship.cargo ? say('路上有没有被抢，到港才知道', 'You learn on landing whether you were robbed') : say('空船飞着，到了就能买货', 'Flying empty: buy once you land'),
-  market: () => say('船在路上，到港才看得到价格', 'You see prices once your ship lands'),
+  market: () => say('离哪颗星球越近，那里的价格就越新', 'The nearer a planet, the fresher its prices'),
   me: () => say('船在路上，到港后才能升级', 'Upgrades wait until your ship lands'),
 };
 /** One tip at a time along the top of a tab, in another order on every visit. */
@@ -497,7 +497,7 @@ type MarketProps = {
   /** The good the newcomer's guide is pointing at. */
   hint?: GoodId; onOrder: (order: Order) => void; onGo: () => void;
 };
-/** Every planet in a row along the top. Only the one the ship is docked at shows its prices; the others show what everyone knows. */
+/** Every planet in a row along the top. Only the one the ship is docked at shows its prices now; the others show those of a flight ago. */
 export function Market(props: MarketProps & { look: PlanetId | null; onLook: (id: PlanetId) => void }) {
   const { state, ship, now, look, onLook } = props;
   const planet = look ?? ship.planet;
@@ -547,10 +547,12 @@ export function Market(props: MarketProps & { look: PlanetId | null; onLook: (id
     </>
   );
 }
-/** A planet the ship isn't docked at: what it makes, needs and what is going on there, but no price. */
+/** A planet the ship isn't docked at: what it makes, needs, what is going on there, and its prices as they were a flight ago. */
 function FarMarket({ state, ship, planet, now, order, unfolded, onUnfold, onBack }: { state: State; ship: ShipView; planet: PlanetId; now: number; order: Order; unfolded: boolean; onUnfold: () => void; onBack: () => void }) {
   const known = knownFor(state.season, planet);
   const { size } = planetOf(state.season, planet);
+  const heard = state.heard[planet];
+  const old = heard ? say(`这是 ${duration(now - heard.at)}前的价格`, `Prices from ${duration(now - heard.at)} ago`) : say('赛季刚开始，那里的价格还没到', 'The season is young: no prices from here yet');
   const home = planetOf(state.season, ship.planet);
   const params: [string, ReactNode][] = [
     [say('体量', 'Size'), `× ${size.toFixed(2)}`],
@@ -562,14 +564,14 @@ function FarMarket({ state, ship, planet, now, order, unfolded, onUnfold, onBack
     <div className="body">
       <PlanetHead {...{ state, planet, params, unfolded, onUnfold }} />
       <Happenings {...{ state, planet, now }} />
-      {ship.flight ? <p className="notice"><b>{planet === ship.planet ? say(`还有 ${duration(Math.max(0, ship.flight.arriveAt - now))}到港，到了才看得到价格`, `Landing in ${duration(Math.max(0, ship.flight.arriveAt - now))}. You see its prices then`) : say('船到了这里才看得到价格', 'You see prices only where your ship is docked')}</b></p>
-        : <p className="notice"><b>{say(`飞过去 ${duration(flightHours(home, planetOf(state.season, planet), ship.craft) * HOUR)}，到了才看得到价格`, `${duration(flightHours(home, planetOf(state.season, planet), ship.craft) * HOUR)} away. You see its prices there`)}</b><button className="quiet" onClick={onBack}>{say('回去', 'Go back')}</button></p>}
-      <div className="goods far">
+      {ship.flight ? <p className="notice"><b>{planet === ship.planet ? say(`还有 ${duration(Math.max(0, ship.flight.arriveAt - now))}到港。`, `Landing in ${duration(Math.max(0, ship.flight.arriveAt - now))}. `) : ''}{old}</b></p>
+        : <p className="notice"><b>{say(`飞过去 ${duration(flightHours(home, planetOf(state.season, planet), ship.craft) * HOUR)}。`, `${duration(flightHours(home, planetOf(state.season, planet), ship.craft) * HOUR)} away. `)}{old}</b><button className="quiet" onClick={onBack}>{say('回去', 'Go back')}</button></p>}
+      <div className="goods">
         {listedAt(state, planet).map((good) => {
           const have = (ship.cargo?.items.find((each) => each.good === good)?.qty ?? 0) + (order.find((each) => each.good === good)?.qty ?? 0);
           const tag = have ? say(`船上 ${have} 箱`, `${have} aboard`) : '';
           const role = known.makes.includes(good) ? say('产出', 'Made here') : known.lacks.includes(good) ? say('需求', 'Needed') : '';
-          return <div key={good} className="good"><b className="name">{goodName(good)}</b><span className="what"><small>{[KIND_TEXT[GOODS[good].kind](), role, tag].filter(Boolean).join(' · ')}</small><GoodIcon good={good} /></span></div>;
+          return <div key={good} className="good"><b className="name">{goodName(good)}</b><span className="what"><small>{[KIND_TEXT[GOODS[good].kind](), role, tag].filter(Boolean).join(' · ')}</small><GoodIcon good={good} /></span><span className="cost number"><b>{heard ? money(heard.prices[good]) : '—'}</b></span></div>;
         })}
       </div>
     </div>
@@ -750,9 +752,11 @@ export function planTrip(state: State, ship: ShipView, order: Order, now: number
 }
 
 /** What the trip has cost by the time it lands, and the tax on what it sells there. */
-function Bill({ option: { wanted, flying, planet }, craft }: { option: Option; craft: Craft | null }) {
+function Bill({ option: { wanted, flying, planet }, state, now, craft }: { option: Option; state: State; now: number; craft: Craft | null }) {
+  const heard = state.heard[planet.id];
   return (
     <span className="bill">
+      {heard && wanted.length > 0 && <span><span>{say(`那里 ${duration(now - heard.at)}前的价格`, `Prices there ${duration(now - heard.at)} ago`)}</span><b className="number">{wanted.map(({ good }) => (wanted.length > 1 ? `${goodName(good)} ` : '') + money(heard.prices[good])).join(say('、', ', '))}</b></span>}
       {wanted.map(({ good, qty, cost }) => <span key={good}><span>{goodName(good)} × {qty}<small>{cost ? say(`每箱 ${money(cost / qty)} 买`, `bought at ${money(cost / qty)}`) : say('没花钱', 'cost nothing')}{craft === 'smuggler' ? '' : say(`，卖出税 ${percent(taxOf(good, planet.id))}`, `, sales tax ${percent(taxOf(good, planet.id))}`)}</small></span><b className="number">{money(cost)}</b></span>)}
       <span><span>{say('飞行成本', 'Flight cost')}</span><b className="number">{money(flying)}</b></span>
       {wanted.length > 0 && <span className="sum"><span>{say('一共要花', 'Cost in all')}</span><b className="number">{money(costOfAll(wanted) + flying)}</b></span>}
@@ -783,7 +787,7 @@ function Terms({ option, state, ship, now, items }: { option: Option; state: Sta
       {ship.craft !== 'pirate' && option.met > 0 && <b className="met"><EmblemIcon craft="pirate" size={22} />{say(`${option.met} 艘海盗船正在这条航线上飞`, `${option.met} pirate ${option.met === 1 ? 'ship is' : 'ships are'} flying this lane`)}</b>}
       {extra.map((line) => <b key={line} className="extra">{line}</b>)}
       {!isStation(id) && <span>{say('产出', 'Makes')} {known.makes.map(goodName).join(say('、', ', '))}<br />{say('需求', 'Needs')} {known.lacks.map(goodName).join(say('、', ', '))}</span>}
-      <Bill option={option} craft={ship.craft} />
+      <Bill {...{ option, state, now }} craft={ship.craft} />
     </span>
   );
 }
@@ -841,7 +845,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
           })}
           <Foot lines={[
             ...(refusing ? [say(`另外 ${refusing} 颗星球不收这批货`, `${refusing} other ${refusing === 1 ? "planet doesn't" : "planets don't"} buy this cargo`)] : []),
-            ...(prowling ? [say('每艘能抢到约三成货，装满为止', 'Each ship robbed gives about 30% of its cargo, until your hold is full')] : !items.length ? [say('空船也要付飞行成本，算进利润', 'An empty flight still costs money, and counts against your profit')] : [say('那里什么价，到了才知道', 'You learn what it pays when you land')]),
+            ...(prowling ? [say('每艘能抢到约三成货，装满为止', 'Each ship robbed gives about 30% of its cargo, until your hold is full')] : !items.length ? [say('空船也要付飞行成本，算进利润', 'An empty flight still costs money, and counts against your profit')] : [say('看到的是旧价格，现在什么价，到了才知道', 'Prices shown are old: you learn the current ones on landing')]),
             ...(ship.craft === 'pirate' ? [] : [say('被抢劫的概率按现在航线上的海盗船算，路上还可能遇到新的', 'Robbery counts the pirate ships on the lane now; more may set out')]),
           ]} />
         </div>

@@ -416,7 +416,7 @@ export async function settle(pool: Pool, turn: Turn, player: Player): Promise<vo
 export const announced = ({ season, now }: Turn): News[] =>
   season.news.filter((item) => item.announceAt <= now.getTime() && item.endAt > now.getTime()).reverse();
 
-/** Every planet's prices, output and purse at this moment. Not for players: stateFor shows them only the planet they are docked at. */
+/** Every planet's prices, output and purse at this moment. Not for players: stateFor shows them only the planet they are docked at, and old prices of the others. */
 export async function marketsOf(db: Db, turn: Turn): Promise<{ prices: State['prices']; flows: State['flows']; funds: State['funds'] }> {
   const purses = await db.query<{ planet: PlanetId; funds: number; funds_at: Date }>('SELECT planet, funds, funds_at FROM planets WHERE season_id = $1', [turn.season.id]);
   const funds = Object.fromEntries(purses.rows.map((row) => [row.planet, Math.round(fundsAfter(row.funds, row.funds_at.getTime(), turn.now.getTime()) * 1000) / 1000]));
@@ -458,6 +458,24 @@ function knownOf(ship: Ship): { items: Item[] | null; notes: Note[] } {
   return { items: known.length ? known : null, notes: [] };
 }
 
+/** How long ago the prices a ship hears from `planet` were read: the time it would take to fly there. */
+export function newsDelay({ season: { galaxy }, now }: Turn, ship: Ship, planet: PlanetId): number {
+  // Even the shortest flight takes a while, so a planet's own distance has to be said to be none.
+  const away = (from: PlanetId) => (from === planet ? 0 : flightHours(planetOf(galaxy, from), planetOf(galaxy, planet), ship.craft) * HOUR_MS);
+  if (!ship.flying) return away(ship.planet);
+  // On the way, from whichever end is nearer by now, so that what is heard never gets older than it was at take-off.
+  return Math.min(now.getTime() - ship.depart_at!.getTime() + away(ship.from_planet!), Math.max(0, ship.arrive_at!.getTime() - now.getTime()) + away(ship.planet));
+}
+/** Every planet's prices as this ship hears them, but the one it is docked at. */
+async function heardBy(pool: Pool, turn: Turn, ship: Ship): Promise<State['heard']> {
+  const far = turn.season.galaxy.planets.map(({ id }) => id).filter((id) => ship.flying || id !== ship.planet);
+  const { rows } = await pool.query<{ planet: PlanetId; at: Date; prices: Record<GoodId, number> }>(
+    `SELECT planet, at, prices -> planet AS prices FROM unnest($2::text[], $3::timestamptz[]) AS far (planet, by),
+     LATERAL (SELECT at, prices FROM price_history WHERE season_id = $1 AND at <= by ORDER BY at DESC LIMIT 1) reading WHERE prices ? planet`,
+    [turn.season.id, far, far.map((id) => new Date(turn.now.getTime() - newsDelay(turn, ship, id)))]);
+  return Object.fromEntries(rows.map(({ planet, at, prices }) => [planet, { at: at.getTime(), prices }]));
+}
+
 export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<State> {
   const { entry, ships } = await transaction(pool, async (client) => {
     await enterSeason(client, player, turn);
@@ -467,10 +485,11 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   const { rows } = await pool.query<Player>('SELECT id, kind, name, look, tutorial FROM players WHERE id = $1', [player.id]);
   const [{ prices, flows, funds }, traffic, pirates, rushes, lastSeason, medal] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn, player.id), rushesAt(pool, turn), lastSeasonOf(pool, turn.season, player), medalOf(pool, turn.season, player)]);
   const { galaxy, depth, id, ends_at } = turn.season;
-  // Left out here rather than hidden by the page, or anyone could read other planets' prices off the answer.
+  // Left out here rather than hidden by the page, or anyone could read other planets' current prices off the answer.
   const [ship] = ships;
   const onlyHere = <T>(all: Record<PlanetId, T>): Record<PlanetId, T> => (ship.flying ? {} : { [ship.planet]: all[ship.planet] });
   const trip = rows[0].tutorial === 'new' && !ship.flying && !ship.items ? firstTrip({ season: { ...galaxy, depth }, prices, funds }, ship, entry.cash) : null;
+  const heard = await heardBy(pool, turn, ship);
   return {
     now: turn.now.getTime(),
     season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: onlyHere(galaxy.coef), markets: galaxy.markets, homes: galaxy.homes, depth },
@@ -484,7 +503,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
       notes: knownOf(ship).notes, lastSale: ship.last_sale,
     })),
     news: announced(turn),
-    prices: onlyHere(prices), flows: onlyHere(flows), funds: onlyHere(funds),
+    prices: onlyHere(prices), heard, flows: onlyHere(flows), funds: onlyHere(funds),
     firstTrip: trip && { to: trip.to, good: trip.good, hours: trip.hours }, pirates, rushes, inbound: inboundOf(galaxy.planets, traffic), traffic, lastSeason,
   };
 }
