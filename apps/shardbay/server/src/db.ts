@@ -151,6 +151,11 @@ const MIGRATIONS: string[] = [
   );
   CREATE INDEX rushes_by_time ON rushes (season_id, ends_at);
   `,
+  /* sql */ `
+  -- The chance that every meeting with a pirate ship (or, for one, with its prey) on this trip came to nothing.
+  -- Null for a trip that began before this was counted.
+  ALTER TABLE ships ADD COLUMN spared double precision;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

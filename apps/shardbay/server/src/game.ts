@@ -34,7 +34,7 @@ type Entry = { cash: number; debt: number; profit: number; trips: number };
 export type Ship = {
   id: number; player_id: string; craft: Craft | null; hold: number; planet: PlanetId; from_planet: PlanetId | null; depart_at: Date | null; arrive_at: Date | null; flying: boolean; charge: number; charge_at: Date | null;
   items: Item[] | null; auto_sell: AutoSell;
-  robbed: boolean; notes: Note[]; last_sale: ShipView['lastSale'];
+  robbed: boolean; spared: number | null; notes: Note[]; last_sale: ShipView['lastSale'];
 };
 type Db = Pool | PoolClient;
 export type Turn = { season: Season; now: Date; random: Random };
@@ -135,17 +135,17 @@ const raidTurn = ({ craft }: Pick<Ship, 'craft'>) => (craft === 'freighter' ? 0 
  */
 async function raid(client: PoolClient, turn: Turn, id: number): Promise<void> {
   // A ship whose owner is making a move this instant is passed by, so that two moves never wait for each other.
-  const { rows } = await client.query<Pick<Ship, 'id' | 'craft' | 'hold' | 'items' | 'robbed' | 'notes' | 'planet' | 'from_planet'> & { name: string }>(
-    `SELECT ships.id, craft, hold, items, robbed, notes, planet, from_planet, players.name FROM ships JOIN players ON players.id = player_id
+  const { rows } = await client.query<Pick<Ship, 'id' | 'craft' | 'hold' | 'items' | 'robbed' | 'spared' | 'notes' | 'planet' | 'from_planet'> & { name: string }>(
+    `SELECT ships.id, craft, hold, items, robbed, spared, notes, planet, from_planet, players.name FROM ships JOIN players ON players.id = player_id
      WHERE season_id = $1 AND flying AND arrive_at > $2 AND EXISTS (SELECT FROM ships me WHERE me.id = $3
        AND ((ships.planet = me.planet AND ships.from_planet = me.from_planet) OR (ships.planet = me.from_planet AND ships.from_planet = me.planet)))
      ORDER BY depart_at, ships.id FOR UPDATE OF ships SKIP LOCKED`, [turn.season.id, turn.now, id]);
   const self = rows.find((row) => row.id === id)!;
+  const changed = new Set<(typeof rows)[number]>();
   for (const other of [...rows].sort((a, b) => raidTurn(a) - raidTurn(b))) {
     if (other === self || (self.craft === 'pirate') === (other.craft === 'pirate')) continue;
     const [robber, victim] = self.craft === 'pirate' ? [self, other] : [other, self];
-    if (victim.robbed || !victim.items) continue;
-    if (turn.random() >= robberyChance(victim.from_planet!, victim.planet, victim.craft)) continue;
+    if (!victim.items) continue;
     const aboard = [...(robber.items ?? [])];
     let room = slotsIn(robber) - slotsOf(aboard);
     const losses = lossOf(victim.items, ROBBED);
@@ -163,11 +163,17 @@ async function raid(client: PoolClient, turn: Turn, id: number): Promise<void> {
       if (same < 0) aboard.push({ good: item.good, qty: take, cost: 0 });
       else aboard[same] = { ...aboard[same], qty: aboard[same].qty + take };
     }
-    if (!goods.length) continue;
+    // One box of each kind, or no room for what it carries: this meeting can't cost it anything.
+    if (!goods.length && !victim.robbed) continue;
+    const chance = robberyChance(victim.from_planet!, victim.planet, victim.craft);
+    // Counted for one robbed already too: odds that stopped rising would give the robbery away before landing.
+    for (const ship of victim.robbed ? [victim] : [victim, robber]) if (ship.spared !== null) { ship.spared *= 1 - chance; changed.add(ship); }
+    if (victim.robbed || turn.random() >= chance) continue;
     Object.assign(victim, { items: left, robbed: true, notes: [...victim.notes, { kind: 'plundered', goods, who: robber.name }] });
     Object.assign(robber, { items: aboard, notes: [...robber.notes, { kind: 'raided', goods, who: victim.name }] });
-    for (const ship of [victim, robber]) await client.query('UPDATE ships SET items = $2, robbed = $3, notes = $4 WHERE id = $1', [ship.id, JSON.stringify(ship.items), ship.robbed, JSON.stringify(ship.notes)]);
+    changed.add(victim).add(robber);
   }
+  for (const ship of changed) await client.query('UPDATE ships SET items = $2, robbed = $3, notes = $4, spared = $5 WHERE id = $1', [ship.id, ship.items && JSON.stringify(ship.items), ship.robbed, JSON.stringify(ship.notes), ship.spared]);
 }
 /** Settles what happened on the way once the ship is due. Call with the entry locked. */
 async function land(client: PoolClient, turn: Turn, ship: Ship): Promise<void> {
@@ -261,7 +267,7 @@ async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId,
   if (chargeWait(charge, way) > 0) throw new Refused('no_charge');
   await client.query(
     `UPDATE ships SET planet = $2, from_planet = $3, depart_at = $4, arrive_at = $5, flying = true, items = $6,
-       auto_sell = 'ask', robbed = false, notes = '[]', last_sale = NULL, charge = $7, charge_at = $5 WHERE id = $1`,
+       auto_sell = 'ask', robbed = false, spared = 1, notes = '[]', last_sale = NULL, charge = $7, charge_at = $5 WHERE id = $1`,
     [ship.id, to, ship.planet, turn.now, new Date(turn.now.getTime() + duration), items.length ? JSON.stringify(items) : null, charge - way]);
   await client.query('UPDATE entries SET trips = trips + 1 WHERE player_id = $1 AND season_id = $2', [ship.player_id, turn.season.id]);
   await raid(client, turn, ship.id);
@@ -497,7 +503,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
     me: { name: rows[0].name, look: rows[0].look, medal, ...entry, tutorial: rows[0].tutorial, canBorrow: canBorrow(entry, ships) },
     ships: ships.map((ship) => ({
       id: ship.id, craft: ship.craft, hold: ship.hold, planet: ship.planet,
-      flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime() } : null,
+      flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime(), odds: ship.spared === null ? null : 1 - ship.spared } : null,
       cargo: knownOf(ship).items && { items: knownOf(ship).items! },
       battery: { charge: ship.charge, at: ship.charge_at && ship.charge_at.getTime() },
       autoSell: ship.auto_sell,

@@ -22,7 +22,8 @@ export type ShipView = {
   hold: number;
   /** Where it is, or where it is heading while flying. */
   planet: PlanetId;
-  flight: { from: PlanetId; to: PlanetId; departAt: number; arriveAt: number } | null;
+  /** `odds`: the chance that a pirate ship met so far robbed it, or, for a pirate ship, that it robbed somebody. Whether it happened comes out on landing. */
+  flight: { from: PlanetId; to: PlanetId; departAt: number; arriveAt: number; odds: number | null } | null;
   cargo: Cargo | null;
   /** Hours of flight in the battery at `at`, the last landing (or the next, while flying); see chargeNow. */
   battery: { charge: number; at: number | null };

@@ -7,7 +7,7 @@ import { connect, migrate, transaction } from '../src/db.ts';
 import { announced, currentSeason, marketsOf,
   boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { BATTERY, DEAREST, PRICE_POWER, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
+import { BATTERY, DEAREST, PRICE_POWER, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, robberyChance, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
 import { ALL_IN_H, BOT_SLEEP_H, botSleepLeft, ensureSeason, humansToday, runPlanets, seasonEnd, tick, craftAt, CREW, PLANS, TRADERS } from '../src/world.ts';
 
@@ -211,16 +211,21 @@ test('a pirate ship robs whoever is on its lane, either way, once a trip, until 
     await depart(pool, at(hour, () => dice), player, { ship, to: back ? home.id : far.id, ...(qty ? { buy: [{ good, qty }] } : {}) });
     // What is really aboard, which its owner only learns on landing; and what the owner is told.
     const real = async (_later: number) => { const { items, notes } = (await pool.query('SELECT items, notes FROM ships WHERE id = $1', [ship])).rows[0]; return { cargo: items && { items: items as Item[] }, notes }; };
-    return Object.assign(real, { told: async (later: number) => { const { cargo, notes } = (await stateFor(pool, at(later), player)).ships[0]; return [cargo?.items[0].qty, notes.map(({ kind }) => kind)]; } });
+    return Object.assign(real, { odds: async (later: number) => (await stateFor(pool, at(later), player)).ships[0].flight!.odds, told: async (later: number) => { const { cargo, notes } = (await stateFor(pool, at(later), player)).ships[0]; return [cargo?.items[0].qty, notes.map(({ kind }) => kind)]; } });
   };
   const plain = await fly('遇劫', 40, null, 20);
   const hunter = await fly('黑帆', 40.1, 'pirate', 0);
   assert.deepEqual([(await plain(40.1)).cargo!.items[0].qty, (await plain(40.1)).notes], [14, [{ kind: 'plundered', goods: [{ good, qty: 6 }], who: '黑帆' }]]);
   assert.deepEqual([(await hunter(40.1)).cargo!.items.map(({ qty, cost }: Item) => [qty, cost]), (await hunter(40.1)).notes], [[[6, 0]], [{ kind: 'raided', goods: [{ good, qty: 6 }], who: '遇劫' }]]);
+  // Both see how likely it was, and not whether it happened.
+  const chance = robberyChance(home.id, far.id, null);
+  assert.deepEqual([await plain.odds(40.1), await hunter.odds(40.1)].map((odds) => odds!.toFixed(6)), [chance, chance].map((odds) => odds.toFixed(6)));
   // Neither owner is told before landing.
   assert.deepEqual([await plain.told(40.1), await hunter.told(40.1)], [[20, []], [undefined, []]]);
   // Another pirate ship, the other way: the first victim isn't robbed again, nor is a pirate.
   const second = await fly('红帆', 40.2, 'pirate', 0, 0, true);
+  assert.equal((await plain.odds(40.2))!.toFixed(6), (1 - (1 - chance) ** 2).toFixed(6), 'its odds rise as if it had not been robbed yet');
+  assert.equal(await second.odds(40.2), 0);
   assert.deepEqual([(await second(40.2)).cargo, (await plain(40.2)).cargo!.items[0].qty], [null, 14]);
   // Whoever takes off later meets both; the one that left first robs, once. Good luck gets a ship through.
   const late = await fly('后来', 40.3, 'freighter', 35);

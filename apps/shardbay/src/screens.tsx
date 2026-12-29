@@ -338,6 +338,11 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
     const items = cargo?.items ?? [];
     // What it will bring is for the landing to tell.
     const paid = money(costOfAll(items));
+    // Of what the ship has met so far; whoever sets out on the lane later adds to it.
+    const risks = [
+      ...(flight.odds === null ? [] : ship.craft === 'pirate' ? [say(`抢到货的概率 ${percent(flight.odds)}`, `Odds of a robbery ${percent(flight.odds)}`)] : items.length ? [say(`被抢的概率 ${percent(flight.odds)}`, `Odds of being robbed ${percent(flight.odds)}`)] : []),
+      ...(ship.craft === 'smuggler' && items.length ? [say(`到港被海关查 ${percent(searchChance(ship.planet, ship.craft))}`, `customs ${percent(searchChance(ship.planet, ship.craft))}`)] : []),
+    ];
     sheet = (
       <>
         <div className="flying" style={{ '--letters': paid.length } as CSSProperties}>
@@ -346,6 +351,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
         </div>
         <div className="bar" role="progressbar" aria-label={say('航程', 'Trip')} aria-valuenow={Math.round(done)}><i className="flow" style={{ width: `${done}%` }} /></div>
         {items.length > 0 && <Aboard {...{ ship, items }} />}
+        {risks.length > 0 && <p className="soft">{risks.join(say('，', ', '))}</p>}
         {/* Nothing to sell, unless it is out robbing. */}
         {(items.length > 0 || ship.craft === 'pirate') &&
           <button className="switch" role="switch" aria-checked={ship.autoSell === 'now'} disabled={busy} onClick={() => void run('auto', { ship: ship.id, mode: ship.autoSell === 'now' ? 'ask' : 'now' })}><span>{say('到港自动卖', 'Sell on landing')}<small>{ship.autoSell === 'now' ? say('全卖掉，亏了也卖', 'All of it, even at a loss') : say('货留着，等你回来卖', 'It waits for you')}</small></span><i /></button>}
@@ -717,7 +723,7 @@ function PortMarket({ state, ship, now, asked, order, hint, unfolded, onUnfold, 
 }
 
 type Option = {
-  planet: Planet; hours: number; arriveAt: number; /** Goods it doesn't buy, which stay aboard. */ kept: GoodId[]; /** Goods aboard that it buys, and those of them it doesn't make itself. */ wanted: Item[]; needed: GoodId[]; robbery: number;
+  planet: Planet; hours: number; arriveAt: number; /** Goods it doesn't buy, which stay aboard. */ kept: GoodId[]; /** Goods aboard that it buys, and those of them it doesn't make itself. */ wanted: Item[]; needed: GoodId[]; robbery: number; /** For a pirate ship: the chance to rob somebody. */ raid: number;
   /** A bounty there for something aboard. */ rush?: Rush; /** Hours in port until the battery lasts that far. */ wait: number; /** What the flight costs. */ flying: number;
   /** Pirate ships on this lane right now, or for a pirate the ships it could rob. */ met: number; /** The chance that customs searches a smuggler there. */ search: number;
 };
@@ -765,14 +771,18 @@ export function planTrip(state: State, ship: ShipView, order: Order, now: number
   const options = takers.map((planet): Option => {
     const hours = flightHours(from, planet, ship.craft);
     const onLane = state.traffic.filter((each) => each.arriveAt > now && ((each.from === from.id && each.to === planet.id) || (each.from === planet.id && each.to === from.id)));
-    const met = onLane.filter((each) => (each.craft === 'pirate') !== (ship.craft === 'pirate')).length;
+    const strangers = onLane.filter((each) => (each.craft === 'pirate') !== (ship.craft === 'pirate'));
+    const met = strangers.length;
     // By the pirate ships on the lane now; more may set out later.
-    const robbery = ship.craft === 'pirate' || !items.length ? 0 : 1 - (1 - robberyChance(from.id, planet.id, ship.craft)) ** met;
+    // One box of each kind can't be robbed.
+    const robbery = ship.craft === 'pirate' || items.every(({ qty }) => qty < 2) ? 0 : 1 - (1 - robberyChance(from.id, planet.id, ship.craft)) ** met;
+    // Of getting something out of at least one of them; a full hold takes nothing.
+    const raid = ship.craft !== 'pirate' || slotsOf(items) >= slotsIn(ship) ? 0 : 1 - strangers.reduce((none, each) => none * (1 - robberyChance(from.id, planet.id, each.craft)), 1);
     const search = items.length ? searchChance(planet.id, ship.craft) : 0;
     const flying = flightBill(travelHours(from, planet), state.me.cash, buying.length > 0);
     const wanted = wantedAt(state, planet.id, items);
     return {
-      planet, hours, robbery, met, search, flying, wanted, arriveAt: now + hours * HOUR, wait: chargeWait(battery, travelHours(from, planet)),
+      planet, hours, robbery, raid, met, search, flying, wanted, arriveAt: now + hours * HOUR, wait: chargeWait(battery, travelHours(from, planet)),
       kept: items.filter((item) => !wanted.includes(item)).map(({ good }) => good),
       needed: wanted.map(({ good }) => good).filter((good) => !isHome(state.season, planet.id, good)),
       rush: openRushes(state, now + hours * HOUR).find((rush) => rush.planet === planet.id && wanted.some(({ good }) => good === rush.good)),
@@ -815,7 +825,7 @@ function Terms({ option, state, ship, now, items }: { option: Option; state: Sta
     option.arriveAt > state.season.endsAt ? say('本赛季结束前到不了，货会作废', "Won't land before the season ends: the cargo is lost") : '',
   ].filter(Boolean);
   const facts: [string | number, string, boolean?][] = ship.craft === 'pirate'
-    ? [[option.met, say('艘可抢', 'to rob')], [slotsIn(ship) - slotsOf(items), say('格空着能装', 'slots free')]]
+    ? [[option.met, say('艘可抢', 'to rob')], [percent(option.raid), say('抢到货', 'to rob one')], [slotsIn(ship) - slotsOf(items), say('格空着能装', 'slots free')]]
     : [[percent(option.robbery), say('被抢劫', 'Robbery'), option.robbery >= 0.1], ...(ship.craft === 'smuggler' ? [[percent(option.search), say('被海关查', 'Customs'), option.search >= 0.1] as [string, string, boolean]] : []), [state.inbound[id], say('艘也在飞去', 'also going')]];
   return (
     <span className="odds">
@@ -856,7 +866,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
     <>
       <header className="plain picking"><button className="back" onClick={onBack} aria-label={say('返回市场', 'Back to market')}><i className="to-left" /></button><h1>{say('选目的地', 'Destination')}</h1><EmblemIcon craft={ship.craft} size={26} /><Choice options={[['list', say('列表', 'List')], ['map', say('星图', 'Map')]] as const} chosen={view} onPick={show} label={say('显示方式', 'View')} /></header>
       {view === 'map' ? <>
-        <div className="map choosing"><StarMap {...{ state, now }} onPlanet={setPicked} picking={{ chosen: target.planet.id, offers: options.map((option) => ({ id: option.planet.id, text: prowling ? say(`${option.met} 艘`, `${option.met} ${option.met === 1 ? 'ship' : 'ships'}`) : duration(option.hours * HOUR), tone: '' })) }} /></div>
+        <div className="map choosing"><StarMap {...{ state, now }} onPlanet={setPicked} picking={{ chosen: target.planet.id, offers: options.map((option) => ({ id: option.planet.id, text: prowling ? say(`${option.met} 艘 ${percent(option.raid)}`, `${option.met} · ${percent(option.raid)}`) : duration(option.hours * HOUR), tone: '' })) }} /></div>
         <section className="sheet going">
           <div className="row"><span><h2 className="smaller">{say(`去${target.planet.name}`, `To ${nameOf(target.planet.name)}`)}</h2><b>{lands}</b></span>{prowling && <span className="big"><b className="number">{target.met}</b><small>{prey}</small></span>}</div>
           <div className="scroll"><Terms {...{ state, ship, now, items }} option={target} /></div>
@@ -870,7 +880,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
             const { id, name } = option.planet;
             const on = option === target;
             const news = events.some((event) => event.planet === id && items.some((item) => event.goods.includes(item.good)));
-            const risks = ship.craft === 'pirate' ? (prowling ? [] : [option.met ? `${option.met} ${prey}` : say('没有船可抢', 'nobody to rob')])
+            const risks = ship.craft === 'pirate' ? (prowling ? [say(`抢到 ${percent(option.raid)}`, `Odds ${percent(option.raid)}`)] : [option.met ? `${option.met} ${prey}${say('，抢到 ', ', odds ')}${percent(option.raid)}` : say('没有船可抢', 'nobody to rob')])
               : [say(`被抢 ${percent(option.robbery)}`, `Robbery ${percent(option.robbery)}`), ...(ship.craft === 'smuggler' ? [say(`海关 ${percent(option.search)}`, `Customs ${percent(option.search)}`)] : [])];
             return (
               <button key={id} ref={on ? row : undefined} className={`dest ${option.wait ? 'far' : ''}`} aria-pressed={on} onClick={() => setPicked(id)}>
@@ -882,7 +892,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
           <Foot lines={[
             ...(refusing ? [say(`另外 ${refusing} 颗星球不收这批货`, `${refusing} other ${refusing === 1 ? "planet doesn't" : "planets don't"} buy this cargo`)] : []),
             ...(prowling ? [say('每艘能抢到约三成货，装满为止', 'Each ship robbed gives about 30% of its cargo, until your hold is full')] : !items.length ? [say('空船也要付飞行成本，算进利润', 'An empty flight still costs money, and counts against your profit')] : [say('看到的是旧价格，现在什么价，到了才知道', 'Prices shown are old: you learn the current ones on landing')]),
-            ...(ship.craft === 'pirate' ? [] : [say('被抢劫的概率按现在航线上的海盗船算，路上还可能遇到新的', 'Robbery counts the pirate ships on the lane now; more may set out')]),
+            ...(ship.craft === 'pirate' ? [say('抢到的概率按现在航线上的船算，空船和被抢过的抢不了；路上还可能遇到新的', 'The odds count the ships on the lane now. Empty or already robbed ones give nothing; more may set out')] : [say('被抢劫的概率按现在航线上的海盗船算，路上还可能遇到新的', 'Robbery counts the pirate ships on the lane now; more may set out')]),
           ]} />
         </div>
         <section className="sheet">
