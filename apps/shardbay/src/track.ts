@@ -2,10 +2,10 @@
 // ship's name, the account or its token. Without it, or with a blocker, the game plays on just the same.
 import type { State } from '../server/src/api-types.ts';
 
-const HOME = 'shardbay.lab115.com';
+const HOME = 'startrade.lab115.com';
 export const STATS = {
   src: 'https://stats.lab115.com/s.js',
-  // An address coming from warp-trader carries the account's token after the # (moved.ts): that part is never recorded.
+  // Nothing after a # is recorded.
   attributes: { 'data-website-id': '90555a2f-4bf2-48a4-bab3-2fa9c1ac14a0', 'data-domains': HOME, 'data-exclude-hash': 'true' },
 };
 type Event = { name: string; data: Record<string, string | number | boolean> };

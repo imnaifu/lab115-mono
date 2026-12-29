@@ -120,7 +120,7 @@ const sections: Section[] = [
     rows: LANE_ENDS.map((id) => [laneName(id), percent(searchChance(id, 'smuggler'))]),
   },
   {
-    title: '碎星湾情报', head: ['项目', '数值'], rows: [
+    title: '星际情报', head: ['项目', '数值'], rows: [
       ['同时几件', `最多 ${EVENTS.atOnce} 件；一颗星球同时一件，同一种大事同时一件`],
       ['持续', `${EVENTS.lasts} 小时；大批到货和仓库失火是一下子的事，情报也挂 ${EVENTS.lasts} 小时。一件结束后 ${EVENTS.pause.join(' 到 ')} 小时出下一件`],
       ['预告', `备战和庆典提前 ${EVENTS.ahead} 小时，其他突发；开季后 ${EVENTS.opening.join(' 到 ')} 小时才开始第一批`],
@@ -154,7 +154,7 @@ const sections: Section[] = [
 
 export function markdown(): string {
   const table = ({ title, head, rows, note }: Section) => [`## ${title}`, '', `| ${head.join(' | ')} |`, `|${head.map(() => '---').join('|')}|`, ...rows.map((row) => `| ${row.join(' | ')} |`), ...(note ? ['', note] : [])].join('\n');
-  return `# 碎星湾：基础数值\n\n这份文件由 \`server/src/rules.ts\` 生成，不要手改。改数值：先改 \`rules.ts\`，再在 \`server/\` 里运行 \`npm run numbers\`。\n\n${sections.map(table).join('\n\n')}\n`;
+  return `# 星际跑商：基础数值\n\n这份文件由 \`server/src/rules.ts\` 生成，不要手改。改数值：先改 \`rules.ts\`，再在 \`server/\` 里运行 \`npm run numbers\`。\n\n${sections.map(table).join('\n\n')}\n`;
 }
 /** The plan page with its own copy of the tables, between the two markers. */
 export function planWithNumbers(page: string): string {

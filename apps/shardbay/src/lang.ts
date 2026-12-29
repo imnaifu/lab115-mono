@@ -11,7 +11,7 @@ const listeners = new Set<() => void>();
 
 function showOnPage(): void {
   document.documentElement.lang = lang === 'zh' ? 'zh-CN' : 'en';
-  document.title = say('碎星湾', 'Shardbay');
+  document.title = say('星际跑商', 'Star Trade');
 }
 export const say = (zh: string, en: string) => (lang === 'zh' ? zh : en);
 export function setLang(next: Lang): void {

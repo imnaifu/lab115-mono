@@ -1,7 +1,7 @@
 {
   "name": "shardbay-api",
   "version": "0.1.0",
-  "description": "Shardbay's server: one shared market, flights in real time, bots, weekly seasons",
+  "description": "Star Trade's server: one shared market, flights in real time, bots, weekly seasons",
   "private": true,
   "type": "module",
   "scripts": {

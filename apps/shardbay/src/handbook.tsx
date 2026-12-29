@@ -63,7 +63,7 @@ function chapters(): { title: string; body: ReactNode }[] {
       say('星球的国库空了，会压低收购价。', 'A planet with a low treasury pays less.'),
     ]} /> },
     { title: say('情报和悬赏', 'Intel and bounties'), body: <Lines lines={[
-      say(`碎星湾同时最多有 ${EVENTS.atOnce} 件大事，每件 ${EVENTS.lasts} 小时。备战和庆典提前 1 小时预告，别的说来就来。`, `At most ${EVENTS.atOnce} events are on at a time, ${EVENTS.lasts} hours each. War prep and festivals are announced an hour ahead; the rest just happens.`),
+      say(`全星系同时最多有 ${EVENTS.atOnce} 件大事，每件 ${EVENTS.lasts} 小时。备战和庆典提前 1 小时预告，别的说来就来。`, `At most ${EVENTS.atOnce} events are on at a time, ${EVENTS.lasts} hours each. War prep and festivals are announced an hour ahead; the rest just happens.`),
       say('涨价：备战抢武器，庆典抢奢侈品和口粮，疫情抢净水和再生凝胶；仓库失火烧掉一半库存；全员罢工几乎停产。', 'Dearer: war prep (arms), a festival (luxuries, rations), an outbreak (water, gel); a fire burns half the stock; a strike all but stops output.'),
       say(`跌价：大批到货让需要这种货的地方库存变成 ${THEMES.lode.times} 倍，运过去可能亏钱；停战没人要武器，运过去也可能亏钱；产量暴增让产地更便宜。`, `Cheaper: a big delivery makes the stock ×${THEMES.lode.times} where the goods are needed, so bringing more may lose money; a truce does the same to arms; a boom makes goods cheaper where they are made.`),
       say('大事一来，价格马上跳。到货和失火之后，价格要很久才回到平时；别的到点就结束，涨价的和产量暴增在那之前会越来越明显。星图上实心图标是正在发生，虚线是预告。', 'Every event moves prices at once. After a delivery or a fire they take many hours to come back; the rest end on time, and those that raise prices, and booms, keep growing until then. On the map a full badge is on now, a dashed one is announced.'),

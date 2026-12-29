@@ -24,8 +24,8 @@ const Card = () => <>
   <div style={at(1010, 410)}><PlanetIcon id="frost" size={130} /></div>
   <div style={at(700, 70)}><PlanetIcon id="vine" size={110} /></div>
   <div style={at(770, 235)}><Ship look={1234567} craft="freighter" width={230} turn={-38} /></div>
-  <div style={{ ...at(70, 150), fontFamily: 'Title', color: '#efe5f3', fontSize: 170, lineHeight: 1 }}>碎星湾</div>
-  <div style={{ ...at(76, 330), fontFamily: 'Title', color: '#f2e05a', fontSize: 72, lineHeight: 1 }}>Shardbay</div>
+  <div style={{ ...at(70, 150), fontFamily: 'Title', color: '#efe5f3', fontSize: 128, lineHeight: 1 }}>星际跑商</div>
+  <div style={{ ...at(76, 330), fontFamily: 'Title', color: '#f2e05a', fontSize: 72, lineHeight: 1 }}>Star Trade</div>
   <div style={{ ...at(76, 440), color: '#efe5f3', fontSize: 32, lineHeight: 1.45, fontWeight: 600 }}>低买高卖，躲开海盗<br />Buy low, sell high, dodge pirates</div>
 </>;
 // iOS rounds the corners itself, so the colour has to reach them.

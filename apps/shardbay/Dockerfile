@@ -1,4 +1,4 @@
-# shardbay.lab115.com: 碎星湾 (Shardbay), the Vite site served by nginx, with the design document at
+# startrade.lab115.com: 星际跑商 (Star Trade), the Vite site served by nginx, with the design document at
 # /guide/. The API is an image of its own (server/Dockerfile).
 FROM node:22-alpine AS build
 WORKDIR /app

@@ -1,4 +1,4 @@
-// Shardbay's API. The page is static files, or an app shell on another origin, so it signs in
+// Star Trade's API. The page is static files, or an app shell on another origin, so it signs in
 // with a token of its own (no cookies) and may call from the origins in ALLOWED_ORIGINS.
 //
 //   GET  /api/health

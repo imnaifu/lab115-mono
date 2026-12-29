@@ -295,7 +295,7 @@ function Headlines({ state, now, onPlanet }: { state: State; now: number; onPlan
       {/* A tap on the dimmed page around it closes it. */}
       <dialog tabIndex={-1} ref={box} className="settings news" aria-label={say('情报', 'Intel')} onClick={(event) => { if (event.target === box.current) box.current.close(); }}>
         <div>
-          <h2>{say('碎星湾情报', 'Shardbay intel')}</h2>
+          <h2>{say('星际情报', 'Star intel')}</h2>
           <ul>{events.map((item) => (
             <li key={`${item.planet} ${item.kind}`}><button onClick={() => { box.current?.close(); onPlanet(item.planet); }}>
               <EventIcon kind={item.kind} on={item.startAt <= now} size={32} />
@@ -382,7 +382,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
   return (
     <>
       <header className="sky">
-        <small className="place">{say(`碎星湾 · 第 ${state.season.id} 赛季 · 还剩 ${duration(Math.max(0, state.season.endsAt - now))}`, `Shardbay · Season ${state.season.id} · ${duration(Math.max(0, state.season.endsAt - now))} left`)}</small>
+        <small className="place">{say(`星际跑商 · 第 ${state.season.id} 赛季 · 还剩 ${duration(Math.max(0, state.season.endsAt - now))}`, `Star Trade · Season ${state.season.id} · ${duration(Math.max(0, state.season.endsAt - now))} left`)}</small>
         <Headlines {...{ state, now, onPlanet }} />
       </header>
       {state.season.endsAt - now < 24 * HOUR && <p className="ending">{say(`本赛季 ${clock(state.season.endsAt)} 截止，到时没卖掉的货不算`, `The season ends at ${clock(state.season.endsAt)}. Unsold cargo won't count`)}</p>}
@@ -1043,7 +1043,7 @@ export function SeasonOver({ state, run }: { state: State; run: Run }) {
   return (
     <dialog tabIndex={-1} className="settings season-over" ref={box} onClose={close} aria-label={say('上赛季总结', 'Last season')}>
       <div>
-        <h2>{won ? say('你是上赛季冠军！', 'You won the season!') : say(`碎星湾第 ${last.season} 赛季结束`, `Shardbay season ${last.season} is over`)}</h2>
+        <h2>{won ? say('你是上赛季冠军！', 'You won the season!') : say(`星际跑商第 ${last.season} 赛季结束`, `Star Trade season ${last.season} is over`)}</h2>
         <ShipFace look={state.me.look} craft={craftOf(state)} medal={state.me.medal} width={110} />
         <p>{say(`${last.ranked} 艘船里排第`, `Out of ${last.ranked} ships you came`)}</p>
         <strong className="number">{last.rank}</strong>

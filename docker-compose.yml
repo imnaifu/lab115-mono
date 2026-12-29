@@ -262,9 +262,8 @@ services:
       - traefik.http.routers.lingo-api-https.middlewares=gzip
       - traefik.http.services.lingo-api.loadbalancer.server.port=8787
 
-  # 碎星湾 (Shardbay), an asynchronous multiplayer trading game (apps/shardbay): the page, and
-  # the design document at /guide/. Until 2026-12-24 it was at warp-trader.lab115.com, which stays: a
-  # player's account is only in their browser, and that address hands it over (src/moved.ts).
+  # 星际跑商 (Star Trade), an asynchronous multiplayer trading game (apps/shardbay): the page, and
+  # the design document at /guide/. Its former name, Shardbay, lives on in the services and the database.
   shardbay:
     build:
       context: ./apps/shardbay
@@ -275,11 +274,11 @@ services:
       - traefik.http.middlewares.redirect-to-https.redirectscheme.scheme=https
       # HTTP → HTTPS redirect
       - traefik.http.routers.shardbay-http.entryPoints=http
-      - traefik.http.routers.shardbay-http.rule=Host(`shardbay.lab115.com`) || Host(`warp-trader.lab115.com`)
+      - traefik.http.routers.shardbay-http.rule=Host(`startrade.lab115.com`)
       - traefik.http.routers.shardbay-http.middlewares=redirect-to-https
       # HTTPS router
       - traefik.http.routers.shardbay-https.entryPoints=https
-      - traefik.http.routers.shardbay-https.rule=Host(`shardbay.lab115.com`) || Host(`warp-trader.lab115.com`)
+      - traefik.http.routers.shardbay-https.rule=Host(`startrade.lab115.com`)
       - traefik.http.routers.shardbay-https.tls=true
       - traefik.http.routers.shardbay-https.tls.certresolver=letsencrypt
       - traefik.http.routers.shardbay-https.middlewares=gzip
@@ -288,7 +287,7 @@ services:
 
   # The game's server (apps/shardbay/server): the shared market, flights, bots and weekly
   # seasons, moved on once a minute, in the `shardbay` database of the shared Postgres
-  # (docker-compose.data.yml), owned by the role `shardbay`. At shardbay.lab115.com/api, like lingo-api.
+  # (docker-compose.data.yml), owned by the role `shardbay`. At startrade.lab115.com/api, like lingo-api.
   shardbay-api:
     build:
       context: ./apps/shardbay/server
@@ -306,7 +305,7 @@ services:
       - traefik.docker.network=n10qjwn3449b1ru14it6nyw0
       # HTTPS only: over HTTP, the site's shardbay-http router sends every path to HTTPS first.
       - traefik.http.routers.shardbay-api-https.entryPoints=https
-      - traefik.http.routers.shardbay-api-https.rule=(Host(`shardbay.lab115.com`) || Host(`warp-trader.lab115.com`)) && PathPrefix(`/api`)
+      - traefik.http.routers.shardbay-api-https.rule=Host(`startrade.lab115.com`) && PathPrefix(`/api`)
       - traefik.http.routers.shardbay-api-https.tls=true
       - traefik.http.routers.shardbay-api-https.tls.certresolver=letsencrypt
       - traefik.http.routers.shardbay-api-https.middlewares=gzip

@@ -1,7 +1,7 @@
-# 碎星湾 / Shardbay
+# 星际跑商 / Star Trade
 
 异步多人太空贸易游戏：低价买进，选目的地起飞（不能反悔），等几十分钟到几小时，到港揭晓。
-所有人共用一个市场，每个赛季约一周，换一批开放的星球。线上是 https://shardbay.lab115.com ，设计文档在 https://shardbay.lab115.com/guide/ 。推到 `main` 就会部署（根目录 `docker-compose.yml` 的 `shardbay` 和 `shardbay-api`）。原名「曲速商人 / Warp Trader」，旧网址 warp-trader.lab115.com 会带着玩家的进度跳到新网址（`src/moved.ts`），不要停掉。
+所有人共用一个市场，每个赛季约一周，换一批开放的星球。线上是 https://startrade.lab115.com ，设计文档在 https://startrade.lab115.com/guide/ 。推到 `main` 就会部署（根目录 `docker-compose.yml` 的 `shardbay` 和 `shardbay-api`）。之前叫「曲速商人 / Warp Trader」和「碎星湾 / Shardbay」，两个旧网址 2026-12-29 起都停了；目录、服务、数据库和浏览器里的存储键仍叫 `shardbay`。
 
 - `design/整体设计.md`：**先看这份**，系统怎么连在一起、经济循环、已知问题、去掉的设计和原因
 - `design/机制.md`：**全部已生效的机制**，税、海盗、情报、bot 等。改玩法要同步更新
