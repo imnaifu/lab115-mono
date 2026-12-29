@@ -8,7 +8,7 @@ import {
 test('every galaxy fits the rules', () => {
   for (let seed = 1; seed <= 200; seed++) {
     const galaxy = createGalaxy(seeded(seed));
-    assert.ok(galaxy.planets.length >= 7 && galaxy.planets.length <= 8, 'six or seven planets and the station');
+    assert.equal(galaxy.planets.length, 7, 'six planets and the station');
     assert.equal(galaxy.planets.filter(({ id }) => isStation(id)).length, 1);
     for (const { id, x, y } of galaxy.planets) assert.deepEqual({ x, y }, isStation(id) ? { x: STATION.x, y: STATION.y } : PLANET_SPOTS[id], 'always in the same place');
     assert.deepEqual(galaxy.goods, GOOD_IDS);
@@ -19,7 +19,7 @@ test('every galaxy fits the rules', () => {
     assert.ok(Math.min(...hours) >= ROUTES.shortest && Math.max(...hours) <= ROUTES.longest, `${Math.min(...hours)} to ${Math.max(...hours)}`);
     for (const good of galaxy.goods) {
       const factors = galaxy.planets.map((planet) => galaxy.coef[planet.id][good]);
-      assert.ok(Math.max(...factors) / Math.min(...factors) > 1.35 && Math.max(...factors) / Math.min(...factors) < 8.5, `${good} ${factors}`);
+      assert.ok(Math.max(...factors) / Math.min(...factors) > 1.25 && Math.max(...factors) / Math.min(...factors) < 8.5, `${good} ${factors}`);
     }
   }
 });

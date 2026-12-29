@@ -479,7 +479,7 @@ test('money only changes hands: what a player pays or gets, the planet gets or p
   const upgraded = await stateFor(pool, at(16), player);
   assert.equal(before.me.cash - upgraded.me.cash, UPGRADE_COST[0]);
   assert.deepEqual(upgraded.prices[here], before.prices[here], 'an upgrade takes money, not goods');
-  await step(16, here, () => depart(pool, at(16), player, { ship, to: there, buy: [{ good, qty: 20 }] }));
+  await step(16, here, () => depart(pool, at(16), player, { ship, to: there, buy: [{ good, qty: 20 / GOODS[good].size }] }));
   await step(25, there, () => sell(pool, at(25), player, ship));
   await pool.query('UPDATE entries SET cash = 0 WHERE player_id = $1', [player.id]);
   const untouched = await purse(25, there);

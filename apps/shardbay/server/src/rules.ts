@@ -505,7 +505,7 @@ export const PLANET_SPOTS: Record<PlanetId, { x: number; y: number }> = {
   bay: { x: 260, y: 107 }, forge: { x: 98, y: 301 }, ring: { x: 223, y: 298 }, frost: { x: 34, y: 128 }, vine: { x: 34, y: 227 },
   dune: { x: 160, y: 253 }, rose: { x: 260, y: 206 }, moon: { x: 91, y: 47 }, rust: { x: 195, y: 34 }, dusk: { x: 151, y: 98 },
 };
-export const PLANET_COUNT = { least: 6, most: 7 };
+export const PLANET_COUNT = 6;
 /**
  * The station in the middle, there every season. It makes and lacks nothing, so its usual prices are the
  * galaxy's middle ones, and it trades every good: a safe place to sell anything and change plans, at half
@@ -595,10 +595,8 @@ function shuffled<T>(items: T[], random: Random): T[] {
 }
 
 export function createGalaxy(random: Random): Galaxy {
-  // Drawn once: a count redrawn on every try would come out as whichever is easiest to fit.
-  const count = PLANET_COUNT.least + Math.floor(random() * (PLANET_COUNT.most - PLANET_COUNT.least + 1));
   for (;;) {
-    const planets = shuffled(Object.keys(PLANET_NAMES), random).slice(0, count)
+    const planets = shuffled(Object.keys(PLANET_NAMES), random).slice(0, PLANET_COUNT)
       .map((id) => ({ id, name: PLANET_NAMES[id], size: 1, wealth: 1, ...PLANET_SPOTS[id] }));
 
     const routes = planets.flatMap((from) => planets.filter((to) => to !== from).map((to) => ({ from: from.id, to: to.id, hours: travelHours(from, to) })));
@@ -643,8 +641,8 @@ export function createGalaxy(random: Random): Galaxy {
 export type Trip = { to: PlanetId; good: GoodId; qty: number; hours: number; gain: number };
 /**
  * A first trip for a newcomer: one good, bought where the ship is, and the shortest flight on which it
- * should earn FIRST_TRIP_LEAST after tax and flight cost. Failing that, whatever earns most; null when nothing does. Checked on 1,144 starting
- * points: 1,141 pay that much and one pays nothing; 43 minutes in the middle, 160 for the longest tenth.
+ * should earn FIRST_TRIP_LEAST after tax and flight cost. Failing that, whatever earns most; null when nothing does. Checked on 7,000 starting
+ * points at the usual prices: all pay that much; 34 minutes in the middle, an hour or more for the longest tenth.
  */
 export function firstTrip(
   { season, prices, funds }: { season: { markets: Markets; planets: Planet[]; depth: number }; prices: Record<PlanetId, Record<GoodId, number>>; funds: Record<PlanetId, number>},

@@ -76,7 +76,7 @@ const sections: Section[] = [
   },
   {
     title: '星系和航程', head: ['项目', '数值'], rows: [
-      ['星球', `每赛季 ${PLANET_COUNT.least} 到 ${PLANET_COUNT.most} 个，从 ${Object.keys(PLANET_NAMES).length} 个里随机开放，位置固定；正中另有 1 个空间站，每赛季都在`],
+      ['星球', `每赛季 ${PLANET_COUNT} 个，从 ${Object.keys(PLANET_NAMES).length} 个里随机开放，位置固定；正中另有 1 个空间站，每赛季都在`],
       ['最长航程', `不超过 ${ROUTES.longest} 小时`],
     ], note: '这是货船和开局船的时间，走私船和海盗船更快。',
   },
