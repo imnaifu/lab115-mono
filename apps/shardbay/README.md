@@ -11,6 +11,7 @@
 - `server/src/game.ts`：玩家能做的事；`world.ts`：赛季、产出和库存、bot，每分钟跑一次
 - `src/`：网页（Vite + React），以后用 Capacitor 打包成 App
 - `src/art.tsx`、`src/ship.tsx`：星球、货物、飞船的图；`design/source/fonts.py`：把标题和数字字体裁到只剩用到的字，加了新字要重跑，漏了测试会报错
+- `design/source/share.sh`：生成分享预览图 `public/share.png` 和手机桌面图标 `public/icon.png`，改完把 `index.html` 里的 `?v=` 加一
 - `src/lang.ts`、`src/names.ts`：中英双语。每句话写成 `say('中文', 'English')`；新加星球、bot 名字要补英文，漏了测试会报错
 
 ## 本机运行
