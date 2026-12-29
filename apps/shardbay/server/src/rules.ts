@@ -210,10 +210,10 @@ function worthBetween(good: GoodId, low: number, high: number, depth: number): n
   const power = 1 - PRICE_POWER;
   return (GOODS[good].base * standardStock(good, depth) ** PRICE_POWER * (high ** power - low ** power)) / power;
 }
-// A purchase empties the stock as it goes, so one big order costs the same as many small ones.
-export function costOf(good: GoodId, price: number, qty: number, depth: number): number {
-  const stock = stockOf(good, price, depth);
-  return qty < stock ? Math.ceil(worthBetween(good, stock - qty, stock, depth)) : Infinity;
+// A purchase empties the stock as it goes, so one big order costs the same as many small ones. `want` is wantOf, here and below.
+export function costOf(good: GoodId, price: number, qty: number, depth: number, want = 1): number {
+  const stock = stockOf(good, price, depth * want);
+  return qty < stock ? Math.ceil(worthBetween(good, stock - qty, stock, depth * want)) : Infinity;
 }
 /**
  * Taken from every sale on top of the good's own tax. A trip pays it once however far it goes, so
@@ -255,9 +255,9 @@ function paidFor(worth: number, funds: number, tax: number, depth: number): numb
   return paid + worth * FUNDS.least;
 }
 export type Sale = { revenue: number; tax: number; /** The planet's purse afterwards. */ funds: number };
-export function saleOf(good: GoodId, price: number, qty: number, depth: number, funds: number, taxRate = taxOf(good)): Sale {
-  const stock = stockOf(good, price, depth);
-  const paid = paidFor(worthBetween(good, stock, stock + qty, depth), funds, taxRate, depth);
+export function saleOf(good: GoodId, price: number, qty: number, depth: number, funds: number, taxRate = taxOf(good), want = 1): Sale {
+  const stock = stockOf(good, price, depth * want);
+  const paid = paidFor(worthBetween(good, stock, stock + qty, depth * want), funds, taxRate, depth);
   const tax = Math.round(paid * taxRate);
   const revenue = Math.floor(paid) - tax;
   return { revenue, tax, funds: funds - revenue / purseOf(depth) };
@@ -279,31 +279,31 @@ export function rushBoxes(good: GoodId, price: number, depth: number, roll: numb
 /** The one there is least stock of, against the standard: the highest price against the base price. */
 export const scarcest = <T extends { good: GoodId; here: number }>(items: T[]): T => items.reduce((best, each) => (each.here / GOODS[each.good].base > best.here / GOODS[best.good].base ? each : best));
 /** Boxes that go to the rush order, at its price; the rest goes to the market. */
-export function saleWithRush(good: GoodId, price: number, qty: number, depth: number, funds: number, rush?: Rush, fee: number | null = 0): Sale & { rushed: number; rest: Sale } {
+export function saleWithRush(good: GoodId, price: number, qty: number, depth: number, funds: number, rush?: Rush, fee: number | null = 0, want = 1): Sale & { rushed: number; rest: Sale } {
   const rate = fee === null ? 0 : taxOf(good) + fee;
   const rushed = rush && rush.price > price ? Math.min(qty, rush.left) : 0;
   const tax = rushed ? Math.round(rushed * rush!.price * rate) : 0;
-  const rest = qty > rushed ? saleOf(good, price, qty - rushed, depth, funds + tax / purseOf(depth), rate) : { revenue: 0, tax: 0, funds: funds + tax / purseOf(depth) };
+  const rest = qty > rushed ? saleOf(good, price, qty - rushed, depth, funds + tax / purseOf(depth), rate, want) : { revenue: 0, tax: 0, funds: funds + tax / purseOf(depth) };
   return { rushed, rest, revenue: (rushed ? rushed * rush!.price - tax : 0) + rest.revenue, tax: tax + rest.tax, funds: rest.funds };
 }
 /** Several goods sold at one planet, one after the other, out of the same purse. `rushes` and `fee` are that planet's; see feeFor. */
-export function sellAll(items: { good: GoodId; qty: number }[], price: (good: GoodId) => number, depth: number, funds: number, rushes: Rush[] = [], fee: number | null = 0): Sale {
+export function sellAll(items: { good: GoodId; qty: number }[], price: (good: GoodId) => number, depth: number, funds: number, rushes: Rush[] = [], fee: number | null = 0, want: (good: GoodId) => number = () => 1): Sale {
   const total: Sale = { revenue: 0, tax: 0, funds };
   for (const { good, qty } of items) {
-    const sale = saleWithRush(good, price(good), qty, depth, total.funds, rushes.find((rush) => rush.good === good), fee);
+    const sale = saleWithRush(good, price(good), qty, depth, total.funds, rushes.find((rush) => rush.good === good), fee, want(good));
     total.revenue += sale.revenue;
     total.tax += sale.tax;
     total.funds = sale.funds;
   }
   return total;
 }
-export function maxQty(good: GoodId, price: number, cash: number, hold: number, depth: number): number {
-  const stock = stockOf(good, price, depth);
+export function maxQty(good: GoodId, price: number, cash: number, hold: number, depth: number, want = 1): number {
+  const stock = stockOf(good, price, depth * want);
   // What `cash` leaves in stock: worthBetween turned round.
   const power = 1 - PRICE_POWER;
-  const left = Math.max(0, stock ** power - (cash * power) / (GOODS[good].base * standardStock(good, depth) ** PRICE_POWER)) ** (1 / power);
+  const left = Math.max(0, stock ** power - (cash * power) / (GOODS[good].base * standardStock(good, depth * want) ** PRICE_POWER)) ** (1 / power);
   let qty = Math.floor(Math.min(hold / GOODS[good].size, stock * MOST_OF_STOCK, stock - left));
-  while (qty > 0 && costOf(good, price, qty, depth) > cash) qty--;
+  while (qty > 0 && costOf(good, price, qty, depth, want) > cash) qty--;
   return Math.max(0, qty);
 }
 export const DEPTH = { least: 1000, perTrader: 20 };
@@ -379,17 +379,18 @@ export type News = { kind: EventKind; planet: string; goods: GoodId[]; shift: nu
  * cheap happens at `home`, where they are made; what makes them dear mostly happens where only ships bring them.
  */
 export const THEMES: Record<EventKind, { what: 'stock' | 'make' | 'need'; times: number; home: boolean; /** Known ahead. */ known?: boolean; /** Only so many of the goods there, drawn at random. */ pick?: number; hits: (good: GoodId) => boolean }> = {
-  lode: { what: 'stock', times: 2, home: true, pick: 2, hits: () => true }, // a big delivery
+  // A big delivery, like a truce, comes where the goods are needed, so that bringing them there can lose money.
+  lode: { what: 'stock', times: 5, home: false, pick: 2, hits: () => true },
   storm: { what: 'stock', times: 0.5, home: false, pick: 2, hits: () => true }, // a warehouse fire
   harvest: { what: 'make', times: 3, home: true, pick: 1, hits: () => true },
   strike: { what: 'make', times: 0.1, home: true, hits: (good) => !!RECIPES[good] },
   war: { what: 'need', times: 10, home: false, known: true, hits: (good) => GOODS[good].kind === 'arms' },
   festival: { what: 'need', times: 10, home: false, known: true, hits: (good) => GOODS[good].kind === 'luxury' || good === 'ration' },
   plague: { what: 'need', times: 10, home: false, hits: (good) => good === 'water' || good === 'gel' },
-  truce: { what: 'need', times: 0.1, home: true, hits: (good) => GOODS[good].kind === 'arms' },
+  truce: { what: 'need', times: 0.1, home: false, hits: (good) => GOODS[good].kind === 'arms' },
 };
 /** At most `atOnce` events at any time. Hours: how long each lasts, how far ahead some are known, how long until the next. */
-export const EVENTS = { atOnce: 3, lasts: 4, ahead: 1, pause: [2, 5] as [number, number], opening: [1, 6] as [number, number] };
+export const EVENTS = { atOnce: 4, lasts: 4, ahead: 1, pause: [2, 5] as [number, number], opening: [1, 6] as [number, number] };
 /** Whether an event makes its goods dearer. */
 export const raises = ({ kind, shift }: News) => (THEMES[kind].what === 'need') === shift > 0;
 /** What the events that start in (from, to] make of a stock, as a power of e. */
@@ -398,6 +399,17 @@ export const jumpIn = (news: News[], planet: PlanetId, good: GoodId, from: numbe
 /** What events do to a planet's output or use of a good, as a power of e. */
 export const eventAt = (news: News[], planet: PlanetId, good: GoodId, side: 'make' | 'need', at: number): number =>
   news.reduce((sum, item) => (THEMES[item.kind].what === side && item.planet === planet && item.goods.includes(good) && item.startAt <= at && at < item.endAt ? sum + item.shift : sum), 0);
+
+/** How hard an event pulls on prices at once, before any stock has moved, as a power of what it does to use or output: harder down than up, or prices would run away. */
+export const PULL = { up: 0.3, down: 0.68 };
+/**
+ * What a planet wants of a good right now, against the usual 1. A price goes by the stock against this, so
+ * by how long the stock would last: unwanted, the same boxes are suddenly plenty.
+ */
+export const wantOf = (news: News[], planet: PlanetId, good: GoodId, at: number): number => {
+  const pull = eventAt(news, planet, good, 'need', at) - eventAt(news, planet, good, 'make', at);
+  return Math.exp(pull * (pull > 0 ? PULL.up : PULL.down));
+};
 
 type NewsGalaxy = { planets: Planet[]; markets: Markets; homes: Homes };
 const between = (random: Random, [low, high]: [number, number]) => low + random() * (high - low);
@@ -646,7 +658,7 @@ export type Trip = { to: PlanetId; good: GoodId; qty: number; hours: number; gai
  */
 export function firstTrip(
   { season, prices, funds }: { season: { markets: Markets; planets: Planet[]; depth: number }; prices: Record<PlanetId, Record<GoodId, number>>; funds: Record<PlanetId, number>},
-  { planet, ...hull }: Hull & { planet: PlanetId }, cash: number,
+  { planet, ...hull }: Hull & { planet: PlanetId }, cash: number, want: (planet: PlanetId, good: GoodId) => number = () => 1,
 ): Trip | null {
   const here = planetOf(season, planet);
   const trips = season.planets.filter((there) => there !== here).flatMap((there) => {
@@ -654,10 +666,10 @@ export function firstTrip(
     const bill = flightCost(travelHours(here, there));
     return goodsAt(season, planet).filter((good) => goodsAt(season, there.id).includes(good)).flatMap((good): Trip[] => {
       const from = depthAt(season.depth, season, planet);
-      const qty = maxQty(good, prices[planet][good], cash - bill, buySlots(hull), from);
+      const qty = maxQty(good, prices[planet][good], cash - bill, buySlots(hull), from, want(planet, good));
       if (qty < 1) return [];
-      const { revenue } = saleOf(good, prices[there.id][good], qty, depthAt(season.depth, season, there.id), funds[there.id], hull.craft === 'smuggler' ? 0 : taxOf(good, there.id));
-      return [{ to: there.id, good, qty, hours, gain: revenue - costOf(good, prices[planet][good], qty, from) - bill }];
+      const { revenue } = saleOf(good, prices[there.id][good], qty, depthAt(season.depth, season, there.id), funds[there.id], hull.craft === 'smuggler' ? 0 : taxOf(good, there.id), want(there.id, good));
+      return [{ to: there.id, good, qty, hours, gain: revenue - costOf(good, prices[planet][good], qty, from, want(planet, good)) - bill }];
     });
   });
   const byGain = (a: Trip, b: Trip) => b.gain - a.gain;

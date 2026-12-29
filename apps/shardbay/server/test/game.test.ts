@@ -79,15 +79,12 @@ test('a player sees current prices only where the ship is docked, and none in fl
   assert.deepEqual(seen(docked), [[here], [here], [here], [here]]);
   assert.equal(docked.firstTrip, null, 'only for newcomers');
   await historyFor(pool, at(1), player, here);
-  await refuses('not_there', historyFor(pool, at(1), player, there));
   await depart(pool, at(1), player, { ship: docked.ships[0].id, to: there, buy: [{ good, qty: 5 }] });
   const flying = await stateFor(pool, at(1.01), player);
   assert.deepEqual(seen(flying), [[], [], [], []]);
   assert.deepEqual(Object.keys(flying.ships[0].cargo!), ['items'], 'no estimate that would tell the price there');
-  await refuses('not_there', historyFor(pool, at(1.01), player, there));
   const hours = travelHours(planetOf(season.galaxy, here), planetOf(season.galaxy, there));
   assert.deepEqual(seen(await stateFor(pool, at(1.01 + hours), player)), [[there], [there], [there], [there]]);
-  await refuses('not_there', historyFor(pool, at(1.01 + hours), player, here));
 });
 test('prices elsewhere are as old as the flight there is long, and freshen on the way', async () => {
   const player = await newPlayer('旧闻', 3000);
@@ -104,10 +101,15 @@ test('prices elsewhere are as old as the flight there is long, and freshen on th
   try {
     const heardAt = async (hour: number) => {
       const { heard, prices } = await stateFor(pool, at(hour), player);
+      for (const [planet, each] of Object.entries(heard)) {
+        const { times, prices: past } = await historyFor(pool, at(hour), player, planet);
+        assert.deepEqual([times.at(-1), past[good].at(-1)], [each.at, each.prices[good]], 'the chart ends where the price is from');
+      }
       for (const [planet, each] of Object.entries(heard)) assert.equal(each.prices[good], Math.round((each.at - at(40).now.getTime()) / 60_000), planet);
       return { heard, docked: Object.keys(prices), age: (planet: string) => (at(hour).now.getTime() - heard[planet].at) / 3_600_000 };
     };
     assert.deepEqual(Object.keys((await heardAt(40.01)).heard), [], 'no news from before the first reading');
+    for (const { id } of season.galaxy.planets) if (id !== here) assert.deepEqual((await historyFor(pool, at(40.01), player, id)).times, [], id);
     const docked = await heardAt(48);
     assert.deepEqual(Object.keys(docked.heard).sort(), season.galaxy.planets.map(({ id }) => id).filter((id) => id !== here).sort());
     for (const planet of Object.keys(docked.heard)) assert.ok(docked.age(planet) >= away(here, planet) - 1e-6 && docked.age(planet) < away(here, planet) + 1 / 6 + 1e-6, planet);

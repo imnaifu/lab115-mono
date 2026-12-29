@@ -58,6 +58,6 @@ export type State = {
   /** How the season before ended, for whoever flew in it; `ranked` is how many ships did. */
   lastSeason: { season: number; rank: number; ranked: number; profit: number; trips: number; top: { rank: number; name: string; look: number; craft: Craft | null; profit: number; me: boolean }[] } | null;
 };
-/** One planet's prices over the past day, oldest first; prices[good][i] goes with times[i]. */
-export type History = { times: number[]; prices: Record<GoodId, number[]> };
+/** One planet's prices and stocks over the past day, oldest first; prices[good][i] and stocks[good][i] go with times[i]. */
+export type History = { times: number[]; prices: Record<GoodId, number[]>; stocks: Record<GoodId, number[]> };
 export type Board = { rows: { rank: number; name: string; look: number; craft: Craft | null; value: number; /** 1 to 3 for the first three of the season before that one. */ medal: number | null; me: boolean }[] };

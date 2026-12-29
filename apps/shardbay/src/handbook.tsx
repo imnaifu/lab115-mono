@@ -2,6 +2,7 @@
 import { useRef, type ReactNode } from 'react';
 import {
   BATTERY, HOMES, DEAREST, feeAt, flightCost, GOOD_IDS, GOODS, CRAFT_IDS, CRAFTS, CUSTOMS, LEVELS, RECIPES, LOAN, PIRATE_BUYS, ROBBED, ROUTES, RUSH, START_CASH, STATION, TRADE_TAX, TRADE_IN, UPGRADE_COST, type GoodId, type Kind,
+  THEMES,
 } from '../server/src/rules.ts';
 import { GoodIcon } from './art.tsx';
 import { EmblemIcon } from './ship.tsx';
@@ -22,7 +23,8 @@ function chapters(): { title: string; body: ReactNode }[] {
   return [
     { title: say('怎么赚钱', 'Making money'), body: <Lines lines={[
       say('在便宜的地方买，运到贵的地方卖，差价就是你的。', 'Buy where it is cheap, sell where it is dear, keep the difference.'),
-      say(`每颗星球只产 ${HOMES.each} 种货，市场里标「产出」，在那里买最便宜。别的货它一概不产，全靠船送。`, `Each planet makes only ${HOMES.each} goods, marked 'Made here' in the market: buy them there. Everything else has to be shipped in.`),
+      say(`每颗星球只产 ${HOMES.each} 种货，市场里标「生产」，在那里买最便宜。别的货它一概不产，全靠船送。`, `Each planet makes only ${HOMES.each} goods, marked 'Made here' in the market: buy them there. Everything else has to be shipped in.`),
+      say('价格看库存够用多久：库存少、抢着要，就贵；库存多、没人要，就便宜。大事一来，价格马上跳。', 'A price goes by how long the stock will last: little left and much wanted is dear, plenty and unwanted is cheap. An event moves it at once.'),
       say(`没人送的货会越来越少，价格慢慢涨，最高到基准价的 ${DEAREST.toFixed(1)} 倍。标「需求」的，这里不产，只能靠船送。`, `What nobody brings runs low and gets dearer, up to ${DEAREST.toFixed(1)} times the base price. 'Needed' goods aren't made here: only ships bring them.`),
       say('手上没有值得带的货，可以空船飞去别处买，飞行成本照付。', 'Nothing worth carrying? Fly empty and buy elsewhere. The flight still costs money.'),
       say('停靠的星球看到的是现在的价格。别处的是旧价格：飞过去要多久，看到的就是多久以前的。', 'Where your ship is docked you see prices as they are now. Elsewhere they are as old as the flight there is long.'),
@@ -63,7 +65,7 @@ function chapters(): { title: string; body: ReactNode }[] {
     { title: say('情报和悬赏', 'Intel and bounties'), body: <Lines lines={[
       say('碎星湾隔几个小时就会出一件大事，前后 4 小时。备战和庆典提前 1 小时预告，别的说来就来。', 'Every few hours something happens somewhere, for 4 hours. War prep and festivals are announced an hour ahead; the rest just happens.'),
       say('涨价：备战抢武器，庆典抢奢侈品和口粮，疫情抢净水和再生凝胶；仓库失火烧掉一半库存；全员罢工几乎停产。', 'Dearer: war prep (arms), a festival (luxuries, rations), an outbreak (water, gel); a fire burns half the stock; a strike all but stops output.'),
-      say('跌价：大批到货让库存翻倍，产量暴增越堆越多，停战没人要武器。', 'Cheaper: a big delivery doubles the stock, a boom piles it up, a truce leaves arms unwanted.'),
+      say(`跌价：大批到货让需要这种货的地方库存变成 ${THEMES.lode.times} 倍，运过去可能亏钱；停战没人要武器，运过去也可能亏钱；产量暴增让产地更便宜。`, `Cheaper: a big delivery makes the stock ×${THEMES.lode.times} where the goods are needed, so bringing more may lose money; a truce does the same to arms; a boom makes goods cheaper where they are made.`),
       say('到货和失火马上变价，别的 4 小时里越来越明显，有人送货就会回落。星图上实心图标是正在发生，虚线是预告。', 'Deliveries and fires move prices at once, the rest over the 4 hours, and shipments bring them back. On the map a full badge is on now, a dashed one is announced.'),
       say(`悬赏：比贴出时的市价高 ${percent(RUSH.premium)}，先到先得，可以只交一部分，照常收税。`, `A bounty pays ${percent(RUSH.premium)} over the price when it was posted. First come, first served; part of it is fine; taxed as usual.`),
       say(`同时只有一张，每 ${RUSH.every} 小时换一次，交满了 ${RUSH.again} 小时后就有下一张，专挑最缺的货。`, `One at a time, a new one every ${RUSH.every} hours or ${RUSH.again} hour after the last was filled, for whatever is scarcest.`),

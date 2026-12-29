@@ -11,15 +11,16 @@ test('every event says what changes, by how much, and where the price goes', asy
   const { setLang } = (await import(langFile)) as { setLang: (lang: 'zh' | 'en') => void };
   const say = (kind: EventKind) => newsEffect({ kind, planet: 'vine', goods: ['gel'], shift: Math.log(THEMES[kind].times), startAt: 0, endAt: 1, announceAt: 0 } as News);
   const all = () => Object.fromEntries((Object.keys(THEMES) as EventKind[]).map((kind) => [kind, say(kind)]));
+  assert.match(newsEffect({ kind: 'lode', planet: 'vine', goods: ['gel'], shift: Math.log(2) } as News), /变成 2 倍/, 'an event drawn before the rules changed still tells what it did');
   assert.deepEqual(all(), {
-    lode: '再生凝胶库存翻倍，价格大跌', storm: '再生凝胶库存少了一半，价格大涨',
-    harvest: '再生凝胶产量变成 3 倍，价格慢慢跌', strike: '再生凝胶几乎停产，价格慢慢涨',
-    war: '再生凝胶消耗变成 10 倍，价格慢慢涨', festival: '再生凝胶消耗变成 10 倍，价格慢慢涨', plague: '再生凝胶消耗变成 10 倍，价格慢慢涨',
-    truce: '再生凝胶几乎没人用，价格慢慢跌',
+    lode: '再生凝胶库存变成 5 倍，价格大跌', storm: '再生凝胶库存少了一半，价格大涨',
+    harvest: '再生凝胶产量变成 3 倍，价格大跌，还会慢慢跌', strike: '再生凝胶几乎停产，价格大涨，还会慢慢涨',
+    war: '再生凝胶消耗变成 10 倍，价格大涨，还会慢慢涨', festival: '再生凝胶消耗变成 10 倍，价格大涨，还会慢慢涨', plague: '再生凝胶消耗变成 10 倍，价格大涨，还会慢慢涨',
+    truce: '再生凝胶几乎没人用，价格大跌',
   });
   setLang('en');
-  assert.match(say('harvest'), /: output ×3, prices slowly fall$/);
-  assert.match(say('strike'), /: output all but stops, prices slowly rise$/);
-  assert.match(say('festival'), /: use ×10, prices slowly rise$/);
-  assert.match(say('truce'), /: hardly used, prices slowly fall$/);
+  assert.match(say('harvest'), /: output ×3, prices drop and keep falling$/);
+  assert.match(say('strike'), /: output all but stops, prices jump and keep rising$/);
+  assert.match(say('festival'), /: use ×10, prices jump and keep rising$/);
+  assert.match(say('truce'), /: hardly used, prices plunge$/);
 });

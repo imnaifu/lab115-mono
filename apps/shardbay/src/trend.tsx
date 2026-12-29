@@ -8,7 +8,7 @@ import { clock } from './text.ts';
 
 export type Point = { at: number; value: number };
 
-/** The past day at one planet, asked for again whenever the server has a new reading. */
+/** The past day at one planet, asked for again whenever there is a new reading to see; `now` is the time of the last one the ship has heard of. */
 export function useHistory(planet: PlanetId, now: number, asked: number): History | null {
   const [loaded, setLoaded] = useState<{ planet: PlanetId; history: History } | null>(null);
   const reading = Math.floor(now / CHART_MS);
@@ -33,8 +33,8 @@ function scale(points: Point[], width: number, height: number) {
   return { x, y, line: points.map(({ at, value }, i) => `${i ? 'L' : 'M'}${x(at).toFixed(1)} ${y(value).toFixed(1)}`).join('') };
 }
 
-/** Half a card wide, so the words are few. `brief` is `show` without the unit. */
-export function TrendChart({ name, points, show, brief = show }: { name: string; points: Point[]; show: (value: number) => string; brief?: (value: number) => string }) {
+/** Half a card wide, so the words are few. `brief` is `show` without the unit; `old` when the last point isn't the present. */
+export function TrendChart({ name, points, show, brief = show, old = false }: { name: string; points: Point[]; show: (value: number) => string; brief?: (value: number) => string; old?: boolean }) {
   const [touched, setTouched] = useState<number | null>(null);
   if (points.length < 2) return <p className="soft">{say('走势图正在积累，每 10 分钟记一次价。', 'The chart is still filling up: one reading every 10 minutes.')}</p>;
   const width = 140;
@@ -51,7 +51,7 @@ export function TrendChart({ name, points, show, brief = show }: { name: string;
   return (
     <figure className="trend">
       <figcaption><span>{name}{shown !== last && ` ${clock(shown.at)}`}</span><b>{show(shown.value)}</b><small>{brief(Math.min(...values))} ~ {brief(Math.max(...values))}</small></figcaption>
-      <svg viewBox={`0 -6 ${width} ${height + 12}`} preserveAspectRatio="none" role="img" aria-label={say(`${name}走势：最低 ${show(Math.min(...values))}，最高 ${show(Math.max(...values))}，现在 ${show(last.value)}`, `${name} trend: low ${show(Math.min(...values))}, high ${show(Math.max(...values))}, now ${show(last.value)}`)}
+      <svg viewBox={`0 -6 ${width} ${height + 12}`} preserveAspectRatio="none" role="img" aria-label={say(`${name}走势：最低 ${show(Math.min(...values))}，最高 ${show(Math.max(...values))}，${old ? clock(last.at) : '现在'} ${show(last.value)}`, `${name} trend: low ${show(Math.min(...values))}, high ${show(Math.max(...values))}, ${old ? clock(last.at) : 'now'} ${show(last.value)}`)}
         onContextMenu={(event) => event.preventDefault()} onPointerDown={touch} onPointerMove={touch} onPointerLeave={() => setTouched(null)} onPointerUp={() => setTouched(null)} onPointerCancel={() => setTouched(null)}>
         <path className="area" d={`${line}V${height + 6}H0z`} />
         <path className="line" d={line} />
@@ -59,7 +59,7 @@ export function TrendChart({ name, points, show, brief = show }: { name: string;
         {/* A dot of no length: its round cap stays round however the chart is stretched. */}
         <path className="dot" d={`M${x(shown.at).toFixed(1)} ${y(shown.value).toFixed(1)}h.01`} />
       </svg>
-      <div className="row soft"><small>{clock(points[0].at)}</small><small>{say('现在', 'now')}</small></div>
+      <div className="row soft"><small>{clock(points[0].at)}</small><small>{old ? clock(last.at) : say('现在', 'now')}</small></div>
     </figure>
   );
 }

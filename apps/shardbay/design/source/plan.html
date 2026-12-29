@@ -265,7 +265,7 @@ figcaption{margin-top:12px;font-size:14px}figcaption b{font-size:15px}
 <tr><td>数据库</td><td>现有 Postgres，单独建库</td><td>多人同时改价格，用事务保证不算错</td></tr>
 <tr><td>登录</td><td>先匿名，之后绑定现有 Logto</td><td>打开就能玩</td></tr>
 <tr><td>推送</td><td>iOS 用 APNs，Android 用 FCM</td><td>到港提醒是回访的关键</td></tr></table></div>
-<ul><li>价格、扣钱、到港时间全由服务器算，手机只发指令。</li><li>价格公式只写一份，服务器和模拟器共用。</li><li>服务器每分钟跑一次：更新产出和库存、让 bot 行动、到港自动卖出。到港推送以后加。</li></ul>
+<ul><li>价格、扣钱、到港时间全由服务器算，手机只发指令。</li><li>价格公式只写一份，服务器和模拟器共用。</li><li>服务器每分钟跑一次：更新生产和库存、让 bot 行动、到港自动卖出。到港推送以后加。</li></ul>
 <h3>上架要留意</h3><ul><li>App 不能只是套壳网页，推送、震动、离线提示要做好。</li><li>用 Google 登录就再加 Apple 登录，并且 App 内能删除账号。</li><li>中国大陆上架游戏需要版号，先做其他地区。</li></ul></section>
 
 <section id="plan" data-in="plan"><h2><span>做到哪了</span></h2>
@@ -277,7 +277,7 @@ figcaption{margin-top:12px;font-size:14px}figcaption b{font-size:15px}
 <tr><td>货舱、引擎、武器升级，每人 1 条船</td><td>已做</td></tr>
 <tr><td>到港指令（自动卖出）</td><td>已做</td></tr>
 <tr><td>货物税、交易税、利润榜（本赛季和上赛季）、赛季总结</td><td>已做</td></tr>
-<tr><td>每分钟产出、需求、库存、原料；停靠的星球看实时价格，别处看航行时间之前的价格</td><td>已做</td></tr>
+<tr><td>每分钟生产、需求、库存、原料；停靠的星球看实时价格，别处看航行时间之前的价格</td><td>已做</td></tr>
 <tr><td>混装、分开卖；一伙海盗在星球间流窜，星图上标着，每条航线风险不同</td><td>已做</td></tr>
 <tr><td>玩家 bot</td><td>已做（固定 NPC 已去掉，不符合经济规律）</td></tr>
 <tr><td>全球统一每周截止、中英双语</td><td>已做</td></tr>

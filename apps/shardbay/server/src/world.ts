@@ -9,7 +9,7 @@ import {
 } from './game.ts';
 import {
   CRAFT_IDS, costOf, createGalaxy, createEvents, chargeWait, flightHours, flightCost, inputsFor, isHome, LEVELS, levelAfter, useAt, marketDepth, maxQty, eventAt, openingLuck, planetOf, LOAN, raises, rushBoxes, scarcest, RUSH, BATTERY, GOODS, SHIP_NAMES,
-  HOMES, jumpIn, slotsOf, STEP_MS, CHART_MS, stepLuck, turnOffset, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, searchChance, slotsIn, buySlots, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
+  HOMES, wantOf, jumpIn, slotsOf, STEP_MS, CHART_MS, stepLuck, turnOffset, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, searchChance, slotsIn, buySlots, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -17,8 +17,8 @@ const DAY_MS = 24 * HOUR_MS;
 export const BOT_FLOOR = 200;
 /** Ships in all when few people are about: every person who came today takes a bot's place. A third of the bots are asleep at any time (BOT_SLEEP_H), which leaves 36 up. */
 export const TRADERS = 54;
-/** Hours a bot stays in port after landing, where it sells at once; and until it looks again, when nothing was worth flying or the battery is low. The battery alone makes it rest, like everyone. */
-export const BOT_PACE = { stop: 1, retry: [0.5, 1] } as const;
+/** A bot that lands sells and sets off again at once. Hours until it looks again, when nothing was worth flying or the battery is low: that and its sleep are all that keep it in port. */
+export const BOT_PACE = { retry: [0.5, 1] } as const;
 /** Hours a bot sleeps each day: whatever lands meanwhile waits aboard, as it does for people. */
 export const BOT_SLEEP_H = 8;
 /** How many planets a bot compares before it sets off, drawn afresh each time: nobody weighs up the whole galaxy, and one that did beat most people. */
@@ -297,10 +297,10 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
         const buy: { good: GoodId; qty: number }[] = [];
         let cost = flying;
         for (const good of goods) {
-          const qty = maxQty(good, priceHere[good], purse - cost, slots - slotsOf(buy), depthIn(season, ship.planet));
+          const qty = maxQty(good, priceHere[good], purse - cost, slots - slotsOf(buy), depthIn(season, ship.planet), wantOf(season.news, ship.planet, good, now));
           if (qty < 1) continue;
           buy.push({ good, qty });
-          cost += costOf(good, priceHere[good], qty, depthIn(season, ship.planet));
+          cost += costOf(good, priceHere[good], qty, depthIn(season, ship.planet), wantOf(season.news, ship.planet, good, now));
         }
         return { to: planet.id, buy, cost, hours };
       };
@@ -403,16 +403,10 @@ export async function tick(pool: Pool, now: Date, random: Random = Math.random):
       await pool.query('UPDATE players SET bot_next_at = $2 WHERE id = $1', [bot.id, new Date(now.getTime() + sleepLeft * HOUR_MS)]);
       continue;
     }
-    // Just landed: it sells at once, and sets off again when its stop is over.
-    const leavesAt = ship?.arrive_at ? ship.arrive_at.getTime() + BOT_PACE.stop * HOUR_MS : 0;
-    let next = leavesAt;
-    if (leavesAt > now.getTime()) await unload(pool, turn, bot).catch(oops);
-    else {
-      await visit(pool, turn, bot, plan.style, BOT_PACE.retry[0], plan, craftAt(bot.place)).catch(oops);
-      const flight = (await shipsOf(pool, bot.id, season)).find((each) => each.flying);
-      const [from, to] = BOT_PACE.retry;
-      next = flight ? flight.arrive_at!.getTime() : now.getTime() + (from + random() * (to - from)) * HOUR_MS;
-    }
+    await visit(pool, turn, bot, plan.style, BOT_PACE.retry[0], plan, craftAt(bot.place)).catch(oops);
+    const flight = (await shipsOf(pool, bot.id, season)).find((each) => each.flying);
+    const [from, to] = BOT_PACE.retry;
+    const next = flight ? flight.arrive_at!.getTime() : now.getTime() + (from + random() * (to - from)) * HOUR_MS;
     await pool.query('UPDATE players SET bot_next_at = $2 WHERE id = $1', [bot.id, new Date(next)]);
   }
   await notePrices(pool, turn);

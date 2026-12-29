@@ -13,7 +13,7 @@ import type { AutoSell, Board, Haul, History, Note, ShipView, State, Traffic } f
 import { transaction } from './db.ts';
 import {
   chargeNow, chargeWait, costOf, depthAt, flightHours, fundsAfter, isHome, levelAfter, useAt, lossOf, MOST_OF_STOCK, planetOf, STATION_SUFFIX,
-  priceOf, purseOf, firstTrip, LOAN, repaymentOf, saleWithRush, slotsOf, standardStock, START_CASH, travelHours, withFlight,
+  priceOf, stockOf, wantOf, purseOf, firstTrip, LOAN, repaymentOf, saleWithRush, slotsOf, standardStock, START_CASH, travelHours, withFlight,
   eventAt, type Galaxy, type GoodId, type Flow, type Item, type News, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeFor, GOODS, isCraft, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, refundOf, upgradeTo, type Craft, isStation, wealthMake,
 } from './rules.ts';
 
@@ -75,15 +75,16 @@ export async function shipsOf(db: Db, playerId: string, season: Season, lock = f
 }
 
 type MarketRow = { planet: PlanetId; good: GoodId; level: number; level_at: Date; luck: number; inputs: number; work: number };
-type Market = { price: number; level: number };
+type Market = { price: number; level: number; /** See wantOf. */ want: number };
 /** How deep the markets of one planet are. */
 export const depthIn = (season: Season, planet: PlanetId) => depthAt(season.depth, season.galaxy, planet);
+const wantNow = ({ season, now }: Turn, planet: PlanetId, good: GoodId) => wantOf(season.news, planet, good, now.getTime());
 /** The stock right now: the row only says what it was after the last trade or step. */
 const levelNow = ({ season, now }: Turn, row: MarketRow) =>
   levelAfter(row.level, season.galaxy.coef[row.planet][row.good], Number(isHome(season.galaxy, row.planet, row.good)) * Math.exp(row.luck) * row.inputs * wealthMake(planetOf(season.galaxy, row.planet)), row.level_at.getTime(), now.getTime(), row.work * useAt(season.galaxy, row.planet, row.good));
 export async function marketsAt(db: Db, turn: Turn, planet: PlanetId, goods: GoodId[], lock: boolean): Promise<Map<GoodId, Market>> {
   const { rows } = await db.query<MarketRow>(`SELECT * FROM markets WHERE season_id = $1 AND planet = $2 AND good = ANY($3) ORDER BY good ${lock ? 'FOR UPDATE' : ''}`, [turn.season.id, planet, goods]);
-  return new Map(rows.map((row) => { const level = levelNow(turn, row); return [row.good, { price: priceOf(row.good, level), level }]; }));
+  return new Map(rows.map((row) => { const [level, want] = [levelNow(turn, row), wantNow(turn, planet, row.good)]; return [row.good, { price: priceOf(row.good, level / want), level, want }]; }));
 }
 /** Takes `qty` out of a planet's stock (or puts -qty in) and writes the trade down. The row must be locked. */
 export async function moveMarket(
@@ -224,7 +225,7 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
   for (const { good, qty, cost } of selling) {
     const before = markets.get(good)!;
     const rush = rushes.find((each) => each.good === good);
-    const { revenue, funds: left, rushed, rest } = saleWithRush(good, before.price, qty, depthIn(turn.season, ship.planet), funds, rush, feeFor(ship.planet, ship.craft));
+    const { revenue, funds: left, rushed, rest } = saleWithRush(good, before.price, qty, depthIn(turn.season, ship.planet), funds, rush, feeFor(ship.planet, ship.craft), before.want);
     funds = left;
     if (rushed) {
       await client.query('UPDATE rushes SET boxes_left = boxes_left - $2, filled_at = CASE WHEN boxes_left = $2 THEN $3::timestamptz END, filled_by = CASE WHEN boxes_left = $2 THEN $4::uuid END, filled_name = CASE WHEN boxes_left = $2 THEN $5 END WHERE id = $1',
@@ -292,9 +293,9 @@ export async function depart(pool: Pool, turn: Turn, player: Player, move: Depar
     if (!empty && ![...items, ...wanted].some(({ good }) => takes.includes(good))) throw new Refused('not_wanted');
     const markets = await marketsAt(client, turn, ship.planet, wanted.map((order) => order.good), true);
     const bill = wanted.map(({ good, qty }) => {
-      const { price, level } = markets.get(good)!;
+      const { price, level, want } = markets.get(good)!;
       if (qty > level * standardStock(good, depth) * MOST_OF_STOCK) throw new Refused('short_stock');
-      return costOf(good, price, qty, depth);
+      return costOf(good, price, qty, depth, want);
     });
     const flying = flightBill(travelHours(planetOf(galaxy, ship.planet), planetOf(galaxy, to)), entry.cash, wanted.length > 0);
     const total = bill.reduce((sum, cost) => sum + cost, flying);
@@ -424,7 +425,7 @@ export async function marketsOf(db: Db, turn: Turn): Promise<{ prices: State['pr
   const prices: State['prices'] = {};
   const flows: Record<PlanetId, Record<GoodId, Flow>> = {};
   for (const row of rows) {
-    (prices[row.planet] ??= {} as Record<GoodId, number>)[row.good] = Math.round(priceOf(row.good, levelNow(turn, row)) * 100) / 100;
+    (prices[row.planet] ??= {} as Record<GoodId, number>)[row.good] = Math.round(priceOf(row.good, levelNow(turn, row) / wantNow(turn, row.planet, row.good)) * 100) / 100;
     (flows[row.planet] ??= {} as Record<GoodId, Flow>)[row.good] = { make: Math.round(Number(isHome(turn.season.galaxy, row.planet, row.good)) * Math.exp(row.luck) * row.inputs * wealthMake(planetOf(turn.season.galaxy, row.planet)) * 1000) / 1000, inputs: Math.round(row.inputs * 1000) / 1000, work: Math.round(row.work * useAt(turn.season.galaxy, row.planet, row.good) * 1000) / 1000, wants: Math.exp(eventAt(turn.season.news, row.planet, row.good, 'need', turn.now.getTime())) };
   }
   return { prices, flows, funds };
@@ -488,7 +489,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   // Left out here rather than hidden by the page, or anyone could read other planets' current prices off the answer.
   const [ship] = ships;
   const onlyHere = <T>(all: Record<PlanetId, T>): Record<PlanetId, T> => (ship.flying ? {} : { [ship.planet]: all[ship.planet] });
-  const trip = rows[0].tutorial === 'new' && !ship.flying && !ship.items ? firstTrip({ season: { ...galaxy, depth }, prices, funds }, ship, entry.cash) : null;
+  const trip = rows[0].tutorial === 'new' && !ship.flying && !ship.items ? firstTrip({ season: { ...galaxy, depth }, prices, funds }, ship, entry.cash, (planet, good) => wantNow(turn, planet, good)) : null;
   const heard = await heardBy(pool, turn, ship);
   return {
     now: turn.now.getTime(),
@@ -508,14 +509,19 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   };
 }
 
-/** Only of the planet the player is docked at, like its prices. */
+/** Up to now for the planet the player is docked at, for any other only up to what the ship has heard, like its prices. */
 export async function historyFor(pool: Pool, turn: Turn, player: Player, planet: unknown): Promise<History> {
   const { goods, planets } = turn.season.galaxy;
   if (!planets.some((each) => each.id === planet)) throw new Refused('bad_planet');
-  if (!(await shipsOf(pool, player.id, turn.season)).some((ship) => !ship.flying && ship.planet === planet)) throw new Refused('not_there');
+  const [ship] = await shipsOf(pool, player.id, turn.season);
+  const docked = !!ship && !ship.flying && ship.planet === planet;
+  const until = docked ? turn.now : new Date(ship ? turn.now.getTime() - newsDelay(turn, ship, planet as PlanetId) : 0);
   const { rows } = await pool.query<{ at: Date; prices: Record<GoodId, number> }>(
-    'SELECT at, prices -> $2 AS prices FROM price_history WHERE season_id = $1 AND at > $3 AND at <= $4 AND prices ? $2 ORDER BY at', [turn.season.id, planet, new Date(turn.now.getTime() - 24 * HOUR_MS), turn.now]);
-  return { times: rows.map((row) => row.at.getTime()), prices: Object.fromEntries(goods.map((good) => [good, rows.map((row) => row.prices[good])])) as History['prices'] };
+    'SELECT at, prices -> $2 AS prices FROM price_history WHERE season_id = $1 AND at > $3 AND at <= $4 AND prices ? $2 ORDER BY at', [turn.season.id, planet, new Date(turn.now.getTime() - 24 * HOUR_MS), until]);
+  const series = (value: (good: GoodId, price: number, at: number) => number) => Object.fromEntries(goods.map((good) => [good, rows.map((row) => value(good, row.prices[good], row.at.getTime()))])) as Record<GoodId, number[]>;
+  // The stock is worked out from the price, knowing the events of the time, as if the market had always been the size it is now.
+  const depth = depthIn(turn.season, planet as PlanetId);
+  return { times: rows.map((row) => row.at.getTime()), prices: series((_, price) => price), stocks: series((good, price, at) => Math.round(stockOf(good, price, depth * wantOf(turn.season.news, planet as PlanetId, good, at)))) };
 }
 
 /** The season before this one; undefined in the very first. */

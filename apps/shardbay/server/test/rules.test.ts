@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
   HOMES, DEAREST, levelOf, stockOf, STOCK_HALF_LIFE_H, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, jumpIn, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
-  BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest,
+  BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest, wantOf, type EventKind, type News,
 } from '../src/rules.ts';
 
 test('every galaxy fits the rules', () => {
@@ -125,7 +125,8 @@ test('with nobody trading, events move prices and nothing runs away, inputs incl
   assert.ok(quiet < 0.15, `quiet ${quiet}`);
   assert.ok(stirred > 0.5 && stirred < 0.95, `stirred ${stirred}`);
   const furthest = strays.reduce((most, { off }) => Math.max(most, off), 0);
-  assert.ok(furthest < Math.log(5), `furthest ${Math.exp(furthest)}`);
+  // The furthest is a boom while a big delivery of what the good is made of is still there; how much inputs help is capped.
+  assert.ok(furthest < Math.log(6), `furthest ${Math.exp(furthest)}`);
 });
 
 test('made goods take one input or two, the scarcer one decides, and making them uses the inputs up', () => {
@@ -170,7 +171,7 @@ test('a planet usually makes what its kind makes', () => {
   assert.ok(wrong / (right + wrong) < 0.25, `${wrong} of ${right + wrong}`);
 });
 
-test('up to three events are on at a time, each on its own planet and of its own kind', () => {
+test('up to four events are on at a time, each on its own planet and of its own kind', () => {
   const hour = 3_600_000;
   const end = 168 * hour;
   const seen = new Set<string>();
@@ -202,7 +203,7 @@ test('up to three events are on at a time, each on its own planet and of its own
     }
   }
   assert.equal(seen.size, Object.keys(THEMES).length);
-  assert.ok(on / looks > 0.9 && on / looks < 1.8, `${on / looks}`);
+  assert.ok(on / looks > 1.5 && on / looks < 2.5, `${on / looks}`);
 });
 
 test('losses are spread over a mixed hold and never take the last box of a kind', () => {
@@ -424,4 +425,23 @@ test('any rush order fits the smallest ship, and none costs a planet more than a
     assert.ok(rushBoxes(good, price, depth, roll) * price <= purseOf(depth) / 10);
   }
   assert.deepEqual((['rime', 'gem', 'armour', 'sword', 'relic'] as const).map((good) => [0, 1].map((roll) => rushBoxes(good, 1, 1e6, roll))), [[10, 20], [5, 10], [3, 6], [2, 4], [1, 2]]);
+});
+
+test('an event moves prices at once, and trading by them adds up as at any other time', () => {
+  const event = (kind: EventKind) => [{ kind, planet: 'bay', goods: ['gel'], shift: Math.log(THEMES[kind].times), announceAt: 0, startAt: 10, endAt: 20 }] as News[];
+  const priceAt = (kind: EventKind, at: number, boxes = 200) => priceOf('gel', boxes / standardStock('gel', 1000) / wantOf(event(kind), 'bay', 'gel', at));
+  const times = (kind: EventKind) => priceAt(kind, 15) / priceAt(kind, 5);
+  for (const kind of ['war', 'festival', 'plague', 'strike'] as const) assert.ok(Math.abs(times(kind) - 1.5) < 0.01, kind);
+  assert.ok(Math.abs(times('truce') - 0.4) < 0.01);
+  assert.ok(Math.abs(times('harvest') - 0.65) < 0.01);
+  // These move the stock itself.
+  for (const kind of ['lode', 'storm'] as const) assert.equal(times(kind), 1);
+  assert.equal(priceAt('truce', 20), priceAt('truce', 5), 'and it ends at once');
+  assert.equal(wantOf(event('truce'), 'rose', 'gel', 15), 1, 'nowhere else');
+  // Selling and buying back at an unwanted price must not pay: the price has to follow the real boxes.
+  const want = wantOf(event('truce'), 'bay', 'gel', 15);
+  const [low, high] = [priceAt('truce', 15), priceAt('truce', 15, 220)];
+  assert.ok(Math.abs(saleOf('gel', low, 20, 1000, 1, 0, want).revenue - costOf('gel', high, 20, 1000, want)) <= 2);
+  const most = maxQty('gel', low, 500, 1000, 1000, want);
+  assert.ok(costOf('gel', low, most, 1000, want) <= 500 && most <= 100);
 });

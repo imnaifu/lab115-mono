@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
   EVENTS, THEMES, HOMES, REGIONS, costOf, DEPTH, buySlots, CRAFTS, CRAFT_IDS, CUSTOMS, GOOD_IDS, GOODS, LEAST_HOLD, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK,
-  BATTERY, DEAREST, PRICE_POWER, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, ROBBED, robberyChance, searchChance, TRADE_IN, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, LOAN, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, usualMake, usualNeed, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Craft, MARKET,
+  BATTERY, DEAREST, PRICE_POWER, PULL, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, ROBBED, robberyChance, searchChance, TRADE_IN, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, LOAN, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, usualMake, usualNeed, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Craft, MARKET,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOT_PACE, BOT_SLEEP_H, BOT_VIEW, CREW, PLANS, TRADERS } from '../src/world.ts';
 
@@ -35,26 +35,26 @@ const sections: Section[] = [
   {
     title: `货物：共 ${GOOD_IDS.length} 种，每赛季全部开放`, head: ['货物', '类别', '基准价', '占格', '每格价值', '数量', '货物税', '卖出总税率'],
     rows: GOOD_IDS.map((id) => { const good = GOODS[id]; return [good.name, KINDS[good.kind], good.base, good.size, Math.round(good.base / good.size), `× ${good.volume}`, percent(good.tax), percent(taxOf(id))]; }),
-    note: '数量：这种货的标准库存、产出、需求都乘这个数，净水是 1。便宜货多，贵货少。',
+    note: '数量：这种货的标准库存、生产、需求都乘这个数，净水是 1。便宜货多，贵货少。',
   },
   {
-    title: '星球大小', head: ['大小', '库存、产出、需求', '国库（深度 1000 时）'], rows: [
+    title: '星球大小', head: ['大小', '库存、生产、需求', '国库（深度 1000 时）'], rows: [
       ['最小', `× ${PLANET_SIZES.least}`, money(purseOf(1000 * PLANET_SIZES.least))], ['最大', `× ${PLANET_SIZES.most}`, money(purseOf(1000 * PLANET_SIZES.most))], ['空间站', `× ${STATION.size}`, money(purseOf(1000 * STATION.size))],
     ], note: `每颗星球每赛季在最小和最大之间随机，每季都有大有小。${PLANET_SIZES.big} 以上算大星球，${PLANET_SIZES.small} 以下算小星球。开局随机分到停船最少的星球之一，避开海盗。`,
   },
   {
-    title: '每分钟产出和需求（中等星球的净水，D = 1000，单位：箱）', head: ['星球的平时价', '每分钟产出', '每分钟需求', '平时库存'],
+    title: '每分钟生产和需求（中等星球的净水，D = 1000，单位：箱）', head: ['星球的平时价', '每分钟生产', '每分钟需求', '平时库存'],
     rows: [0.5, 0.7, 1, 1.4, 2].map((coef) => [`基准价 × ${coef}`, (perMinute('water', 1000) * usualMake(coef)).toFixed(1), (perMinute('water', 1000) * usualNeed(coef)).toFixed(1), money(1000 / coef)]),
     note: '实际消耗 = 需求 × 当前库存 ÷ 标准库存：库存少时省着用，多时用得快。其他货乘“数量”，大小星球再乘体量。',
   },
   {
     title: '每个星球交易什么', head: ['项目', '数值'],
-    rows: [['可交易的货', `${MARKET.goods} 种，都能买也能卖`], ['标「产出」', `${HOMES.each} 种，它自己产的；别的一概不产`], ['标「需求」', `${MARKET.goods - HOMES.each} 种，它不产、要靠船送的`], ['每种货至少', '有 1 个不产它的星球收，外加空间站'], ['空间站', `${GOOD_IDS.length} 种全都交易，平时价等于全星系的中间价`], ['空间站手续费', `每笔卖出另收成交额的 ${percent(STATION.fee)}`]],
+    rows: [['可交易的货', `${MARKET.goods} 种，都能买也能卖`], ['标「生产」', `${HOMES.each} 种，它自己产的；别的一概不产`], ['标「需求」', `${MARKET.goods - HOMES.each} 种，它不产、要靠船送的`], ['每种货至少', '有 1 个不产它的星球收，外加空间站'], ['空间站', `${GOOD_IDS.length} 种全都交易，平时价等于全星系的中间价`], ['空间站手续费', `每笔卖出另收成交额的 ${percent(STATION.fee)}`]],
   },
   {
     title: '哪种星球产什么、缺什么', head: ['星球', '盛产', '缺'],
     rows: Object.entries(PLANET_TRADE).map(([id, trade]) => [PLANET_NAMES[id], names(trade.makes), names(trade.lacks)]),
-    note: '这是倾向，不是每赛季都一样：每赛季会随机，游戏里以市场页标出的「产出」「需求」为准。',
+    note: '这是倾向，不是每赛季都一样：每赛季会随机，游戏里以市场页标出的「生产」「需求」为准。',
   },
   {
     title: '原料', head: ['成品', '原料', '占当地原料平时消耗的'], rows: GOOD_IDS.flatMap((made) => (RECIPES[made] ? [[GOODS[made].name, RECIPES[made]!.map((input) => GOODS[input].name).join(' + '), RECIPES[made]!.map((input) => percent(Math.round(workShare(input, made) * 100) / 100)).join('、')]] : [])),
@@ -62,7 +62,8 @@ const sections: Section[] = [
   },
   {
     title: '价格', head: ['参数', '数值', '作用'], rows: [
-      ['公式', `价格 = 基准价 × (标准库存 D ÷ 当前库存)^${round(PRICE_POWER)}`, `库存少一半，价格变成 ${round(2 ** PRICE_POWER)} 倍`],
+      ['公式', `价格 = 基准价 × (标准库存 D × 供需系数 ÷ 当前库存)^${round(PRICE_POWER)}`, `库存少一半，价格变成 ${round(2 ** PRICE_POWER)} 倍`],
+      ['供需系数', `平时 1；消耗 ${THEMES.war.times} 倍或产量剩 ${percent(THEMES.strike.times)} 时 ${round(THEMES.war.times ** PULL.up)}，消耗剩 ${percent(THEMES.truce.times)} 时 ${round(THEMES.truce.times ** PULL.down)}，产量 ${THEMES.harvest.times} 倍时 ${round(THEMES.harvest.times ** -PULL.down)}`, '大事一开始就生效，结束就回到 1'],
       ['标准库存 D', `max(${DEPTH.least}, ${DEPTH.perTrader} × 活跃人数) × 星球大小 × 货物数量`, '人越多，市场越厚，越难推动价格'],
 ['产地', `每颗星球产 ${HOMES.each} 种，每种货 1 到 2 个产地`, '挑适合产它的星球，尽量不和原料同在一处'],
       ['非产地', `产量为 0，没人送货时库存约 ${HOMES.lastsH} 小时少一半，价格最高到基准价的 ${round(DEAREST)} 倍`, '全靠船送；平时越贵的地方用得越慢'],
@@ -99,7 +100,7 @@ const sections: Section[] = [
       ['平时', `${FUNDS.perDepth} × D，中等星球 D = 1000 时 ${money(purseOf(1000))}`, '收购货物的钱从这里出'],
       ['收入', '卖货款、税、飞行成本、升级费', '玩家付的每一分钱都进当地国库'],
       ['居民收支', `差额每 ${FUNDS.halfLifeH} 小时消退一半`, '钱少了居民慢慢补上，多了慢慢花掉'],
-      ['繁荣度', `平时 100，在 ${WEALTH.least * 100} 到 ${WEALTH.most * 100} 之间`, `看最近 ${WEALTH.window} 小时送来的货比全星系平均多还是少，每 ${WEALTH.halfLifeH} 小时走一半；库存、产出、需求、国库都跟着变`],
+      ['繁荣度', `平时 100，在 ${WEALTH.least * 100} 到 ${WEALTH.most * 100} 之间`, `看最近 ${WEALTH.window} 小时送来的货比全星系平均多还是少，每 ${WEALTH.halfLifeH} 小时走一半；库存、生产、需求、国库都跟着变`],
       ['收购价', `低于平时的 ${percent(FUNDS.ample)} 开始打折，见底时 ${percent(FUNDS.least)}`, '可以欠债，永远收货'],
     ],
   },
@@ -141,9 +142,9 @@ const sections: Section[] = [
   {
     title: '玩家 bot', head: ['项目', '数值'], rows: [
       ...Object.entries(PLANS).map(([id, { label }]) => [label, `每 ${CREW.length} 个里 ${CREW.filter((each) => each === id).length} 个`]),
-      ['节奏', `有电就跑，最多每天飞 ${BATTERY.hours} 小时；醒着时到港马上卖货，停 ${BOT_PACE.stop} 小时再出发`],
+      ['节奏', `有电就跑，最多每天飞 ${BATTERY.hours} 小时；醒着时到港马上卖货，电够就接着飞；电不够或没值得跑的，过 ${BOT_PACE.retry[0] * 60} 到 ${BOT_PACE.retry[1] * 60} 分钟再看`],
       ['睡觉', `每天 ${BOT_SLEEP_H} 小时，睡觉时间平均错开，睡着时到港的货等醒了再卖`],
-      ['眼界', `每次出发前只看随机 ${BOT_VIEW} 颗星球；不看、不估、不记别处的价格，只按产出、需求、悬赏和情报选`],
+      ['眼界', `每次出发前只看随机 ${BOT_VIEW} 颗星球；不看、不估、不记别处的价格，只按生产、需求、悬赏和情报选`],
       ['数量', `${TRADERS} − 24 小时内来过、卖出过货的真人数，最少 0`],
       ['规则', '和真人一样：花自己的本金，看同样的价格，付同样的税，会亏钱'],
       ['破产', `没货又没钱时补到 ${BOT_FLOOR}`],
