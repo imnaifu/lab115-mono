@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ShipView, State } from '../server/src/api-types.ts';
 import type { GoodId, PlanetId } from '../server/src/rules.ts';
+import { SaveReminder, useSignedIn } from './account.tsx';
 import { ApiError, forget, getState, messageOf, move } from './api.ts';
 import { Inks, TabIcon, type Tab } from './art.tsx';
 import { Guide, useFirstTrip } from './guide.tsx';
@@ -104,6 +105,14 @@ export function App() {
   const [graduated, setGraduated] = useState(false);
   const trip = useFirstTrip(state, order);
 
+  const [told, setTold] = useState('');
+  useSignedIn(setTold);
+  useEffect(() => {
+    if (!told) return;
+    const timer = setTimeout(() => setTold(''), 5000);
+    return () => clearTimeout(timer);
+  }, [told]);
+
   const newest = Math.max(0, ...(state?.news ?? []).map((item) => item.announceAt));
 
   useEffect(() => { if (error) play('error'); }, [error]);
@@ -169,6 +178,7 @@ export function App() {
     <main className="app">
       <Inks />
       {(guided || graduated) && <Guide {...{ state, ship, screen, look, order, trip, named, busy }} done={!guided} onEnd={() => { setGraduated(false); if (guided) { track('guide_skip', { screen }); void run('tutorial'); } }} />}
+      {screen === 'map' && !guided && !graduated && <SaveReminder state={state} onOpen={() => setScreen('me')} />}
       {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
       {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
@@ -177,6 +187,7 @@ export function App() {
       {screen === 'reveal' && ship.cargo && !ship.flight && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
       {screen === 'rank' && <Rank {...{ state, now, asked }} />}
       {screen === 'me' && <Me {...{ state, busy, run, now }} />}
+      {told && !error && <button className="toast told" role="status" onClick={() => setTold('')}>{told}</button>}
       {error && <button className="toast" role="alert" onClick={() => setError('')}>{error}</button>}
       {screen !== 'dest' && screen !== 'reveal' && (
         <nav className="tabs">

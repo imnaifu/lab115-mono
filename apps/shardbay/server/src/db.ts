@@ -156,6 +156,19 @@ const MIGRATIONS: string[] = [
   -- Null for a trip that began before this was counted.
   ALTER TABLE ships ADD COLUMN spared double precision;
   `,
+  /* sql */ `
+  -- The lab115 account (its Logto user id) the ship is kept in; null while it lives in one browser only.
+  ALTER TABLE players ADD COLUMN account_id text UNIQUE;
+  -- The browsers that play a ship, by the SHA-256 of each one's token: several once it is in an account.
+  CREATE TABLE devices (
+    token_hash text PRIMARY KEY,
+    player_id uuid NOT NULL REFERENCES players (id) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now()
+  );
+  CREATE INDEX devices_player ON devices (player_id);
+  INSERT INTO devices (token_hash, player_id) SELECT token_hash, id FROM players WHERE token_hash IS NOT NULL;
+  ALTER TABLE players DROP COLUMN token_hash;
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {

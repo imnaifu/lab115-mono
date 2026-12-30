@@ -36,7 +36,7 @@ export type Traffic = { from: PlanetId; to: PlanetId; departAt: number; arriveAt
 export type State = {
   now: number;
   season: { id: number; endsAt: number; planets: Planet[]; goods: GoodId[]; /** Usual prices against the base price, only for the planet the ship is docked at. */ coef: Record<PlanetId, Record<GoodId, number>>; markets: Markets; homes: Homes; /** Boxes in a standard stock. */ depth: number };
-  me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; /** 1 to 3 for the first three of last season. */ medal: number | null; cash: number; /** Still owed on loans; half of every sale goes to it. */ debt: number; profit: number; trips: number; tutorial: 'new' | 'done'; canBorrow: boolean };
+  me: { /** The ship's name and looks: there is nobody else to name. */ name: string; look: number; /** 1 to 3 for the first three of last season. */ medal: number | null; cash: number; /** Still owed on loans; half of every sale goes to it. */ debt: number; profit: number; trips: number; tutorial: 'new' | 'done'; canBorrow: boolean; /** Kept in a lab115 account, so it can be had on any device. */ signedIn: boolean };
   /** Always one. */
   ships: ShipView[];
   /** Prices, output and purse only of the planet the ship is docked at, and of none in flight. */

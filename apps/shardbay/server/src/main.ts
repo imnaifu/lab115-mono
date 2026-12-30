@@ -3,16 +3,19 @@
 //
 //   GET  /api/health
 //   POST /api/join              → { token }   a new anonymous player
+//   POST /api/link              { token: a Logto access token, leave? } → Linked (account.ts): keeps the ship in an account
+//   POST /api/signout           → {}   this browser forgets the ship, which stays in its account
 //   GET  /api/state             → State (api-types.ts)
 //   GET  /api/board?season=now|last → Board
 //   GET  /api/history?planet=… → History
 //   POST /api/{depart,sell,auto,upgrade,reset,tutorial,summary,loan,name,look}  → State after the move
 //
-// Environment: DATABASE_URL (required), PORT (8797), ALLOWED_ORIGINS (comma separated).
+// Environment: DATABASE_URL (required), PORT (8797), ALLOWED_ORIGINS (comma separated), LOGTO_ACCOUNT_URL (for tests).
 
 import { createHash, randomBytes } from 'node:crypto';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
-import { connect, migrate } from './db.ts';
+import { accountOf, link, signOut } from './account.ts';
+import { connect, migrate, transaction } from './db.ts';
 import {
   boardFor, borrow, cleanName, historyFor, depart, finishTutorial, readSummary, Refused, resetShip, sell, setAutoSell, stateFor, upgrade, type Departure, type Player, type Turn,
 } from './game.ts';
@@ -25,6 +28,7 @@ const ALLOWED_ORIGINS = new Set((process.env.ALLOWED_ORIGINS ?? '').split(',').f
 const MAX_BODY_BYTES = 4096;
 const TICK_MS = 60_000;
 const JOINS_PER_HOUR = 20;
+const LINKS_PER_HOUR = 60;
 
 if (!DATABASE_URL) {
   console.error('DATABASE_URL is not set');
@@ -60,26 +64,35 @@ async function readBody(request: IncomingMessage): Promise<Record<string, unknow
 }
 const hashOf = (token: string) => createHash('sha256').update(token).digest('hex');
 
-async function playerOf(request: IncomingMessage): Promise<Player> {
+function deviceOf(request: IncomingMessage): string {
   const token = /^Bearer ([0-9a-f]{64})$/.exec(request.headers.authorization ?? '')?.[1];
   if (!token) throw new HttpError(401, 'join_first');
-  const { rows } = await pool.query<Player>('UPDATE players SET seen_at = now() WHERE token_hash = $1 RETURNING id, kind, name, look, tutorial', [hashOf(token)]);
+  return hashOf(token);
+}
+async function playerOf(request: IncomingMessage): Promise<Player> {
+  const { rows } = await pool.query<Player>('UPDATE players SET seen_at = now() WHERE id = (SELECT player_id FROM devices WHERE token_hash = $1) RETURNING id, kind, name, look, tutorial', [deviceOf(request)]);
   if (!rows[0]) throw new HttpError(401, 'join_first');
   return rows[0];
 }
 
-// New players per address in the current hour. Kept in memory: enough to stop a loop, not a determined cheat.
-let joins = new Map<string, number>();
-setInterval(() => { joins = new Map(); }, 3_600_000).unref();
-async function join(request: IncomingMessage): Promise<{ token: string }> {
+// New players and sign-ins per address in the current hour. Kept in memory: enough to stop a loop, not a determined cheat.
+let counts = new Map<string, number>();
+setInterval(() => { counts = new Map(); }, 3_600_000).unref();
+function limit(request: IncomingMessage, what: string, most: number): void {
   // Behind Cloudflare the proxy only sees Cloudflare's address, shared by many people, so its own header
   // comes first. Otherwise the proxy appends the real address last; anything before it is the caller's claim.
   const address = String(request.headers['cf-connecting-ip'] ?? request.headers['x-forwarded-for'] ?? request.socket.remoteAddress).split(',').at(-1)!.trim();
-  const count = (joins.get(address) ?? 0) + 1;
-  joins.set(address, count);
-  if (count > JOINS_PER_HOUR) throw new HttpError(429, 'too_many');
+  const count = (counts.get(`${what} ${address}`) ?? 0) + 1;
+  counts.set(`${what} ${address}`, count);
+  if (count > most) throw new HttpError(429, 'too_many');
+}
+async function join(request: IncomingMessage): Promise<{ token: string }> {
+  limit(request, 'join', JOINS_PER_HOUR);
   const token = randomBytes(32).toString('hex');
-  await pool.query("INSERT INTO players (kind, name, token_hash) VALUES ('human', $1, $2)", [`${SHIP_NAMES[Math.floor(Math.random() * SHIP_NAMES.length)]}-${100 + Math.floor(Math.random() * 900)}`, hashOf(token)]);
+  await transaction(pool, async (client) => {
+    const { rows } = await client.query<{ id: string }>("INSERT INTO players (kind, name) VALUES ('human', $1) RETURNING id", [`${SHIP_NAMES[Math.floor(Math.random() * SHIP_NAMES.length)]}-${100 + Math.floor(Math.random() * 900)}`]);
+    await client.query('INSERT INTO devices (token_hash, player_id) VALUES ($1, $2)', [hashOf(token), rows[0].id]);
+  });
   return { token };
 }
 
@@ -113,6 +126,15 @@ async function answer(request: IncomingMessage): Promise<unknown> {
     return { ok: true };
   }
   if (request.method === 'POST' && action === 'join') return join(request);
+  if (request.method === 'POST' && action === 'link') {
+    limit(request, 'link', LINKS_PER_HOUR);
+    const device = deviceOf(request);
+    const { token, leave } = await readBody(request);
+    // A browser the server doesn't know joins first, so ask before spending the sign-in on it.
+    await playerOf(request);
+    return link(pool, device, await accountOf(token), leave === true);
+  }
+  if (request.method === 'POST' && action === 'signout') { await signOut(pool, deviceOf(request)); return {}; }
   const isMove = request.method === 'POST' && Object.hasOwn(MOVES, action);
   if (!isMove && !(request.method === 'GET' && ['state', 'board', 'history'].includes(action))) throw new HttpError(404, 'not_found');
 

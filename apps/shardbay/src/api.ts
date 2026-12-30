@@ -1,5 +1,6 @@
-// Talks to the server. The token on this device is the whole account, so it is only ever replaced
-// when the server says it doesn't know it.
+// Talks to the server. Unless the ship is in an account (account.tsx), the token in this browser is all there
+// is to it, so it is only ever replaced when the server says it doesn't know it, or on signing out.
+import type { Linked } from '../server/src/account.ts';
 import type { Board, History, State } from '../server/src/api-types.ts';
 import { say } from './lang.ts';
 
@@ -68,6 +69,9 @@ function keep<T>(key: string, ask: () => Promise<T>): Promise<T> {
 export const getBoard = (which: 'now' | 'last', season: number) => keep(`board ${which} ${season}`, () => call<Board>('GET', `board?season=${which}`));
 /** `reading` counts the ten-minute readings, so that a new one is never hidden by the last. */
 export const getHistory = (planet: string, reading: number) => keep(`history ${planet} ${reading}`, () => call<History>('GET', `history?planet=${planet}`));
+export const link = (token: string, leave: boolean) => call<Linked>('POST', 'link', { token, leave });
+export const signOutHere = () => call<object>('POST', 'signout');
+export const forgetToken = () => localStorage.removeItem(TOKEN_KEY);
 export const move = (action: string, body: object = {}) => call<State>('POST', action, body);
 
 const MESSAGES: Record<string, [zh: string, en: string]> = {
@@ -90,5 +94,9 @@ const MESSAGES: Record<string, [zh: string, en: string]> = {
   bad_name: ['名字要 1 到 8 个字，只能用文字、数字、空格和 _ -', 'Use 1 to 8 letters, digits, spaces, _ or -'],
   no_charge: ['飞船电量不够飞这么远，停港会自动充电', "The battery won't last that far. It charges in port"],
   too_many: ['这个网络新开的账号太多了，过一小时再试', 'Too many new accounts from this network. Try again in an hour'],
+  sign_in_failed: ['登录没成功，请再试一次', "Signing in didn't work. Please try again"],
+  sign_in_away: ['登录服务暂时连不上，过一会儿再试', "The sign-in service can't be reached. Try again in a while"],
+  other_account: ['这条船已经在另一个账号里了，先退出再登录', 'This ship is in another account. Sign out first'],
+  not_signed_in: ['还没登录', 'Not signed in'],
 };
 export const messageOf = (error: unknown) => say(...((error instanceof ApiError && MESSAGES[error.message]) || ['没成功，请再试一次', "That didn't work. Please try again"]));

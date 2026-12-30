@@ -1,5 +1,6 @@
 // The game's screens, after the cut-paper chart design: a dark sky or list on top, one light sheet below
 // with the one thing to press.
+import { AccountLines, SaveShip } from './account.tsx';
 import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Board, Haul, Note, ShipView, State } from '../server/src/api-types.ts';
 import {
@@ -95,7 +96,7 @@ function Switch({ channel, label }: { channel: 'music' | 'sound'; label: string 
   return <button className="switch" role="switch" aria-checked={isOn} onClick={() => setChannel(channel, !isOn)}>{label}<i /></button>;
 }
 /** Language, sound and what to know about the account, behind the gear on the player's own page. */
-function Settings() {
+function Settings({ state }: { state: State }) {
   const box = useRef<HTMLDialogElement>(null);
   const language = say('zh', 'en');
   return (
@@ -111,7 +112,7 @@ function Settings() {
           <div className="seg"><button aria-pressed={language === 'zh'} onClick={() => setLang('zh')}>中文</button><button aria-pressed={language === 'en'} onClick={() => setLang('en')}>English</button></div>
           {([['music', say('背景音乐', 'Music')], ['sound', say('音效', 'Sound effects')]] as const).map(([channel, label]) => <Switch key={channel} {...{ channel, label }} />)}
           <p className="soft">{say('账号', 'Account')}</p>
-          <p>{say('只存在这台设备的浏览器里，清除浏览器数据会丢失。', "Kept only in this browser. Clearing the browser's data loses it.")}</p>
+          <AccountLines state={state} />
           <button className="main" onClick={() => box.current?.close()}>{say('关闭', 'Close')}</button>
         </div>
       </dialog>
@@ -1171,7 +1172,7 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
         <svg viewBox="0 0 390 262" preserveAspectRatio="xMidYMid slice" aria-hidden="true"><circle cx="195" cy="128" r="190" fill="#371842" /><circle cx="195" cy="128" r="116" fill="#4a2656" /><g fill="#efe5f3"><circle cx="52" cy="66" r="1.8" /><circle cx="340" cy="88" r="1.8" /><circle cx="312" cy="196" r="1.5" /><circle cx="70" cy="180" r="1.5" /></g></svg>
         {name === null ? <>
           <button className="named" aria-label={say('改名', 'Rename')} onClick={() => setName(shipName(me.name))}><span>{shipName(me.name)}</span><Pencil /></button>
-          <Corner><Handbook /><Settings /></Corner>
+          <Corner><Handbook /><Settings state={state} /></Corner>
         </> : (
           <form onSubmit={(event) => { event.preventDefault(); rename(); }}><input autoFocus aria-label={say('飞船名字', "Your ship's name")} maxLength={SHIP_NAME_LENGTH} value={name} onChange={(event) => setName(event.target.value)} /><button className="tile light" disabled={busy}>{say('保存', 'Save')}</button></form>
         )}
@@ -1179,6 +1180,7 @@ export function Me({ state, busy, run, now }: { state: State; busy: boolean; run
         <span className="looks"><button className="tile" onClick={() => setLook(randomLook())}>{say('换个外形', 'New look')}</button>{look !== null && <button className="tile light" disabled={busy} onClick={() => void run('look', { look }).then((done) => { if (done) setLook(null); })}>{say('就用这个', 'Keep it')}</button>}</span>
       </header>
       <Battery ship={ship} now={now} />
+      {!me.signedIn && <SaveShip />}
       {ship.craft ? <Owned {...{ state, ship, craft: ship.craft, busy, run }} /> : <Kinds {...{ state, ship, busy, run }} />}
     </>
   );

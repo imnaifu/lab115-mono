@@ -489,7 +489,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
     return open(client, turn, player);
   });
   // `player` was read before the move, which may have changed the name or ended the guide.
-  const { rows } = await pool.query<Player>('SELECT id, kind, name, look, tutorial FROM players WHERE id = $1', [player.id]);
+  const { rows } = await pool.query<Player & { signedIn: boolean }>('SELECT id, kind, name, look, tutorial, account_id IS NOT NULL AS "signedIn" FROM players WHERE id = $1', [player.id]);
   const [{ prices, flows, funds }, traffic, pirates, rushes, lastSeason, medal] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn, player.id), rushesAt(pool, turn), lastSeasonOf(pool, turn.season, player), medalOf(pool, turn.season, player)]);
   const { galaxy, depth, id, ends_at } = turn.season;
   // Left out here rather than hidden by the page, or anyone could read other planets' current prices off the answer.
@@ -500,7 +500,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   return {
     now: turn.now.getTime(),
     season: { id, endsAt: ends_at.getTime(), planets: galaxy.planets, goods: galaxy.goods, coef: onlyHere(galaxy.coef), markets: galaxy.markets, homes: galaxy.homes, depth },
-    me: { name: rows[0].name, look: rows[0].look, medal, ...entry, tutorial: rows[0].tutorial, canBorrow: canBorrow(entry, ships) },
+    me: { name: rows[0].name, look: rows[0].look, medal, ...entry, tutorial: rows[0].tutorial, canBorrow: canBorrow(entry, ships), signedIn: rows[0].signedIn },
     ships: ships.map((ship) => ({
       id: ship.id, craft: ship.craft, hold: ship.hold, planet: ship.planet,
       flight: ship.flying ? { from: ship.from_planet!, to: ship.planet, departAt: ship.depart_at!.getTime(), arriveAt: ship.arrive_at!.getTime(), odds: ship.spared === null ? null : 1 - ship.spared } : null,

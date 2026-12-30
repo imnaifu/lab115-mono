@@ -96,7 +96,8 @@ function chapters(): { title: string; body: ReactNode }[] {
       say(`每赛季大家都从 ${money(START_CASH)} 重新开始，星球也会换。`, `Every season all start again with ${money(START_CASH)}, among other planets.`),
       say('赛季结束时没卖掉的货不算。前三名下赛季的船带金银铜背景，空间站用第一名的船名。', "Cargo unsold at the end doesn't count. The top three fly with a gold, silver or bronze backdrop next season, and the station takes the winner's ship name."),
     ]} /> },
-    { title: say('数据', 'Stats'), body: <Lines lines={[
+    { title: say('账号和数据', 'Account and stats'), body: <Lines lines={[
+      say('不登录也能玩，进度只在这个浏览器里。登录后存进账号，换手机也能接着玩，几台设备可以用同一条船。', 'You can play without signing in, but your ship lives only in this browser. Signed in, it is in your account, and several devices can share it.'),
       say('页面会记下打开、起飞、卖货的次数，用来改进，不记船名和账号。', 'The page counts visits, takeoffs, sales and the like, anonymously, to improve the game. Never your ship name or account.'),
     ]} /> },
   ];

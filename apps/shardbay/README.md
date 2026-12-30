@@ -10,6 +10,7 @@
 - `server/src/rules.ts`：规则和数值，服务器和网页共用这一份
 - `server/src/game.ts`：玩家能做的事；`world.ts`：赛季、产出和库存、bot，每分钟跑一次
 - `src/`：网页（Vite + React），以后用 Capacitor 打包成 App
+- `src/account.tsx`、`server/src/account.ts`：可选登录，用 lab115 各站共用的 Logto（根目录 README 的「Sign-in」），应用叫 Star Trade，只允许跳回正式网址的 `/callback`，所以本地点登录会被 Logto 拒绝。清库时 `devices` 表要和 `players` 一起清
 - `src/art.tsx`、`src/ship.tsx`：星球、货物、飞船的图；`design/source/fonts.py`：把标题和数字字体裁到只剩用到的字，加了新字要重跑，漏了测试会报错
 - `design/source/share.sh`：生成分享预览图 `public/share.png` 和手机桌面图标 `public/icon.png`，改完把 `index.html` 里的 `?v=` 加一
 - `src/lang.ts`、`src/names.ts`：中英双语。每句话写成 `say('中文', 'English')`；新加星球、bot 名字要补英文，漏了测试会报错

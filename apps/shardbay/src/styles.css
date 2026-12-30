@@ -260,3 +260,6 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 .flow::after { content: ''; position: absolute; inset: 0 0 0 -16px; background: repeating-linear-gradient(90deg, #fff0 0 8px, #ffffff59 8px 16px); transform: skewX(-30deg); animation: flow .9s linear infinite; }
 .flow.drains::after { animation-direction: reverse; }
 @keyframes flow { from { transform: translateX(0) skewX(-30deg); } to { transform: translateX(16px) skewX(-30deg); } }
+.toast.told { background: var(--signal); }
+.save { flex: none; display: flex; flex-direction: column; gap: 8px; padding: 14px 16px 16px; background: var(--paper); color: var(--space); } .save h2 { font-size: var(--head-s); } .save p { font-size: var(--text-m); line-height: 20px; }
+.ways { display: flex; flex-wrap: wrap; gap: 6px; } .ways .tile, .settings > div > .tile { flex: 1; color: var(--paper); } .ways .tile.light { color: var(--space); } .ways p { flex-basis: 100%; }
