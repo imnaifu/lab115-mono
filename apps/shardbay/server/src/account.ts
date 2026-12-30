@@ -3,6 +3,7 @@
 // and from then on every browser signed in to it plays the same ship. The sign-in is only looked at once,
 // to learn whose it is; after that the browser goes on with its own token.
 import type pg from 'pg';
+import type { Linked } from './api-types.ts';
 import { transaction } from './db.ts';
 import { Refused } from './game.ts';
 
@@ -22,9 +23,6 @@ export async function accountOf(token: unknown, url = ACCOUNT_URL): Promise<stri
   if (typeof account?.id !== 'string' || !account.id) throw new Refused('sign_in_away');
   return account.id;
 }
-
-/** What signing in came to: this ship was saved, the account's own ship is back, or the player has to choose first. */
-export type Linked = { result: 'saved' | 'restored' } | { result: 'choose'; name: string; trips: number };
 
 /**
  * Ties the browser's player to the account. If the account has a ship already the browser moves over to that

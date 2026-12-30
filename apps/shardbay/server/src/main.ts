@@ -3,7 +3,7 @@
 //
 //   GET  /api/health
 //   POST /api/join              → { token }   a new anonymous player
-//   POST /api/link              { token: a Logto access token, leave? } → Linked (account.ts): keeps the ship in an account
+//   POST /api/link              { token: a Logto access token, leave? } → Linked (api-types.ts): keeps the ship in an account
 //   POST /api/signout           → {}   this browser forgets the ship, which stays in its account
 //   GET  /api/state             → State (api-types.ts)
 //   GET  /api/board?season=now|last → Board

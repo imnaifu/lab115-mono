@@ -1,7 +1,6 @@
 // Talks to the server. Unless the ship is in an account (account.tsx), the token in this browser is all there
 // is to it, so it is only ever replaced when the server says it doesn't know it, or on signing out.
-import type { Linked } from '../server/src/account.ts';
-import type { Board, History, State } from '../server/src/api-types.ts';
+import type { Board, History, Linked, State } from '../server/src/api-types.ts';
 import { say } from './lang.ts';
 
 // Empty on the web (same origin); an app build sets the full address.

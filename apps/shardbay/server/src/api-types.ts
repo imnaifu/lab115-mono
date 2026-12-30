@@ -62,3 +62,6 @@ export type State = {
 /** One planet's prices and stocks over the past day, oldest first; prices[good][i] and stocks[good][i] go with times[i]. */
 export type History = { times: number[]; prices: Record<GoodId, number[]>; stocks: Record<GoodId, number[]> };
 export type Board = { rows: { rank: number; name: string; look: number; craft: Craft | null; value: number; /** 1 to 3 for the first three of the season before that one. */ medal: number | null; me: boolean }[] };
+
+/** What signing in came to: this ship was saved, the account's own ship is back, or the player has to choose first. */
+export type Linked = { result: 'saved' | 'restored' } | { result: 'choose'; name: string; trips: number };
