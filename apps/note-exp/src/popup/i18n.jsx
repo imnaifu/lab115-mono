@@ -28,6 +28,9 @@ export const STR = {
       useCsv: ["导出列表", "打开首页推荐、搜索结果或用户主页，往下滚动加载笔记，再导出 Excel 或 CSV。"],
       goT: "现在去试试",
       goS: "点下面的按钮，网站和侧边栏会一起打开。",
+      // When the site is already open: title, text, button.
+      backNote: ["回到刚才的笔记", "不用刷新页面。点下面的按钮回到那篇笔记，侧边栏会一起打开，直接就能下载。", "回到笔记，打开侧边栏"],
+      backPage: ["回到刚才的页面", "不用刷新页面。点下面的按钮回到那一页，侧边栏会一起打开。", "回到页面，打开侧边栏"],
       xhs: "打开小红书",
       rednote: "打开 RedNote",
       noPanel: "侧边栏没出来？点工具栏上的图标就能打开。",
@@ -153,6 +156,9 @@ export const STR = {
       useCsv: ["Export a list", "Open the home feed, search results or a profile, scroll down to load notes, then export to Excel or CSV."],
       goT: "Try it now",
       goS: "The button opens the site together with the side panel.",
+      // When the site is already open: title, text, button.
+      backNote: ["Go back to your note", "No need to reload it. The button takes you back to the note with the side panel open, ready to download.", "Back to the note, with the side panel"],
+      backPage: ["Go back to your page", "No need to reload it. The button takes you back to the page with the side panel open.", "Back to the page, with the side panel"],
       xhs: "Open Xiaohongshu",
       rednote: "Open RedNote",
       noPanel: "No side panel? Click the extension's icon in the toolbar to open it.",
@@ -274,6 +280,9 @@ export const STR = {
       useCsv: ["匯出列表", "開啟首頁推薦、搜尋結果或使用者主頁，往下捲動載入筆記，再匯出 Excel 或 CSV。"],
       goT: "現在試試看",
       goS: "點下面的按鈕，網站和側邊欄會一起開啟。",
+      // When the site is already open: title, text, button.
+      backNote: ["回到剛才的筆記", "不用重新整理頁面。點下面的按鈕回到那篇筆記，側邊欄會一起開啟，直接就能下載。", "回到筆記，開啟側邊欄"],
+      backPage: ["回到剛才的頁面", "不用重新整理頁面。點下面的按鈕回到那一頁，側邊欄會一起開啟。", "回到頁面，開啟側邊欄"],
       xhs: "開啟小紅書",
       rednote: "開啟 RedNote",
       noPanel: "側邊欄沒出現？點工具列上的圖示就能開啟。",
@@ -377,6 +386,9 @@ export const STR = {
       useCsv: ["목록 내보내기", "홈 피드, 검색 결과 또는 프로필을 열고 아래로 스크롤해 노트를 불러온 뒤 Excel 또는 CSV로 내보내세요."],
       goT: "지금 해 보기",
       goS: "아래 버튼을 누르면 사이트와 측면 패널이 함께 열립니다.",
+      // When the site is already open: title, text, button.
+      backNote: ["보던 노트로 돌아가기", "새로고침하지 않아도 됩니다. 아래 버튼을 누르면 보던 노트로 돌아가면서 측면 패널이 함께 열리고, 바로 다운로드할 수 있습니다.", "노트로 돌아가 측면 패널 열기"],
+      backPage: ["보던 페이지로 돌아가기", "새로고침하지 않아도 됩니다. 아래 버튼을 누르면 보던 페이지로 돌아가면서 측면 패널이 함께 열립니다.", "페이지로 돌아가 측면 패널 열기"],
       xhs: "샤오홍슈 열기",
       rednote: "RedNote 열기",
       noPanel: "측면 패널이 안 보이나요? 툴바의 아이콘을 누르면 열립니다.",
@@ -480,6 +492,9 @@ export const STR = {
       useCsv: ["一覧を出力", "ホームフィード、検索結果、プロフィールのどれかを開き、下へスクロールしてノートを読み込んでから、Excel または CSV に出力します。"],
       goT: "さっそく試す",
       goS: "下のボタンを押すと、サイトとサイドパネルが一緒に開きます。",
+      // When the site is already open: title, text, button.
+      backNote: ["さっきのノートに戻る", "再読み込みは不要です。下のボタンを押すとノートに戻り、サイドパネルも一緒に開いて、すぐにダウンロードできます。", "ノートに戻ってサイドパネルを開く"],
+      backPage: ["さっきのページに戻る", "再読み込みは不要です。下のボタンを押すとページに戻り、サイドパネルも一緒に開きます。", "ページに戻ってサイドパネルを開く"],
       xhs: "小紅書を開く",
       rednote: "RedNote を開く",
       noPanel: "サイドパネルが出ないときは、ツールバーのアイコンを押すと開きます。",
@@ -582,6 +597,9 @@ export const STR = {
       useCsv: ["Xuất danh sách", "Mở trang chủ, kết quả tìm kiếm hoặc trang cá nhân, cuộn xuống để tải thêm ghi chú, rồi xuất ra Excel hoặc CSV."],
       goT: "Thử ngay",
       goS: "Nút bên dưới sẽ mở trang web cùng với bảng điều khiển bên.",
+      // When the site is already open: title, text, button.
+      backNote: ["Quay lại ghi chú vừa xem", "Không cần tải lại trang. Nút bên dưới đưa bạn về ghi chú đó và mở luôn bảng điều khiển bên để tải xuống ngay.", "Về ghi chú và mở bảng điều khiển bên"],
+      backPage: ["Quay lại trang vừa xem", "Không cần tải lại trang. Nút bên dưới đưa bạn về trang đó và mở luôn bảng điều khiển bên.", "Về trang và mở bảng điều khiển bên"],
       xhs: "Mở Xiaohongshu",
       rednote: "Mở RedNote",
       noPanel: "Không thấy bảng điều khiển bên? Nhấn biểu tượng tiện ích trên thanh công cụ để mở.",

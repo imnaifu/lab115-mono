@@ -72,7 +72,19 @@ npx tsc --noEmit
 node -e 'const fs=require("fs");for(const f of ["test/api\\sns\\web\\v1\\search\\notes.json","test/api\\sns\\web\\v2\\search\\notes.json"]){const d=JSON.parse(fs.readFileSync(f,"utf8"));const a=d.data.items||[];console.log(f.split("\\").pop(),"items:",a.length);}'
 ```
 
-### 3.3 浏览器手动测试清单
+### 3.3 安装流程测试(自动)
+
+很多人是开着某篇笔记来安装的。这个测试先打开笔记页,再把 `dist/` 装进正在运行的浏览器,
+检查不刷新页面就能下载,以及欢迎页的按钮能回到那篇笔记:
+
+```bash
+npm run build && npm run test:install
+```
+
+无窗口运行,所有网址都指向脚本自己起的本地服务器,不会访问小红书,也不会往线上统计里发数据。
+需要 Playwright 下载过的 Chromium,或用 `CHROMIUM_PATH` 指定一个。
+
+### 3.4 浏览器手动测试清单
 
 构建后加载 `dist/`,在 **xiaohongshu.com** 和 **rednote.com** 上分别验证:
 
@@ -129,7 +141,8 @@ npm run build
 
 - [ ] `npx tsc --noEmit` 通过
 - [ ] `npm run build` 通过,`dist/` 无 Errors
-- [ ] 第 3.3 节手动测试清单跑过一遍
+- [ ] `npm run test:install` 全部 ok
+- [ ] 第 3.4 节手动测试清单跑过一遍
 - [ ] 版本号已递增且 `manifest.json` / `package.json` 一致
 - [ ] 权限保持最小(当前:`downloads` + 两组 host + 两个 API host)
 

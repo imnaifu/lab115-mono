@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { LangProvider, useLang } from './i18n.jsx';
-import { reportUncaught, track } from './stats.js';
+import { pageKind, reportUncaught, track } from './stats.js';
 import CrashGuard from './components/CrashGuard.jsx';
 import Icon from './components/Icon.jsx';
 import { Btn } from './components/ui.jsx';
@@ -11,9 +11,13 @@ import './index.css';
 // installs never opened the side panel (Chrome tucks a new extension under the
 // puzzle button and nothing pointed at it), so this says where the icon is and
 // offers one click that opens the site together with the panel.
+// Many install with the note they want already open, and the background attaches
+// to such tabs without a reload. So when there is one, the button goes back to
+// it: up to 1.7.1 it could only open the site's home page.
 // Since 1.6.0 the ⋯ menu's "How to use" opens it too, as welcome.html?from=menu.
-// Events: `welcome_open` on load (with from=menu when opened from the menu),
-// `welcome_click` with the site picked.
+// Events: `welcome_open` on load (with from=menu when opened from the menu, and
+// in `tab` the kind of page already open on either site, or "none"),
+// `welcome_click` with the site and `to`: that tab ("tab") or a home page ("home").
 
 const SITES = {
   xhs: 'https://www.xiaohongshu.com/',
@@ -22,6 +26,26 @@ const SITES = {
 
 // StrictMode runs effects twice in development: count one opening per load.
 let openTracked = false;
+
+/**
+ * The tab to go back to, or null: a note rather than any other page of the two
+ * sites, and the one looked at last if there are several.
+ */
+async function findOpenTab() {
+  try {
+    const tabs = await chrome.tabs.query({ url: Object.values(SITES).map((site) => `${site}*`) });
+    const isNote = (tab) => (pageKind(tab.url).page === 'note' ? 1 : 0);
+    tabs.sort(
+      (left, right) =>
+        isNote(right) - isNote(left) ||
+        // Not there before Chrome 121.
+        (right.lastAccessed ?? 0) - (left.lastAccessed ?? 0),
+    );
+    return tabs[0] ?? null;
+  } catch {
+    return null; // offer the home pages, as if nothing were open
+  }
+}
 
 const fromMenu = new URLSearchParams(window.location.search).get('from') === 'menu';
 
@@ -45,14 +69,27 @@ function Welcome() {
   // "You're all set" only fits right after install, not a later visit from the menu.
   const title = fromMenu ? W.titleMenu : W.title;
   const windowIdRef = useRef(null);
+  // undefined until looked up, so the button never changes under the cursor.
+  const [openTab, setOpenTab] = useState(undefined);
+  const openPage = openTab ? pageKind(openTab.url) : null;
   // Chinese readers mostly use xiaohongshu.com; everyone else gets rednote.com first.
   const order = lang === 'zh_CN' || lang === 'zh_TW' ? ['xhs', 'rednote'] : ['rednote', 'xhs'];
 
   useEffect(() => {
-    if (!openTracked) {
+    findOpenTab().then((tab) => {
+      setOpenTab(tab);
+      if (openTracked) return;
       openTracked = true;
-      track('welcome_open', fromMenu ? { from: 'menu' } : {});
-    }
+      track('welcome_open', {
+        ...(fromMenu ? { from: 'menu' } : {}),
+        tab: tab ? pageKind(tab.url).page : 'none',
+      });
+    });
+    // Back on this page after a look at another tab: that one may be the note.
+    const onShow = () => {
+      if (!document.hidden) findOpenTab().then(setOpenTab);
+    };
+    document.addEventListener('visibilitychange', onShow);
     // Fetched now because sidePanel.open must be called straight from the
     // click: awaiting anything first would lose the user gesture it needs.
     chrome.windows
@@ -61,6 +98,7 @@ function Welcome() {
         windowIdRef.current = win.id;
       })
       .catch(() => {});
+    return () => document.removeEventListener('visibilitychange', onShow);
   }, []);
 
   useEffect(() => {
@@ -68,7 +106,7 @@ function Welcome() {
   }, [title]);
 
   function go(site) {
-    track('welcome_click', { site });
+    track('welcome_click', { site, to: 'home' });
     const opening =
       windowIdRef.current === null
         ? Promise.resolve()
@@ -79,6 +117,25 @@ function Welcome() {
     });
   }
 
+  function goBack() {
+    const { site } = openPage;
+    track('welcome_click', { site, to: 'tab' });
+    // Not one after the other: the panel looks at the tab in front when it
+    // loads, and only shows the note right away if that is the note's tab.
+    chrome.sidePanel.open({ windowId: openTab.windowId }).catch(() => {});
+    chrome.tabs.update(openTab.id, { active: true }).then(
+      // The tab may be in another window.
+      () => chrome.windows.update(openTab.windowId, { focused: true }).catch(() => {}),
+      // Closed meanwhile.
+      () => {
+        window.location.href = SITES[site];
+      },
+    );
+  }
+
+  if (openTab === undefined) return null;
+  const [backTitle, backText, backButton] = openPage?.page === 'note' ? W.backNote : W.backPage;
+
   return (
     <main className="font-sans text-ink antialiased max-w-[600px] mx-auto px-5 py-12">
       <div className="flex items-center gap-3">
@@ -87,16 +144,26 @@ function Welcome() {
       </div>
 
       <div className="mt-8 flex flex-col gap-3">
-        <Step n={1} title={W.pinT}>
-          <p>{W.pinS}</p>
-          {/* What to look for: the puzzle button, then the pin beside our icon. */}
-          <div className="mt-3 inline-flex items-center gap-2 rounded-md bg-paper-sunk px-3 py-2 text-ink">
-            <Icon name="puzzle" size={18} />
-            <span className="text-ink-muted">→</span>
-            <img src="/icons/icon48.png" alt="" width="20" height="20" />
-            <Icon name="pin" size={18} />
-          </div>
-        </Step>
+        {/* First, not last: seven in ten closed this page without pressing it. */}
+        {openTab ? (
+          <Step n={1} title={backTitle}>
+            <p>{backText}</p>
+            <div className="mt-3">
+              <Btn onClick={goBack}>{backButton}</Btn>
+            </div>
+          </Step>
+        ) : (
+          <Step n={1} title={W.goT}>
+            <p>{W.goS}</p>
+            <div className="mt-3 flex flex-wrap gap-2.5">
+              {order.map((site, i) => (
+                <Btn key={site} kind={i === 0 ? 'primary' : 'secondary'} onClick={() => go(site)}>
+                  {W[site]}
+                </Btn>
+              ))}
+            </div>
+          </Step>
+        )}
 
         <Step n={2} title={W.useT}>
           <p>
@@ -107,14 +174,14 @@ function Welcome() {
           </p>
         </Step>
 
-        <Step n={3} title={W.goT}>
-          <p>{W.goS}</p>
-          <div className="mt-3 flex flex-wrap gap-2.5">
-            {order.map((site, i) => (
-              <Btn key={site} kind={i === 0 ? 'primary' : 'secondary'} onClick={() => go(site)}>
-                {W[site]}
-              </Btn>
-            ))}
+        <Step n={3} title={W.pinT}>
+          <p>{W.pinS}</p>
+          {/* What to look for: the puzzle button, then the pin beside our icon. */}
+          <div className="mt-3 inline-flex items-center gap-2 rounded-md bg-paper-sunk px-3 py-2 text-ink">
+            <Icon name="puzzle" size={18} />
+            <span className="text-ink-muted">→</span>
+            <img src="/icons/icon48.png" alt="" width="20" height="20" />
+            <Icon name="pin" size={18} />
           </div>
         </Step>
       </div>
