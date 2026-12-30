@@ -1,5 +1,6 @@
 // Talks to the server. Unless the ship is in an account (account.tsx), the token in this browser is all there
 // is to it, so it is only ever replaced when the server says it doesn't know it, or on signing out.
+import { CRATE } from '../server/src/rules.ts';
 import type { Board, History, Linked, State } from '../server/src/api-types.ts';
 import { say } from './lang.ts';
 
@@ -80,6 +81,10 @@ const MESSAGES: Record<string, [zh: string, en: string]> = {
   hold_full: ['货舱装不下这么多', "That doesn't fit in the hold"],
   loot_room: ['海盗船买的货最多装半个货舱', 'A pirate ship can fill only half its hold by buying'],
   not_wanted: ['那里不收这批货', 'Nobody there buys this cargo'],
+  just_opened: ['刚开出来的货要运到别处卖', 'Goods from a crate have to be sold somewhere else'],
+  no_crates: ['封箱刚卖完，等海关再没收', 'The crates have just sold out. Customs will bring more'],
+  no_crates_here: ['停在空间站时才能买封箱', 'Crates are only sold at the station'],
+  crate_room: [`货舱要先空出 ${CRATE.slots} 格`, `Free up ${CRATE.slots} slots in the hold first`],
   short_stock: ['这里没那么多货了，少买点', "There isn't that much in stock. Buy less"],
   season_over: ['这个赛季结束了，新赛季开始了', 'The season is over and a new one has begun'],
   not_entered: ['新赛季开始了', 'A new season has begun'],

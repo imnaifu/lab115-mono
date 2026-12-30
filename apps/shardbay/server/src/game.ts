@@ -1,7 +1,8 @@
 // What players (and bots, by the same functions) can do, and what the page sees.
 //
 // Locking: every change locks the player's entry first, then the market rows it
-// needs at one planet, all in one statement in order of good, then that planet's purse. runPlanets
+// needs at one planet, all in one statement in order of good, then that planet's purse. What customs
+// holds has one lock for all of it, taken in between, before any market. runPlanets
 // (world.ts) takes the markets in the same order, so two changes can wait for each other but never in
 // a ring.
 //
@@ -14,7 +15,7 @@ import { transaction } from './db.ts';
 import {
   chargeNow, chargeWait, costOf, depthAt, flightHours, fundsAfter, isHome, levelAfter, useAt, lossOf, MOST_OF_STOCK, planetOf, STATION_SUFFIX,
   priceOf, stockOf, wantOf, purseOf, firstTrip, LOAN, repaymentOf, saleWithRush, slotsOf, standardStock, START_CASH, travelHours, withFlight,
-  eventAt, type Galaxy, type GoodId, type Flow, type Item, type News, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeFor, GOODS, isCraft, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, refundOf, upgradeTo, type Craft, isStation, wealthMake,
+  eventAt, type Galaxy, type GoodId, type Flow, type Item, type News, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeFor, GOODS, isCraft, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, CRATE, crateBoxes, cratesIn, sellable, refundOf, upgradeTo, type Craft, isStation, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -173,6 +174,9 @@ async function raid(client: PoolClient, turn: Turn, id: number): Promise<void> {
   }
   for (const ship of changed) await client.query('UPDATE ships SET items = $2, robbed = $3, notes = $4, spared = $5 WHERE id = $1', [ship.id, ship.items && JSON.stringify(ship.items), ship.robbed, JSON.stringify(ship.notes), ship.spared]);
 }
+/** One at a time: goods are added and taken out in any order, so locking them row by row could go round in a ring. */
+const lockSeized = (client: PoolClient, { season }: Turn) => client.query("SELECT pg_advisory_xact_lock(hashtext('shardbay-seized'), $1)", [season.id]);
+const seizedIn = async (db: Db, { season }: Turn) => (await db.query<{ good: GoodId; boxes: number }>('SELECT good, boxes FROM seized WHERE season_id = $1 ORDER BY good', [season.id])).rows;
 /** Settles what happened on the way once the ship is due. Call with the entry locked. */
 async function land(client: PoolClient, turn: Turn, ship: Ship): Promise<void> {
   if (!ship.flying || ship.arrive_at!.getTime() > turn.now.getTime()) return;
@@ -183,7 +187,12 @@ async function land(client: PoolClient, turn: Turn, ship: Ship): Promise<void> {
       const losses = lossOf(items, CUSTOMS.share);
       const goods = items.map(({ good }, i) => ({ good, qty: losses[i] })).filter(({ qty }) => qty);
       items = items.map((item, i) => ({ ...item, qty: item.qty - losses[i] }));
-      if (goods.length) notes.push({ kind: 'seized', goods });
+      if (goods.length) {
+        notes.push({ kind: 'seized', goods });
+        await lockSeized(client, turn);
+        await client.query(`INSERT INTO seized (season_id, good, boxes) SELECT $1, * FROM unnest($2::text[], $3::integer[])
+          ON CONFLICT (season_id, good) DO UPDATE SET boxes = seized.boxes + excluded.boxes`, [turn.season.id, goods.map(({ good }) => good), goods.map(({ qty }) => qty)]);
+      }
     }
     const { rows } = await client.query<{ name: string; actor: 'human' | 'bot'; good: GoodId; qty: number }>(
       `SELECT name, actor, good, (-sum(qty))::integer AS qty FROM trades
@@ -221,7 +230,7 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
   const markets = await marketsAt(client, turn, ship.planet, ship.items!.map((item) => item.good), true);
   const rushes = await rushesAt(client, turn, ship.planet, true);
   let funds = await fundsAt(client, turn, ship.planet, true);
-  const selling = ship.items!.filter((item) => wanted(item) && takes.includes(item.good));
+  const selling = sellable(ship.items!).filter((item) => wanted(item) && takes.includes(item.good));
   if (!selling.length) return;
   const rushNotes: Note[] = [];
   const sold: { good: GoodId; qty: number; profit: number }[] = [];
@@ -246,7 +255,10 @@ async function sellItems(client: PoolClient, turn: Turn, player: Player, ship: S
   const repaid = repaymentOf(debt, income);
   await client.query('UPDATE entries SET cash = cash + $3, profit = profit + $4, debt = debt - $5 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, income - repaid, profit, repaid]);
   if (player.tutorial === 'new') await client.query("UPDATE players SET tutorial = 'done' WHERE id = $1", [player.id]);
-  const left = ship.items!.filter((item) => !selling.includes(item));
+  const left = ship.items!.flatMap((item): Item[] => {
+    if (!selling.some(({ good }) => good === item.good)) return [item];
+    return item.fresh ? [{ good: item.good, ...item.fresh, fresh: item.fresh }] : [];
+  });
   const earlier = ship.last_sale;
   ship.last_sale = { items: [...(earlier?.items ?? []), ...sold], profit: (earlier?.profit ?? 0) + profit, auto, notes: [...(earlier?.notes.filter((note) => note.kind === 'rush') ?? []), ...ship.notes, ...rushNotes] };
   ship.items = left.length ? left : null;
@@ -263,10 +275,12 @@ async function takeOff(client: PoolClient, turn: Turn, ship: Ship, to: PlanetId,
   const way = travelHours(here, there);
   const charge = batteryOf(ship, turn.now);
   if (chargeWait(charge, way) > 0) throw new Refused('no_charge');
+  // Whatever came out of a crate here is cargo like any other from now on.
+  const cargo = items.map(({ fresh: _, ...item }) => item);
   await client.query(
     `UPDATE ships SET planet = $2, from_planet = $3, depart_at = $4, arrive_at = $5, flying = true, items = $6,
        auto_sell = 'ask', robbed = false, spared = 1, notes = '[]', last_sale = NULL, charge = $7, charge_at = $5 WHERE id = $1`,
-    [ship.id, to, ship.planet, turn.now, new Date(turn.now.getTime() + duration), items.length ? JSON.stringify(items) : null, charge - way]);
+    [ship.id, to, ship.planet, turn.now, new Date(turn.now.getTime() + duration), cargo.length ? JSON.stringify(cargo) : null, charge - way]);
   await client.query('UPDATE entries SET trips = trips + 1 WHERE player_id = $1 AND season_id = $2', [ship.player_id, turn.season.id]);
   await raid(client, turn, ship.id);
 }
@@ -340,8 +354,40 @@ export async function sell(pool: Pool, turn: Turn, player: Player, shipId: unkno
     if (ship.flying) throw new Refused('flying');
     if (!ship.items || (good !== undefined && !ship.items.some((item) => item.good === good))) throw new Refused('empty');
     const takes = goodsAt(turn.season.galaxy, ship.planet);
-    if (!ship.items.some((item) => (good === undefined || item.good === good) && takes.includes(item.good))) throw new Refused('not_wanted');
+    const wanted = ship.items.filter((item) => (good === undefined || item.good === good) && takes.includes(item.good));
+    if (!wanted.length) throw new Refused('not_wanted');
+    if (!sellable(wanted).length) throw new Refused('just_opened');
     await sellItems(client, turn, player, ship, (item) => good === undefined || item.good === good, false);
+  });
+}
+
+/** Buys one of the crates at the station and opens it: what is inside goes straight into the hold. */
+export async function openCrate(pool: Pool, turn: Turn, player: Player, shipId: unknown): Promise<void> {
+  await transaction(pool, async (client) => {
+    const { entry, ships } = await open(client, turn, player);
+    const ship = pick(ships, shipId);
+    if (ship.flying) throw new Refused('flying');
+    if (!isStation(ship.planet)) throw new Refused('no_crates_here');
+    const items = [...(ship.items ?? [])];
+    // Room for the biggest crate, or being turned away would tell what is inside. For a pirate ship it is buying like any other.
+    const load = slotsOf(items) + CRATE.slots;
+    if (load > slotsIn(ship)) throw new Refused('crate_room');
+    if (load > buySlots(ship)) throw new Refused('loot_room');
+    if (entry.cash < CRATE.price) throw new Refused('no_money');
+    await lockSeized(client, turn);
+    const crates = cratesIn(await seizedIn(client, turn));
+    if (!crates.length) throw new Refused('no_crates');
+    const good = crates[Math.floor(turn.random() * crates.length)];
+    const qty = crateBoxes(good);
+    await client.query('UPDATE seized SET boxes = boxes - $3 WHERE season_id = $1 AND good = $2', [turn.season.id, good, qty]);
+    await payPlanet(client, turn, ship.planet, CRATE.price);
+    await client.query('UPDATE entries SET cash = cash - $3 WHERE player_id = $1 AND season_id = $2', [player.id, turn.season.id, CRATE.price]);
+    const aboard = items.findIndex((item) => item.good === good);
+    const had: Item = items[aboard] ?? { good, qty: 0, cost: 0 };
+    const next: Item = { ...had, qty: had.qty + qty, cost: had.cost + CRATE.price, fresh: { qty: (had.fresh?.qty ?? 0) + qty, cost: (had.fresh?.cost ?? 0) + CRATE.price } };
+    if (aboard < 0) items.push(next);
+    else items[aboard] = next;
+    await client.query('UPDATE ships SET items = $2 WHERE id = $1', [ship.id, JSON.stringify(items)]);
   });
 }
 
@@ -488,7 +534,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
   });
   // `player` was read before the move, which may have changed the name or ended the guide.
   const { rows } = await pool.query<Player & { signedIn: boolean }>('SELECT id, kind, name, look, tutorial, account_id IS NOT NULL AS "signedIn" FROM players WHERE id = $1', [player.id]);
-  const [{ prices, flows, funds }, traffic, pirates, rushes, lastSeason, medal] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn, player.id), rushesAt(pool, turn), lastSeasonOf(pool, turn.season, player), medalOf(pool, turn.season, player)]);
+  const [{ prices, flows, funds }, traffic, pirates, rushes, seized, lastSeason, medal] = await Promise.all([marketsOf(pool, turn), trafficOf(pool, turn, player.id), piratesOf(pool, turn, player.id), rushesAt(pool, turn), seizedIn(pool, turn), lastSeasonOf(pool, turn.season, player), medalOf(pool, turn.season, player)]);
   const { galaxy, depth, id, ends_at } = turn.season;
   // Left out here rather than hidden by the page, or anyone could read other planets' current prices off the answer.
   const [ship] = ships;
@@ -509,7 +555,7 @@ export async function stateFor(pool: Pool, turn: Turn, player: Player): Promise<
     })),
     news: announced(turn),
     prices: onlyHere(prices), heard, flows: onlyHere(flows), funds: onlyHere(funds),
-    firstTrip: trip && { to: trip.to, good: trip.good, hours: trip.hours }, pirates, rushes, inbound: inboundOf(galaxy.planets, traffic), traffic, lastSeason,
+    firstTrip: trip && { to: trip.to, good: trip.good, hours: trip.hours }, pirates, rushes, crates: cratesIn(seized).length, inbound: inboundOf(galaxy.planets, traffic), traffic, lastSeason,
   };
 }
 

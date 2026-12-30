@@ -1,16 +1,17 @@
-// Two short scenes over the whole page: the ship taking off, and coming in with its cargo. Everything in
+// Short scenes over the whole page: the ship taking off, coming in with its cargo, and a crate being opened. Everything in
 // them is drawn from the game's own ships, planets and goods; styles.css does all the moving, so whoever
-// asks their phone for less motion sees neither.
+// asks their phone for less motion sees none of them.
 import { useEffect, useRef, type CSSProperties, type ReactNode } from 'react';
 import type { Note, ShipView, State } from '../server/src/api-types.ts';
-import { LOOKS, type Craft } from '../server/src/rules.ts';
+import { CRATE, GOODS, LOOKS, type Craft, type Item } from '../server/src/rules.ts';
 import { GoodIcon, PlanetArt } from './art.tsx';
 import { ShipArt, ShipGlory } from './ship.tsx';
 import { play } from './sound.ts';
+import { boxes, say } from './lang.ts';
 import { noteText } from './text.ts';
 
 /** Milliseconds each part takes. The page hands them to the styles, so that they are only written here. */
-const TIMES = { launch: 1800, robbery: 1600, dock: 1300, fade: 250 };
+const TIMES = { launch: 1800, robbery: 1600, dock: 1300, fade: 250, rattle: 1100, show: 2200 };
 export const isCalm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
 
 /** The same sky every time, spread evenly without rows. */
@@ -90,6 +91,39 @@ export function Arrival({ state, ship, onLanded, onEnd }: { state: State; ship: 
         {crates.map((good, i) => <g key={i} className="loot" style={{ '--i': i } as CSSProperties}><rect x="-12" y="-12" width="24" height="24" rx="3" fill="#3b1b46" stroke="#efe5f3" strokeWidth="1.6" /><g transform="translate(-9 -9)"><GoodIcon good={good} size={18} /></g></g>)}
       </Frame>
       {told.length > 0 && <p>{told.slice(0, 3).map((note, i) => <b key={i}>{noteText(note)}</b>)}</p>}
+    </div>
+  );
+}
+
+const BEAMS = Array.from({ length: 12 }, (_, i) => `rotate(${i * 30})`);
+/** A crate from customs: it rattles, the lid flies off, and up comes what was inside. */
+export function Opening({ before, after, onEnd }: { before: Item[]; after: Item[]; onEnd: () => void }) {
+  // Kept from when the scene began, like the notes above.
+  const { current: found } = useRef(after.flatMap(({ good, qty }) => { const more = qty - (before.find((item) => item.good === good)?.qty ?? 0); return more > 0 ? [{ good, qty: more }] : []; })[0]);
+  const end = useRef(onEnd);
+  end.current = onEnd;
+  // By what it is usually worth, not by what anybody pays today: that is for the player to find out.
+  const lucky = !!found && GOODS[found.good].base * found.qty >= CRATE.price;
+  useEffect(() => {
+    if (!found) return end.current();
+    play('charge');
+    const steps = [setTimeout(() => play(lucky ? 'profit' : 'loss'), TIMES.rattle), setTimeout(() => end.current(), TIMES.rattle + TIMES.show)];
+    return () => steps.forEach(clearTimeout);
+  }, [found, lucky]);
+  if (!found) return null;
+  return (
+    <div className={`scene opening ${lucky ? 'lucky' : ''}`} role="status" onClick={onEnd} style={{ '--rattle': `${TIMES.rattle}ms`, '--show': `${TIMES.show}ms`, '--fade': `${TIMES.fade}ms` } as CSSProperties}>
+      <Frame>
+        <Sky />
+        <g transform="translate(0 -70)"><g className="beams">{BEAMS.map((turn) => <path key={turn} d="M-9 -190L0 0L9 -190Z" transform={turn} />)}</g></g>
+        <g transform="translate(0 40)"><g className="box">
+          <path d="M-62 -40H62V48H-62Z" className="wood" /><path d="M-62 -12H62M-62 20H62M-40 -40V48M40 -40V48" className="slats" />
+          <g className="lid"><path d="M-68 -58H68V-38H-68Z" className="wood" /></g>
+          <g className="tape"><path d="M-68 -30L68 28V42L-68 -16Z" /></g>
+        </g></g>
+        <g transform="translate(0 -70)"><g className="prize"><circle r="50" /><g transform="translate(-34 -34)"><GoodIcon good={found.good} plain size={68} /></g></g></g>
+      </Frame>
+      <p><b>{boxes(found.qty, found.good)}</b><small>{lucky ? say('好货！运到缺它的地方卖', 'A good one! Take it where it is needed') : say('不算值钱，看看哪里缺它', 'Not much luck. See who needs it')}</small></p>
     </div>
   );
 }

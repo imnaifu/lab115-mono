@@ -5,9 +5,9 @@ import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { connect, migrate, transaction } from '../src/db.ts';
 import { announced, currentSeason, marketsOf,
-  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
+  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, openCrate, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
-import { BATTERY, DEAREST, PRICE_POWER, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, robberyChance, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
+import { CRATE, crateBoxes, buySlots, type Craft, BATTERY, DEAREST, PRICE_POWER, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, robberyChance, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
 import { ALL_IN_H, BOT_SLEEP_H, botSleepLeft, ensureSeason, humansToday, runPlanets, seasonEnd, tick, craftAt, CREW, PLANS, TRADERS } from '../src/world.ts';
 
@@ -282,6 +282,84 @@ test('customs takes part of a caught smuggler\'s cargo, once, and nobody else\'s
   }
 });
 
+/** Puts goods in customs' hands, or takes everything out of them. */
+const holds = async (goods: Partial<Record<GoodId, number>>) => {
+  await pool.query('DELETE FROM seized WHERE season_id = $1', [season.id]);
+  for (const [good, boxes] of Object.entries(goods)) await pool.query('INSERT INTO seized (season_id, good, boxes) VALUES ($1, $2, $3)', [season.id, good, boxes]);
+};
+/** Docked at the station with `items` aboard. */
+async function atStation(name: string, cash: number, items: object[] = [], craft: Craft | null = null, hold = 0): Promise<{ player: Player; ship: number }> {
+  const player = await newPlayer(name, cash);
+  const { rows: [{ id }] } = await pool.query<{ id: number }>('UPDATE ships SET planet = $2, items = $3, craft = $4, hold = $5 WHERE player_id = $1 RETURNING id', [player.id, STATION.id, items.length ? JSON.stringify(items) : null, craft, hold]);
+  return { player, ship: id };
+}
+test('what customs takes is all there is in the crates, whoever it was taken from', async () => {
+  await holds({});
+  const { good, to } = route();
+  for (let round = 1; round <= 2; round++) {
+    const player = await newPlayer(`没收${round}`, 5000);
+    const { rows: [{ id }] } = await pool.query<{ id: number }>("UPDATE ships SET craft = 'smuggler', hold = 1, planet = $2 WHERE player_id = $1 RETURNING id", [player.id, season.galaxy.start]);
+    await depart(pool, at(0), player, { ship: id, to, buy: [{ good, qty: 10 }], maxCost: 5000 });
+    await setAutoSell(pool, at(9, () => 0), player, id, 'ask');
+    const { ships: [ship] } = await stateFor(pool, at(9), player);
+    const taken = ship.notes.flatMap((note) => (note.kind === 'seized' ? note.goods : []));
+    assert.deepEqual(taken, [{ good, qty: 3 }]);
+    const { rows } = await pool.query('SELECT good, boxes FROM seized WHERE season_id = $1', [season.id]);
+    assert.deepEqual(rows, [{ good, boxes: 3 * round }]);
+  }
+});
+test('a crate is paid for before anybody knows what is in it, and goes to another planet before it is sold', async () => {
+  await holds({ blaster: crateBoxes('blaster') * 2 + 1, relic: 1 });
+  const { player, ship } = await atStation('拆箱', 2000, [{ good: 'blaster', qty: 2, cost: 100 }]);
+  const now = at(1, () => 0);
+  const seen = await stateFor(pool, now, player);
+  assert.equal(seen.crates, 3);
+  assert.ok(!JSON.stringify(seen).includes('seized'), 'nor can it be read off the answer');
+  const treasury = async () => (await stateFor(pool, now, player)).funds[STATION.id] * purseOf(depthIn(season, STATION.id));
+  const purse = await treasury();
+  await openCrate(pool, now, player, ship);
+  const boxes = crateBoxes('blaster');
+  const after = await stateFor(pool, now, player);
+  assert.deepEqual([after.me.cash, after.crates], [2000 - CRATE.price, 2]);
+  assert.ok(Math.abs((await treasury()) - purse - CRATE.price) < 1, 'the station has the money');
+  assert.deepEqual(after.ships[0].cargo!.items, [{ good: 'blaster', qty: 2 + boxes, cost: 100 + CRATE.price, fresh: { qty: boxes, cost: CRATE.price } }]);
+
+  // The two from elsewhere can be sold here, the ones from the crate can't.
+  await sell(pool, now, player, ship);
+  const left = await stateFor(pool, now, player);
+  assert.deepEqual(left.ships[0].cargo!.items, [{ good: 'blaster', qty: boxes, cost: CRATE.price, fresh: { qty: boxes, cost: CRATE.price } }]);
+  assert.deepEqual(left.ships[0].lastSale!.items.map(({ qty }) => qty), [2]);
+  await refuses('just_opened', sell(pool, now, player, ship));
+  await refuses('just_opened', sell(pool, now, player, ship, 'blaster'));
+
+  // Once it has flown it is cargo like any other, at the station too.
+  const { to } = route((each) => each === 'blaster', STATION.id);
+  await depart(pool, now, player, { ship, to, maxCost: 100 });
+  assert.ok(!('fresh' in (await stateFor(pool, now, player)).ships[0].cargo!.items[0]));
+  await depart(pool, at(12), player, { ship, to: STATION.id, maxCost: 100 });
+  await sell(pool, at(24), player, ship);
+  assert.equal((await stateFor(pool, at(24), player)).ships[0].cargo, null);
+});
+test('no crate without room, money, stock, or the station', async () => {
+  await holds({ rime: 9 });
+  const { player, ship } = await atStation('空手', 5000);
+  await refuses('no_crates', openCrate(pool, at(1), player, ship)); // nine boxes don't fill one
+  await holds({ rime: 10 });
+  const full = await atStation('满舱', 5000, [{ good: 'rime', qty: LEAST_HOLD - CRATE.slots + 1, cost: 10 }]);
+  await refuses('crate_room', openCrate(pool, at(1), full.player, full.ship));
+  const pirate = await atStation('半舱', 5000, [{ good: 'rime', qty: buySlots({ craft: 'pirate', hold: 1 }) - CRATE.slots + 1, cost: 10 }], 'pirate', 1);
+  await refuses('loot_room', openCrate(pool, at(1), pirate.player, pirate.ship));
+  const poor = await atStation('差一块', CRATE.price - 1);
+  await refuses('no_money', openCrate(pool, at(1), poor.player, poor.ship));
+  const away = await newPlayer('不在站里', 5000);
+  await refuses('no_crates_here', openCrate(pool, at(1), away, (await stateFor(pool, at(1), away)).ships[0].id));
+  await refuses('no_ship', openCrate(pool, at(1), away, ship));
+  // One left, and two after it at the same moment.
+  const other = await atStation('同时', 5000);
+  const outcomes = await Promise.allSettled([openCrate(pool, at(1), player, ship), openCrate(pool, at(1), other.player, other.ship)]);
+  assert.deepEqual(outcomes.map(({ status }) => status).sort(), ['fulfilled', 'rejected']);
+  assert.equal((await stateFor(pool, at(1), player)).crates, 0);
+});
 test('selling by itself on arrival, or waiting for the player', async () => {
   const { good, to } = route((each) => GOODS[each].size <= 2);
   for (const mode of ['now', 'ask'] as const) {

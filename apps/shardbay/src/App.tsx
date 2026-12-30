@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { ShipView, State } from '../server/src/api-types.ts';
-import type { GoodId, PlanetId } from '../server/src/rules.ts';
+import type { GoodId, Item, PlanetId } from '../server/src/rules.ts';
 import { SaveReminder, useSignedIn } from './account.tsx';
 import { ApiError, forget, getState, messageOf, move } from './api.ts';
 import { Inks, TabIcon, type Tab } from './art.tsx';
 import { Guide, useFirstTrip } from './guide.tsx';
 import { say, useLang } from './lang.ts';
-import { Arrival, isCalm, Launch } from './scenes.tsx';
+import { Arrival, isCalm, Launch, Opening } from './scenes.tsx';
 import { play } from './sound.ts';
 import { eventOf, track } from './track.ts';
 import { Destinations, MapScreen, Market, Me, Rank, Reveal, wantedAt, SeasonOver, Tips, type Order, type Run, type Screen } from './screens.tsx';
@@ -101,6 +101,8 @@ export function App() {
   // `ready` from the press of the button until the server has answered, then `go`.
   const [launching, setLaunching] = useState<'ready' | 'go' | null>(null);
   const [docking, setDocking] = useState(false);
+  // What was aboard before the crate that is being opened.
+  const [opening, setOpening] = useState<Item[] | null>(null);
   // The landing whose scene has been shown: looking at the same cargo again goes straight to the figures.
   const docked = useRef<number | null>(0);
   const [scanning, setScanning] = useState(false);
@@ -169,6 +171,11 @@ export function App() {
     if (sold && guided) setGraduated(true);
     if (sold && last) openMarket(null);
   };
+  const buyCrate = async () => {
+    const before = ship.cargo?.items ?? [];
+    // Without the scene the market says what came out.
+    if (await run('crate', { ship: ship.id })) isCalm() ? play('upgrade') : setOpening(before);
+  };
   // Tapping the tab that is already open brings its data up to date and leaves everything else as it was.
   const tab = async (next: Tab) => {
     if (next !== screen) { setLook(null); setScreen(next); return; }
@@ -190,7 +197,7 @@ export function App() {
       {screen === 'map' && !guided && !graduated && <SaveReminder state={state} onOpen={() => setScreen('me')} />}
       {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
       {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={unload} />}
-      {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
+      {screen === 'market' && <Market {...{ state, ship, now, asked, busy }} onCrate={() => void buyCrate()} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
       {/* Not for the moment between taking off and the screen changing: the prices are gone by then. */}
       {screen === 'dest' && !ship.flight && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onHolding={(holding) => setLaunching(holding ? 'ready' : null)} onLaunch={(body) => void launch('depart', body)} />}
       {screen === 'reveal' && ship.cargo && !ship.flight && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
@@ -208,6 +215,7 @@ export function App() {
       {scanning && <div className="scan" role="status" aria-label={say('正在刷新', 'Refreshing')} />}
       {launching && <Launch {...{ state, ship }} phase={launching} onEnd={() => setLaunching(null)} />}
       {docking && <Arrival {...{ state, ship }} onLanded={() => setScreen('reveal')} onEnd={() => setDocking(false)} />}
+      {opening && <Opening before={opening} after={ship.cargo?.items ?? []} onEnd={() => setOpening(null)} />}
       <SeasonOver {...{ state, run }} />
     </main>
   );

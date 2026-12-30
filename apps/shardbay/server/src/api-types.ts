@@ -54,6 +54,8 @@ export type State = {
   news: News[];
   /** Open rush orders, the one that ends first on top. */
   rushes: Rush[];
+  /** Crates for sale at the station; how many, and never what is in them. */
+  crates: number;
   inbound: Record<PlanetId, number>;
   traffic: Traffic[];
   /** How the season before ended, for whoever flew in it; `ranked` is how many ships did. */

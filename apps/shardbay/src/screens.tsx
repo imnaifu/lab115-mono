@@ -4,11 +4,11 @@ import { AccountLines, SaveShip } from './account.tsx';
 import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Board, Haul, Note, ShipView, State } from '../server/src/api-types.ts';
 import {
-  BATTERY, HOMES, levelOf, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, PIRATE_BUYS, repaymentOf, robberyChance, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, wantOf, taxOf, usualMake, usualNeed,
+  BATTERY, CRATE, HOMES, levelOf, sellable, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, PIRATE_BUYS, repaymentOf, robberyChance, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, wantOf, taxOf, usualMake, usualNeed,
   type GoodId, type Item, type Craft, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, feeFor, isStation, sizeName, wealthName, isHome, MARKET, knownFor, useAt, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
-import { EventIcon, GoodIcon, HoldGrid, Medal, Pencil, PlanetArt, PlanetIcon, type Tab } from './art.tsx';
+import { CrateIcon, EventIcon, GoodIcon, HoldGrid, Medal, Pencil, PlanetArt, PlanetIcon, type Tab } from './art.tsx';
 import { openBox } from './box.ts';
 import { Handbook } from './handbook.tsx';
 import { goodName, load, nameOf, say, setLang, shipName } from './lang.ts';
@@ -115,8 +115,9 @@ const Choice = <T extends string>({ options, chosen, onPick, disabled, label }: 
 const depthIn = (state: State, planet: PlanetId) => depthAt(state.season.depth, state.season, planet);
 /** At the time the prices are from, so that the two fit. */
 const wantIn = (state: State, planet: PlanetId, good: GoodId) => wantOf(state.news, planet, good, state.now);
-/** What a planet trades of these goods; the rest stays aboard. */
-export const wantedAt = <T extends { good: GoodId }>(state: State, planet: PlanetId, items: T[]) => items.filter(({ good }) => goodsAt(state.season, planet).includes(good));
+/** What a planet trades of these goods; the rest stays aboard. Only the station sells crates, so only there can some of the cargo be fresh out of one. */
+export const wantedAt = (state: State, planet: PlanetId, items: Item[]) => (isStation(planet) ? sellable(items) : items).filter(({ good }) => goodsAt(state.season, planet).includes(good));
+const freshOf = (items: Item[]) => items.flatMap(({ good, fresh }) => (fresh ? [{ good, qty: fresh.qty }] : []));
 const openRushes = (state: State, at: number) => state.rushes.filter((rush) => rush.endAt > at);
 /** These goods sold at a planet's prices now; to its rush orders first, if `rushes` are given. */
 const craftOf = (state: State) => state.ships[0].craft;
@@ -198,6 +199,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     ...(isOpen(state, 'rust') ? [say('飞船坟场最乱，坏人也爱捡破烂', 'The ship graveyard is the roughest corner')] : []),
     say('抢你的那艘海盗船，可能就在榜上', 'The pirate that robbed you may be on the ranks'),
     say('空间站什么都收，就是手续费不讲感情', 'The station buys everything, for a fee'),
+    say('海关没收的货，封成箱在空间站卖', 'What customs takes is sold in crates at the station'),
   ],
   market: () => [
     say('别处的价格是旧消息，越远越旧', 'Prices elsewhere are old news. Farther means older'),
@@ -215,6 +217,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('左右滑一滑，看别的星球的旧价格和走势', 'Swipe sideways: old prices on other planets'),
     say('点一下星球名，看它有多大、治安好不好', 'Tap the planet name: its size and safety'),
     say('船上的货标着每箱买价，和这里比一比', 'Compare what you paid per box with the price here'),
+    say('封箱里是什么，海关也不知道', 'What is in a crate? Even customs has no idea'),
     say('原料缺了，成品过一阵就会涨价', 'Short of inputs now, dearer products later'),
     say('产量暴增的地方，货会越等越便宜', 'During a boom, goods get cheaper by the hour'),
     say('治安分越低，来往的航线越容易被抢', 'Low safety means more robberies on its lanes'),
@@ -346,7 +349,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
       </>
     );
   } else if (cargo && !wantedAt(state, ship.planet, cargo.items).length) {
-    sheet = <><div><h2>{say(`停在${here}`, `Docked at ${here}`)}</h2><p>{say('船上的货这里不收。加点货，再运去收的星球', 'Nobody here buys what is aboard. Add cargo and fly to a planet that does')}</p></div><Aboard ship={ship} items={cargo.items} /><button className="main" onClick={() => onPlanet(null)}>{say('看市场', 'Open the market')}</button></>;
+    sheet = <><div><h2>{say(`停在${here}`, `Docked at ${here}`)}</h2><p>{freshOf(cargo.items).length ? say('刚开出来的货要运到别处卖。还能再加点货', 'What came out of the crate has to be sold elsewhere. There may be room for more') : say('船上的货这里不收。加点货，再运去收的星球', 'Nobody here buys what is aboard. Add cargo and fly to a planet that does')}</p></div><Aboard ship={ship} items={cargo.items} /><button className="main" onClick={() => onPlanet(null)}>{say('看市场', 'Open the market')}</button></>;
   } else if (cargo) {
     sheet = <><div><h2>{say(`到${here}了`, `Landed on ${here}`)}</h2><p>{say('货等你卸，看看赚了没有', 'Ready to unload. See how you did')}</p></div><Aboard ship={ship} items={cargo.items} /><button className="main" onClick={onReveal}>{say('卸货', 'Unload')}</button></>;
   } else {
@@ -494,6 +497,28 @@ function Happenings({ state, planet, now, onGood }: { state: State; planet: Plan
     </>
   );
 }
+/** What customs has taken, for sale at the station. `onBuy` where the ship is docked there. */
+function Crates({ state, ship, busy, onBuy }: { state: State; ship: ShipView; busy?: boolean; onBuy?: () => void }) {
+  const { crates, me } = state;
+  const aboard = ship.cargo?.items ?? [];
+  const opened = freshOf(aboard);
+  // Why not, before anybody has to press it to find out; the server says the same.
+  const missing = !crates ? '' : slotsOf(aboard) + CRATE.slots > slotsIn(ship) ? say(`货舱要先空出 ${CRATE.slots} 格`, `Needs ${CRATE.slots} free slots`)
+    : slotsOf(aboard) + CRATE.slots > buySlots(ship) ? say(`海盗船最多买 ${buySlots(ship)} 格，装不下了`, `A pirate ship buys up to ${buySlots(ship)} slots: no room`)
+      : me.cash < CRATE.price ? say('现金不够', 'Not enough cash') : '';
+  return (
+    <div className="happening">
+      <CrateIcon />
+      <span>
+        <b>{say('海关封箱', 'Customs crates')} {money(CRATE.price)}</b>
+        <small>{crates ? say(`还剩 ${crates} 箱，开了才知道是什么货`, `${crates} left. Open one to learn what is inside`) : say('卖完了，等海关没收', 'None left until customs takes more')}</small>
+        {opened.length > 0 && <small><b>{say(`开出 ${load(opened)}，要运到别处卖`, `You got ${load(opened)}: sell it elsewhere`)}</b></small>}
+        {onBuy && missing && <small>{missing}</small>}
+      </span>
+      {onBuy && <button className="quiet" disabled={busy || !crates || !!missing} onClick={onBuy}>{say('买一箱', 'Buy one')}</button>}
+    </div>
+  );
+}
 /** What it makes and what it needs, apart; the station has everything in one group without a name. */
 const groupsAt = (state: State, planet: PlanetId): { title: string; goods: GoodId[] }[] => {
   const { makes, lacks } = knownFor(state.season, planet);
@@ -503,7 +528,7 @@ const groupsAt = (state: State, planet: PlanetId): { title: string; goods: GoodI
 type MarketProps = {
   state: State; ship: ShipView; now: number; asked: number; order: Order;
   /** The good the newcomer's guide is pointing at. */
-  hint?: GoodId; onOrder: (order: Order) => void; onGo: () => void;
+  hint?: GoodId; onOrder: (order: Order) => void; onGo: () => void; busy: boolean; onCrate: () => void;
 };
 /** Every planet in a row along the top. Only the one the ship is docked at shows its prices now; the others show those of a flight ago. */
 export function Market(props: MarketProps & { look: PlanetId | null; onLook: (id: PlanetId) => void }) {
@@ -577,6 +602,7 @@ function FarMarket({ state, ship, planet, now, asked, order, unfolded, onUnfold,
     <div className="body">
       <PlanetHead {...{ state, planet, params, unfolded, onUnfold }} />
       <Happenings {...{ state, planet, now }} onGood={setOpen} />
+      {isStation(planet) && <Crates {...{ state, ship }} />}
       {ship.flight ? <p className="notice"><b>{planet === ship.planet ? say(`还有 ${duration(Math.max(0, ship.flight.arriveAt - now))}到港。`, `Landing in ${duration(Math.max(0, ship.flight.arriveAt - now))}. `) : ''}{old}</b></p>
         : <p className="notice"><b>{say(`飞过去 ${duration(flightHours(home, planetOf(state.season, planet), ship.craft) * HOUR)}。`, `${duration(flightHours(home, planetOf(state.season, planet), ship.craft) * HOUR)} away. `)}{old}</b><button className="quiet" onClick={onBack}>{say('回去', 'Go back')}</button></p>}
       {groupsAt(state, planet).map(({ title, goods }) => <Fragment key={title}>{title && <h2 className="group">{title}</h2>}<div className="goods">
@@ -607,7 +633,7 @@ function FarMarket({ state, ship, planet, now, asked, order, unfolded, onUnfold,
     </div>
   );
 }
-function PortMarket({ state, ship, now, asked, order, hint, unfolded, onUnfold, onOrder, onGo }: MarketProps & { unfolded: boolean; onUnfold: () => void }) {
+function PortMarket({ state, ship, now, asked, order, hint, busy, unfolded, onUnfold, onOrder, onGo, onCrate }: MarketProps & { unfolded: boolean; onUnfold: () => void }) {
   const { planet } = ship;
   const depth = depthIn(state, planet);
   // One good at a time shows how many to take, its price chart, stock and tax.
@@ -647,6 +673,8 @@ function PortMarket({ state, ship, now, asked, order, hint, unfolded, onUnfold, 
       <div className="body">
         <PlanetHead {...{ state, planet, params, unfolded, onUnfold }} />
         <Happenings {...{ state, planet, now }} onGood={setOpen} />
+        {/* Not before the first trip is done: the guide is about buying low and selling high. */}
+        {isStation(planet) && state.me.tutorial !== 'new' && <Crates {...{ state, ship, busy }} onBuy={onCrate} />}
         {limit < slots && <p className="notice">{say(`海盗船买的货最多装到 ${limit} 格，剩下的只能装抢来的货`, `A pirate ship can buy up to ${limit} slots. The rest is for what it robs`)}</p>}
         {low && <p className="notice"><b>{low}</b></p>}
         {ship.lastSale && !order.length && <p className="notice">{say('上一趟卖出', 'Last sale:')} {load(ship.lastSale.items)}{say('，', ', ')}<b className={tone(ship.lastSale.profit)}>{signed(ship.lastSale.profit)}</b></p>}
@@ -921,7 +949,8 @@ export function Reveal({ state, ship, now, busy, onSell, onCarry }: { state: Sta
   const cargo = ship.cargo!;
   const { revenue } = saleAt(state, ship.planet, cargo.items, openRushes(state, now));
   const selling = wantedAt(state, ship.planet, cargo.items);
-  const kept = cargo.items.filter((item) => !selling.includes(item));
+  const opened = freshOf(cargo.items);
+  const kept = cargo.items.filter((item) => !item.fresh && !selling.includes(item));
   if (!selling.length) return null;
   const profit = revenue - costOfAll(selling);
   const repaid = repaymentOf(state.me.debt, revenue);
@@ -946,7 +975,7 @@ export function Reveal({ state, ship, now, busy, onSell, onCarry }: { state: Sta
   const line = (label: ReactNode, value: number, small?: string) => <span><span>{label}{small && <small>{small}</small>}</span><b className="number">{signed(value)}</b></span>;
   // What the goods themselves say already isn't repeated in figures here.
   const events = takenEvents(state, ship.planet, ship.notes).map(({ craft, text }) => ({ craft, text }));
-  const rest = [...rushed, ...ship.notes.filter((note) => !isTaken(note)).map(noteText), ...(kept.length ? [say(`这里不收${kept.map(({ good }) => goodName(good)).join('、')}，会留在船上。`, `Nobody buys ${kept.map(({ good }) => goodName(good)).join(', ')} here: it stays aboard.`)] : [])];
+  const rest = [...(opened.length ? [say(`刚开出来的${opened.map(({ good }) => goodName(good)).join('、')}要运到别处卖。`, `${opened.map(({ good }) => goodName(good)).join(', ')} from the crate can only be sold elsewhere.`)] : []), ...rushed, ...ship.notes.filter((note) => !isTaken(note)).map(noteText), ...(kept.length ? [say(`这里不收${kept.map(({ good }) => goodName(good)).join('、')}，会留在船上。`, `Nobody buys ${kept.map(({ good }) => goodName(good)).join(', ')} here: it stays aboard.`)] : [])];
   return (
     <>
       <Verdict value={profit} look={state.me.look} craft={ship.craft} cash={state.me.cash} title={won ? say('能赚', 'Profit') : say('会亏', 'Loss')} />

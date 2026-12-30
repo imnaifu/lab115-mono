@@ -65,6 +65,12 @@ export const GoodIcon = ({ good, plain, size = 28 }: { good: GoodId; plain?: boo
     <path fill="currentColor" d={GOODS_ART[good][0]} /><path fill="#0b2229" fillOpacity=".38" d={GOODS_ART[good][1]} />
   </svg>
 );
+export const CrateIcon = ({ size = 34 }: { size?: number }) => (
+  <svg viewBox="0 0 32 32" width={size} height={size} className="crate-icon" aria-hidden="true">
+    <path fill="#a8672f" stroke="#2a1033" strokeWidth="2" strokeLinejoin="round" d="M4 11H28V28H4ZM2.5 5H29.5V11H2.5Z" /><path fill="none" stroke="#2a1033" strokeWidth="1.4" opacity=".5" d="M4 19.5H28M9 11V28M23 11V28" />
+    <path fill="#efe5f3" stroke="#2a1033" strokeWidth="1.4" d="M12 13H20V21H12Z" /><path fill="none" stroke="#2a1033" strokeWidth="1.6" strokeLinecap="round" d="M14.4 15.8A1.7 1.7 0 1 1 16 17.6V18M16 19.6V19.7" />
+  </svg>
+);
 /** The hold, slot by slot: each box takes as many as its size. */
 export function HoldGrid({ size, items }: { size: number; items: { good: GoodId; qty: number }[] }) {
   const cells = items.flatMap(({ good, qty }) => Array.from({ length: qty * GOODS[good].size }, () => GOOD_COLORS[good]));

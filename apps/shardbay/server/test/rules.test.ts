@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  HOMES, DEAREST, levelOf, stockOf, STOCK_HALF_LIFE_H, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, jumpIn, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  CRATE, crateBoxes, cratesIn, sellable, HOMES, DEAREST, levelOf, stockOf, STOCK_HALF_LIFE_H, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, jumpIn, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
   BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest, wantOf, type EventKind, type News,
 } from '../src/rules.ts';
 
@@ -444,4 +444,21 @@ test('an event moves prices at once, and trading by them adds up as at any other
   assert.ok(Math.abs(saleOf('gel', low, 20, 1000, 1, 0, want).revenue - costOf('gel', high, 20, 1000, want)) <= 2);
   const most = maxQty('gel', low, 500, 1000, 1000, want);
   assert.ok(costOf('gel', low, most, 1000, want) <= 500 && most <= 100);
+});
+
+test('a crate holds as many boxes of one good as fit, and none is made of what does not fill one', () => {
+  for (const good of GOOD_IDS) {
+    const slots = crateBoxes(good) * GOODS[good].size;
+    assert.ok(slots <= CRATE.slots && slots + GOODS[good].size > CRATE.slots, good);
+    assert.deepEqual(cratesIn([{ good, boxes: crateBoxes(good) * 2 - 1 }]), [good]);
+  }
+  assert.deepEqual(cratesIn([]), []);
+  // Some goods are worth more than the price and some less, or there would be nothing to hope for or to fear.
+  const worth = GOOD_IDS.map((good) => crateBoxes(good) * GOODS[good].base);
+  assert.ok(Math.min(...worth) < CRATE.price * 0.7 && Math.max(...worth) > CRATE.price * 1.4);
+});
+test('only what came out of a crate at this stop has to wait', () => {
+  const plain = { good: 'rime', qty: 4, cost: 90 } as const;
+  assert.equal(sellable([plain])[0], plain);
+  assert.deepEqual(sellable([plain, { good: 'relic', qty: 1, cost: 600, fresh: { qty: 1, cost: 600 } }, { good: 'steel', qty: 5, cost: 900, flown: 20, fresh: { qty: 3, cost: 600 } }]), [plain, { good: 'steel', qty: 2, cost: 300, flown: 20 }]);
 });

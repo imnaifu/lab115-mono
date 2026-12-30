@@ -1,7 +1,7 @@
 // The handbook: how the game works, for whoever wants to look it up. Its numbers come from the rules.
 import { useRef, type ReactNode } from 'react';
 import {
-  BATTERY, EVENTS, HOMES, DEAREST, feeAt, flightCost, GOOD_IDS, GOODS, CRAFT_IDS, CRAFTS, CUSTOMS, LEVELS, RECIPES, LOAN, PIRATE_BUYS, ROBBED, ROUTES, RUSH, START_CASH, STATION, TRADE_TAX, TRADE_IN, UPGRADE_COST, type GoodId, type Kind,
+  BATTERY, EVENTS, HOMES, DEAREST, feeAt, flightCost, GOOD_IDS, GOODS, CRAFT_IDS, CRAFTS, CRATE, CUSTOMS, LEVELS, RECIPES, LOAN, PIRATE_BUYS, ROBBED, ROUTES, RUSH, START_CASH, STATION, TRADE_TAX, TRADE_IN, UPGRADE_COST, type GoodId, type Kind,
   THEMES,
 } from '../server/src/rules.ts';
 import { GoodIcon } from './art.tsx';
@@ -89,6 +89,8 @@ function chapters(): { title: string; body: ReactNode }[] {
     ]} /> },
     { title: say('空间站', 'The station'), body: <Lines lines={[
       say(`空间站什么货都收，离哪都近，但差价小，还多收 ${percent(feeAt(STATION.id))}。`, `The station trades everything and is close to all, but the gaps are small and it takes ${percent(feeAt(STATION.id))} more.`),
+      say(`海关没收的货，会封成箱放在空间站卖，${money(CRATE.price)} 一箱。每箱占 ${CRATE.slots} 格，里面是同一种货，买了才知道是什么。`, `What customs takes is sold at the station in crates, ${money(CRATE.price)} each. A crate holds ${CRATE.slots} slots of one good, and you learn which only after paying.`),
+      say('开出来的货不能当场卖，要先运到别处。没人被没收，就没有封箱。', 'What comes out must be sold somewhere else. When customs takes nothing, there are no crates.'),
     ]} /> },
     { title: say('没钱了、换赛季', 'Going broke, new seasons'), body: <Lines lines={[
       say(`现金不到 ${money(LOAN.below)}、空船停在港口时，可以借 ${money(LOAN.amount)}，不收利息。`, `With under ${money(LOAN.below)} and an empty ship in port, you can borrow ${money(LOAN.amount)}, interest-free.`),
@@ -98,7 +100,7 @@ function chapters(): { title: string; body: ReactNode }[] {
     ]} /> },
     { title: say('账号和数据', 'Account and stats'), body: <Lines lines={[
       say('不登录也能玩，进度只在这个浏览器里。登录后存进账号，换手机也能接着玩，几台设备可以用同一条船。', 'You can play without signing in, but your ship lives only in this browser. Signed in, it is in your account, and several devices can share it.'),
-      say('页面会记下打开、起飞、卖货的次数，用来改进，不记船名和账号。', 'The page counts visits, takeoffs, sales and the like, anonymously, to improve the game. Never your ship name or account.'),
+      say('页面会记下打开、起飞、卖货等次数，用来改进，不记船名和账号。', 'The page counts visits, takeoffs, sales and the like, anonymously, to improve the game. Never your ship name or account.'),
     ]} /> },
   ];
 }

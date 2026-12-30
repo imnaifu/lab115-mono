@@ -329,7 +329,7 @@ export function withFlight(items: Item[], bill: number): Item[] {
   });
 }
 
-export type Item = { good: GoodId; qty: number; /** Paid for all of it, whatever has been lost since, its flights included. */ cost: number; /** How much of the cost went on flights. */ flown?: number };
+export type Item = { good: GoodId; qty: number; /** Paid for all of it, whatever has been lost since, its flights included. */ cost: number; /** How much of the cost went on flights. */ flown?: number; /** The part of it that came out of crates at this stop, and what was paid for that; see CRATE. */ fresh?: { qty: number; cost: number } };
 export const slotsOf = (items: { good: GoodId; qty: number }[]) => items.reduce((sum, { good, qty }) => sum + qty * GOODS[good].size, 0);
 
 /** What a pirate ship takes from a ship it robs. Nobody is robbed twice on one trip. */
@@ -353,6 +353,23 @@ export const robberyChance = (from: PlanetId, to: PlanetId, victim: Craft | null
 export const CUSTOMS = { least: 0.05, most: 0.2, share: 0.3 };
 export const searchChance = (planet: PlanetId, craft: Craft | null) =>
   craft === 'smuggler' ? CUSTOMS.most - ((CUSTOMS.most - CUSTOMS.least) * (LAWLESS[planet] - LANES.calm / 2)) / (0.06 - LANES.calm / 2) : 0;
+/**
+ * What customs takes is packed into crates and sold at the station: as many boxes of one good as fit `slots`, and
+ * nobody knows which good before paying. Only what was really taken, so there may be none.
+ */
+export const CRATE = { price: 600, slots: 10 };
+export const crateBoxes = (good: GoodId) => Math.floor(CRATE.slots / GOODS[good].size);
+/** Every full crate in what customs holds, by the good inside. */
+export const cratesIn = (seized: { good: GoodId; boxes: number }[]): GoodId[] => seized.flatMap(({ good, boxes }) => Array.from({ length: Math.floor(boxes / crateBoxes(good)) }, () => good));
+/**
+ * The cargo that can be sold at this stop. What came out of a crate has to be flown somewhere else first, like
+ * anything bought: the station takes every good, so it would buy its own crates back.
+ */
+export const sellable = (items: Item[]): Item[] => items.flatMap((item) => {
+  const { fresh, ...rest } = item;
+  if (!fresh) return [item];
+  return item.qty > fresh.qty ? [{ ...rest, qty: item.qty - fresh.qty, cost: item.cost - fresh.cost }] : [];
+});
 /** Boxes lost of each item when `share` of the load goes: spread evenly, but never the last box of a kind. */
 export function lossOf(items: { qty: number }[], share: number): number[] {
   const losses = items.map(({ qty }) => Math.min(qty - 1, Math.floor(qty * share)));

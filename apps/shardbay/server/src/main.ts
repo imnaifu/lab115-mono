@@ -8,7 +8,7 @@
 //   GET  /api/state             → State (api-types.ts)
 //   GET  /api/board?season=now|last → Board
 //   GET  /api/history?planet=… → History
-//   POST /api/{depart,sell,auto,upgrade,reset,tutorial,summary,loan,name,look}  → State after the move
+//   POST /api/{depart,sell,crate,auto,upgrade,reset,tutorial,summary,loan,name,look}  → State after the move
 //
 // Environment: DATABASE_URL (required), PORT (8797), ALLOWED_ORIGINS (comma separated), LOGTO_ACCOUNT_URL (for tests).
 
@@ -17,7 +17,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { accountOf, link, signOut } from './account.ts';
 import { connect, migrate, transaction } from './db.ts';
 import {
-  boardFor, borrow, cleanName, historyFor, depart, finishTutorial, readSummary, Refused, resetShip, sell, setAutoSell, stateFor, upgrade, type Departure, type Player, type Turn,
+  boardFor, borrow, cleanName, historyFor, depart, finishTutorial, openCrate, readSummary, Refused, resetShip, sell, setAutoSell, stateFor, upgrade, type Departure, type Player, type Turn,
 } from './game.ts';
 import { LOOKS, SHIP_NAME_LENGTH, SHIP_NAMES } from './rules.ts';
 import { ensureSeason, tick } from './world.ts';
@@ -108,6 +108,7 @@ async function repaint(player: Player, look: unknown): Promise<void> {
 const MOVES: Record<string, (turn: Turn, player: Player, body: Record<string, unknown>) => Promise<void>> = {
   depart: (turn, player, body) => depart(pool, turn, player, body as Departure),
   sell: (turn, player, body) => sell(pool, turn, player, body.ship, body.good),
+  crate: (turn, player, body) => openCrate(pool, turn, player, body.ship),
   auto: (turn, player, body) => setAutoSell(pool, turn, player, body.ship, body.mode),
   upgrade: (turn, player, body) => upgrade(pool, turn, player, body.ship, body.craft),
   reset: (turn, player, body) => resetShip(pool, turn, player, body.ship),

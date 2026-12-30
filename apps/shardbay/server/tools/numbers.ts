@@ -2,7 +2,7 @@
 //   npm run numbers      (test/numbers.test.ts fails when they are out of date)
 import { readFileSync, writeFileSync } from 'node:fs';
 import {
-  EVENTS, THEMES, HOMES, REGIONS, costOf, DEPTH, buySlots, CRAFTS, CRAFT_IDS, CUSTOMS, GOOD_IDS, GOODS, LEAST_HOLD, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK,
+  EVENTS, THEMES, HOMES, REGIONS, costOf, DEPTH, buySlots, CRATE, crateBoxes, CRAFTS, CRAFT_IDS, CUSTOMS, GOOD_IDS, GOODS, LEAST_HOLD, INPUT_EFFECT, INPUT_WORTH, MOST_LUCK, MOST_OF_STOCK, MOST_WORK,
   BATTERY, DEAREST, PRICE_POWER, PULL, FIRST_TRIP_LEAST, FLIGHT, flightCost, FUNDS, LAWLESS, ROBBED, robberyChance, searchChance, TRADE_IN, purseOf, perMinute, PLANET_COUNT, STATION, WEALTH, PLANET_NAMES, PLANET_SIZES, PLANET_TRADE, RECIPES, LOAN, ROUTES, RUSH, rushBoxes, saleOf, START_CASH, UPGRADE_COST, STEP_MS, STOCK_HALF_LIFE_H, taxOf, TRADE_TAX, usualMake, usualNeed, workShare, YIELD_HALF_LIFE_H, YIELD_SIGMA, type GoodId, type Kind, type Craft, MARKET,
 } from '../src/rules.ts';
 import { BOT_FLOOR, BOT_PACE, BOT_SLEEP_H, BOT_VIEW, CREW, PLANS, TRADERS } from '../src/world.ts';
@@ -109,6 +109,11 @@ const sections: Section[] = [
       ['海盗船', '同一条航线上每碰到一艘算一次，见下表；一趟最多被抢一次', `被抢走 ${percent(ROBBED)} 的货，直到海盗船装满；先拿每格最贵的`],
       ['海关', `只查走私船，到港时查一次：${percent(CUSTOMS.least)} 到 ${percent(CUSTOMS.most)}，治安越高越严`, `没收 ${percent(CUSTOMS.share)} 的货`],
     ], note: '按箱数四舍五入，每种货至少留 1 箱。',
+  },
+  {
+    title: '海关封箱', head: ['货', '一箱封箱里有', '按基准价值'],
+    rows: (Object.keys(GOODS) as GoodId[]).map((good) => [GOODS[good].name, `${crateBoxes(good)} 箱`, money(crateBoxes(good) * GOODS[good].base)]),
+    note: `海关没收的货封成箱，在空间站卖，${money(CRATE.price)} 一箱，占 ${CRATE.slots} 格，整箱同一种货，付了钱才知道是什么。凑不满一箱的先留着。只有玩家能买，bot 不买。开出来的货要运到别处才能卖。`,
   },
   {
     title: '碰到一艘海盗船时，被抢的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],

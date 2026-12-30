@@ -42,6 +42,7 @@ export function eventOf(action: string, before: State | null, after: State): Eve
   if (action === 'depart') return { name: 'depart', data: { trip: me.trips, craft, empty: !ship.cargo } };
   if (action === 'sell') return { name: 'sell', data: { trip: me.trips, result: me.profit >= (before?.me.profit ?? 0) ? 'gain' : 'loss' } };
   if (action === 'upgrade') return { name: 'upgrade', data: { craft, level: ship.hold } };
+  if (action === 'crate') return { name: 'crate', data: { trip: me.trips, left: after.crates } };
   if (action === 'loan') return { name: 'loan', data: { trip: me.trips } };
   return null;
 }

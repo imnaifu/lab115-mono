@@ -169,6 +169,15 @@ const MIGRATIONS: string[] = [
   INSERT INTO devices (token_hash, player_id) SELECT token_hash, id FROM players WHERE token_hash IS NOT NULL;
   ALTER TABLE players DROP COLUMN token_hash;
   `,
+  /* sql */ `
+  -- What customs has taken and not yet sold in crates; see CRATE in rules.ts.
+  CREATE TABLE seized (
+    season_id integer NOT NULL REFERENCES seasons (id) ON DELETE CASCADE,
+    good text NOT NULL,
+    boxes integer NOT NULL CHECK (boxes >= 0),
+    PRIMARY KEY (season_id, good)
+  );
+  `,
 ];
 
 export function connect(databaseUrl: string): pg.Pool {
