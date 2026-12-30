@@ -125,13 +125,11 @@ export async function piratesOf(db: Db, { season }: Turn, exceptPlayer?: string)
   return Object.fromEntries(season.galaxy.planets.map(({ id }) => [id, rows.find((row) => row.planet === id)?.ships ?? 0]));
 }
 
-/** Whom a pirate ship goes for first. */
-const raidTurn = ({ craft }: Pick<Ship, 'craft'>) => (craft === 'freighter' ? 0 : craft === 'smuggler' ? 2 : 1);
 /**
  * Whoever takes off meets every ship already on that lane, whichever way it flies, so each two ships
  * meet once. A pirate ship may take some of the other's cargo, as much as fits in its hold, and can
  * rob one after another; nobody is robbed twice on one trip, and pirates leave each other alone.
- * Freighters come first and smugglers last, which matters once the hold is nearly full.
+ * Whoever took off first comes first, whatever the ship, which matters once the hold is nearly full.
  */
 async function raid(client: PoolClient, turn: Turn, id: number): Promise<void> {
   // A ship whose owner is making a move this instant is passed by, so that two moves never wait for each other.
@@ -142,7 +140,7 @@ async function raid(client: PoolClient, turn: Turn, id: number): Promise<void> {
      ORDER BY depart_at, ships.id FOR UPDATE OF ships SKIP LOCKED`, [turn.season.id, turn.now, id]);
   const self = rows.find((row) => row.id === id)!;
   const changed = new Set<(typeof rows)[number]>();
-  for (const other of [...rows].sort((a, b) => raidTurn(a) - raidTurn(b))) {
+  for (const other of rows) {
     if (other === self || (self.craft === 'pirate') === (other.craft === 'pirate')) continue;
     const [robber, victim] = self.craft === 'pirate' ? [self, other] : [other, self];
     if (!victim.items) continue;

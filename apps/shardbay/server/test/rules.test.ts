@@ -232,7 +232,7 @@ test('wild space has more robberies, calm space stricter customs, and only smugg
   for (const from of planets) {
     for (const to of planets.filter((each) => each !== from)) {
       const [freighter, smuggler, pirate] = CRAFT_IDS.map((craft) => robberyChance(from, to, craft));
-      assert.ok(freighter > smuggler && smuggler > 0 && pirate === 0 && freighter <= 0.75 && freighter === robberyChance(to, from, 'freighter') && freighter === robberyChance(from, to, null));
+      assert.ok(freighter === smuggler && smuggler > 0 && pirate === 0 && freighter <= 0.45 + 1e-9 && freighter === robberyChance(to, from, 'freighter') && freighter === robberyChance(from, to, null));
     }
     assert.ok(searchChance(from, 'smuggler') >= CUSTOMS.least - 1e-9 && searchChance(from, 'smuggler') <= CUSTOMS.most + 1e-9);
     assert.deepEqual([searchChance(from, 'freighter'), searchChance(from, 'pirate'), searchChance(from, null)], [0, 0, 0]);

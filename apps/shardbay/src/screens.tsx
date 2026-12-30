@@ -197,7 +197,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
   map: (state) => [
     say('远处的差价通常更大，寂寞也是', 'Fly farther: wider gaps, more solitude'),
     say('骷髅画在哪条航线，海盗船就在哪条飞', 'A skull on a lane: pirate ships are flying it'),
-    say('海盗先抢货船，走私船排最后', 'Pirates rob freighters first, smugglers last'),
+    say('海盗不挑船，先起飞的先被抢', 'Pirates rob any ship, first to leave first'),
     say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
     say('备战和庆典提前一小时知道，别的说来就来', 'War prep and festivals are known an hour ahead'),
     say('哪里备战，哪里就缺武器，生意人都懂', 'War prep means they need arms. Just saying'),
@@ -250,7 +250,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('飞行成本和耗电只看航程，什么船都一样', 'Flight cost and battery go by distance only'),
     say(`充满电能飞 ${BATTERY.hours} 小时，停港自动充`, `A full battery flies ${BATTERY.hours} hours. Port recharges it`),
     say('飞船也要充电，别问为什么不用太阳能', 'Ships need charging too. Do not ask why'),
-    say('货船装得最多，也最招海盗喜欢', 'Freighters carry the most. Pirates noticed'),
+    say('货船装得最多，被抢一次也丢得最多', 'Freighters carry the most, and lose the most'),
     say('走私船不交税，海关对此很有意见', 'Smugglers pay no tax. Customs has opinions'),
     say('海盗船可以空着出门，满载回来', 'Pirates may leave empty and come back full'),
     say(`海盗船买货只能装${PIRATE_BUYS === 0.5 ? '一半' : percent(PIRATE_BUYS)}，剩下的靠抢`, `Pirates fill ${percent(PIRATE_BUYS)} by buying, the rest by robbing`),

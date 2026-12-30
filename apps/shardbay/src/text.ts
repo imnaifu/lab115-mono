@@ -73,7 +73,7 @@ export function newsTime(item: News, now: number): string {
 }
 
 export const CRAFT_TEXT: Record<Craft, { name: () => string; does: () => string }> = {
-  freighter: { name: () => say('货船', 'Freighter'), does: () => say('装得最多，易被抢', 'Biggest hold, robbed most') },
+  freighter: { name: () => say('货船', 'Freighter'), does: () => say('装得最多，要交税', 'Biggest hold, pays tax') },
   smuggler: { name: () => say('走私船', 'Smuggler'), does: () => say('不交税，怕海关', 'Pays no tax, fears customs') },
   pirate: { name: () => say('海盗船', 'Pirate'), does: () => say('抢别人，不会被抢', 'Robs others, never robbed') },
 };

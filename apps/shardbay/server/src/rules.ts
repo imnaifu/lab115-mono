@@ -37,9 +37,11 @@ export const START_CASH = 500;
  * a pirate ship it meets gets some of its cargo, on a lane of middling safety.
  */
 export type Craft = 'freighter' | 'smuggler' | 'pirate';
+/** The same for whoever carries cargo: what a smuggler gains is paying no tax, not slipping past pirates. */
+const PREY = 0.3;
 export const CRAFTS: Record<Craft, { time: number; holds: number[]; robbed: number }> = {
-  freighter: { time: 1, holds: [20, 35, 55, 80], robbed: 0.5 },
-  smuggler: { time: 0.85, holds: [20, 26, 36, 48], robbed: 0.2 }, // pays no tax and no fee
+  freighter: { time: 1, holds: [20, 35, 55, 80], robbed: PREY },
+  smuggler: { time: 0.85, holds: [20, 26, 36, 48], robbed: PREY }, // pays no tax and no fee
   pirate: { time: 0.7, holds: [20, 28, 38, 50], robbed: 0 }, // takes what others carry
 };
 export const CRAFT_IDS = Object.keys(CRAFTS) as Craft[];

@@ -111,9 +111,9 @@ const sections: Section[] = [
     ], note: '按箱数四舍五入，每种货至少留 1 箱。',
   },
   {
-    title: '货船碰到一艘海盗船时，被抢的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],
+    title: '碰到一艘海盗船时，被抢的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],
     rows: LANE_ENDS.map((from) => [laneName(from), ...LANE_ENDS.map((to) => (from === to ? '—' : percent(robberyChance(from, to, 'freighter'))))]),
-    note: `按两头的治安算，来回一样。走私船是它的 ${percent(CRAFTS.smuggler.robbed / CRAFTS.freighter.robbed)}。列名是星球名的后两个字。`,
+    note: `按两头的治安算，来回一样。货船、走私船和开局的船都一样。列名是星球名的后两个字。`,
   },
   {
     title: '走私船到港被查的概率', head: ['星球', '概率'],

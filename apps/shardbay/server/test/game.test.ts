@@ -239,12 +239,12 @@ test('a pirate ship robs whoever is on its lane, either way, once a trip, until 
   assert.equal((await plain(40.5)).cargo!.items[0].qty, 14);
   assert.deepEqual([await plain.told(40.5), await full.told(40.5), await hunter.told(40.5)], [[20, []], [35, []], [undefined, []]]);
   assert.deepEqual([await plain.told(49), await hunter.told(49)], [[14, ['plundered']], [CRAFTS.pirate.holds[1], ['raided', 'raided', 'raided']]]);
-  // With room for 14: the freighter that left last gives 11, the plain ship the 3 left over, the smuggler that left first nothing.
+  // With room for 14: whoever left first gives first, whatever the ship. The smuggler 8, the plain ship 6, and nothing is left for the freighter's.
   const sly = await fly('面罩', 50, 'smuggler', 26);
   const novice = await fly('开局', 50.1, null, 20);
   const heavy = await fly('大船', 50.2, 'freighter', 35);
   await fly('半满', 50.3, 'pirate', 14);
-  assert.deepEqual(await Promise.all([sly, novice, heavy].map(async (ship) => (await ship(50.3)).cargo!.items[0].qty)), [26, 17, 24]);
+  assert.deepEqual(await Promise.all([sly, novice, heavy].map(async (ship) => (await ship(50.3)).cargo!.items[0].qty)), [18, 14, 35]);
 });
 
 test('a pirate ship buys only half a hold, loot aboard included, but flies with more', async () => {
