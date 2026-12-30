@@ -34,7 +34,7 @@ em.pirate, em.flash { display: inline-block; margin-left: 8px; padding: 0 5px; f
 em.flash { background: var(--signal); }
 
 /* Whatever lies on paper takes the darker inks. */
-.sheet, .detail, .my-rank, .dest[aria-pressed=true], .good.chosen, .settings { --low: #0b5a94; --high: #a83c00; --danger: #a51f4e; --ink: var(--space); background: var(--paper); color: var(--space); }
+.sheet, .detail, .my-rank, .dest.on, .good.chosen, .settings { --low: #0b5a94; --high: #a83c00; --danger: #a51f4e; --ink: var(--space); background: var(--paper); color: var(--space); }
 .sheet { position: relative; flex: 0 1 auto; min-height: 0; overflow-y: auto; scrollbar-width: none; padding: 14px 16px 16px; display: flex; flex-direction: column; gap: 11px; }
 .sheet > * { flex: none; }
 /* Under the star map, which gets all the room there is. */
@@ -174,12 +174,12 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 
 /* Destinations */
 .dests { display: flex; flex-direction: column; gap: 5px; } .dests > * { flex: none; }
-.dest { background: var(--tile); padding: 6px 10px 6px 6px; text-align: left; }
-.dest .line { display: flex; align-items: center; gap: 10px; min-height: 52px; } .planet-icon { flex: none; overflow: visible; } .dest[aria-pressed=true] .planet-icon { background: var(--space); border-radius: 4px; overflow: hidden; }
-.dest .line > span:nth-child(2) { flex: 1; min-width: 0; } .dest .title { font-size: var(--head-s); line-height: 25px; } .dest small { display: block; font-size: var(--text-s); line-height: 18px; color: var(--dim); } .dest[aria-pressed=true] small, .dest[aria-pressed=true] .odds { color: var(--soft); }
+.dest { background: var(--tile); border-radius: 4px; text-align: left; }
+.dest .line { width: 100%; padding: 6px 10px 6px 6px; display: flex; align-items: center; gap: 10px; min-height: 64px; text-align: left; } .planet-icon { flex: none; overflow: visible; } .dest.on .planet-icon { background: var(--space); border-radius: 4px; overflow: hidden; }
+.dest .line > span:nth-child(2) { flex: 1; min-width: 0; } .dest .title { font-size: var(--head-s); line-height: 25px; } .dest small { display: block; font-size: var(--text-s); line-height: 18px; color: var(--dim); } .dest.on small, .dest.on .odds { color: var(--soft); }
 /* Above the map, whose rings reach past its edges. */ .picking { position: relative; z-index: 1; } .picking h1 { white-space: nowrap; } .picking .seg { margin-left: auto; } .picking .seg button { padding: 4px 12px; font-size: var(--text-m); white-space: nowrap; }
 .skulls { display: inline-flex; align-items: center; gap: 3px; margin-left: 8px; vertical-align: 1px; } .skulls .number { font-size: var(--text-l); line-height: 18px; } .dest small > b { margin-left: 10px; color: var(--paper-mute); } .prey { text-align: right; } .prey .number { display: block; font-size: var(--head-l); line-height: 30px; } .prey small { line-height: 14px; } .prey .makes { font-size: var(--text-m); white-space: nowrap; }
-.odds { display: flex; flex-direction: column; gap: 6px; padding: 8px 4px 6px 6px; font-size: var(--text-s); line-height: 16px; color: var(--soft); } .facts-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .facts-row .number { display: block; color: var(--space); font-size: var(--head-m); line-height: 27px; } .facts-row .danger { color: var(--danger); } .met { display: flex; align-items: center; gap: 6px; font-size: var(--text-m); line-height: 18px; color: var(--space); } .extra { font-size: var(--text-s); line-height: 18px; color: var(--space); }
+.odds { display: flex; flex-direction: column; gap: 6px; padding: 2px 14px 12px 12px; font-size: var(--text-s); line-height: 16px; color: var(--soft); } .facts-row { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 8px; } .facts-row .number { display: block; color: var(--space); font-size: var(--head-m); line-height: 27px; } .facts-row .danger { color: var(--danger); } .facts-row button { text-align: left; } .facts-row button i { display: inline-block; margin-left: 5px; border: 4px solid transparent; border-top: 5px solid; border-bottom-width: 0; vertical-align: 2px; } .facts-row [aria-expanded=true] i { transform: rotate(180deg); } .met { display: flex; align-items: center; gap: 6px; font-size: var(--text-m); line-height: 18px; color: var(--space); } .extra { font-size: var(--text-s); line-height: 18px; color: var(--space); }
 .going .odds { padding: 0; } .going { flex: 0 1 auto; max-height: 56%; overflow: hidden; } .going .row > span:first-child b { font-size: var(--text-s); color: var(--soft); } .going .big { flex: none; text-align: right; } .going .big small { display: block; color: var(--soft); } .going .big > .number { font-size: var(--head-l); line-height: 1; }
 
 /* Landing */
@@ -248,7 +248,7 @@ ul.foot, ul.list { list-style: none; margin: 0; } ul.list { padding: 0; } ul.foo
 .spin { transform-origin: 0 0; animation: spin 60s linear infinite; } .glow { animation: glow 1.8s ease-in-out infinite alternate; } @keyframes glow { from { opacity: .55; } }
 /* A trip's sums, under the chosen destination. */
 .bill { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 5px; margin-top: 4px; padding-top: 8px; border-top: 1.5px solid #2a103326; color: var(--space); font-size: var(--text-m); line-height: 20px; } .bill > span { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
-.landed .bill { margin: 0; } .bill.owed { padding: 7px 12px; border: 0; border-radius: 4px; background: #dccfe2; } .owed > b > span { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.landed .bill { margin: 0; } .bill.owed, .bill.why { padding: 7px 12px; border: 0; border-radius: 4px; background: #dccfe2; } .bill.why { margin: 0; } .bill.why small { margin: 0; line-height: 17px; } .owed > b > span { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
 .bill small { display: inline !important; margin-left: 8px; font-size: var(--text-s) !important; font-weight: 400; } .bill b.number { flex: none; font-size: var(--text-l); line-height: 20px; } .bill .sum { padding-top: 5px; border-top: 1.5px solid #2a103326; font-weight: 700; } .bill .sum b { font-size: var(--head-s); } .bill .maybe, .bill .maybe b { color: var(--danger); font-size: var(--text-s); } .bill .maybe b { font-size: var(--text-l); }
 .dest.far .line { opacity: .55; }
 .gauge { flex: 0 1 110px; height: 12px; padding: 2px; border: 1.5px solid var(--dim); border-radius: 3px; } .gauge i { display: block; height: 100%; min-width: 2px; background: #5fe0c4; border-radius: 1px; }

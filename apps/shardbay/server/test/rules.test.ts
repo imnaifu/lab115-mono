@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  CRATE, crateBoxes, cratesIn, sellable, HOMES, DEAREST, levelOf, stockOf, STOCK_HALF_LIFE_H, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, jumpIn, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
+  ROBBERY_ODDS, CRATE, crateBoxes, cratesIn, sellable, HOMES, DEAREST, levelOf, stockOf, STOCK_HALF_LIFE_H, isHome, useAt, knownFor, firstTrip, FIRST_TRIP_LEAST, flightCost, fundsAfter, paysAt, purseOf, withFlight, costOf, createGalaxy, GOODS, GOOD_IDS, LEAST_HOLD, maxQty, levelAfter, createEvents, eventAt, jumpIn, EVENTS, raises, THEMES, goodsAt, openingLuck, PLANET_SPOTS, ROUTES, STATION, WEALTH, wealthAfter, depthAt, isStation, sizeName, feeAt, taxOf, saleWithRush, PLANET_TRADE, priceOf, inputEffect, inputsFor, RECIPES, workOf, workShare, saleOf, seeded, START_CASH, standardStock, stepLuck, STEP_MS, lossOf, CRAFTS, CRAFT_IDS, CUSTOMS, LAWLESS, LEVELS, robberyChance, searchChance, slotsIn, buySlots, refundOf, upgradeTo, feeFor, planetOf, travelHours, UPGRADE_COST, type GoodId,
   BATTERY, chargeNow, chargeWait, nextTurn, turnOffset, safetyOf, rushBoxes, scarcest, wantOf, type EventKind, type News,
 } from '../src/rules.ts';
 
@@ -237,6 +237,9 @@ test('wild space has more robberies, calm space stricter customs, and only smugg
     assert.ok(searchChance(from, 'smuggler') >= CUSTOMS.least - 1e-9 && searchChance(from, 'smuggler') <= CUSTOMS.most + 1e-9);
     assert.deepEqual([searchChance(from, 'freighter'), searchChance(from, 'pirate'), searchChance(from, null)], [0, 0, 0]);
   }
+  // What the page says the odds lie between.
+  const near = (one: number, other: number) => Math.abs(one - other) < 1e-9;
+  assert.ok(near(robberyChance('moon', 'ring', null), ROBBERY_ODDS.least) && near(robberyChance('rust', 'dune', null), ROBBERY_ODDS.most));
   assert.ok(robberyChance('rust', 'dune', null) > robberyChance('moon', 'ring', null) && searchChance('rust', 'smuggler') < searchChance('moon', 'smuggler'));
   assert.ok(planets.every((planet) => safetyOf(planet) >= 45 && safetyOf(planet) <= 95));
   const sale = (craft: 'smuggler' | 'freighter') => saleWithRush('relic', 800, 3, 1000, 1, undefined, feeFor(STATION.id, craft));

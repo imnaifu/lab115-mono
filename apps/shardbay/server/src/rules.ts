@@ -343,6 +343,8 @@ export const LAWLESS: Record<PlanetId, number> = {
 const LANES = { calm: 0.02, wild: 0.11 };
 /** The same as people see it: out of 100, higher is safer. */
 export const safetyOf = (planet: PlanetId) => Math.round(105 - 1000 * LAWLESS[planet]);
+/** From the calmest lane to the wildest. */
+export const ROBBERY_ODDS = { least: PREY * 0.5, most: PREY * 1.5 };
 /** The chance that a pirate ship on the same lane gets the better of this one: half as likely as usual on the calmest lane, half as likely again on the wildest. */
 export const robberyChance = (from: PlanetId, to: PlanetId, victim: Craft | null) =>
   craftOf({ craft: victim }).robbed * (0.5 + Math.min(1, Math.max(0, (LAWLESS[from] + LAWLESS[to] - LANES.calm) / (LANES.wild - LANES.calm))));
