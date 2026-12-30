@@ -38,7 +38,7 @@ export const START_CASH = 500;
  */
 export type Craft = 'freighter' | 'smuggler' | 'pirate';
 /** The same for whoever carries cargo: what a smuggler gains is paying no tax, not slipping past pirates. */
-const PREY = 0.3;
+const PREY = 0.2;
 export const CRAFTS: Record<Craft, { time: number; holds: number[]; robbed: number }> = {
   freighter: { time: 1, holds: [20, 35, 55, 80], robbed: PREY },
   smuggler: { time: 0.85, holds: [20, 26, 36, 48], robbed: PREY }, // pays no tax and no fee
