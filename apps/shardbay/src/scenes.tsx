@@ -102,8 +102,8 @@ export function Opening({ before, after, onEnd }: { before: Item[]; after: Item[
   const { current: found } = useRef(after.flatMap(({ good, qty }) => { const more = qty - (before.find((item) => item.good === good)?.qty ?? 0); return more > 0 ? [{ good, qty: more }] : []; })[0]);
   const end = useRef(onEnd);
   end.current = onEnd;
-  // By what it is usually worth, not by what anybody pays today: that is for the player to find out.
-  const lucky = !!found && GOODS[found.good].base * found.qty >= CRATE.price;
+  // Well above what it cost, by what it is usually worth rather than by what anybody pays today: that is for the player to find out.
+  const lucky = !!found && GOODS[found.good].base * found.qty >= CRATE.price * 1.5;
   useEffect(() => {
     if (!found) return end.current();
     play('charge');

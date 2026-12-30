@@ -359,7 +359,7 @@ export const searchChance = (planet: PlanetId, craft: Craft | null) =>
  * What customs takes is packed into crates and sold at the station: as many boxes of one good as fit `slots`, and
  * nobody knows which good before paying. Only what was really taken, so there may be none.
  */
-export const CRATE = { price: 600, slots: 10 };
+export const CRATE = { price: 500, slots: 10 };
 export const crateBoxes = (good: GoodId) => Math.floor(CRATE.slots / GOODS[good].size);
 /** Every full crate in what customs holds, by the good inside. */
 export const cratesIn = (seized: { good: GoodId; boxes: number }[]): GoodId[] => seized.flatMap(({ good, boxes }) => Array.from({ length: Math.floor(boxes / crateBoxes(good)) }, () => good));

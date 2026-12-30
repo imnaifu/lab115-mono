@@ -89,8 +89,8 @@ function chapters(): { title: string; body: ReactNode }[] {
     ]} /> },
     { title: say('空间站', 'The station'), body: <Lines lines={[
       say(`空间站什么货都收，离哪都近，但差价小，还多收 ${percent(feeAt(STATION.id))}。`, `The station trades everything and is close to all, but the gaps are small and it takes ${percent(feeAt(STATION.id))} more.`),
-      say(`海关没收的货，会封成箱放在空间站卖，${money(CRATE.price)} 一箱。每箱占 ${CRATE.slots} 格，里面是同一种货，买了才知道是什么。`, `What customs takes is sold at the station in crates, ${money(CRATE.price)} each. A crate holds ${CRATE.slots} slots of one good, and you learn which only after paying.`),
-      say('开出来的货不能当场卖，要先运到别处。没人被没收，就没有封箱。', 'What comes out must be sold somewhere else. When customs takes nothing, there are no crates.'),
+      say(`海关没收的货，会装进盲盒放在空间站卖，${money(CRATE.price)} 一个。每个占 ${CRATE.slots} 格，里面是同一种货，买了才知道是什么。`, `What customs takes is sold at the station in mystery crates, ${money(CRATE.price)} each. A crate holds ${CRATE.slots} slots of one good, and you learn which only after paying.`),
+      say('开出来的货不能当场卖，要先运到别处。没人被没收，就没有盲盒。', 'What comes out must be sold somewhere else. When customs takes nothing, there are no crates.'),
     ]} /> },
     { title: say('没钱了、换赛季', 'Going broke, new seasons'), body: <Lines lines={[
       say(`现金不到 ${money(LOAN.below)}、空船停在港口时，可以借 ${money(LOAN.amount)}，不收利息。`, `With under ${money(LOAN.below)} and an empty ship in port, you can borrow ${money(LOAN.amount)}, interest-free.`),

@@ -199,7 +199,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     ...(isOpen(state, 'rust') ? [say('飞船坟场最乱，坏人也爱捡破烂', 'The ship graveyard is the roughest corner')] : []),
     say('抢你的那艘海盗船，可能就在榜上', 'The pirate that robbed you may be on the ranks'),
     say('空间站什么都收，就是手续费不讲感情', 'The station buys everything, for a fee'),
-    say('海关没收的货，封成箱在空间站卖', 'What customs takes is sold in crates at the station'),
+    say('海关没收的货，装进盲盒在空间站卖', 'What customs takes is sold in mystery crates at the station'),
   ],
   market: () => [
     say('别处的价格是旧消息，越远越旧', 'Prices elsewhere are old news. Farther means older'),
@@ -217,7 +217,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
     say('左右滑一滑，看别的星球的旧价格和走势', 'Swipe sideways: old prices on other planets'),
     say('点一下星球名，看它有多大、治安好不好', 'Tap the planet name: its size and safety'),
     say('船上的货标着每箱买价，和这里比一比', 'Compare what you paid per box with the price here'),
-    say('封箱里是什么，海关也不知道', 'What is in a crate? Even customs has no idea'),
+    say('盲盒里是什么，海关也不知道', 'What is in a mystery crate? Even customs has no idea'),
     say('原料缺了，成品过一阵就会涨价', 'Short of inputs now, dearer products later'),
     say('产量暴增的地方，货会越等越便宜', 'During a boom, goods get cheaper by the hour'),
     say('治安分越低，来往的航线越容易被抢', 'Low safety means more robberies on its lanes'),
@@ -510,12 +510,12 @@ function Crates({ state, ship, busy, onBuy }: { state: State; ship: ShipView; bu
     <div className="happening">
       <CrateIcon />
       <span>
-        <b>{say('海关封箱', 'Customs crates')} {money(CRATE.price)}</b>
-        <small>{crates ? say(`还剩 ${crates} 箱，开了才知道是什么货`, `${crates} left. Open one to learn what is inside`) : say('卖完了，等海关没收', 'None left until customs takes more')}</small>
+        <b>{say('盲盒', 'Mystery crates')} {money(CRATE.price)}</b>
+        <small>{crates ? say(`海关没收的货，还剩 ${crates} 个`, `Taken by customs, ${crates} left`) : say('卖完了，等海关没收', 'None left until customs takes more')}</small>
         {opened.length > 0 && <small><b>{say(`开出 ${load(opened)}，要运到别处卖`, `You got ${load(opened)}: sell it elsewhere`)}</b></small>}
         {onBuy && missing && <small>{missing}</small>}
       </span>
-      {onBuy && <button className="quiet" disabled={busy || !crates || !!missing} onClick={onBuy}>{say('买一箱', 'Buy one')}</button>}
+      {onBuy && <button className="quiet" disabled={busy || !crates || !!missing} onClick={onBuy}>{say('买一个', 'Buy one')}</button>}
     </div>
   );
 }

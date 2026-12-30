@@ -111,9 +111,9 @@ const sections: Section[] = [
     ], note: '按箱数四舍五入，每种货至少留 1 箱。',
   },
   {
-    title: '海关封箱', head: ['货', '一箱封箱里有', '按基准价值'],
+    title: '盲盒', head: ['货', '一个盲盒里有', '按基准价值'],
     rows: (Object.keys(GOODS) as GoodId[]).map((good) => [GOODS[good].name, `${crateBoxes(good)} 箱`, money(crateBoxes(good) * GOODS[good].base)]),
-    note: `海关没收的货封成箱，在空间站卖，${money(CRATE.price)} 一箱，占 ${CRATE.slots} 格，整箱同一种货，付了钱才知道是什么。凑不满一箱的先留着。只有玩家能买，bot 不买。开出来的货要运到别处才能卖。`,
+    note: `海关没收的货装进盲盒，在空间站卖，${money(CRATE.price)} 一个，占 ${CRATE.slots} 格，里面是同一种货，付了钱才知道是什么。凑不满一个的先留着。只有玩家能买，bot 不买。开出来的货要运到别处才能卖。`,
   },
   {
     title: '碰到一艘海盗船时，被抢的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],
