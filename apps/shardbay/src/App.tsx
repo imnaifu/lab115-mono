@@ -6,9 +6,10 @@ import { ApiError, forget, getState, messageOf, move } from './api.ts';
 import { Inks, TabIcon, type Tab } from './art.tsx';
 import { Guide, useFirstTrip } from './guide.tsx';
 import { say, useLang } from './lang.ts';
+import { Arrival, isCalm, Launch } from './scenes.tsx';
 import { play } from './sound.ts';
 import { eventOf, track } from './track.ts';
-import { Destinations, MapScreen, Market, Me, Rank, Reveal, Warp, wantedAt, SeasonOver, Tips, type Order, type Run, type Screen } from './screens.tsx';
+import { Destinations, MapScreen, Market, Me, Rank, Reveal, wantedAt, SeasonOver, Tips, type Order, type Run, type Screen } from './screens.tsx';
 
 const HOUR = 3_600_000;
 const POLL_MS = 60_000; // the server's world moves once a minute
@@ -97,7 +98,11 @@ export function App() {
   const [screen, setScreen] = useState<Screen>('map');
   const [look, setLook] = useState<PlanetId | null>(null);
   const [order, setOrder] = useState<Order>([]);
-  const [warping, setWarping] = useState(false);
+  // `ready` from the press of the button until the server has answered, then `go`.
+  const [launching, setLaunching] = useState<'ready' | 'go' | null>(null);
+  const [docking, setDocking] = useState(false);
+  // The landing whose scene has been shown: looking at the same cargo again goes straight to the figures.
+  const docked = useRef<number | null>(0);
   const [scanning, setScanning] = useState(false);
   // Counts the refreshes asked for, so that screens with data of their own fetch it again too.
   const [asked, setAsked] = useState(0);
@@ -147,11 +152,15 @@ export function App() {
   const named = trip && order.length === 1 && order[0].good === trip.good ? trip.to : undefined;
 
   const launch = async (action: string, body?: object) => {
-    if (!(await run(action, body))) return;
+    if (!(await run(action, body))) return setLaunching(null);
     setOrder([]);
     setScreen('map');
-    setWarping(true);
-    setTimeout(() => setWarping(false), 900);
+    setLaunching('go');
+  };
+  const unload = () => {
+    if (isCalm() || docked.current === ship.battery.at) return setScreen('reveal');
+    docked.current = ship.battery.at;
+    setDocking(true);
   };
   const sell = async (good?: GoodId) => {
     const last = !good || (ship.cargo && wantedAt(state, ship.planet, ship.cargo.items).length === 1);
@@ -175,15 +184,15 @@ export function App() {
   const waiting = state.ships.some((each) => unloadable(state, each) && !each.flight);
 
   return (
-    <main className="app">
+    <main className={launching === 'ready' ? 'app launching' : 'app'}>
       <Inks />
       {(guided || graduated) && <Guide {...{ state, ship, screen, look, order, trip, named, busy }} done={!guided} onEnd={() => { setGraduated(false); if (guided) { track('guide_skip', { screen }); void run('tutorial'); } }} />}
       {screen === 'map' && !guided && !graduated && <SaveReminder state={state} onOpen={() => setScreen('me')} />}
       {(screen === 'map' || screen === 'market' || screen === 'rank' || screen === 'me') && <Tips key={screen} {...{ state, ship, now }} tab={screen} />}
-      {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={() => setScreen('reveal')} />}
+      {screen === 'map' && <MapScreen {...{ state, ship, now, busy, run }} onPlanet={openMarket} onReveal={unload} />}
       {screen === 'market' && <Market {...{ state, ship, now, asked }} hint={trip?.good} look={look} onLook={setLook} order={order} onOrder={setOrder} onGo={() => setScreen('dest')} />}
       {/* Not for the moment between taking off and the screen changing: the prices are gone by then. */}
-      {screen === 'dest' && !ship.flight && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onLaunch={(body) => void launch('depart', body)} />}
+      {screen === 'dest' && !ship.flight && <Destinations {...{ state, ship, now, busy, order, guided }} suggested={named} onBack={() => openMarket(null)} onHolding={(holding) => setLaunching(holding ? 'ready' : null)} onLaunch={(body) => void launch('depart', body)} />}
       {screen === 'reveal' && ship.cargo && !ship.flight && <Reveal {...{ state, ship, now, busy }} onSell={(good) => void sell(good)} onCarry={() => openMarket(null)} />}
       {screen === 'rank' && <Rank {...{ state, now, asked }} />}
       {screen === 'me' && <Me {...{ state, busy, run, now }} />}
@@ -197,7 +206,8 @@ export function App() {
         </nav>
       )}
       {scanning && <div className="scan" role="status" aria-label={say('正在刷新', 'Refreshing')} />}
-      {warping && <Warp />}
+      {launching && <Launch {...{ state, ship }} phase={launching} onEnd={() => setLaunching(null)} />}
+      {docking && <Arrival {...{ state, ship }} onLanded={() => setScreen('reveal')} onEnd={() => setDocking(false)} />}
       <SeasonOver {...{ state, run }} />
     </main>
   );

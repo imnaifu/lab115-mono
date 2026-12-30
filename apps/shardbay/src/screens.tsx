@@ -24,10 +24,10 @@ export type Order = { good: GoodId; qty: number }[];
 export type Screen = Tab | 'dest' | 'reveal';
 export type Run = (action: string, body?: object) => Promise<boolean>;
 
-/** Held for a second, so that a launch, which can't be taken back, never happens by accident. */
-function HoldButton({ onHeld, disabled, children }: { onHeld: () => void; disabled?: boolean; children: ReactNode }) {
+/** Held for a second, so that a launch, which can't be taken back, never happens by accident. `onHolding` hears of the press, and of its end if that came too soon. */
+function HoldButton({ onHeld, onHolding, disabled, children }: { onHeld: () => void; onHolding: (holding: boolean) => void; disabled?: boolean; children: ReactNode }) {
   const [holding, setHolding] = useState(false);
-  const act = useRef(onHeld);
+  const act = useRef({ onHeld, onHolding });
   // Phones select the words under a long press, and React's own touch handlers aren't allowed to stop that.
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
@@ -36,16 +36,18 @@ function HoldButton({ onHeld, disabled, children }: { onHeld: () => void; disabl
     here.addEventListener('touchstart', refuse, { passive: false });
     return () => here.removeEventListener('touchstart', refuse);
   }, []);
-  act.current = onHeld;
+  act.current = { onHeld, onHolding };
   useEffect(() => {
     if (!holding) return;
     const quiet = play('charge');
-    const timer = setTimeout(() => { setHolding(false); act.current(); }, 1000);
+    let held = false;
+    act.current.onHolding(true);
+    const timer = setTimeout(() => { held = true; setHolding(false); act.current.onHeld(); }, 1000);
     const stop = () => setHolding(false);
     window.addEventListener('pointerup', stop);
     window.addEventListener('pointercancel', stop);
     window.addEventListener('blur', stop);
-    return () => { quiet(); clearTimeout(timer); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); window.removeEventListener('blur', stop); };
+    return () => { quiet(); clearTimeout(timer); if (!held) act.current.onHolding(false); window.removeEventListener('pointerup', stop); window.removeEventListener('pointercancel', stop); window.removeEventListener('blur', stop); };
   }, [holding]);
   return (
     <button ref={button} data-sound="" className={`main hold-down ${holding ? 'holding' : ''}`} disabled={disabled} onPointerDown={() => setHolding(true)} onContextMenu={(event) => event.preventDefault()}
@@ -74,21 +76,6 @@ function useCountUp(value: number): number {
     return () => cancelAnimationFrame(frame);
   }, [value, calm]);
   return shown;
-}
-
-export function Warp() {
-  useEffect(() => { play('warp'); }, []);
-  return (
-  <div className="warp" aria-hidden="true">
-    <svg viewBox="-150 -295 300 590" width="100%" height="100%" preserveAspectRatio="xMidYMid slice">
-      {Array.from({ length: 30 }, (_, i) => {
-        const angle = i * 0.2094 + (i % 3) * 0.05;
-        const start = 20 + (i % 4) * 12;
-        return <line key={i} x1={Math.cos(angle) * start} y1={Math.sin(angle) * start} x2={Math.cos(angle) * 420} y2={Math.sin(angle) * 420} />;
-      })}
-    </svg>
-  </div>
-  );
 }
 
 function Switch({ channel, label }: { channel: 'music' | 'sound'; label: string }) {
@@ -840,8 +827,8 @@ function Terms({ option, state, ship, now, items }: { option: Option; state: Sta
 }
 
 const VIEW_KEY = 'shardbay-dest-view';
-export function Destinations({ state, ship, now, busy, order, guided, suggested, onBack, onLaunch }: {
-  state: State; ship: ShipView; now: number; busy: boolean; order: Order; guided: boolean; suggested?: PlanetId; onBack: () => void; onLaunch: (body: object) => void;
+export function Destinations({ state, ship, now, busy, order, guided, suggested, onBack, onHolding, onLaunch }: {
+  state: State; ship: ShipView; now: number; busy: boolean; order: Order; guided: boolean; suggested?: PlanetId; onBack: () => void; onHolding: (holding: boolean) => void; onLaunch: (body: object) => void;
 }) {
   // As it was left last time; the guide points at the list.
   const [view, setView] = useState<'list' | 'map'>(() => (!guided && localStorage.getItem(VIEW_KEY) === 'map' ? 'map' : 'list'));
@@ -860,7 +847,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
   const prey = say('艘可抢', 'to rob');
   const lands = say(`${clock(target.arriveAt)} 到`, `Lands ${clock(target.arriveAt)}`);
   const launch = <>
-    <HoldButton disabled={busy || short || target.wait > 0} onHeld={() => onLaunch({ ship: ship.id, to: target.planet.id, maxCost: Math.ceil((cost + flying) * 1.02), ...(buying.length ? { buy: buying.map(({ good, qty }) => ({ good, qty })) } : {}) })}>{short ? say(`还差 ${money(cost + flying - state.me.cash)}`, `${money(cost + flying - state.me.cash)} short`) : target.wait ? say(`再充 ${duration(target.wait * HOUR)}`, `Ready in ${duration(target.wait * HOUR)}`) : prowling ? say('按住，空船出巡', 'Hold to go prowling') : say('按住起飞', 'Hold to launch')}</HoldButton>
+    <HoldButton disabled={busy || short || target.wait > 0} onHolding={onHolding} onHeld={() => onLaunch({ ship: ship.id, to: target.planet.id, maxCost: Math.ceil((cost + flying) * 1.02), ...(buying.length ? { buy: buying.map(({ good, qty }) => ({ good, qty })) } : {}) })}>{short ? say(`还差 ${money(cost + flying - state.me.cash)}`, `${money(cost + flying - state.me.cash)} short`) : target.wait ? say(`再充 ${duration(target.wait * HOUR)}`, `Ready in ${duration(target.wait * HOUR)}`) : prowling ? say('按住，空船出巡', 'Hold to go prowling') : say('按住起飞', 'Hold to launch')}</HoldButton>
     <p className="soft center">{say(`电量够 ${duration(batteryNow(ship, now) * HOUR)}航程，这趟用 ${duration(travelHours(planetOf(state.season, ship.planet), target.planet) * HOUR)}`, `Battery ${duration(batteryNow(ship, now) * HOUR)}, this trip uses ${duration(travelHours(planetOf(state.season, ship.planet), target.planet) * HOUR)}`)}</p>
   </>;
   return (
