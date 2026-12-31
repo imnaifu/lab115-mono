@@ -9,7 +9,7 @@ import {
 } from './game.ts';
 import {
   CRAFT_IDS, costOf, createGalaxy, createEvents, chargeWait, flightHours, flightCost, inputsFor, isHome, LEVELS, levelAfter, useAt, marketDepth, maxQty, eventAt, openingLuck, planetOf, LOAN, raises, rushBoxes, scarcest, RUSH, BATTERY, GOODS, SHIP_NAMES,
-  HOMES, wantOf, jumpIn, slotsOf, STEP_MS, CHART_MS, stepLuck, turnOffset, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, searchChance, slotsIn, buySlots, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
+  HOMES, wantOf, jumpIn, slotsOf, STEP_MS, CHART_MS, stepLuck, turnOffset, travelHours, workOf, type GoodId, type Kind, type PlanetId, type Random, goodsAt, searchChance, slotsIn, buySlots, isPrey, upgradeTo, type Craft, isStation, WEALTH, wealthAfter, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -288,8 +288,8 @@ export async function visit(pool: Pool, turn: Turn, bot: Player, style: Style, h
       if (chargeWait(battery, travelHours(here, planet)) > 0) continue;
       // Ships on this lane: prey for a pirate ship, which then keeps some room for what it takes; or pirates to beware of.
       const met = traffic.filter((each) => each.arriveAt > now && ((each.from === ship.planet && each.to === planet.id) || (each.to === ship.planet && each.from === planet.id)));
-      const prey = ship.craft === 'pirate' ? met.filter((each) => each.craft !== 'pirate').length : 0;
-      const pirates = ship.craft === 'pirate' ? 0 : met.filter((each) => each.craft === 'pirate').length;
+      const prey = ship.craft === 'pirate' ? met.filter((each) => isPrey(each.craft)).length : 0;
+      const pirates = isPrey(ship.craft) ? met.filter((each) => each.craft === 'pirate').length : 0;
       const flying = flightCost(travelHours(here, planet));
       const slots = Math.min(buySlots(ship), Math.floor(slotsIn(ship) * (prey ? 1 - RAID_ROOM : 1))) - slotsOf(ship.items ?? []);
       /** As much as fits and can be paid of each, one after the other. */

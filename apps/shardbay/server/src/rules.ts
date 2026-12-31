@@ -45,6 +45,8 @@ export const CRAFTS: Record<Craft, { time: number; holds: number[]; robbed: numb
   pirate: { time: 0.7, holds: [20, 28, 38, 50], robbed: 0 }, // takes what others carry
 };
 export const CRAFT_IDS = Object.keys(CRAFTS) as Craft[];
+/** Whom pirate ships go for: not each other, and not the starter ship, so that nobody loses cargo before the first upgrade. */
+export const isPrey = (craft: Craft | null): craft is Craft => craft !== null && CRAFTS[craft].robbed > 0;
 export const isCraft = (value: unknown): value is Craft => CRAFT_IDS.includes(value as Craft);
 /** `craft` is null until the first upgrade; `hold` is the level, 0 to LEVELS. */
 export type Hull = { craft: Craft | null; hold: number };
@@ -347,7 +349,7 @@ export const safetyOf = (planet: PlanetId) => Math.round(105 - 1000 * LAWLESS[pl
 export const ROBBERY_ODDS = { least: PREY * 0.5, most: PREY * 1.5 };
 /** The chance that a pirate ship on the same lane gets the better of this one: half as likely as usual on the calmest lane, half as likely again on the wildest. */
 export const robberyChance = (from: PlanetId, to: PlanetId, victim: Craft | null) =>
-  craftOf({ craft: victim }).robbed * (0.5 + Math.min(1, Math.max(0, (LAWLESS[from] + LAWLESS[to] - LANES.calm) / (LANES.wild - LANES.calm))));
+  (isPrey(victim) ? CRAFTS[victim].robbed : 0) * (0.5 + Math.min(1, Math.max(0, (LAWLESS[from] + LAWLESS[to] - LANES.calm) / (LANES.wild - LANES.calm))));
 /**
  * A smuggler may be searched on landing, and loses `share` of the cargo when caught. The safer the
  * planet the stricter its customs, the other way round from pirates.
@@ -357,9 +359,10 @@ export const searchChance = (planet: PlanetId, craft: Craft | null) =>
   craft === 'smuggler' ? CUSTOMS.most - ((CUSTOMS.most - CUSTOMS.least) * (LAWLESS[planet] - LANES.calm / 2)) / (0.06 - LANES.calm / 2) : 0;
 /**
  * What customs takes is packed into crates and sold at the station: as many boxes of one good as fit `slots`, and
- * nobody knows which good before paying. Only what was really taken, so there may be none.
+ * nobody knows which good before paying. Only what was really taken, so there may be none. `slots` is what a
+ * search takes from the full hold of the smallest smuggler, so that each of those fills a crate.
  */
-export const CRATE = { price: 500, slots: 10 };
+export const CRATE = { price: 350, slots: 8 };
 export const crateBoxes = (good: GoodId) => Math.floor(CRATE.slots / GOODS[good].size);
 /** Every full crate in what customs holds, by the good inside. */
 export const cratesIn = (seized: { good: GoodId; boxes: number }[]): GoodId[] => seized.flatMap(({ good, boxes }) => Array.from({ length: Math.floor(boxes / crateBoxes(good)) }, () => good));

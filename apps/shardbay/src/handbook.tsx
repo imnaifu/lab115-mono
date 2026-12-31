@@ -81,7 +81,7 @@ function chapters(): { title: string; body: ReactNode }[] {
     </> },
     { title: say('抢劫、海关和治安', 'Robbery, customs and safety'), body: <Lines lines={[
       say('海盗船会抢同一条航线上的船，迎面来的也抢。星图上骷髅旁的数字，是这条航线上正在飞的海盗船。', 'Pirate ships rob others on the same lane, either way. The number by a skull on the map is how many are flying that lane.'),
-      say(`被抢一次大约丢 ${percent(ROBBED)} 的货，一趟最多被抢一次，到港才知道结果。货船和走私船一样容易被抢，海盗船之间不互抢。`, `A robbery takes about ${percent(ROBBED)} of the cargo, once a trip at most; you learn of it on landing. Freighters and smugglers are equally easy to rob; pirates leave each other alone.`),
+      say(`被抢一次大约丢 ${percent(ROBBED)} 的货，一趟最多被抢一次，到港才知道结果。货船和走私船一样容易被抢，还没升级的普通船和海盗船不会被抢。`, `A robbery takes about ${percent(ROBBED)} of the cargo, once a trip at most; you learn of it on landing. Freighters and smugglers are equally easy to rob; starter ships and pirates are never robbed.`),
       say(`海盗船买的货最多装到货舱的 ${percent(PIRATE_BUYS)}，剩下的只能装抢来的货。`, `A pirate ship can fill only ${percent(PIRATE_BUYS)} of its hold by buying. The rest is for what it robs.`),
       say('海盗船一趟可以抢好几艘，装满为止，先起飞的先被抢。空船出门就是去抢货。', 'A pirate can rob several ships on one trip until its hold is full, starting with whoever left first. Leaving empty, it goes robbing.'),
       say(`走私船到港时可能被海关查到，没收大约 ${percent(CUSTOMS.share)} 的货。`, `Customs may search a smuggler on landing and take about ${percent(CUSTOMS.share)} of the cargo.`),

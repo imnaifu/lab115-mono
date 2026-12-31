@@ -232,15 +232,16 @@ test('wild space has more robberies, calm space stricter customs, and only smugg
   for (const from of planets) {
     for (const to of planets.filter((each) => each !== from)) {
       const [freighter, smuggler, pirate] = CRAFT_IDS.map((craft) => robberyChance(from, to, craft));
-      assert.ok(freighter === smuggler && smuggler > 0 && pirate === 0 && freighter <= 0.3 + 1e-9 && freighter === robberyChance(to, from, 'freighter') && freighter === robberyChance(from, to, null));
+      assert.ok(freighter === smuggler && smuggler > 0 && pirate === 0 && freighter <= 0.3 + 1e-9 && freighter === robberyChance(to, from, 'freighter'));
+      assert.equal(robberyChance(from, to, null), 0, 'nobody robs a starter ship');
     }
     assert.ok(searchChance(from, 'smuggler') >= CUSTOMS.least - 1e-9 && searchChance(from, 'smuggler') <= CUSTOMS.most + 1e-9);
     assert.deepEqual([searchChance(from, 'freighter'), searchChance(from, 'pirate'), searchChance(from, null)], [0, 0, 0]);
   }
   // What the page says the odds lie between.
   const near = (one: number, other: number) => Math.abs(one - other) < 1e-9;
-  assert.ok(near(robberyChance('moon', 'ring', null), ROBBERY_ODDS.least) && near(robberyChance('rust', 'dune', null), ROBBERY_ODDS.most));
-  assert.ok(robberyChance('rust', 'dune', null) > robberyChance('moon', 'ring', null) && searchChance('rust', 'smuggler') < searchChance('moon', 'smuggler'));
+  assert.ok(near(robberyChance('moon', 'ring', 'freighter'), ROBBERY_ODDS.least) && near(robberyChance('rust', 'dune', 'freighter'), ROBBERY_ODDS.most));
+  assert.ok(robberyChance('rust', 'dune', 'freighter') > robberyChance('moon', 'ring', 'freighter') && searchChance('rust', 'smuggler') < searchChance('moon', 'smuggler'));
   assert.ok(planets.every((planet) => safetyOf(planet) >= 45 && safetyOf(planet) <= 95));
   const sale = (craft: 'smuggler' | 'freighter') => saleWithRush('relic', 800, 3, 1000, 1, undefined, feeFor(STATION.id, craft));
   assert.equal(sale('smuggler').tax, 0);
@@ -454,6 +455,9 @@ test('a crate holds as many boxes of one good as fit, and none is made of what d
     const slots = crateBoxes(good) * GOODS[good].size;
     assert.ok(slots <= CRATE.slots && slots + GOODS[good].size > CRATE.slots, good);
     assert.deepEqual(cratesIn([{ good, boxes: crateBoxes(good) * 2 - 1 }]), [good]);
+    // One search of the smallest smuggler, full of one good, is enough for a crate.
+    const [taken] = lossOf([{ qty: Math.floor(slotsIn({ craft: 'smuggler', hold: 1 }) / GOODS[good].size) }], CUSTOMS.share);
+    assert.ok(cratesIn([{ good, boxes: taken }]).length >= 1, good);
   }
   assert.deepEqual(cratesIn([]), []);
   // Some goods are worth more than the price and some less, or there would be nothing to hope for or to fear.

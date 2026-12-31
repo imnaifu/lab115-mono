@@ -4,7 +4,7 @@ import { AccountLines, SaveShip } from './account.tsx';
 import { type TouchEvent as ReactTouchEvent, Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from 'react';
 import type { Board, Haul, Note, ShipView, State } from '../server/src/api-types.ts';
 import {
-  BATTERY, CRATE, HOMES, levelOf, sellable, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, PIRATE_BUYS, repaymentOf, robberyChance, ROBBERY_ODDS, ROBBED, CUSTOMS, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, wantOf, taxOf, usualMake, usualNeed,
+  BATTERY, CRATE, HOMES, levelOf, sellable, chargeNow, chargeWait, TRADE_TAX, costOf, depthAt, CRAFT_IDS, CRAFTS, flightCost, flightHours, nextTurn, travelHours, GOODS, maxQty, paysAt, perMinute, planetOf, purseOf, RECIPES, LOAN, PIRATE_BUYS, repaymentOf, robberyChance, isPrey, ROBBERY_ODDS, ROBBED, CUSTOMS, searchChance, slotsIn, buySlots, refundOf, TRADE_IN, UPGRADE_COST, upgradeTo, safetyOf, sellAll, slotsOf, standardStock, SHIP_NAME_LENGTH, START_CASH, STATION, stockOf, wantOf, taxOf, usualMake, usualNeed,
   type GoodId, type Item, type Craft, type Planet, type PlanetId, type Rush, flightBill, goodsAt, feeAt, feeFor, isStation, sizeName, wealthName, isHome, MARKET, knownFor, useAt, usedFor,
 } from '../server/src/rules.ts';
 import { getBoard } from './api.ts';
@@ -185,7 +185,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
   map: (state) => [
     say('远处的差价通常更大，寂寞也是', 'Fly farther: wider gaps, more solitude'),
     say('骷髅画在哪条航线，海盗船就在哪条飞', 'A skull on a lane: pirate ships are flying it'),
-    say('海盗不挑船，先起飞的先被抢', 'Pirates rob any ship, first to leave first'),
+    say('海盗不抢普通船，先起飞的先被抢', 'Pirates skip starter ships. First to leave, first robbed'),
     say('悬赏先到先得，后到的只能按市价哭', 'Bounties: first come, first paid'),
     say('备战和庆典提前一小时知道，别的说来就来', 'War prep and festivals are known an hour ahead'),
     say('哪里备战，哪里就缺武器，生意人都懂', 'War prep means they need arms. Just saying'),
@@ -253,7 +253,7 @@ const TIPS: Record<'map' | 'market' | 'rank' | 'me', (state: State, ship: ShipVi
 };
 /** What to know while the ship is flying; said before any tip. */
 const IN_FLIGHT: Partial<Record<keyof typeof TIPS, (ship: ShipView) => string>> = {
-  map: (ship) => ship.craft === 'pirate' ? say('抢没抢到，到港才知道', 'You learn what you robbed on landing') : ship.cargo ? say('路上有没有被抢，到港才知道', 'You learn on landing whether you were robbed') : say('空船飞着，到了就能买货', 'Flying empty: buy once you land'),
+  map: (ship) => ship.craft === 'pirate' ? say('抢没抢到，到港才知道', 'You learn what you robbed on landing') : ship.cargo && !isPrey(ship.craft) ? say('普通船不会被抢，安心等到港', 'Nobody robs a starter ship. Sit back') : ship.cargo ? say('路上有没有被抢，到港才知道', 'You learn on landing whether you were robbed') : say('空船飞着，到了就能买货', 'Flying empty: buy once you land'),
   market: () => say('离哪颗星球越近，那里的价格就越新', 'The nearer a planet, the fresher its prices'),
   me: () => say('船在路上，到港后才能升级', 'Upgrades wait until your ship lands'),
 };
@@ -331,7 +331,7 @@ export function MapScreen({ state, ship, now, busy, run, onPlanet, onReveal }: {
     const paid = money(costOfAll(items));
     // Of what the ship has met so far; whoever sets out on the lane later adds to it.
     const risks = [
-      ...(flight.odds === null ? [] : ship.craft === 'pirate' ? [say(`抢到货的概率 ${percent(flight.odds)}`, `Odds of a robbery ${percent(flight.odds)}`)] : items.length ? [say(`被抢的概率 ${percent(flight.odds)}`, `Odds of being robbed ${percent(flight.odds)}`)] : []),
+      ...(flight.odds === null ? [] : ship.craft === 'pirate' ? [say(`抢到货的概率 ${percent(flight.odds)}`, `Odds of a robbery ${percent(flight.odds)}`)] : items.length && !isPrey(ship.craft) ? [say('普通船不会被抢', 'Starter ships are never robbed')] : items.length ? [say(`被抢的概率 ${percent(flight.odds)}`, `Odds of being robbed ${percent(flight.odds)}`)] : []),
       ...(ship.craft === 'smuggler' && items.length ? [say(`到港被海关查 ${percent(searchChance(ship.planet, ship.craft))}`, `customs ${percent(searchChance(ship.planet, ship.craft))}`)] : []),
     ];
     sheet = (
@@ -787,10 +787,10 @@ export function planTrip(state: State, ship: ShipView, order: Order, now: number
   const options = takers.map((planet): Option => {
     const hours = flightHours(from, planet, ship.craft);
     const onLane = state.traffic.filter((each) => each.arriveAt > now && ((each.from === from.id && each.to === planet.id) || (each.from === planet.id && each.to === from.id)));
-    const strangers = onLane.filter((each) => (each.craft === 'pirate') !== (ship.craft === 'pirate'));
+    const strangers = onLane.filter((each) => (ship.craft === 'pirate' ? isPrey(each.craft) : isPrey(ship.craft) && each.craft === 'pirate'));
     const met = strangers.length;
-    // Whoever carries cargo is as easy to rob, so a pirate ship's odds are those of a plain ship's.
-    const meeting = robberyChance(from.id, planet.id, ship.craft === 'pirate' ? null : ship.craft);
+    // Freighters and smugglers are equally easy to rob, so a pirate ship's odds are those of a freighter's.
+    const meeting = robberyChance(from.id, planet.id, ship.craft === 'pirate' ? 'freighter' : ship.craft);
     const once = 1 - (1 - meeting) ** met;
     // By the pirate ships on the lane now; more may set out later.
     // One box of each kind can't be robbed.
@@ -852,7 +852,7 @@ function Why({ odds, option, state, ship, items }: { odds: Odds; option: Option;
     <span className="bill why">
       {[from, option.planet].map(safety)}
       <span><span>{raiding ? say('碰到一艘，抢到的概率', 'Odds of robbing one you meet') : say('碰到一艘，被抢的概率', 'Odds of being robbed by one')}</span><b className="number">{percent(option.meeting)}</b></span>
-      <span><span>{raiding ? say('航线上能碰到的船', 'Ships on this lane now') : say('航线上的海盗船', 'Pirate ships on this lane now')}</span><b className="number">{option.met}</b></span>
+      <span><span>{raiding ? say('航线上能抢的船', 'Ships to rob on this lane now') : say('航线上的海盗船', 'Pirate ships on this lane now')}</span><b className="number">{option.met}</b></span>
       <span className="sum"><span>{raiding ? say('这一趟抢到货', 'Robbing at least one') : say('这一趟被抢', 'Being robbed this trip')}</span><b className="number">{percent(raiding ? option.raid : option.robbery)}</b></span>
       <small>{say(`治安越低，碰到一艘的概率越高，${range(ROBBERY_ODDS.least, ROBBERY_ODDS.most)}`, `The less safe the two ends, the higher the odds per ship: ${range(ROBBERY_ODDS.least, ROBBERY_ODDS.most)}`)}</small>
       <small>{full ? say('货舱满了，抢不了', 'Your hold is full, so there is no room for loot')
@@ -873,6 +873,7 @@ function Terms({ option, state, ship, now, items, why, onWhy }: { option: Option
   const news = eventsOf(state, now).filter((event) => event.planet === id && items.some((item) => event.goods.includes(item.good)));
   const extra = [
     option.wait ? say(`电量不够，再充 ${duration(option.wait * HOUR)}才能飞`, `Battery too low: ready in ${duration(option.wait * HOUR)}`) : '',
+    ship.craft === null && items.length > 0 ? say('普通船不会被抢，选了货船或走私船才会', 'Pirates leave starter ships alone; freighters and smugglers do get robbed') : '',
     option.rush ? say(`悬赏：${rushTitle(option.rush)}，先到先得`, `Bounty: ${rushTitle(option.rush)}, first come, first served`) : '',
     option.wanted.length > 0 && !option.needed.length && !isStation(id) ? say('这批货那里自己就产，通常卖不贵', 'It makes this cargo itself, so it is usually cheap there') : '',
     option.kept.length ? say(`不收${option.kept.map(goodName).join('、')}，会留在船上`, `Doesn't buy ${option.kept.map(goodName).join(', ')}: stays aboard`) : '',
@@ -881,7 +882,8 @@ function Terms({ option, state, ship, now, items, why, onWhy }: { option: Option
   ].filter(Boolean);
   const facts: [value: string | number, label: string, odds?: Odds, risky?: boolean][] = ship.craft === 'pirate'
     ? [[option.met, say('艘可抢', 'to rob')], [percent(option.raid), say('抢到货', 'to rob one'), 'raid'], [slotsIn(ship) - slotsOf(items), say('格空着能装', 'slots free')]]
-    : [[percent(option.robbery), say('被抢劫', 'Robbery'), 'robbery', option.robbery >= 0.1], ...(ship.craft === 'smuggler' ? [[percent(option.search), say('被海关查', 'Customs'), 'search', option.search >= 0.1] as [string, string, Odds, boolean]] : []), [state.inbound[id], say('艘也在飞去', 'also going')]];
+    // Nothing to explain for a starter ship: it is never robbed.
+    : [isPrey(ship.craft) ? [percent(option.robbery), say('被抢劫', 'Robbery'), 'robbery', option.robbery >= 0.1] : [percent(0), say('被抢劫', 'Robbery')], ...(ship.craft === 'smuggler' ? [[percent(option.search), say('被海关查', 'Customs'), 'search', option.search >= 0.1] as [string, string, Odds, boolean]] : []), [state.inbound[id], say('艘也在飞去', 'also going')]];
   return (
     <div className="odds">
       <span className="facts-row">{facts.map(([value, label, odds, risky]) => {
@@ -942,7 +944,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
             const on = option === target;
             const news = events.some((event) => event.planet === id && items.some((item) => event.goods.includes(item.good)));
             const risks = ship.craft === 'pirate' ? (prowling ? [say(`抢到 ${percent(option.raid)}`, `Odds ${percent(option.raid)}`)] : [option.met ? `${option.met} ${prey}${say('，抢到 ', ', odds ')}${percent(option.raid)}` : say('没有船可抢', 'nobody to rob')])
-              : [say(`被抢 ${percent(option.robbery)}`, `Robbery ${percent(option.robbery)}`), ...(ship.craft === 'smuggler' ? [say(`海关 ${percent(option.search)}`, `Customs ${percent(option.search)}`)] : [])];
+              : [isPrey(ship.craft) ? say(`被抢 ${percent(option.robbery)}`, `Robbery ${percent(option.robbery)}`) : say('不会被抢', 'No robbery'), ...(ship.craft === 'smuggler' ? [say(`海关 ${percent(option.search)}`, `Customs ${percent(option.search)}`)] : [])];
             return (
               <div key={id} ref={on ? row : undefined} className={`dest ${on ? 'on' : ''} ${option.wait ? 'far' : ''}`}>
                 <button className="line" aria-pressed={on} onClick={() => setPicked(id)}><PlanetIcon id={id} size={52} /><span><b className="title">{nameOf(name)}</b>{ship.craft !== 'pirate' && option.met > 0 && <span className="skulls" role="img" aria-label={say(`${option.met} 艘海盗船`, `${option.met} pirate ships`)}><EmblemIcon craft="pirate" size={18} /><b className="number">{option.met}</b></span>}{option.rush && <em className="flash">{say('悬赏', 'Bounty')}</em>}{news && <em className="flash">{say('情报', 'Intel')}</em>}<small>{duration(option.hours * HOUR)}{!on && risks.map((risk) => <b key={risk}>{risk}</b>)}</small></span>{prowling ? <span className="prey"><b className="number">{option.met}</b><small>{prey}</small></span> : option.wanted.length > 0 && !isStation(id) && <span className="prey"><b className="makes">{option.needed.length ? say('需求', 'Needs it') : say('生产', 'Makes it')}</b></span>}</button>
@@ -953,7 +955,7 @@ export function Destinations({ state, ship, now, busy, order, guided, suggested,
           <Foot lines={[
             ...(refusing ? [say(`另外 ${refusing} 颗星球不收这批货`, `${refusing} other ${refusing === 1 ? "planet doesn't" : "planets don't"} buy this cargo`)] : []),
             ...(prowling ? [say('每艘能抢到约三成货，装满为止', 'Each ship robbed gives about 30% of its cargo, until your hold is full')] : !items.length ? [say('空船也要付飞行成本，算进利润', 'An empty flight still costs money, and counts against your profit')] : [say('看到的是旧价格，现在什么价，到了才知道', 'Prices shown are old: you learn the current ones on landing')]),
-            ...(ship.craft === 'pirate' ? [say('抢到的概率按现在航线上的船算，空船和被抢过的抢不了；路上还可能遇到新的', 'The odds count the ships on the lane now. Empty or already robbed ones give nothing; more may set out')] : [say('被抢劫的概率按现在航线上的海盗船算，路上还可能遇到新的', 'Robbery counts the pirate ships on the lane now; more may set out')]),
+            ...(ship.craft === 'pirate' ? [say('抢到的概率按现在航线上的货船和走私船算，普通船不能抢，空船和被抢过的抢不了；路上还可能遇到新的', 'The odds count the freighters and smugglers on the lane now: starter ships cannot be robbed. Empty or already robbed ones give nothing; more may set out')] : isPrey(ship.craft) ? [say('被抢劫的概率按现在航线上的海盗船算，路上还可能遇到新的', 'Robbery counts the pirate ships on the lane now; more may set out')] : []),
           ]} />
         </div>
         <section className="sheet">

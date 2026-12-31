@@ -15,7 +15,7 @@ import { transaction } from './db.ts';
 import {
   chargeNow, chargeWait, costOf, depthAt, flightHours, fundsAfter, isHome, levelAfter, useAt, lossOf, MOST_OF_STOCK, planetOf, STATION_SUFFIX,
   priceOf, stockOf, wantOf, purseOf, firstTrip, LOAN, repaymentOf, saleWithRush, slotsOf, standardStock, START_CASH, travelHours, withFlight,
-  eventAt, type Galaxy, type GoodId, type Flow, type Item, type News, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeFor, GOODS, isCraft, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, CRATE, crateBoxes, cratesIn, sellable, refundOf, upgradeTo, type Craft, isStation, wealthMake,
+  eventAt, type Galaxy, type GoodId, type Flow, type Item, type News, type PlanetId, type Random, type Rush, flightBill, goodsAt, feeFor, GOODS, isCraft, isPrey, CUSTOMS, searchChance, ROBBED, robberyChance, slotsIn, buySlots, CRATE, crateBoxes, cratesIn, sellable, refundOf, upgradeTo, type Craft, isStation, wealthMake,
 } from './rules.ts';
 
 const HOUR_MS = 3_600_000;
@@ -129,7 +129,7 @@ export async function piratesOf(db: Db, { season }: Turn, exceptPlayer?: string)
 /**
  * Whoever takes off meets every ship already on that lane, whichever way it flies, so each two ships
  * meet once. A pirate ship may take some of the other's cargo, as much as fits in its hold, and can
- * rob one after another; nobody is robbed twice on one trip, and pirates leave each other alone.
+ * rob one after another; nobody is robbed twice on one trip, and pirates leave each other and starter ships alone.
  * Whoever took off first comes first, whatever the ship, which matters once the hold is nearly full.
  */
 async function raid(client: PoolClient, turn: Turn, id: number): Promise<void> {
@@ -142,9 +142,9 @@ async function raid(client: PoolClient, turn: Turn, id: number): Promise<void> {
   const self = rows.find((row) => row.id === id)!;
   const changed = new Set<(typeof rows)[number]>();
   for (const other of rows) {
-    if (other === self || (self.craft === 'pirate') === (other.craft === 'pirate')) continue;
+    if (other === self) continue;
     const [robber, victim] = self.craft === 'pirate' ? [self, other] : [other, self];
-    if (!victim.items) continue;
+    if (robber.craft !== 'pirate' || !isPrey(victim.craft) || !victim.items) continue;
     const aboard = [...(robber.items ?? [])];
     let room = slotsIn(robber) - slotsOf(aboard);
     const losses = lossOf(victim.items, ROBBED);

@@ -5,7 +5,7 @@ import { after, before, test } from 'node:test';
 import pg from 'pg';
 import { connect, migrate, transaction } from '../src/db.ts';
 import { announced, currentSeason, marketsOf,
-  boardFor, historyFor, depart, depthIn, enterSeason, finishTutorial, medalOf, openCrate, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
+  boardFor, historyFor, depart, fundsAt, depthIn, enterSeason, finishTutorial, medalOf, openCrate, readSummary, Refused, resetShip, sell, setAutoSell, settle, stateFor, borrow, trafficOf, upgrade, type Player, type Season, type Turn,
 } from '../src/game.ts';
 import { CRATE, crateBoxes, buySlots, type Craft, BATTERY, DEAREST, PRICE_POWER, isHome, saleOf, createEvents, eventAt, THEMES, costOf, firstTrip, flightCost, purseOf, seeded, slotsOf, LEAST_HOLD, RUSH, CRAFTS, CRAFT_IDS, GOODS, robberyChance, travelHours, turnOffset, UPGRADE_COST, planetOf, goodsAt, isStation, STATION, taxOf, type GoodId, type Item } from '../src/rules.ts';
 import type { State } from '../src/api-types.ts';
@@ -213,12 +213,12 @@ test('a pirate ship robs whoever is on its lane, either way, once a trip, until 
     const real = async (_later: number) => { const { items, notes } = (await pool.query('SELECT items, notes FROM ships WHERE id = $1', [ship])).rows[0]; return { cargo: items && { items: items as Item[] }, notes }; };
     return Object.assign(real, { odds: async (later: number) => (await stateFor(pool, at(later), player)).ships[0].flight!.odds, told: async (later: number) => { const { cargo, notes } = (await stateFor(pool, at(later), player)).ships[0]; return [cargo?.items[0].qty, notes.map(({ kind }) => kind)]; } });
   };
-  const plain = await fly('遇劫', 40, null, 20);
+  const plain = await fly('遇劫', 40, 'freighter', 20);
   const hunter = await fly('黑帆', 40.1, 'pirate', 0);
   assert.deepEqual([(await plain(40.1)).cargo!.items[0].qty, (await plain(40.1)).notes], [14, [{ kind: 'plundered', goods: [{ good, qty: 6 }], who: '黑帆' }]]);
   assert.deepEqual([(await hunter(40.1)).cargo!.items.map(({ qty, cost }: Item) => [qty, cost]), (await hunter(40.1)).notes], [[[6, 0]], [{ kind: 'raided', goods: [{ good, qty: 6 }], who: '遇劫' }]]);
   // Both see how likely it was, and not whether it happened.
-  const chance = robberyChance(home.id, far.id, null);
+  const chance = robberyChance(home.id, far.id, 'freighter');
   assert.deepEqual([await plain.odds(40.1), await hunter.odds(40.1)].map((odds) => odds!.toFixed(6)), [chance, chance].map((odds) => odds.toFixed(6)));
   // Neither owner is told before landing.
   assert.deepEqual([await plain.told(40.1), await hunter.told(40.1)], [[20, []], [undefined, []]]);
@@ -239,12 +239,16 @@ test('a pirate ship robs whoever is on its lane, either way, once a trip, until 
   assert.equal((await plain(40.5)).cargo!.items[0].qty, 14);
   assert.deepEqual([await plain.told(40.5), await full.told(40.5), await hunter.told(40.5)], [[20, []], [35, []], [undefined, []]]);
   assert.deepEqual([await plain.told(49), await hunter.told(49)], [[14, ['plundered']], [CRAFTS.pirate.holds[1], ['raided', 'raided', 'raided']]]);
-  // With room for 14: whoever left first gives first, whatever the ship. The smuggler 8, the plain ship 6, and nothing is left for the freighter's.
+  // With room for 14: whoever left first gives first, the smuggler 8 and the freighter what still fits. The starter ship between them is left alone.
   const sly = await fly('面罩', 50, 'smuggler', 26);
   const novice = await fly('开局', 50.1, null, 20);
   const heavy = await fly('大船', 50.2, 'freighter', 35);
-  await fly('半满', 50.3, 'pirate', 14);
-  assert.deepEqual(await Promise.all([sly, novice, heavy].map(async (ship) => (await ship(50.3)).cargo!.items[0].qty)), [18, 14, 35]);
+  const half = await fly('半满', 50.3, 'pirate', 14);
+  assert.deepEqual(await Promise.all([sly, novice, heavy].map(async (ship) => (await ship(50.3)).cargo!.items[0].qty)), [18, 20, 29]);
+  // Nor does it count in anybody's odds, whichever of the two takes off later.
+  assert.deepEqual([await novice.odds(50.3), (await half.odds(50.3))!.toFixed(6)], [0, (1 - (1 - chance) ** 2).toFixed(6)]);
+  const later = await fly('晚走', 50.4, null, 20);
+  assert.deepEqual([(await later(50.4)).cargo!.items[0].qty, (await later(50.4)).notes, await later.odds(50.4)], [20, [], 0]);
 });
 
 test('a pirate ship buys only half a hold, loot aboard included, but flies with more', async () => {
@@ -315,7 +319,8 @@ test('a crate is paid for before anybody knows what is in it, and goes to anothe
   const seen = await stateFor(pool, now, player);
   assert.equal(seen.crates, 3);
   assert.ok(!JSON.stringify(seen).includes('seized'), 'nor can it be read off the answer');
-  const treasury = async () => (await stateFor(pool, now, player)).funds[STATION.id] * purseOf(depthIn(season, STATION.id));
+  // Not off the state, which rounds it to some 20 credits.
+  const treasury = async () => (await fundsAt(pool, now, STATION.id, false)) * purseOf(depthIn(season, STATION.id));
   const purse = await treasury();
   await openCrate(pool, now, player, ship);
   const boxes = crateBoxes('blaster');
@@ -341,10 +346,10 @@ test('a crate is paid for before anybody knows what is in it, and goes to anothe
   assert.equal((await stateFor(pool, at(24), player)).ships[0].cargo, null);
 });
 test('no crate without room, money, stock, or the station', async () => {
-  await holds({ rime: 9 });
+  await holds({ rime: crateBoxes('rime') - 1 });
   const { player, ship } = await atStation('空手', 5000);
-  await refuses('no_crates', openCrate(pool, at(1), player, ship)); // nine boxes don't fill one
-  await holds({ rime: 10 });
+  await refuses('no_crates', openCrate(pool, at(1), player, ship)); // one box short of a crate
+  await holds({ rime: crateBoxes('rime') });
   const full = await atStation('满舱', 5000, [{ good: 'rime', qty: LEAST_HOLD - CRATE.slots + 1, cost: 10 }]);
   await refuses('crate_room', openCrate(pool, at(1), full.player, full.ship));
   const pirate = await atStation('半舱', 5000, [{ good: 'rime', qty: buySlots({ craft: 'pirate', hold: 1 }) - CRATE.slots + 1, cost: 10 }], 'pirate', 1);

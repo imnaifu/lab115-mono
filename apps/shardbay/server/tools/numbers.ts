@@ -88,7 +88,7 @@ const sections: Section[] = [
       ['税和手续费', '照交', '全免', '照交'],
       ['碰到一艘海盗船时被抢的概率', ...CRAFT_IDS.map((craft) => (CRAFTS[craft].robbed ? `平均约 ${percent(CRAFTS[craft].robbed)}` : '不会'))],
     ],
-    note: `开局的船没有种类，${LEAST_HOLD} 格，其他和货船一样；第一次升级时选。想换方向先退回普通船，退花费的 ${percent(TRADE_IN)}，再重新选。升级只在本赛季有效，花掉的钱不影响利润榜。`,
+    note: `开局的船没有种类，${LEAST_HOLD} 格，不会被抢，其他和货船一样；第一次升级时选。想换方向先退回普通船，退花费的 ${percent(TRADE_IN)}，再重新选。升级只在本赛季有效，花掉的钱不影响利润榜。`,
   },
   {
     title: '每次飞行的成本', head: ['航程', '飞行成本'],
@@ -106,7 +106,7 @@ const sections: Section[] = [
   },
   {
     title: '抢劫和海关', head: ['遭遇', '概率', '结果'], rows: [
-      ['海盗船', '同一条航线上每碰到一艘算一次，见下表；一趟最多被抢一次', `被抢走 ${percent(ROBBED)} 的货，直到海盗船装满；先拿每格最贵的`],
+      ['海盗船', '只抢货船和走私船；同一条航线上每碰到一艘算一次，见下表；一趟最多被抢一次', `被抢走 ${percent(ROBBED)} 的货，直到海盗船装满；先拿每格最贵的`],
       ['海关', `只查走私船，到港时查一次：${percent(CUSTOMS.least)} 到 ${percent(CUSTOMS.most)}，治安越高越严`, `没收 ${percent(CUSTOMS.share)} 的货`],
     ], note: '按箱数四舍五入，每种货至少留 1 箱。',
   },
@@ -118,7 +118,7 @@ const sections: Section[] = [
   {
     title: '碰到一艘海盗船时，被抢的概率', head: ['', ...LANE_ENDS.map((id) => laneName(id).slice(-2))],
     rows: LANE_ENDS.map((from) => [laneName(from), ...LANE_ENDS.map((to) => (from === to ? '—' : percent(robberyChance(from, to, 'freighter'))))]),
-    note: `按两头的治安算，来回一样。货船、走私船和开局的船都一样。列名是星球名的后两个字。`,
+    note: `按两头的治安算，来回一样。货船和走私船都一样，开局的船和海盗船不会被抢。列名是星球名的后两个字。`,
   },
   {
     title: '走私船到港被查的概率', head: ['星球', '概率'],

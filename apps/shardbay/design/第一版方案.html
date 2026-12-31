@@ -343,7 +343,7 @@ figcaption{margin-top:12px;font-size:14px}figcaption b{font-size:15px}
 <tr><td>3 级货舱，12,000</td><td>80 格</td><td>48 格</td><td>50 格，最多买 25 格</td></tr>
 <tr><td>税和手续费</td><td>照交</td><td>全免</td><td>照交</td></tr>
 <tr><td>碰到一艘海盗船时被抢的概率</td><td>平均约 20%</td><td>平均约 20%</td><td>不会</td></tr></table></div>
-<p>开局的船没有种类，20 格，其他和货船一样；第一次升级时选。想换方向先退回普通船，退花费的 50%，再重新选。升级只在本赛季有效，花掉的钱不影响利润榜。</p>
+<p>开局的船没有种类，20 格，不会被抢，其他和货船一样；第一次升级时选。想换方向先退回普通船，退花费的 50%，再重新选。升级只在本赛季有效，花掉的钱不影响利润榜。</p>
 <h3>每次飞行的成本</h3>
 <div class="scroll"><table><tr><th>航程</th><th>飞行成本</th></tr>
 <tr><td>0.5 小时</td><td>21</td></tr>
@@ -361,26 +361,26 @@ figcaption{margin-top:12px;font-size:14px}figcaption b{font-size:15px}
 <tr><td>收购价</td><td>低于平时的 50% 开始打折，见底时 30%</td><td>可以欠债，永远收货</td></tr></table></div>
 <h3>抢劫和海关</h3>
 <div class="scroll"><table><tr><th>遭遇</th><th>概率</th><th>结果</th></tr>
-<tr><td>海盗船</td><td>同一条航线上每碰到一艘算一次，见下表；一趟最多被抢一次</td><td>被抢走 30% 的货，直到海盗船装满；先拿每格最贵的</td></tr>
+<tr><td>海盗船</td><td>只抢货船和走私船；同一条航线上每碰到一艘算一次，见下表；一趟最多被抢一次</td><td>被抢走 30% 的货，直到海盗船装满；先拿每格最贵的</td></tr>
 <tr><td>海关</td><td>只查走私船，到港时查一次：5% 到 20%，治安越高越严</td><td>没收 30% 的货</td></tr></table></div>
 <p>按箱数四舍五入，每种货至少留 1 箱。</p>
 <h3>盲盒</h3>
 <div class="scroll"><table><tr><th>货</th><th>一个盲盒里有</th><th>按基准价值</th></tr>
-<tr><td>冰矿</td><td>10 箱</td><td>250</td></tr>
-<tr><td>蓝藻</td><td>10 箱</td><td>300</td></tr>
-<tr><td>废船零件</td><td>10 箱</td><td>400</td></tr>
-<tr><td>装甲钢</td><td>10 箱</td><td>500</td></tr>
-<tr><td>能量水晶</td><td>5 箱</td><td>500</td></tr>
-<tr><td>净水</td><td>10 箱</td><td>600</td></tr>
-<tr><td>口粮</td><td>10 箱</td><td>700</td></tr>
-<tr><td>再生凝胶</td><td>5 箱</td><td>750</td></tr>
-<tr><td>护甲</td><td>3 箱</td><td>630</td></tr>
-<tr><td>爆能枪</td><td>3 箱</td><td>840</td></tr>
-<tr><td>能量剑</td><td>2 箱</td><td>840</td></tr>
-<tr><td>战斗机器人</td><td>2 箱</td><td>920</td></tr>
-<tr><td>走私香料</td><td>5 箱</td><td>950</td></tr>
+<tr><td>冰矿</td><td>8 箱</td><td>200</td></tr>
+<tr><td>蓝藻</td><td>8 箱</td><td>240</td></tr>
+<tr><td>废船零件</td><td>8 箱</td><td>320</td></tr>
+<tr><td>装甲钢</td><td>8 箱</td><td>400</td></tr>
+<tr><td>能量水晶</td><td>4 箱</td><td>400</td></tr>
+<tr><td>净水</td><td>8 箱</td><td>480</td></tr>
+<tr><td>口粮</td><td>8 箱</td><td>560</td></tr>
+<tr><td>再生凝胶</td><td>4 箱</td><td>600</td></tr>
+<tr><td>护甲</td><td>2 箱</td><td>420</td></tr>
+<tr><td>爆能枪</td><td>2 箱</td><td>560</td></tr>
+<tr><td>能量剑</td><td>1 箱</td><td>420</td></tr>
+<tr><td>战斗机器人</td><td>1 箱</td><td>460</td></tr>
+<tr><td>走私香料</td><td>4 箱</td><td>760</td></tr>
 <tr><td>古老遗物</td><td>1 箱</td><td>800</td></tr></table></div>
-<p>海关没收的货装进盲盒，在空间站卖，500 一个，占 10 格，里面是同一种货，付了钱才知道是什么。凑不满一个的先留着。只有玩家能买，bot 不买。开出来的货要运到别处才能卖。</p>
+<p>海关没收的货装进盲盒，在空间站卖，350 一个，占 8 格，里面是同一种货，付了钱才知道是什么。凑不满一个的先留着。只有玩家能买，bot 不买。开出来的货要运到别处才能卖。</p>
 <h3>碰到一艘海盗船时，被抢的概率</h3>
 <div class="scroll"><table><tr><th></th><th>要塞</th><th>都会</th><th>间站</th><th>圣殿</th><th>基地</th><th>海港</th><th>森林</th><th>矿星</th><th>赌城</th><th>沙漠</th><th>坟场</th></tr>
 <tr><td>帝国要塞</td><td>—</td><td>10%</td><td>10%</td><td>12.2%</td><td>12.2%</td><td>14.4%</td><td>14.4%</td><td>14.4%</td><td>16.7%</td><td>18.9%</td><td>21.1%</td></tr>
@@ -394,7 +394,7 @@ figcaption{margin-top:12px;font-size:14px}figcaption b{font-size:15px}
 <tr><td>云上赌城</td><td>16.7%</td><td>16.7%</td><td>16.7%</td><td>18.9%</td><td>18.9%</td><td>21.1%</td><td>21.1%</td><td>21.1%</td><td>—</td><td>25.6%</td><td>27.8%</td></tr>
 <tr><td>双日沙漠</td><td>18.9%</td><td>18.9%</td><td>18.9%</td><td>21.1%</td><td>21.1%</td><td>23.3%</td><td>23.3%</td><td>23.3%</td><td>25.6%</td><td>—</td><td>30%</td></tr>
 <tr><td>飞船坟场</td><td>21.1%</td><td>21.1%</td><td>21.1%</td><td>23.3%</td><td>23.3%</td><td>25.6%</td><td>25.6%</td><td>25.6%</td><td>27.8%</td><td>30%</td><td>—</td></tr></table></div>
-<p>按两头的治安算，来回一样。货船、走私船和开局的船都一样。列名是星球名的后两个字。</p>
+<p>按两头的治安算，来回一样。货船和走私船都一样，开局的船和海盗船不会被抢。列名是星球名的后两个字。</p>
 <h3>走私船到港被查的概率</h3>
 <div class="scroll"><table><tr><th>星球</th><th>概率</th></tr>
 <tr><td>帝国要塞</td><td>20%</td></tr>
